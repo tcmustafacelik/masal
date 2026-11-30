@@ -2,3 +2,4 @@
 __pycache__/
 node_modules/
 docs/data/
+graphify-out/
