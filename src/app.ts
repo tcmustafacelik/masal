@@ -1,4 +1,4 @@
-const APP_VERSION='1.107.1';
+const APP_VERSION='1.107.2';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -2123,13 +2123,15 @@ function renderForm(){
   if(document.getElementById('sellAll'))document.getElementById('sellAll').onclick=()=>{if(!sellArm){sellArm=setTimeout(()=>{sellArm=0;renderForm()},4000);return renderForm()}
     clearTimeout(sellArm);sellArm=0;const keep=JSON.parse(JSON.stringify(orig));keep.liquidate=Date.now();keep.paused=true;save(keep,'Hepsini sat isteği gönderildi; bot birkaç saniye içinde satar ve durur.')};
   f.querySelectorAll<HTMLElement>('.field[data-k]').forEach(el=>{const k=el.dataset.k,inp=el.querySelector('input');
+    // kutu sabit genişlikte; rakam kendi uzunluğu kadar yer kaplar, birimle birlikte ortada durur (yazarken boşluk açılmaz)
+    const fit=()=>{inp.style.width=(Math.max(1,inp.value.length)+.4)+'ch'};fit();
     const set = (raw: string, fromBtn?: boolean) => {const mn=+inp.dataset.min,mx=+inp.dataset.max,dc=+inp.dataset.dec;
       const r0=String(raw).trim();let v=dc>0?parseFloat(r0.replace(',','.')):parseFloat(r0.replace(/[.,\s]/g,''));
       const em=el.querySelector('em');
       if(isNaN(v)||v<mn||v>mx){el.querySelector('.step').classList.add('bad');em.textContent=`${nf(mn,dc)} ile ${nf(mx,dc)} arasında olmalı`;draft._bad=(draft._bad||new Set()).add(k)}
       else{el.querySelector('.step').classList.remove('bad');em.textContent='';draft._bad?.delete(k);v=+v.toFixed(dc);SETP(draft,k,v);if(fromBtn)inp.value=fv(v,dc)}
-      refresh()};
-    inp.oninput=()=>set(inp.value);inp.onblur=()=>{if(!draft._bad?.has(k))inp.value=fv(P(draft,k),+inp.dataset.dec)};
+      fit();refresh()};
+    inp.oninput=()=>set(inp.value);inp.onblur=()=>{if(!draft._bad?.has(k))inp.value=fv(P(draft,k),+inp.dataset.dec);fit()};
     el.querySelectorAll<HTMLElement>('button[data-d]').forEach(b=>b.onclick=()=>{const st=+inp.dataset.step;let v=P(draft,k)+(+b.dataset.d)*st;
       v=Math.min(+inp.dataset.max,Math.max(+inp.dataset.min,v));set(String(+v.toFixed(+inp.dataset.dec)).replace('.',','),true)});
   });

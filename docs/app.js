@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.107.1';
+const APP_VERSION = '1.107.2';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -3625,6 +3625,8 @@ function renderForm() {
         };
     f.querySelectorAll('.field[data-k]').forEach(el => {
         const k = el.dataset.k, inp = el.querySelector('input');
+        const fit = () => { inp.style.width = (Math.max(1, inp.value.length) + .4) + 'ch'; };
+        fit();
         const set = (raw, fromBtn) => {
             const mn = +inp.dataset.min, mx = +inp.dataset.max, dc = +inp.dataset.dec;
             const r0 = String(raw).trim();
@@ -3644,11 +3646,12 @@ function renderForm() {
                 if (fromBtn)
                     inp.value = fv(v, dc);
             }
+            fit();
             refresh();
         };
         inp.oninput = () => set(inp.value);
         inp.onblur = () => { if (!draft._bad?.has(k))
-            inp.value = fv(P(draft, k), +inp.dataset.dec); };
+            inp.value = fv(P(draft, k), +inp.dataset.dec); fit(); };
         el.querySelectorAll('button[data-d]').forEach(b => b.onclick = () => {
             const st = +inp.dataset.step;
             let v = P(draft, k) + (+b.dataset.d) * st;

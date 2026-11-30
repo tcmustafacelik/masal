@@ -1,10 +1,17 @@
 {
-  "version": "1.107.1",
+  "version": "1.107.2",
   "date": "2026-11-30",
   "notes": [
-    "Global spot masası ve hesap bakiyesi kaydı da artık şifreli saklanıyor"
+    "Sayı kutuları yazarken genişlemiyor; rakam birimiyle ortada durur"
   ],
   "history": [
+    {
+      "version": "1.107.2",
+      "date": "2026-11-30",
+      "notes": [
+        "Sayı kutuları yazarken genişlemiyor; rakam birimiyle ortada durur"
+      ]
+    },
     {
       "version": "1.107.1",
       "date": "2026-11-30",
@@ -101,13 +108,6 @@
       "date": "2026-11-25",
       "notes": [
         "Yeni tasarım: her masanın kendi rengiyle başlık bloğu, Spot adayları eşit kutularda"
-      ]
-    },
-    {
-      "version": "1.100.7",
-      "date": "2026-11-25",
-      "notes": [
-        "Global ve Futures adaylarında fark yüzdesi ve TL fiyatı"
       ]
     }
   ]

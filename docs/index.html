@@ -242,9 +242,8 @@ footer{font-size:11.5px;color:var(--faint);text-align:center;margin-top:22px;lin
 .step button{width:28px;height:28px;padding:0;border:0;border-radius:8px;background:var(--surface);color:var(--acc-ink,var(--acc));display:grid;place-items:center;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.08);transition:transform .1s,background .15s}
 .step button:active{transform:scale(.92);background:var(--acc);color:#fff}
 .step button svg.i{width:13px;height:13px;stroke-width:2.4}
-.step .sv{display:flex;align-items:baseline;justify-content:center;gap:3px;min-width:84px;max-width:120px;overflow:hidden;padding:0 4px;cursor:text}
-.step .sv input{field-sizing:content;width:auto;min-width:1ch;max-width:92px;padding:0;margin:0;border:0;outline:none;background:transparent;text-align:center;font:inherit;font-size:14px;font-weight:700;line-height:1.2;color:var(--text);font-variant-numeric:tabular-nums}
-@supports not (field-sizing:content){.step .sv input{width:46px}}
+.step .sv{display:flex;align-items:baseline;justify-content:center;gap:3px;width:92px;flex:none;overflow:hidden;padding:0 4px;cursor:text}
+.step .sv input{field-sizing:fixed;flex:none;width:2ch;min-width:1ch;max-width:68px;padding:0;margin:0;border:0;outline:none;background:transparent;text-align:center;font:inherit;font-size:14px;font-weight:700;line-height:1.2;color:var(--text);font-variant-numeric:tabular-nums;text-overflow:clip}
 .step .sv .u{flex:none;font-size:10.5px;font-weight:600;line-height:1;color:var(--acc-ink,var(--muted))}
 .step.changed{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
 .step.bad{border-color:var(--red);box-shadow:0 0 0 1px var(--red);background:var(--red-bg)}
@@ -1132,6 +1131,6 @@ em.lk.in{display:inline-block;width:auto;padding:2px 5px;margin:0 0 0 6px;vertic
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script src="app.js?v=1.107.1"></script>
+<script src="app.js?v=1.107.2"></script>
 </body>
 </html>
