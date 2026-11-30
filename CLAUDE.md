@@ -9,3 +9,9 @@ Rules:
 - Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
 - After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
 - A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.
+
+
+## Çalışma araçları (Mustafa'nın projelerinde ortak)
+- **Belgeler (PDF, Word, Excel, PowerPoint, görsel):** önce Microsoft MarkItDown ile Markdown'a çevir, sonra oku — `pip install --break-system-packages "markitdown[all]"`, `markitdown dosya.pdf > /tmp/claude-0/dosya.md`. Yerel çalışır; görsel açıklama / Azure seçenekleri buluta veri gönderir, kullanma.
+- **Kod:** yukarıdaki Graphify kuralı (önce `graphify query/explain/path`).
+- **Büyük, çok adımlı iş — danışman stratejisi:** ana oturum (Opus) planlar, karar verir, denetler, test eder ve yayınlar; iyi tarif edilmiş mekanik parçalar Sonnet/Haiku alt ajanlarına verilir (yasak: push, yayın, silme, kişisel veriyi açığa çıkarma). Küçük işte alt ajan kullanma. Büyük değişiklikten sonra bağımsız Fable denetimi.
