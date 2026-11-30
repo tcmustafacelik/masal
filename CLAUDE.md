@@ -1,3 +1,29 @@
+# Masal · Proje haritası (token tasarrufu için önce bunu oku)
+
+Kişisel kripto botu (OKX TR + OKX Global, gerçek para). Sunucusuz: bot GitHub Actions'ta, uygulama GitHub Pages'te (`docs/`).
+Kullanıcı kararları (masalar, risk, tasarım) hafızada zaten var; burada tekrar edilmez.
+
+## Dosyalar
+- `src/app.ts` (~2500 satır) + `src/types.d.ts` — uygulama kaynağı. `npm run build` → `docs/app.js`.
+  **`docs/app.js`'i elle düzenleme ve okuma** (derleme çıktısı).
+- `docs/` — telefon uygulaması: `index.html`, `sw.js`, `en.json` (İngilizce), `version.json`.
+- `docs/ayarlar.json` — uygulamanın Ayarlar ekranı yazar; `docs/data/*.json`, `docs/bag/` — botun ürettiği veri. Elle değiştirme.
+- `bot/` (Python, giriş: `python -m bot.loop`):
+  - `loop.py` kesintisiz tur · `run.py` tek tur/ana akış · `settings.py` ayarlar.json → bot · `config.py` sabitler
+  - `engine.py` strateji + risk · `live.py` OKX TR gerçek spot · `gspot.py` Global spot (grid)
+  - `kaldirac.py` futures sinyal · `kaldirac_gercek.py` futures gerçek emir
+  - `transfer.py` TR ↔ Global ↔ KASA aktarımı · `money.py` yatırma/çekme izleme · `dust.py` küçük bakiye
+  - `okx.py` herkese açık piyasa · `vault.py` kayıt şifreleme · `notify.py` ntfy bildirimi · `report.py` özet · `backtest.py`
+- `tools/surum.py` sürüm yayınlama · `tools/en_src.py` → `docs/en.json` · `tools/kontrol.py` anahtar kontrolü (salt okur)
+- `.github/workflows/`: `bot.yml` (bot), `denetim.yml` (tsc + derleme güncel mi), `kontrol.yml`.
+
+## Kurallar
+- Gerçek para: emir/aktarım kodunda değişiklik küçük ve test edilmiş olmalı; çekim/aktarım mantığını sormadan genişletme.
+- Depo herkese açık: bakiye, adres, anahtar, işlem kaydı açık metin olarak commit'lenmez (vault ile şifreli).
+- Bot sürekli commit atar: göndermeden önce `git pull --rebase`.
+- Yeni ekran metni → `tools/en_src.py`'ye İngilizcesi eklenir, `python3 tools/en_src.py` çalıştırılır.
+- Sürüm: `python3 tools/surum.py X.Y.Z "Türkçe not"` (version.json, APP_VERSION, app.js, sw.js önbelleği, index.html hepsi birlikte). Commit: `X.Y.Z: kısa açıklama`.
+
 ## graphify
 
 This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
