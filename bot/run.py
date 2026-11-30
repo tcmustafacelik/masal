@@ -20,7 +20,7 @@ def tr(v):
     return f"{v:,.0f}".replace(",", ".")
 
 
-SEALED = ("live", "okx", "xfer", "levr")  # herkese açık depoda bakiye ve cüzdan bilgisi şifreli durur
+SEALED = ("live", "okx", "xfer", "levr", "gspotr", "money")  # herkese açık depoda bakiye ve cüzdan bilgisi şifreli durur
 
 
 def load_state():

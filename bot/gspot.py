@@ -1,8 +1,8 @@
 """Global spot masası: OKX Global'de USDT paritelerinde kademeli (grid) alım-satım.
 
-İki masa birlikte çalışır:
-  gspot   DENEME: gerçek fiyatlarla sanal parayla işlem (her zaman çalışır, sonuçlar herkese açık özette)
-  gspotr  GERÇEK: aynı kararlar OKX Global işlem hesabında gerçek emirle (ayarlardan "gerçek" açılınca)
+İki kayıt vardır:
+  gspot   yalnız tarama: alım adaylarını çıkarır (sanal işlem yok, herkese açık özette)
+  gspotr  GERÇEK masa: kararlar OKX Global işlem hesabında gerçek emirle (kayıt şifreli saklanır)
 
 Kurallar OKX TR spot botunun kademeli stratejisiyle aynıdır, ayarları ayrıdır (tutarlar $):
   1. kademe  fiyat son N saatin ortalamasının %step altına inince
