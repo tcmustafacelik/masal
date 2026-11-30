@@ -210,6 +210,15 @@ def _sync(D, R, cfg):
     R["err"] = ""  # bu eşitlemede yeniden oluşmayan eski uyarı kalmasın
     eq, avail = D.balance()
     live = D.positions()
+    prev = R.get("eq") or 0.0
+    if (prev - eq > 0.5 and not R["pos"] and not live and not R.get("opening") and not R.get("fund_try")
+            and not R.get("harv_try") and R.get("sync")):
+        # Pozisyon yokken bakiye düştü: bu zarar değil, para hesaptan çıkmış (çekim / elle aktarım).
+        # Masanın başlangıcı da o kadar düşer; masa "toplam zarar" sanıp durmaz.
+        d = prev - eq
+        R["funded"] = round(max(0.0, R["funded"] - d), 4)
+        R["day_eq"] = max(0.0, R["day_eq"] - d)
+        _note(R, "info", f"Hesaptan {d:.2f} USDT çıkmış (çekim/aktarım); zarar sayılmadı")
     R["eq"], R["avail"] = round(eq, 4), round(avail, 4)
     _opening(D, R, cfg, live)  # yanıtı kaybolan açma emirleri: önce onlar kayda geçer
     for c, p in list(R["pos"].items()):
@@ -283,7 +292,13 @@ def _sync(D, R, cfg):
         R["halt"] = R["day"]
         _note(R, "risk", f"Günlük zarar sınırı (%{cfg['daily_loss_pct']}) doldu; pozisyonlar kapatılıyor, bugün yeni işlem yok")
         _close_all(D, R, "günlük zarar sınırı")
-    if R["funded"] > 0 and not R["dead"] and total - R["funded"] <= -abs(cfg["max_loss"]):
+    loss = R.get("realized", 0.0) + sum(p.get("upl", 0) for p in R["pos"].values())  # yalnız işlemlerden gelen sonuç
+    if R["dead"].startswith("toplam zarar") and not R["pos"] and loss > -abs(cfg["max_loss"]):
+        # durma, hesaptan para çıkışı zarar sanıldığı için olmuştu (işlemlerin sonucu sınırın içinde):
+        # başlangıç, borsadaki tutara göre yeniden kurulur ve masa açılır
+        R["dead"], R["funded"] = "", round(max(0.0, total - loss), 4)
+        _note(R, "info", "Masa yeniden açıldı: durma, hesaptan para çıkışı zarar sanıldığı için olmuştu")
+    if not R["dead"] and ((R["funded"] > 0 and total - R["funded"] <= -abs(cfg["max_loss"])) or loss <= -abs(cfg["max_loss"])):
         R["dead"] = f"toplam zarar {cfg['max_loss']:g} $ sınırına ulaştı"
         _note(R, "risk", f"MASA DURDU: {R['dead']}. Ayarlardan yeniden başlatılana kadar işlem yok")
         _close_all(D, R, "toplam zarar sınırı")
@@ -634,8 +649,8 @@ def public(state):
     done = R["trades"]
     wins = [t for t in done if t["pnl"] > 0]
     upl = sum(p.get("upl", 0) for p in R["pos"].values())
-    return {"on": R.get("on"), "equity": round(R["eq"] + R["harvest"], 2), "funded": R["funded"], "harvest": R["harvest"],
-            "pnl": round(R["eq"] + R["harvest"] - R["funded"], 2) if R["funded"] else 0, "upl": round(upl, 2),
+    return {"on": R.get("on"), "equity": round(R["eq"], 2), "funded": R["funded"], "harvest": R["harvest"],
+            "pnl": round(R.get("realized", 0.0) + upl, 2), "upl": round(upl, 2),
             "halt": R["halt"], "dead": R["dead"], "err": R["err"], "sync": R.get("sync"),
             "positions": [{"sym": c, "side": "UZUN" if p["side"] > 0 else "KISA", "ts": p["ts"], "entry": p["entry"],
                            "now": p["now"], "stop": p["stop"], "tp": p["tp"], "liq": p["liq"], "margin": round(p["margin"], 2),

@@ -503,6 +503,22 @@ def _recon_apply(R, r, ts):
         R["recon"] = {"ts": ts, "err": str(r.get("fail") or "")[:120]}
         return
     bal, items, fixed = r["bal"], [], []
+    usdt, fund = bal.get("USDT", 0.0), r.get("fund", 0.0)
+    # Borsada kayıttakinden az para/coin varsa (elle çekildi / satıldı) kendiliğinden yapılan kontrol de düzeltir;
+    # yanlış ölçüm olmasın diye fark ardışık iki kontrolde (10 dk arayla) görülmeli. Kayıt yalnız aşağı çekilir.
+    short = (R.get("phys", 0.0) > usdt + 0.5 or max(0.0, R["cash"] - R.get("phys", 0.0)) > fund + 0.5
+             or any(sum(l["qty"] for l in p["lots"]) > 0 and bal.get(i.split("-")[0], 0.0) < sum(l["qty"] for l in p["lots"]) * 0.98
+                    for i, p in R["positions"].items() if i not in R["pending"]))
+    if r.get("force"):
+        fix = True
+    elif short and R.get("short_ts") and ts - R["short_ts"] >= 300_000:
+        fix = True
+    else:
+        fix = False
+        if short:
+            R.setdefault("short_ts", ts)
+    if fix or not short:
+        R.pop("short_ts", None)
     for inst, pos in list(R["positions"].items()):
         if inst in R["pending"]:
             continue
@@ -510,7 +526,7 @@ def _recon_apply(R, r, ts):
         mine = sum(l["qty"] for l in pos["lots"])
         ex = bal.get(b, 0.0)
         items.append({"sym": b, "bot": mine, "ex": ex})
-        if r.get("force") and mine > 0 and ex < mine * 0.98:  # kendiliğinden yapılan kontrol yalnız gösterir
+        if fix and mine > 0 and ex < mine * 0.98:
             k = max(0.0, ex / mine)
             if k < 0.02:
                 del R["positions"][inst]
@@ -520,19 +536,24 @@ def _recon_apply(R, r, ts):
                     l["qty"] *= k
                     l["cost"] *= k
                 fixed.append(f"{b} {mine:.6g} → {ex:.6g}")
-    usdt, fund = bal.get("USDT", 0.0), r.get("fund", 0.0)
-    res_ = max(0.0, R["cash"] - R.get("phys", 0.0))
-    if r.get("force") and fund + 0.05 < res_:
-        d = res_ - fund  # fon hesabından masanın parası çıkmış (ör. elle aktarım)
-        R["cash"] = round(R["cash"] - d, 6)
-        R["start"] = round(R["start"] - d, 2)
-        fixed.append(f"fon hesabında {fund:.2f} USDT; masaya ayrılan {res_:.2f} → {fund:.2f}")
-    if r.get("force") and R.get("phys", 0.0) > usdt + 0.05:
-        fixed.append(f"işlem hesabında {usdt:.2f} USDT (masanın {R['phys']:.2f}); fark alımda fondan tamamlanır")
+    if fix:
+        # masanın parası = işlem hesabındaki payı (phys) + fon hesabında ona ayrılan; ikisi de borsadakini aşamaz
+        phys0, res0 = R.get("phys", 0.0), max(0.0, R["cash"] - R.get("phys", 0.0))
+        phys1, res1 = min(max(0.0, phys0), usdt), min(res0, fund)
+        cash1 = min(R["cash"], phys1 + res1)
+        if phys1 < phys0 - 0.05:
+            R["phys"] = round(phys1, 6)
+            fixed.append(f"işlem hesabında {usdt:.2f} USDT var (kayıtta {phys0:.2f})")
+        if cash1 < R["cash"] - 0.05:
+            d = R["cash"] - cash1  # para borsadan çıkmış (çekim / elle aktarım): kâr/zarar sayılmaz, başlangıç da düşer
+            R["cash"] = round(cash1, 6)
+            R["start"] = round(R["start"] - d, 2)
+            R["eq"] = round(R.get("eq", 0.0) - d, 2)
+            fixed.append(f"boştaki para {cash1 + d:.2f} → {cash1:.2f} USDT")
     free = max(0.0, fund - max(0.0, R["cash"] - R.get("phys", 0.0)))  # fon hesabında hiçbir masaya ayrılmamış USDT
     R["recon"] = {"ts": ts, "items": items, "usdt": round(usdt, 2), "fund": round(fund, 2), "free": round(free, 2), "fixed": fixed, "force": bool(r.get("force"))}
     if fixed:
-        _note(R, "info", "Borsayla eşleştirildi: " + "; ".join(fixed), ts)
+        _note(R, "info", ("Borsayla eşleştirildi: " if r.get("force") else "Kayıt borsaya göre düzeltildi (para/coin borsadan çıkmış): ") + "; ".join(fixed), ts)
     elif r.get("force"):
         _note(R, "info", "Borsayla eşleştirildi: kayıt borsayla aynı", ts)
 
