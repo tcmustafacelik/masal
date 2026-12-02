@@ -1,4 +1,4 @@
-const APP_VERSION='1.108.0';
+const APP_VERSION='1.108.1';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -399,7 +399,7 @@ function renderMasa() {
       st(!!FR.on && !FR.halt && !FR.dead, fp.length ? 'POZİSYONDA' : 'AV BEKLİYOR', FR.dead ? 'DURDU' : FR.halt ? 'GÜNLÜK SINIR' : 'KAPALI'),
       ln('Mod', lvC.fast ? 'Al-kaç (15 dk)' : 'Normal (1 sa)') + ln('Bugün', `${ftd.length} işlem`) + ln('Bugün K/Z', `<span class="${cls(dayP)}">${sgn(dayP)} USDT</span>`) +
       ln('Kazanma', FR.win_rate == null ? '—' : '%' + nf(FR.win_rate, 0)) + ln('Ort. tutma', avgF ? dur(avgF) : '—') +
-      ln('Hacim patlaması', (() => { const h = ((S as any)?.lev?.watch || []).filter((r: any) => (r.vr || 0) >= 2).sort((x: any, y: any) => y.vr - x.vr); return h.length ? h.slice(0, 3).map((r: any) => `${escH(r.sym)} ×${nf(r.vr, 1)}`).join(' · ') : 'yok'; })()) +
+      ln('Hacim patlaması', (() => { const h = ((S as any)?.lev?.watch || []).filter(volHot).sort((x: any, y: any) => y.vr - x.vr); return h.length ? h.slice(0, 3).map((r: any) => `${escH(r.sym)} ×${nf(r.vr, 1)}`).join(' · ') : 'yok'; })()) +
       ln('Son kaçış', last ? `${escH(last.sym)} <span class="${cls(last.pnl || 0)}">${sgn(last.pnl || 0)}</span>` : '—') +
       (fp.length ? `<div class="ach">${fp.map((p: any) => `<span>${escH(p.sym)} ${p.side === 'UZUN' ? '▲' : '▼'} <b class="${(p.pnl || 0) >= 0 ? 'up' : 'dn'}">${sgn(p.pnl || 0)}</b>${p.trailed ? ' · iz' : ''} · ${dur(Date.now() - p.ts)}</span>`).join('')}</div>` : '')]);
   }
@@ -600,12 +600,17 @@ function levWatch(): string {
   const pk = (r: any) => {const v = r.dist || 0; return (r.side === 'UZUN' ? v <= 0 : v >= 0) ? -Math.abs(v) - 1000 : Math.abs(v)};
   const w = (L.watch || []).slice().sort((a: any, b: any) => pk(a) - pk(b)).map((r: any) => {const d = Math.abs(r.dist || 0), up = r.side === 'UZUN', past = up ? (r.dist || 0) <= 0 : (r.dist || 0) >= 0, near = Math.max(4, Math.min(100, 100 - d * 12));
     const ps = pf(r.px);
-    return `<div class="swr wsw${swOpen==='t:${escH(r.sym)}'?' open':''}" data-i="t:${escH(r.sym)}"><button class="swb buy" type="button" data-nb="${escH(r.sym)}" data-ls="${up ? 1 : -1}">${ic(up ? 'i-buy' : 'i-sell')}Pozisyon aç</button><div class="wr swc ${up ? 'wu' : 'wd'}" data-lo="${escH(r.sym)}" data-ls="${up ? 1 : -1}" role="button"><div><b>${escH(r.sym)}</b><em>${r.open ? 'AÇIK' : up ? '↑ UZUN' : '↓ KISA'}</em>${(r.vr || 0) >= 2 ? `<span class="vsp" title="Hacim ortalamanın ${nf(r.vr, 1)} katı">${ic('i-bolt')}×${nf(r.vr, 1)}</span>` : ''}</div><div class="wpx"><span>${ps}</span><small>${pxTL(r.px)}</small></div><div class="wfk"><small class="${past && !r.open ? 'up' : ''}">Fark ${past ? '−' : '+'}%${nf(d, 1)}</small><small>${r.open ? 'pozisyon açık' : past ? 'kırıldı' : 'sinyale'}</small></div><i style="width:${(r.open || past ? 100 : near).toFixed(0)}%"></i></div></div>`}).join('');
+    return `<div class="swr wsw${swOpen==='t:${escH(r.sym)}'?' open':''}" data-i="t:${escH(r.sym)}"><button class="swb buy" type="button" data-nb="${escH(r.sym)}" data-ls="${up ? 1 : -1}">${ic(up ? 'i-buy' : 'i-sell')}Pozisyon aç</button><div class="wr swc ${up ? 'wu' : 'wd'}" data-lo="${escH(r.sym)}" data-ls="${up ? 1 : -1}" role="button"><div><b>${escH(r.sym)}</b><em>${r.open ? 'AÇIK' : up ? '↑ UZUN' : '↓ KISA'}</em>${volHot(r) ? `<span class="vsp" title="Hacim ortalamanın ${nf(r.vr, 1)} katı">${ic('i-bolt')}×${nf(r.vr, 1)}</span>` : ''}</div><div class="wpx"><span>${ps}</span><small>${pxTL(r.px)}</small></div><div class="wfk"><small class="${past && !r.open ? 'up' : ''}">Fark ${past ? '−' : '+'}%${nf(d, 1)}</small><small>${r.open ? 'pozisyon açık' : past ? 'kırıldı' : 'sinyale'}</small></div><i style="width:${(r.open || past ? 100 : near).toFixed(0)}%"></i></div></div>`}).join('');
   return `<h2 class="mh">${ic('i-eye')}İzlenen coinler<span class="hsum">sinyale uzaklık · ${lv.fast ? '15 dk' : 'saatlik'}</span></h2>
     <div class="card"><div class="wgrid">${w || `<div class="empty">${ic('i-refresh')}<div>Mumlar yükleniyor</div></div>`}</div>
     <p class="hint">Elle açmak için coine dokun. Çubuk dolu = sinyale yakın. ${lv.fast?'<b>Al-kaç</b> (15 dk mum). ':''}Fiyat son ${lv.brk_h??20} saatin zirvesini aşınca UZUN, dibini kırınca KISA açılır (${lv.trend_on===false?'eğilim filtresi kapalı':`${lv.fast?Math.min(70,lv.trend_h??200):lv.trend_h??200} saatlik ortalamanın yönünde`}).</p></div>
 `;
 }
+/** Hacim patlaması: coinin son mum hacmi kendi ortalamasının 3 katını VE izlenen coinlerin ortanca oranının 2 katını aşmalı.
+ *  Böylece bütün piyasa aynı anda hareketlenince her satır yanmaz; yalnız o coine özgü sıçrama işaretlenir. */
+function volHot(r: any): boolean{const v = r?.vr || 0; if (v < 3) return false;
+  const a = ((S as any)?.lev?.watch || []).map((w: any) => w.vr || 0).sort((x: number, y: number) => x - y), m = a.length ? a[a.length >> 1] : 0;
+  return v >= 2 * m}
 /** Futures elle açma: izlenen coine dokun → yön seç → aç. Sonrası botun kuralıyla yönetilir. */
 function openLevOpen(sym: string, side0: number){
   const L: any=(S as any)?.lev,R: any=(S as any)?.levr,lv: any=(orig||S?.settings as any)?.lev||{},r: any=(L?.watch||[]).find((w: any)=>w.sym===sym);
@@ -946,7 +951,7 @@ function renderMetrics(x: Strategy){
     h+=`<div class="use"><div class="ul">Coinlere ayrılan sınır<button class="qm" data-q="use" aria-label="Açıklama">?</button><b>${tl(used,0)} / ${tl(w.cap,0)}</b></div>
       <div class="ub"><i class="${w.room?'':'full'}" style="width:${r.toFixed(1)}%"></i></div>
       <div class="uh">${x.positions.length>w.max_coins?`${x.positions.length} coin · sınır ${w.max_coins}, yeni coin alınmaz`:`${x.positions.length}/${w.max_coins} coin`} · ${x.trades} kapanan işlem · başlangıç ${tl(x.start_cash,0)}</div></div>`}
-  else h+=`<div class="use">${live?'':`<div class="uh" style="color:var(--text);font-size:12.5px;line-height:1.45">${x.desc}</div>`}<div class="uh">${x.trades} kapanan işlem · başlangıç ${tl(x.start_cash,0)}${live?'':' (sanal para)'}</div></div>`;
+  else h+=`<div class="use">${live?'':`<div class="uh" style="color:var(--text);font-size:12.5px;line-height:1.45">${x.desc}</div>`}<div class="uh">${x.trades} kapanan işlem · başlangıç ${tl(x.start_cash,0)}</div></div>`;
   h+=assetsExtra(x,eq);
   if(setH(hero,h)){const sb=document.getElementById('syncBtn');if(sb)sb.onclick=()=>syncReal()}
 }

@@ -1,6 +1,6 @@
 """Futures sinyal motoru: OKX Global sürekli vadeli (perpetual) piyasasında gerçek fiyatlarla karar verir; kararlar gerçek masada uygulanır.
 
-Gerçek para kullanılmaz; emir gönderilmez. Amaç: yöntemin gerçekten kazandırıp kazandırmadığını birkaç gün görmek.
+Bu dosya emir göndermez: kararlar olay olarak gerçek masaya (kaldirac_gercek.py) gider, emri o verir.
 Yöntem (62 günlük 1 saatlik veride denendi): 20 saatlik kanal kırılımı, 200 saatlik ortalamanın yönünde
 (pencereler ayarlardan: brk_h, trend_h, trend_on).
   Gözcü   1 sa mumlar: fiyat son 20 saatin zirvesini kırarsa ve 200 sa ortalamanın üstündeyse UZUN;

@@ -1,10 +1,17 @@
 {
-  "version": "1.108.0",
-  "date": "2026-12-02",
+  "version": "1.108.1",
+  "date": "2026-12-03",
   "notes": [
-    "Gözcü hacim uyarısı: izlenen coinde hacim ortalamanın 2 katını aşınca ⚡ rozeti ve Al-kaç kartında 'Hacim patlaması' (yalnız gösterim, işlem kararını değiştirmez)"
+    "Hacim rozeti yalnız coine özgü sıçramada yanar (piyasa geneli hareket her satırı yakmaz); kaldırılan deneme modunun artık yazıları temizlendi"
   ],
   "history": [
+    {
+      "version": "1.108.1",
+      "date": "2026-12-03",
+      "notes": [
+        "Hacim rozeti yalnız coine özgü sıçramada yanar (piyasa geneli hareket her satırı yakmaz); kaldırılan deneme modunun artık yazıları temizlendi"
+      ]
+    },
     {
       "version": "1.108.0",
       "date": "2026-12-02",
@@ -101,13 +108,6 @@
       "date": "2026-11-25",
       "notes": [
         "Nabız ntfy'a ulaşamazsa 30 sn'de yeniden dener (yanlış Bot durdu uyarısı)"
-      ]
-    },
-    {
-      "version": "1.101.1",
-      "date": "2026-11-25",
-      "notes": [
-        "Kapat/Sat düğmesinde Gönderildi yazısı sığar"
       ]
     }
   ]
