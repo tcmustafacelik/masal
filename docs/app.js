@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.107.2';
+const APP_VERSION = '1.108.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -753,6 +753,7 @@ function renderMasa() {
             st(!!FR.on && !FR.halt && !FR.dead, fp.length ? 'POZİSYONDA' : 'AV BEKLİYOR', FR.dead ? 'DURDU' : FR.halt ? 'GÜNLÜK SINIR' : 'KAPALI'),
             ln('Mod', lvC.fast ? 'Al-kaç (15 dk)' : 'Normal (1 sa)') + ln('Bugün', `${ftd.length} işlem`) + ln('Bugün K/Z', `<span class="${cls(dayP)}">${sgn(dayP)} USDT</span>`) +
                 ln('Kazanma', FR.win_rate == null ? '—' : '%' + nf(FR.win_rate, 0)) + ln('Ort. tutma', avgF ? dur(avgF) : '—') +
+                ln('Hacim patlaması', (() => { const h = (S?.lev?.watch || []).filter((r) => (r.vr || 0) >= 2).sort((x, y) => y.vr - x.vr); return h.length ? h.slice(0, 3).map((r) => `${escH(r.sym)} ×${nf(r.vr, 1)}`).join(' · ') : 'yok'; })()) +
                 ln('Son kaçış', last ? `${escH(last.sym)} <span class="${cls(last.pnl || 0)}">${sgn(last.pnl || 0)}</span>` : '—') +
                 (fp.length ? `<div class="ach">${fp.map((p) => `<span>${escH(p.sym)} ${p.side === 'UZUN' ? '▲' : '▼'} <b class="${(p.pnl || 0) >= 0 ? 'up' : 'dn'}">${sgn(p.pnl || 0)}</b>${p.trailed ? ' · iz' : ''} · ${dur(Date.now() - p.ts)}</span>`).join('')}</div>` : '')]);
     }
@@ -1069,7 +1070,7 @@ function levWatch() {
     const w = (L.watch || []).slice().sort((a, b) => pk(a) - pk(b)).map((r) => {
         const d = Math.abs(r.dist || 0), up = r.side === 'UZUN', past = up ? (r.dist || 0) <= 0 : (r.dist || 0) >= 0, near = Math.max(4, Math.min(100, 100 - d * 12));
         const ps = pf(r.px);
-        return `<div class="swr wsw${swOpen === 't:${escH(r.sym)}' ? ' open' : ''}" data-i="t:${escH(r.sym)}"><button class="swb buy" type="button" data-nb="${escH(r.sym)}" data-ls="${up ? 1 : -1}">${ic(up ? 'i-buy' : 'i-sell')}Pozisyon aç</button><div class="wr swc ${up ? 'wu' : 'wd'}" data-lo="${escH(r.sym)}" data-ls="${up ? 1 : -1}" role="button"><div><b>${escH(r.sym)}</b><em>${r.open ? 'AÇIK' : up ? '↑ UZUN' : '↓ KISA'}</em></div><div class="wpx"><span>${ps}</span><small>${pxTL(r.px)}</small></div><div class="wfk"><small class="${past && !r.open ? 'up' : ''}">Fark ${past ? '−' : '+'}%${nf(d, 1)}</small><small>${r.open ? 'pozisyon açık' : past ? 'kırıldı' : 'sinyale'}</small></div><i style="width:${(r.open || past ? 100 : near).toFixed(0)}%"></i></div></div>`;
+        return `<div class="swr wsw${swOpen === 't:${escH(r.sym)}' ? ' open' : ''}" data-i="t:${escH(r.sym)}"><button class="swb buy" type="button" data-nb="${escH(r.sym)}" data-ls="${up ? 1 : -1}">${ic(up ? 'i-buy' : 'i-sell')}Pozisyon aç</button><div class="wr swc ${up ? 'wu' : 'wd'}" data-lo="${escH(r.sym)}" data-ls="${up ? 1 : -1}" role="button"><div><b>${escH(r.sym)}</b><em>${r.open ? 'AÇIK' : up ? '↑ UZUN' : '↓ KISA'}</em>${(r.vr || 0) >= 2 ? `<span class="vsp" title="Hacim ortalamanın ${nf(r.vr, 1)} katı">${ic('i-bolt')}×${nf(r.vr, 1)}</span>` : ''}</div><div class="wpx"><span>${ps}</span><small>${pxTL(r.px)}</small></div><div class="wfk"><small class="${past && !r.open ? 'up' : ''}">Fark ${past ? '−' : '+'}%${nf(d, 1)}</small><small>${r.open ? 'pozisyon açık' : past ? 'kırıldı' : 'sinyale'}</small></div><i style="width:${(r.open || past ? 100 : near).toFixed(0)}%"></i></div></div>`;
     }).join('');
     return `<h2 class="mh">${ic('i-eye')}İzlenen coinler<span class="hsum">sinyale uzaklık · ${lv.fast ? '15 dk' : 'saatlik'}</span></h2>
     <div class="card"><div class="wgrid">${w || `<div class="empty">${ic('i-refresh')}<div>Mumlar yükleniyor</div></div>`}</div>

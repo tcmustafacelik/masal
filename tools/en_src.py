@@ -6,6 +6,7 @@ import os
 
 EN = {
     # ---- genel / üst çubuk
+    "Hacim patlaması": "Volume spike", "Hacim ortalamanın {0} katı": "Volume is {0}x the average",
     "Masal": "Masal", "masal": "masal", "Senin için çalışır": "Works for you",
     "Ayarlar": "Settings", "Yenile": "Refresh", "Bildirimler": "Notifications", "Çalışma modu": "Run mode",
     "Açıklama": "Explanation", "Geri": "Back", "Artır": "Increase", "Azalt": "Decrease",

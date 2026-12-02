@@ -69,7 +69,7 @@ def _fetch(coins, candles, bar="1H"):
                 try:
                     rows = _get(f"/api/v5/market/candles?instId={c}-USDT-SWAP&bar={bar}&limit=300")
                     rows = [r for r in rows if r[8] == "1"]  # yalnız kapanmış mumlar
-                    out[c] = [(int(r[0]), float(r[2]), float(r[3]), float(r[4])) for r in reversed(rows)]
+                    out[c] = [(int(r[0]), float(r[2]), float(r[3]), float(r[4]), float(r[5] or 0)) for r in reversed(rows)]  # son alan: mum hacmi
                 except Exception as e:
                     errs.append(f"{c}: {e}")
             with ThreadPoolExecutor(6) as pool:
@@ -113,7 +113,10 @@ def _windows(cfg):
 def _ind(rows, brk=20, trend=200):
     h, l, c = [r[1] for r in rows], [r[2] for r in rows], [r[3] for r in rows]
     tr = [h[0] - l[0]] + [max(h[i] - l[i], abs(h[i] - c[i - 1]), abs(l[i] - c[i - 1])) for i in range(1, len(c))]
-    return {"t": rows[-1][0], "c": c[-1], "atr": _ema(tr, 14)[-1], "e20": _ema(c, 20)[-1], "e50": _ema(c, 50)[-1],
+    v = [r[4] for r in rows if len(r) > 4]
+    base = sum(v[-21:-1]) / 20 if len(v) > 21 else 0  # önceki 20 mumun ortalama hacmi
+    vr = round(v[-1] / base, 1) if base > 0 else 0     # hacim oranı: 2 = ortalamanın 2 katı (yalnız gösterim, karara girmez)
+    return {"t": rows[-1][0], "c": c[-1], "vr": vr, "atr": _ema(tr, 14)[-1], "e20": _ema(c, 20)[-1], "e50": _ema(c, 50)[-1],
             "e200": _ema(c, trend)[-1], "hh": max(h[-brk - 1:-1]), "ll": min(l[-brk - 1:-1])}  # e200: eğilim ortalaması (trend_h)
 
 
@@ -224,7 +227,7 @@ def step(state, S):
             continue
         k = _ind(rows, brk, trend)
         L.setdefault("watch", {})[c] = {"hh": k["hh"], "ll": k["ll"], "e200": k["e200"], "up": k["e20"] > k["e50"],
-                                        "trend": trend_on, "atr": k["atr"]}
+                                        "trend": trend_on, "atr": k["atr"], "vr": k["vr"]}
         if L["seen"].get(c) == k["t"]:
             continue  # bu mum için karar verildi
         L["seen"][c] = k["t"]
@@ -343,7 +346,7 @@ def watch_list(L, px):
         else:  # eğilim süzgeci kapalı: hangi kırılım daha yakınsa o
             side = "UZUN" if abs(w["hh"] - x) <= abs(x - w["ll"]) else "KISA"
         lvl = w["hh"] if side == "UZUN" else w["ll"]
-        out.append({"sym": c, "px": x, "side": side, "lvl": lvl, "dist": round((lvl / x - 1) * 100, 2), "open": c in L["positions"], "up": bool(w.get("up")), "atr": w.get("atr")})
+        out.append({"sym": c, "px": x, "side": side, "lvl": lvl, "dist": round((lvl / x - 1) * 100, 2), "open": c in L["positions"], "up": bool(w.get("up")), "atr": w.get("atr"), "vr": w.get("vr") or 0})
     return sorted(out, key=lambda r: abs(r["dist"]))
 
 
