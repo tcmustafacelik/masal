@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.108.1';
+const APP_VERSION = '1.109.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -2480,7 +2480,7 @@ function renderHome() {
     h += `<h2 class="mh">${ic('i-list')}Son hareketler<span class="hsum">bütün masalar</span></h2><div class="card hfeed">${fd.length ? fd.slice(0, 8).map(([ts, c, i, t, sub, x]) => `<div class="hr"><span class="hk hi ${c}">${ic(i)}</span><div class="hm"><b>${String(t).replace(/</g, '&lt;')}</b><small>${ago(ts)} · ${hcut(String(sub)).replace(/</g, '&lt;')}</small></div>${x}</div>`).join('') : `<div class="empty">${ic('i-clock')}<div>Henüz hareket yok</div></div>`}</div>`;
     {
         const nw = !!(remoteVer && vcmp(remoteVer.version, APP_VERSION) > 0);
-        h += `<button type="button" class="fv2${nw ? ' nw' : ''}" data-sett="app"><svg class="fm" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#18233C"/><polygon points="11,35 11,13 17,13 17,35" fill="#fff"/><polygon points="11,13 17,13 24,21.5 24,29.5" fill="#C7D3E8"/><polygon points="37,13 31,13 24,21.5 24,29.5" fill="#F4BE6A"/><polygon points="31,13 37,13 37,35 31,35" fill="#E39A2E"/></svg><span class="ft2"><b>Masal</b><small>${nw ? 'yeni sürüm hazır: ' + remoteVer.version : 'güncel · ' + (remoteVer?.date ? remoteVer.date.split('-').reverse().join('.') : 'canlı')}</small></span><span class="fvc">v${APP_VERSION}</span><i class="fdot"></i></button>`;
+        h += `<button type="button" class="fv2${nw ? ' nw' : ''}" data-sett="app"><svg class="fm" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#1D4D3B"/><polygon points="11,35 11,13 17,13 17,35" fill="#F7F0DC"/><polygon points="11,13 17,13 24,21.5 24,29.5" fill="#E3D2A6"/><polygon points="37,13 31,13 24,21.5 24,29.5" fill="#D9BC78"/><polygon points="31,13 37,13 37,35 31,35" fill="#C49A4A"/></svg><span class="ft2"><b>Masal</b><small>${nw ? 'yeni sürüm hazır: ' + remoteVer.version : 'güncel · ' + (remoteVer?.date ? remoteVer.date.split('-').reverse().join('.') : 'canlı')}</small></span><span class="fvc">v${APP_VERSION}</span><i class="fdot"></i></button>`;
     }
     setH(box, h);
 }
