@@ -1,10 +1,17 @@
 {
-  "version": "1.109.0",
+  "version": "1.109.1",
   "date": "2026-12-03",
   "notes": [
-    "Yeni tasarım: 18 tarzında zümrüt·şampanya kimlik — sıcak kâğıt zemin, yumuşak gölgeli kartlar, ana kart ve alt sayfalarda ince renk geçişli şerit, yeni logo renkleri (açık ve koyu tema)"
+    "OKX TR hesabı boşalınca eski bakiye (Kasalar 'TR' ve Toplam varlık) ekranda takılı kalmıyor; sıfır doğru gösteriliyor"
   ],
   "history": [
+    {
+      "version": "1.109.1",
+      "date": "2026-12-03",
+      "notes": [
+        "OKX TR hesabı boşalınca eski bakiye (Kasalar 'TR' ve Toplam varlık) ekranda takılı kalmıyor; sıfır doğru gösteriliyor"
+      ]
+    },
     {
       "version": "1.109.0",
       "date": "2026-12-03",
@@ -101,13 +108,6 @@
       "date": "2026-11-25",
       "notes": [
         "Coin satırlarında basılı tutma menüsü: favori, kara liste, grafik, elle al"
-      ]
-    },
-    {
-      "version": "1.102.0",
-      "date": "2026-11-25",
-      "notes": [
-        "Memecoin masası sistemden tamamen kaldırıldı"
       ]
     }
   ]

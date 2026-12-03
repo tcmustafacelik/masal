@@ -746,7 +746,9 @@ def _balances(C, o, bot_cash):
         # botun okuduğu hesap bilgisi tekrar istenmez: işlem hesabı boş TL+USDT (check_okx) + fon hesabı
         cash = float(o.get("try") or 0) + float(o.get("usdt_tl") or 0) + float(o.get("fund_tl") or 0)
         out["free_tl"] = round(cash - bot_cash, 2) if o.get("ok") else None
-        if o.get("total_tl") and r:
+        # 0 da geçerli bir değerdir (hesap boşaldı): yalnız okunamadıysa (None) eski değer kalır.
+        # Eskiden "if total_tl" yazıyordu; hesap sıfırlanınca eski bakiye (ör. 33 USDT) ekranda takılı kalıyordu.
+        if o.get("total_tl") is not None and r:
             out["tr_total"] = round(float(o["total_tl"]) / r, 2)
     except Exception as e:
         print("TR bakiye özeti:", e)
