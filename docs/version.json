@@ -1,10 +1,17 @@
 {
-  "version": "1.113.0",
+  "version": "1.113.1",
   "date": "2026-12-07",
   "notes": [
-    "Fable denetimi: Global'de sonucu bilinmeyen emir artık kimliğiyle sorgulanıyor (çift alım yok); Futures, Global'in alımını zarar sanmıyor; Spot'ta başarısız satış her saniye denenmiyor ve bildirim seli yok; eşitleme kilidi kalıcı olmuyor; kaldıraç değişimi her zaman borsaya gidiyor; 'Bu ayarlarla test et' çalışıyor; tur başına fiyat listesi bir kez iniyor"
+    "Kâr süpürme de Çekim iznine bağlandı"
   ],
   "history": [
+    {
+      "version": "1.113.1",
+      "date": "2026-12-07",
+      "notes": [
+        "Kâr süpürme de Çekim iznine bağlandı"
+      ]
+    },
     {
       "version": "1.113.0",
       "date": "2026-12-07",
@@ -101,13 +108,6 @@
       "date": "2026-11-30",
       "notes": [
         "Sayı kutuları yazarken genişlemiyor; rakam birimiyle ortada durur"
-      ]
-    },
-    {
-      "version": "1.107.1",
-      "date": "2026-11-30",
-      "notes": [
-        "Global spot masası ve hesap bakiyesi kaydı da artık şifreli saklanıyor"
       ]
     }
   ]

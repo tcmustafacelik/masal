@@ -454,6 +454,8 @@ def _sweep(C, X, cfg, N, state):
     Kâr = futures masasının fona aldığı kâr − daha önce süpürülen; dışarıdan yatırılan para kâr sayılmaz."""
     if not cfg.get("sweep_on") or float(cfg.get("sweep_pct") or 0) <= 0 or not C["g"].ok:
         return
+    if not cfg.get("wd_on"):  # süpürme de bir çekimdir: Çekim izni kapalıyken borsadan para çıkmaz, kâr işlemde kalır
+        return
     now = time.time()
     if now - X.get("sweep_at", 0) < cfg["sweep_days"] * 86400:
         return

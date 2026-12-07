@@ -1,4 +1,4 @@
-const APP_VERSION='1.113.0';
+const APP_VERSION='1.113.1';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -2047,7 +2047,7 @@ const SECTIONS=[
   ['gspot.coins','İzlenen coin','Hacmi en yüksek USDT pariteleri','adet',5,5,60,0]]},
  {t:'Aktarım ve KASA',i:'i-vault',sw:[['xfer.wd_on','Çekim izni','Açık: borsalardan KASA\'ya çekim yapılabilir (Kasalar › Çek). Kapalı: çekim isteği bot tarafından da reddedilir; borsalar arası aktarım etkilenmez'],['xfer.use_bot','Aktarımda botun parasını kullan','Açık: OKX TR\'de boş para yetmezse eksik kısım Spot botunun nakdinden gönderilir; botun bütçesi o kadar düşer (kâr/zarar sayılmaz). Kapalı: yalnız boştaki para gider']],f:[
   ['xfer.daily_max','Günlük aktarım sınırı','Bir günde borsalardan en fazla gönderilecek','USDT',500,10,10000,0],
-  ['xfer.sweep_pct','Kâr süpürme oranı','Futures kârının bu kadarı KASA\'ya gider; 0 kapalı','%',5,0,100,0],
+  ['xfer.sweep_pct','Kâr süpürme oranı','Futures kârının bu kadarı KASA\'ya gider; Çekim izni açıkken çalışır, 0 kapalı','%',5,0,100,0],
   ['xfer.sweep_days','Süpürme aralığı','Bu kadar günde bir','gün',1,1,90,0],
   ['xfer.sweep_min','En az süpürme kârı','Kâr bundan azsa gönderilmez','USDT',5,1,10000,0]]},
 ];
@@ -2094,7 +2094,7 @@ const SUMS={
  trend:()=>`İz süren stop ${pc(draft.trend.trailing_pct)}`,
  'Futures':()=>{const l=(draft as any).lev||{};return `${l.on===false?'Kapalı':'Açık'} · bütçe ${U(l.real_budget??30,0)} · en fazla ${U(l.max_loss??10,0)} kayıp · ${l.real_lev??3}x`},
  'Global spot':()=>{const g=(draft as any).gspot||{};return g.on===false?'Kapalı':`Açık · bütçe ${U(g.budget??50,0)} · kademe kârı ${pc(g.lot_tp_pct??3.5)} · ${g.max_coins??5} coin`},
- 'Aktarım ve KASA':()=>{const x=(draft as any).xfer||{};return `Günde en çok ${U(x.daily_max||10000,0)} · ${+x.sweep_pct>0?`kârın ${pc(x.sweep_pct)}'i ${x.sweep_days} günde bir KASA'ya`:'kâr süpürme kapalı'}`}};
+ 'Aktarım ve KASA':()=>{const x=(draft as any).xfer||{};return `Günde en çok ${U(x.daily_max||10000,0)} · ${+x.sweep_pct>0&&x.wd_on?`kârın ${pc(x.sweep_pct)}'i ${x.sweep_days} günde bir KASA'ya`:+x.sweep_pct>0?'kâr süpürme Çekim izni bekliyor':'kâr süpürme kapalı'}`}};
 const SEC_C={'Global spot':'teal','Futures':'red','Kasa':'teal','Kasadan ekleme':'teal','Koruma':'red','Kâr hedefi':'green','Aktarım ve KASA':'amber'};
 /** 5: Futures kaldıraç seçici (1× 2× 3× 5× 10× 20×, varsayılan 3×). Açık pozisyon varken değiştirilemez. */
 const LEVS=[1,2,3,5,10,20];
