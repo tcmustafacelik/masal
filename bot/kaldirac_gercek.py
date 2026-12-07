@@ -225,7 +225,7 @@ def _close_all(D, R, reason):
 def _sync(D, R, cfg):
     R["err"] = ""  # bu eşitlemede yeniden oluşmayan eski uyarı kalmasın
     from . import gspot
-    g_n, g_busy = gspot.PHYS.get("n", 0), gspot.PHYS.get("busy")
+    g_n, g_busy, g_adj = gspot.PHYS.get("n", 0), gspot.PHYS.get("busy"), gspot.PHYS.get("adj", 0.0)
     eq, avail = D.balance()
     # İşlem hesabındaki USDT Global spot masasıyla ortak. Onun emri sürerken (ya da sonucu henüz kayda geçmemişken)
     # okunan bakiye ara durumdadır: alımda USDT çıkmış ama masanın payı henüz düşmemiştir, futures'ın parası alım tutarı
@@ -240,6 +240,16 @@ def _sync(D, R, cfg):
         R["bal_ok"] = time.time()
     live = D.positions()
     prev = R.get("eq") or 0.0
+    seen = R.get("g_adj")
+    if seen is None or g_adj < seen:
+        seen = g_adj  # ilk okuma / bot yeniden başladı (sayaç sıfırdan başlar)
+    if not stale and g_adj > seen:
+        # Global spotun borsa stopu satmıştı: o USDT kayda geçene kadar bu masanın bakiyesinde görünüyordu.
+        # Kayda geçince bakiye o kadar düşer; bu ne zarar ne çekimdir, karşılaştırma tabanı da o kadar iner.
+        prev = max(0.0, prev - (g_adj - seen))
+        R["eq"] = round(prev, 4)
+    if not stale:
+        R["g_adj"] = g_adj
     if (prev - eq > 0.5 and not R["pos"] and not live and not R.get("opening") and not R.get("fund_try")
             and not R.get("harv_try") and R.get("sync")):
         # Pozisyon yokken bakiye düştü: bu zarar değil, para hesaptan çıkmış (çekim / elle aktarım).

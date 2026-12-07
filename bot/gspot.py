@@ -566,7 +566,7 @@ def _guard_orphans(ex, known, inst=None):
     inst verilirse (satış öncesi): o coindeki bütün bot stopları kaldırılır. Kullanıcının emirlerine dokunulmaz."""
     rows = ex.req("GET", "/api/v5/trade/orders-algo-pending?instType=SPOT&ordType=conditional&limit=100"
                   + (f"&instId={inst}" if inst else ""))
-    out = []
+    sent = {}
     for r in rows or []:
         cl = str(r.get("algoClOrdId") or "")
         if inst and r.get("instId") != inst:
@@ -574,10 +574,18 @@ def _guard_orphans(ex, known, inst=None):
         if cl.startswith(GUARD_CL) and r.get("algoId") not in known and cl not in known and (inst or cl not in _GPLACED):
             try:
                 ex.req("POST", "/api/v5/trade/cancel-algos", [{"algoId": r["algoId"], "instId": r["instId"]}])
-                out.append(r["instId"].split("-")[0])
+                sent[r["algoId"]] = r["instId"].split("-")[0]
             except Exception as e:
                 print("Global spot: sahipsiz borsa stopu kaldırılamadı:", e)
-    return out
+    if not sent:
+        return []
+    # borsa iptali satır içinde reddedebilir (yanıt yine "başarılı" görünür): yalnız gerçekten kalkanlar bildirilir
+    try:
+        left = {r.get("algoId") for r in ex.req("GET", "/api/v5/trade/orders-algo-pending?instType=SPOT&ordType=conditional&limit=100"
+                                                 + (f"&instId={inst}" if inst else "")) or []}
+    except Exception:
+        left = set()
+    return [b for a, b in sent.items() if a not in left]
 
 
 def _coin(ex, base):
@@ -715,7 +723,11 @@ def recon(R, force=False):
     # Oturumun ilk eşleştirmesi beklemez: bot kapalıyken tetiklenen borsa stopunun parası işlem hesabındadır ve kayda
     # geçene kadar futures masası onu kendi parası görür
     boot = bool(R.get("guard")) and last < _BOOT
-    if not force and not boot and now - last / 1000 < 600:
+    # fiyat borsa stopunun tetiğine indiyse (bot çalışırken boşlukla düşüş) en geç 1 dk'da bir bakılır
+    with _LOCK:
+        bid = dict(_SNAP["bid"])
+    hit = any(g.get("id") and bid.get(i) and bid[i] <= g["px"] for i, g in (R.get("guard") or {}).items())
+    if not force and not boot and now - last / 1000 < (60 if hit else 600):
         return
     R.setdefault("recon", {})["ts"] = int(now * 1000)
     _start_worker()
@@ -811,6 +823,8 @@ def _book_fired(R, inst, f, ts):
         R["gfired"] = seen[-30:]
     sym = inst.split("-")[0]
     R["phys"] = R.get("phys", 0.0) + f["got"]
+    PHYS["adj"] = PHYS.get("adj", 0.0) + f["got"]
+    PHYS["n"] = PHYS.get("n", 0) + 1  # futures bu turda okuduğu bakiyeyi kullanmaz (pay değişti)
     pos = R["positions"].get(inst)
     if not pos or f["done"] <= 0:
         R["cash"] = round(R["cash"] + f["got"], 6)
@@ -973,7 +987,10 @@ def _apply_results(R):
 # busy / n: emir sürerken (ve sonucu kayda geçene kadar) "v" borsadaki gerçek paydan farklıdır (alımda USDT çıkmış ama
 # v henüz düşmemiştir); futures masası o sırada okuduğu bakiyeyi kullanmaz. n her yeni emirde artar (okuma sırasında
 # başlayıp biten emir de fark edilsin).
-PHYS = {"v": 0.0, "busy": False, "n": 0}
+PHYS = {"v": 0.0, "busy": False, "n": 0, "adj": 0.0}
+# adj: borsa stopunun sattığı ve sonradan kayda geçen USDT (toplam). Tetiklenmeyle kayda geçiş arasında bu para işlem
+# hesabında sahipsiz durur; kayda geçince futures'ın bakiyesi o kadar düşer. Futures bu düşüşü "hesaptan para çıktı"
+# sanmasın diye farkı adj ile ayırır.
 FUNDRES = {"v": 0.0}  # Global spot'un fon hesabında bekleyen (henüz kullanmadığı) parası: elle aktarımlar buna dokunmaz
 
 
@@ -1144,6 +1161,8 @@ def step(state, S, N=None):
             R["reset"], R["halt"] = c["reset"], ""
             R["loss_off"] = round(max(0.0, R["start"] - eq), 2)
             _note(R, "info", "Global spot yeniden başlatıldı; kayıp sayacı sıfırlandı", ts)
+        if R.get("loss_off"):  # yeniden başlatmada sayılmayan kayıp, fiyat toparlandıkça azalır (geri gelen kayıp yine sayılır)
+            R["loss_off"] = round(min(R["loss_off"], max(0.0, R["start"] - eq)), 2)
         if not R["halt"] and eq <= R["start"] - R.get("loss_off", 0.0) - c["max_loss"]:
             # 8: zarar sınırı dolunca masa kendiliğinden açılmaz (fiyat geri gelse de); yalnız elle yeniden başlatılır
             R["halt"] = f"toplam zarar ${c['max_loss']:.0f} sınırına ulaştı; yeni alım yok"
