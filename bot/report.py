@@ -10,11 +10,33 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "summary.jso
 
 # Herkese açık özette gösterilmeyen ayarlar (para tutarları, cüzdan, kara liste, istekler): uygulama kilidi açınca
 # şifreli kutudaki tam ayarları kullanır
-BOT_VER = "1.111.1"
+BOT_VER = "1.112.0"
 _PRIVATE = {"budget", "kasa", "real_total", "target", "xfer", "ban", "fav", "notify", "sell", "buy", "convert", "liquidate",
             "xfer_req", "xfer_cancel", "dust", "desk_cmd", "test_req", "clear", "clear_all", "topup"}
 _PRIVATE_SUB = {"lev": ("real_budget", "max_loss", "real", "real_reset", "cross_ok", "ret"),
                 "gspot": ("budget", "max_loss", "real")}
+
+
+def _design(state):
+    """Yeni tasarımdan (1.111) beri her masanın kapanan işlemleri ve BTC değişimi (yatırma/çekme sonucu etkilemez)."""
+    D = state.get("design")
+    if not D:
+        return None
+    t0 = D["ts"]
+    out = {"ts": t0, "btc0": D["btc"]}
+    try:
+        from . import gates
+        out["btc"] = round(gates.MKT["px"], 2) if gates.MKT["px"] else None
+    except Exception:
+        out["btc"] = None
+    for k, tr, f in (("spot", (state.get("live") or {}).get("trades") or [], "pnl"),
+                     ("gs", (state.get("gspotr") or {}).get("trades") or [], "pnl"),
+                     ("fut", (state.get("levr") or {}).get("trades") or [], "pnl")):
+        done = [t for t in tr if t.get("ts", 0) >= t0 and (t.get("side") in ("SAT", "UZUN", "KISA"))]
+        buys = [t for t in tr if t.get("ts", 0) >= t0 and t.get("side") == "AL"]
+        out[k] = {"pnl": round(sum(float(t.get(f) or 0) for t in done), 2), "n": len(done), "buys": len(buys),
+                  "win": sum(1 for t in done if float(t.get(f) or 0) > 0)}
+    return out
 
 
 def _piyasa():
@@ -158,6 +180,7 @@ def build(state, S=None):
             "blk": (s.get("blk") or [])[-60:][::-1] if live else None,
             "dlog": s.get("dlog") or [], "lot_k": s.get("lot_k", 1.0), "key_wait": s.get("key_wait"),
             "drift": sorted((s.get("missing") or {}).keys()),
+            "design": _design(state) if live else None,
             "notifs": s.get("notifs", [])[-150:] if live else None,
             "cfg": {k: p.cfg.get(k) for k in ("step", "lot", "lot_tp", "max_lots", "max_coins", "stop", "max_use", "coin_filter", "instant", "step3", "lot2", "lot3", "sma_h")}
             if s["key"] == "grid" else None,

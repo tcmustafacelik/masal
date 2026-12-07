@@ -339,17 +339,17 @@ def decide(G, c, snap, base, can_buy, ts, avoid=()):
     return acts
 
 
-def _book_buy(G, inst, qty, cost, px, reason, ts):
+def _book_buy(G, inst, qty, cost, px, reason, ts, fee=None):
     pos = G["positions"].setdefault(inst, {"lots": [], "ts": ts})
     pos["lots"].append({"qty": qty, "entry": cost / qty, "cost": cost, "ts": ts})
     G["cash"] = round(G["cash"] - cost, 6)
     G["stats"]["buys"] += 1
     G["trades"].append({"ts": ts, "inst": inst, "sym": inst.split("-")[0], "side": "AL", "price": px, "qty": qty,
-                        "usd": round(cost, 2), "reason": reason})
+                        "usd": round(cost, 2), "reason": reason, **({"fee": round(fee, 6)} if fee is not None else {})})
     _note(G, "buy", f"AL {inst.split('-')[0]} ${cost:.2f} · fiyat {px:.6g} · {reason}", ts)
 
 
-def _book_sell(G, inst, lots, got, px, reason, ts):
+def _book_sell(G, inst, lots, got, px, reason, ts, fee=None):
     pos = G["positions"].get(inst)
     if not pos:
         return
@@ -363,7 +363,7 @@ def _book_sell(G, inst, lots, got, px, reason, ts):
         del G["positions"][inst]
     G["trades"].append({"ts": ts, "inst": inst, "sym": inst.split("-")[0], "side": "SAT", "price": px,
                         "usd": round(got, 2), "pnl": round(pnl, 2), "pct": round(pnl / cost * 100, 1) if cost else 0,
-                        "reason": reason})
+                        "reason": reason, **({"fee": round(fee, 6)} if fee is not None else {})})
     G["trades"] = G["trades"][-300:]
     _note(G, "exit", f"SAT {inst.split('-')[0]} ${got:.2f} · {'+' if pnl >= 0 else ''}{pnl:.2f}$ · {reason}", ts)
 
@@ -492,7 +492,7 @@ def _work():
                         res.update(ok=False, fail=f"emir dolmadı ({st})")
                     else:
                         net = sz + (fee if fccy == base else 0)  # ücret coinden kesilir (eksi)
-                        res.update(ok=True, qty=net, cost=sz * px, px=px)
+                        res.update(ok=True, qty=net, cost=sz * px, px=px, fee=abs(fee) * (px if fccy == base else 1))
             else:
                 have = 0.0
                 for x in ex.req("GET", f"/api/v5/account/balance?ccy={base}")[0].get("details", []):
@@ -509,7 +509,8 @@ def _work():
                         res.update(ok=False, fail=f"emir dolmadı ({st})")
                     else:
                         got = done * px + (fee if fccy == "USDT" else 0)
-                        res.update(ok=True, got=got, px=px, ratio=min(1.0, done / want) if want else 1.0)
+                        res.update(ok=True, got=got, px=px, ratio=min(1.0, done / want) if want else 1.0,
+                                   fee=abs(fee) * (1 if fccy == "USDT" else px))
         except Exception as e:
             res.update(ok=False, fail=str(e)[:160], err=True)
         with _LOCK:
@@ -619,7 +620,7 @@ def _apply_results(R):
                 _note(R, "info", f"Fon hesabından işlem hesabına {r['moved']:.2f} USDT geçti", ts)
             if r.get("ok"):
                 R["phys"] = R.get("phys", 0.0) - r["cost"]
-                _book_buy(R, inst, r["qty"], r["cost"], r["px"], r["why"], ts)
+                _book_buy(R, inst, r["qty"], r["cost"], r["px"], r["why"], ts, r.get("fee"))
             elif r.get("gone"):
                 pass
             elif r.get("nousd"):
@@ -642,7 +643,7 @@ def _apply_results(R):
                         parts.append(part)
                     lots = parts
                 R["phys"] = R.get("phys", 0.0) + r["got"]
-                _book_sell(R, inst, lots, r["got"], r["px"], r["why"], ts)
+                _book_sell(R, inst, lots, r["got"], r["px"], r["why"], ts, r.get("fee"))
             elif r.get("gone"):
                 pass
             elif r.get("dust") and pos:

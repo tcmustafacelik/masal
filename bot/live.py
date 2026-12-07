@@ -399,8 +399,10 @@ class LivePortfolio(Portfolio):
         lot = {"qty": qty, "entry": avg, "entry_q": avg_q, "cost": spent, "ts": ts, "ordId": o["ordId"]}
         pos["lots"].append(lot)
         self.s["last_prices"].setdefault(inst, avg)  # mumu henüz gelmemiş coin (elle alım) değeri 0 sayılmasın
+        fee_tl = abs(fee) * (avg if o.get("feeCcy") == base else k)  # borsanın kestiği gerçek ücret (TL)
         self.s["trades"].append({"ts": ts, "inst": inst, "side": "AL", "price": avg, "qty": qty,
-                                 "amount": round(spent, 2), "reason": reason, "real": True})
+                                 "amount": round(spent, 2), "reason": reason, "real": True,
+                                 **({"fee": round(fee_tl, 4)} if fee_tl > 0 else {})})
         self._note(ts, f"AL {inst.split('-')[0]} {para(spent)} TL · fiyat {fiyat(avg)}")
         self._protect(ts, inst, lot)
         self._emit("trades", f"Alındı: {inst.split('-')[0]}", f"{para(spent)} TL · fiyat {fiyat(avg)} · {reason}", 3, ["shopping_cart"])
@@ -750,7 +752,8 @@ class LivePortfolio(Portfolio):
                     self.s["trades"].append({"ts": now, "inst": inst, "side": "SAT", "price": avg, "qty": filled,
                                              "amount": round(proceeds, 2), "pnl": round(pnl, 2),
                                              "pnl_pct": round(pnl / cost * 100, 2) if cost else 0,
-                                             "reason": reason, "real": True})
+                                             "reason": reason, "real": True,
+                                             **({"fee": round(abs(fee) * (k if o.get("feeCcy") == quote_of(inst) else avg), 4)} if fee else {})})
                     pos["lots"].remove(lot)
                     sign = "+" if pnl >= 0 else "−"
                     self._note(now, f"{reason}: {inst.split('-')[0]} {para(proceeds)} TL · sonuç {sign}{para(abs(pnl))} TL")
@@ -826,10 +829,11 @@ class LivePortfolio(Portfolio):
         cost = sum(l["cost"] for l in lots) * (filled / want if want else 1)
         self.s["cash"] += proceeds
         pnl = proceeds - cost
+        fee_tl = abs(fee) * (k if o.get("feeCcy") == quote_of(inst) else avg)
         self.s["trades"].append({"ts": ts, "inst": inst, "side": "SAT", "price": avg, "qty": filled,
                                  "amount": round(proceeds, 2), "pnl": round(pnl, 2),
                                  "pnl_pct": round(pnl / cost * 100, 2) if cost else 0,
-                                 "reason": reason, "real": True})
+                                 "reason": reason, "real": True, **({"fee": round(fee_tl, 4)} if fee_tl > 0 else {})})
         share = filled / want if want else 1
         if share < 0.995:
             # kısmi dolum: satılmayan kısım kayıtta kalır (oranla küçültülür) ve yeniden korunur

@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.111.1';
+const APP_VERSION = '1.112.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -803,7 +803,22 @@ function nobetH(x) {
     return `<h2 class="mh">${ic('i-shield')}Ajan nöbeti<span class="hsum">yalnız durdurur, al demez</span></h2>
     <div class="card nbt">${rows.map(([k, i, n, v, d]) => `<div class="nb ${k}"><span class="nbi">${ic(i)}</span><div><b>${n}</b><small>${d}</small></div><em class="${tone(v)}">${v.toLocaleUpperCase('tr-TR')}</em></div>`).join('')}</div>
     ${dayH(x)}
+    ${designH(x)}
     ${journalH(x)}`;
+}
+function designH(x) {
+    const D = x?.design;
+    if (!D)
+        return '';
+    const r = +(S?.xfer?.usdtry || USDTTRY || 0) || 1, bc = D.btc && D.btc0 ? (D.btc / D.btc0 - 1) * 100 : null;
+    const day = new Date(D.ts).toLocaleDateString(LANG === 'en' ? 'en-GB' : 'tr-TR', { day: 'numeric', month: 'long' });
+    const row = (d, n, v, k) => `<div class="dg"><i class="dk ${d}">${d.toUpperCase()}</i><b>${n}</b>
+    <span>${v?.n || 0} işlem${v?.n ? ` · %${nf(v.win / v.n * 100, 0)} kârlı` : ''}</span><em class="${cls(v?.pnl || 0)}">${sgn((v?.pnl || 0) / k)}</em></div>`;
+    return `<h2 class="mh">${ic('i-chart')}Test ve gerçek<span class="hsum">başlangıç ${day}</span></h2>
+    <div class="card dgc">
+      <div class="dgb"><span>BTC</span><b class="${bc == null ? '' : cls(bc)}">${bc == null ? '—' : (bc >= 0 ? '+' : '−') + '%' + nf(Math.abs(bc), 1)}</b><small>${nf(D.btc0, 0)} → ${D.btc ? nf(D.btc, 0) : '—'}</small></div>
+      ${row('tr', 'Spot', D.spot, r)}${row('gl', 'Global', D.gs, 1)}${row('ft', 'Futures', D.fut, 1)}
+      <p class="hint">Tutarlar USDT, yalnız kapanan işlemler. Testteki beklenti: Spot ve Global BTC yükselirken kârda, sert düşüşte küçük zarar (eski kurallardaki zararın üçte biri); BTC 5 günlük ortalamanın altındayken işlem olmaması normaldir. Futures (1 saatlik mod) iki yönde de kâr edebilir ama ara düşüşleri %15–20'ye varabilir.</p></div>`;
 }
 function dayH(x) {
     const GR = S?.gspotr, r = +(S?.xfer?.usdtry || USDTTRY || 0) || 1;
@@ -849,6 +864,7 @@ function journalH(x) {
     };
     return `<h2 class="mh">${ic('i-list')}Emir günlüğü<span class="hsum"><button class="mset" type="button" id="jExp">${ic('i-out')}Dışa aktar</button></span></h2>
     <div class="card jrn">${r.length ? r.map(([ts, d, inst, side, why, fee]) => `${dh(ts)}<div class="jr"><time>${masaClock(ts)}</time><i class="dk ${d.toLowerCase()}">${d}</i><b>${escH(sym(inst))}</b><em class="js ${side === 'AL' ? 'al' : side === 'ENGEL' ? 'en' : 'sat'}">${side}</em><span class="jw w-${why.replace(/[^a-zçğıöşü]/g, '')}">${escH(why)}</span><small>${fee ? nf(fee, fee < 1 ? 3 : 2) : '—'}</small></div>`).join('')
+        + '<p class="hint" style="margin:6px 0 2px">Ücret borsanın kestiği gerçek tutardır; eski kayıtlarda tahmindir.</p>'
         : `<div class="empty">${ic('i-list')}<div>Henüz kayıt yok</div></div>`}</div>`;
 }
 document.addEventListener('click', async (e) => {
@@ -3370,7 +3386,7 @@ const SECTIONS = [
     { t: 'Kâr hedefi', i: 'i-flag', f: [
             ['target.amount', 'Hedef kâr', () => `Bu kârda her şey satılır, bot durur`, 'TL', 500, 100, 1e8, 0]
         ] },
-    { t: 'Futures', i: 'i-layers', sw: [['lev.fast', 'Al-kaç modu', '15 dakikalık mumlarla karar verir: 4 kat daha sık işlem, kâr 1 ATR\'yi geçince stop peşine düşer. Zarar sınırları aynı kalır'], ['lev.trend_on', 'Eğilim filtresi', 'Kapalıysa yalnız kırılım yönü karar verir (daha çok işlem, daha riskli)'], ['lev.cross_ok', 'Global spot ile ters pozisyon', 'Açık: Global spot\'ta elde olan coinde futures kısa açabilir (ve tersi); masalar kendi kuralını tam uygular. Kapalı: açılmaz, ücret iki kez ödenmez']], f: [
+    { t: 'Futures', i: 'i-layers', sw: [['lev.fast', 'Al-kaç modu', '15 dakikalık mumlarla karar verir: 4 kat daha sık işlem. Geçmiş testte (iki dönem, ücret + kayma %0,1 varsayımıyla) zararda kaldı; 4 kat çok işlem yaptığı için ücret ve kayma kârı yiyor. Kapalı (1 saatlik) mod önerilir'], ['lev.trend_on', 'Eğilim filtresi', 'Kapalıysa yalnız kırılım yönü karar verir (daha çok işlem, daha riskli)'], ['lev.cross_ok', 'Global spot ile ters pozisyon', 'Açık: Global spot\'ta elde olan coinde futures kısa açabilir (ve tersi); masalar kendi kuralını tam uygular. Kapalı: açılmaz, ücret iki kez ödenmez']], f: [
             ['lev.real_budget', 'Bütçe', 'Global fon hesabından futures\'a geçecek para', 'USDT', 5, 5, 10000, 0],
             ['lev.max_loss', 'En fazla kayıp', 'Toplam zarar buna ulaşınca masa tamamen durur', 'USDT', 5, 1, 10000, 0],
             ['lev.real_lev', 'Kaldıraç', 'İzole marjin', 'x', 1, 1, 20, 0],

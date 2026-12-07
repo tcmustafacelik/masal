@@ -33,7 +33,9 @@ DEFAULT = {
     "brk_h": 20,          # kırılım kanalı (saat): fiyat son brk_h saatin zirvesini/dibini kırınca sinyal. Küçüldükçe daha sık işlem
     "trend_h": 200,       # eğilim süzgeci: bu kadar saatlik ortalamanın yönünde işlem (en fazla 280)
     "trend_on": True,     # False: eğilim süzgeci kapalı, yönü yalnız kırılım belirler (daha sık ve daha riskli)
-    "fast": False,        # al-kaç: 15 dk mumlarla karar (4 kat daha sık bakış), iz süren stop 1 ATR kârda başlar
+    "fast": False,        # al-kaç: 15 dk mumlarla karar. Geçmiş testte (BTC −%42 ve +%35 dönemleri, ücret + kayma %0,1/yön
+                          # varsayımıyla) zararda (8 coin −56/100); 1 saatlik normal mod +40/100. Al-kaç 4 kat çok işlem
+                          # yaptığı için maliyete çok duyarlı; normal modun kârı da kayma %0,15'te sıfıra iner
 }
 EVERY = 5        # fiyat kontrolü (sn)
 CANDLE_EVERY = 300  # mum yenileme (sn); karar kapanmış saatlik mumla verilir

@@ -859,6 +859,25 @@ def _turn(state, S, N, t_start):
         gates.market_kick()  # piyasa anahtarı: BTC 5 günlük ortalama (arka planda, 5 dk'da bir)
     except Exception as e:
         print("Piyasa anahtarı başlatılamadı:", e)
+    if not state.get("design") and gates.MKT["px"] > 0:
+        # yeni tasarımın başladığı an: uygulamadaki "Test ve gerçek" kartı bundan sonraki sonuçları beklentiyle karşılaştırır
+        state["design"] = {"ts": int(time.time() * 1000), "btc": round(gates.MKT["px"], 2), "v": "1.111"}
+    try:  # piyasa anahtarı değişince bildirim (ortalama çevresinde gidip gelirse en çok 3 saatte bir)
+        if not gates.market_stale():
+            md, M = bool(gates.MKT["down"]), state.setdefault("mkt", {})
+            # M["down"] = son BİLDİRİLEN durum: 3 saat dolmadan değişirse bildirim bekler, durum sürerse sonra gider
+            if M.get("down") is None:
+                M["down"] = md
+            elif md != M["down"] and time.time() - M.get("note", 0) >= 3 * 3600:
+                M["note"], M["down"] = time.time(), md
+                if md:
+                    N.add("alerts", "Piyasa anahtarı kapandı", f"BTC {gates.MKT['px']:,.0f}, 5 günlük ortalamanın "
+                          f"({gates.MKT['ma']:,.0f}) altına indi. Spot ve Global yeni kademe almıyor; eldekiler kurallarıyla satılır.", 3, ["shield"])
+                else:
+                    N.add("alerts", "Piyasa anahtarı açıldı", f"BTC {gates.MKT['px']:,.0f}, 5 günlük ortalamanın "
+                          f"({gates.MKT['ma']:,.0f}) üstüne çıktı. Spot ve Global yeniden alım yapabilir.", 3, ["chart_with_upwards_trend"])
+    except Exception as e:
+        print("Piyasa bildirimi:", e)
     run_bars([live], live_events, live_series)
     liquidate(live, S)
     sell_selected(live, S)
