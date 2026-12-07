@@ -1,10 +1,17 @@
 {
-  "version": "1.110.1",
+  "version": "1.110.3",
   "date": "2026-12-07",
   "notes": [
-    "Ajan masasına günlük sayım kartı (dünkü kademe, stop, ücret, net ve lot durumu); emir günlüğü dışa aktarımı Spot'un bütün işlem geçmişini içeriyor"
+    "Geçmiş veriyle ölçüldü: hiç devreye girmeyen 'birlikte düşen coin' kapısı kaldırıldı; diğer kapılar düşüşte zararı belirgin azalttığı için kaldı"
   ],
   "history": [
+    {
+      "version": "1.110.3",
+      "date": "2026-12-07",
+      "notes": [
+        "Geçmiş veriyle ölçüldü: hiç devreye girmeyen 'birlikte düşen coin' kapısı kaldırıldı; diğer kapılar düşüşte zararı belirgin azalttığı için kaldı"
+      ]
+    },
     {
       "version": "1.110.1",
       "date": "2026-12-07",
@@ -101,13 +108,6 @@
       "date": "2026-11-25",
       "notes": [
         "Deneme modu kaldırıldı: bütün masalar gerçek; Spot Çalışma bölümü yeni tasarım; futures sinyalleri sanal kasaya takılmaz"
-      ]
-    },
-    {
-      "version": "1.103.2",
-      "date": "2026-11-25",
-      "notes": [
-        "Kapat/Sat sonrası kaydırılan satır yerine döner"
       ]
     }
   ]

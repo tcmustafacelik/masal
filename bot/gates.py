@@ -6,14 +6,13 @@ Her kapı (kapalı mı, kısa sebep) döndürür; sebep emir günlüğüne ve Aj
   1  Rejim       fiyat 20 saatlik ortalamanın altında VE ortalama düşüyor → coinde yeni kademe yok
   10 BTC bağı    aynı şart BTC'de → hiçbir altcoine yeni kademe yok
   14 Hacim       son mumun hacmi önceki 15 mumun ortalamasının altında → yeni alım yok
-  11 Birlikte    elde BTC ile %80+ birlikte giden 3 coin varken, aynı şekilde giden 4.'sü alınmaz
+  (11 "birlikte düşenler" kapısı kaldırıldı: iki ayrı 60 günlük geçmiş testte (BTC −%42 ve +%35) bir kez bile
+   devreye girmedi — coin sınırı zaten 3–5 olduğu için 3 bağlı coin + 4. aday durumu oluşmuyor)
   13 Ücret       kademe kârı, gidiş-dönüş ücret + kaymadan büyük değilse kademe alınmaz
 """
 
 REGIME_H = 20      # saat
 VOL_N = 15         # mum
-CORR_K = 0.8
-CORR_N = 3
 
 
 def _sma(xs, n):
@@ -36,38 +35,6 @@ def vol_dry(vols, n=VOL_N):
     return avg > 0 and v[-1] < avg
 
 
-def _rets(xs, n):
-    xs = [float(x) for x in xs[-(n + 1):] if x]
-    return [b / a - 1 for a, b in zip(xs, xs[1:]) if a > 0]
-
-
-def corr(a, b, n=96):
-    """İki fiyat dizisinin son n mumdaki getiri korelasyonu (−1…1). Veri yetmezse None."""
-    x, y = _rets(a, n), _rets(b, n)
-    k = min(len(x), len(y))
-    if k < 24:
-        return None
-    x, y = x[-k:], y[-k:]
-    mx, my = sum(x) / k, sum(y) / k
-    sx = sum((v - mx) ** 2 for v in x) ** 0.5
-    sy = sum((v - my) ** 2 for v in y) ** 0.5
-    if sx == 0 or sy == 0:
-        return None
-    return sum((p - mx) * (q - my) for p, q in zip(x, y)) / (sx * sy)
-
-
-def herd_full(cand, held, btc, k=CORR_K, n=CORR_N):
-    """cand: aday coinin kapanışları; held: eldeki coinlerin kapanış listeleri; btc: BTC kapanışları.
-    Elde BTC ile birlikte giden en az n coin varsa ve aday da öyleyse True."""
-    if not btc or len(held) < n:
-        return False
-    c = corr(cand, btc)
-    if c is None or c < k:
-        return False
-    tied = sum(1 for h in held if (corr(h, btc) or 0) >= k)
-    return tied >= n
-
-
 def fee_ok(tp, fee, slip):
     """Kademe kâr hedefi gidiş-dönüş ücret ve kaymadan büyük mü."""
     return tp > 2 * fee + 2 * slip
@@ -83,8 +50,6 @@ def check(closes, vols, bph, btc=None, held=(), is_btc=False, tp=None, fee=0.001
         return "rejim", "ortalamanın altında ve düşüyor"
     if vols is not None and vol_dry(vols):
         return "hacim", "hacim kuru"
-    if btc and not is_btc and held and herd_full(closes, list(held), btc):
-        return "birlikte", "elde BTC ile birlikte giden 3 coin var"
     return None
 
 

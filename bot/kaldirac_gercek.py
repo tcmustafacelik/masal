@@ -2,7 +2,7 @@
 
 Güvenlik kuralları (ayarla gevşetilemez):
   - Yalnız "real_budget" kadar USDT fon hesabından işlem hesabına geçer; teminat bundan alınır
-  - İzole marjin, en fazla 3x (varsayılan 2x); her emirle birlikte borsaya zarar durdur + kâr al bağlanır
+  - İzole marjin, 1–20x (varsayılan 3x, uygulamada seçilir); her emirle birlikte borsaya zarar durdur + kâr al bağlanır
     (bot dursa bile pozisyon borsada korunur)
   - Teminat pozisyon başına kasanın en fazla 1/max_pos'u (en az 3'e bölünür); işlem başına risk kasanın %risk_pct'si
   - Günlük zarar %daily_loss_pct'e ulaşırsa tüm pozisyonlar kapanır, o gün yeni işlem yok

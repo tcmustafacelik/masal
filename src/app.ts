@@ -1,4 +1,4 @@
-const APP_VERSION='1.110.1';
+const APP_VERSION='1.110.3';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -437,7 +437,7 @@ function nobetH(x: any): string {
     ['rj', 'i-chart', 'Rejim', kc('btc') ? 'kapı kapalı' : kc('rejim') ? 'kapı kapalı' : 'sakin',
       kc('btc') ? 'BTC 20 sa ortalamanın altında ve düşüyor: altcoinlere yeni kademe yok' : kc('rejim') ? `${kc('rejim')} coinde fiyat ortalamanın altında ve ortalama düşüyor` : 'Coinler ve BTC ortalamanın üstünde ya da ortalama yükseliyor'],
     ['md', 'i-layers', 'Merdiven', half ? 'yarım lot' : lots ? 'kademede' : 'sakin',
-      `${pos.length} coinde ${lots} kademe${half ? ' · dün ücret kârı geçti, bugün lot yarı' : ''}${kc('hacim') ? ` · ${kc('hacim')} coinde hacim kuru` : ''}${kc('birlikte') ? ' · BTC ile birlikte giden 3 coin dolu' : ''}`],
+      `${pos.length} coinde ${lots} kademe${half ? ' · dün ücret kârı geçti, bugün lot yarı' : ''}${kc('hacim') ? ` · ${kc('hacim')} coinde hacim kuru` : ''}`],
     ['bc', 'i-stop', 'Bıçak', it.some(i => i.f) ? 'al demez' : 'sakin',
       it.some(i => i.f) ? `${it.filter(i => i.f).length} coinde düşen bıçak / hacim patlaması: alım bekliyor` : 'Sert düşüş ya da panik hacmi yok'],
     ['hb', 'i-info', 'Haber', bans.length ? 'yasak var' : 'sakin',
@@ -469,7 +469,7 @@ function journalRows(x: any, spot?: any[]): [number, string, string, string, str
   const GR: any = (S as any)?.gspotr, FR: any = (S as any)?.levr, fee = +((S as any)?.fee || 0.001);
   const cat = (side: string, r: string) => /elle/i.test(r) ? 'elle' : side === 'AL' ? 'kademe' : /acil|fren|günlük|toplam zarar/i.test(r) ? 'fren'
     : /zarar|stop|başa baş/i.test(r) && !/izleyen/i.test(r) ? 'stop' : 'kâr';
-  const gk: Record<string, string> = {rejim: 'rejim', btc: 'rejim', bicak: 'bıçak', hacim: 'hacim', haber: 'haber', esitleme: 'eşitleme', birlikte: 'birlikte', ucret: 'ücret', strateji: 'strateji'};
+  const gk: Record<string, string> = {rejim: 'rejim', btc: 'rejim', bicak: 'bıçak', hacim: 'hacim', haber: 'haber', esitleme: 'eşitleme', ucret: 'ücret', strateji: 'strateji'};
   const out: [number, string, string, string, string, number, number][] = [];
   const r = +((S as any)?.xfer?.usdtry || USDTTRY || 0) || 1, q = (_: string) => r; // Spot kayıtları TL tutarlıdır: USDT'ye çevrilir (tek birim)
   for (const t of (spot || x?.recent || []) as any[]) out.push([t.ts, 'TR', t.inst, t.side, cat(t.side, t.reason || ''), (+t.fee || (+t.amount || 0) * fee) / q(t.inst), (+t.amount || 0) / q(t.inst)]);

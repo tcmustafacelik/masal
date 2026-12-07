@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.110.1';
+const APP_VERSION = '1.110.3';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -791,7 +791,7 @@ function nobetH(x) {
         ['rj', 'i-chart', 'Rejim', kc('btc') ? 'kapı kapalı' : kc('rejim') ? 'kapı kapalı' : 'sakin',
             kc('btc') ? 'BTC 20 sa ortalamanın altında ve düşüyor: altcoinlere yeni kademe yok' : kc('rejim') ? `${kc('rejim')} coinde fiyat ortalamanın altında ve ortalama düşüyor` : 'Coinler ve BTC ortalamanın üstünde ya da ortalama yükseliyor'],
         ['md', 'i-layers', 'Merdiven', half ? 'yarım lot' : lots ? 'kademede' : 'sakin',
-            `${pos.length} coinde ${lots} kademe${half ? ' · dün ücret kârı geçti, bugün lot yarı' : ''}${kc('hacim') ? ` · ${kc('hacim')} coinde hacim kuru` : ''}${kc('birlikte') ? ' · BTC ile birlikte giden 3 coin dolu' : ''}`],
+            `${pos.length} coinde ${lots} kademe${half ? ' · dün ücret kârı geçti, bugün lot yarı' : ''}${kc('hacim') ? ` · ${kc('hacim')} coinde hacim kuru` : ''}`],
         ['bc', 'i-stop', 'Bıçak', it.some(i => i.f) ? 'al demez' : 'sakin',
             it.some(i => i.f) ? `${it.filter(i => i.f).length} coinde düşen bıçak / hacim patlaması: alım bekliyor` : 'Sert düşüş ya da panik hacmi yok'],
         ['hb', 'i-info', 'Haber', bans.length ? 'yasak var' : 'sakin',
@@ -822,7 +822,7 @@ function journalRows(x, spot) {
     const GR = S?.gspotr, FR = S?.levr, fee = +(S?.fee || 0.001);
     const cat = (side, r) => /elle/i.test(r) ? 'elle' : side === 'AL' ? 'kademe' : /acil|fren|günlük|toplam zarar/i.test(r) ? 'fren'
         : /zarar|stop|başa baş/i.test(r) && !/izleyen/i.test(r) ? 'stop' : 'kâr';
-    const gk = { rejim: 'rejim', btc: 'rejim', bicak: 'bıçak', hacim: 'hacim', haber: 'haber', esitleme: 'eşitleme', birlikte: 'birlikte', ucret: 'ücret', strateji: 'strateji' };
+    const gk = { rejim: 'rejim', btc: 'rejim', bicak: 'bıçak', hacim: 'hacim', haber: 'haber', esitleme: 'eşitleme', ucret: 'ücret', strateji: 'strateji' };
     const out = [];
     const r = +(S?.xfer?.usdtry || USDTTRY || 0) || 1, q = (_) => r;
     for (const t of (spot || x?.recent || []))

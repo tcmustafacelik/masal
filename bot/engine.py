@@ -259,9 +259,8 @@ class Portfolio:
             g = ("haber", why) if hb else None
         if not g:
             btc = _win(MARKET_REF)
-            held = [_win(i) for i in self.s["positions"] if i != inst and i != MARKET_REF]
             tp = None if (c.get("pos_tp") or 0) > 0 else c.get("lot_tp")
-            g = gates.check(closes, okx.VOL.get(inst), config.BPH, btc=btc, held=[h for h in held if h], is_btc=inst == MARKET_REF,
+            g = gates.check(closes, okx.VOL.get(inst), config.BPH, btc=btc, is_btc=inst == MARKET_REF,
                             tp=tp, fee=config.FEE_RATE, slip=config.SLIPPAGE)
         return g
 
@@ -339,7 +338,7 @@ def _dip_rank(series, inst, idx):
     return closes[-1] / (sum(closes) / len(closes)) if closes else 1.0
 
 
-SER = {}  # işlenen mum dizileri: BTC bağı ve birlikte düşen coin kapısı buradan okur
+SER = {}  # işlenen mum dizileri: BTC bağı kapısı buradan okur
 CUR = {}  # her coinin şu ana kadar işlenen son mum sırası (geriye dönük testte gelecekteki mum görülmesin)
 
 
@@ -403,7 +402,7 @@ def watch(p, series):
 
 
 def _watch(p, series, c):
-    for i, b in series.items():  # kapılar (BTC bağı, birlikte düşenler) her coinin güncel mumunu görsün
+    for i, b in series.items():  # kapılar (BTC bağı) her coinin güncel mumunu görsün
         CUR.setdefault(i, len(b) - 1)
     out = []
     for inst, bars in series.items():
