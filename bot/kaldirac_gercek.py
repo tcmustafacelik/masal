@@ -7,7 +7,9 @@ Güvenlik kuralları (ayarla gevşetilemez):
   - Teminat pozisyon başına kasanın en fazla 1/max_pos'u (en az 3'e bölünür); işlem başına risk kasanın %risk_pct'si
   - Günlük zarar %daily_loss_pct'e ulaşırsa tüm pozisyonlar kapanır, o gün yeni işlem yok
   - Toplam zarar "max_loss" $'a ulaşırsa masa tamamen durur (ayarlardan yeniden başlatılana kadar)
-  - Pozisyon yokken işlem hesabında bütçenin üstünde kalan kâr fon hesabına geri alınır (oradan KASA'ya süpürülür)
+  - Çekim izni (xfer.wd_on) açıkken: pozisyon yokken bütçenin üstünde kalan kâr fon hesabına alınır (oradan KASA'ya
+    süpürülür). Kapalıyken kâr masada kalır ve sonraki işlemlerin hesabına girer (bileşik); masayı durduran kayıp
+    o zaman kâr zirvesinden ölçülür (_loss_floor)
 Ağ işleri arka planda tek bir işçi iş parçacığında yapılır; ana tur beklemez.
 """
 import copy
@@ -255,7 +257,13 @@ def _sync(D, R, cfg):
         # Pozisyon yokken bakiye düştü: bu zarar değil, para hesaptan çıkmış (çekim / elle aktarım).
         # Masanın başlangıcı da o kadar düşer; masa "toplam zarar" sanıp durmaz.
         d = prev - eq
-        R["funded"] = round(max(0.0, R["funded"] - d), 4)
+        # Önce masada duran gerçekleşmiş kâr çıkmış sayılır (bileşikte kâr masada birikir): başlangıç (funded) yalnız
+        # kârı aşan kısım kadar düşer. Yoksa çekilen kâr "eksilen bütçe" sanılıp fon hesabından geri çekiliyor, kârdan
+        # büyük çekimde başlangıç sıfırlanıp masa her eşitlemede bir durup bir açılıyordu.
+        took = min(d, max(0.0, prev - R["funded"]), max(0.0, R.get("realized", 0.0) - R["harvest"] - R.get("taken", 0.0))) if R["funded"] > 0 else 0.0
+        if took > 0:
+            R["taken"] = round(R.get("taken", 0.0) + took, 4)
+        R["funded"] = round(max(0.0, R["funded"] - (d - took)), 4)
         R["day_eq"] = max(0.0, R["day_eq"] - d)
         _note(R, "info", f"Hesaptan {d:.2f} USDT çıkmış (çekim/aktarım); zarar sayılmadı")
     R["eq"], R["avail"] = round(eq, 4), round(avail, 4)
@@ -321,7 +329,7 @@ def _sync(D, R, cfg):
             _note(R, "info", f"{c} pozisyonu borsada bulundu; masa yönetimine alındı")
     _orphans(D, R, cfg, live)
     # gün başı ve zarar sınırları
-    total = eq + R["harvest"]
+    total = eq + R["harvest"] + R.get("taken", 0.0)  # taken: masadan elle çekilmiş kâr (fona alınan kâr gibi sayılır)
     want = float(cfg["real_budget"])
     if R["funded"] > 0 and not R["trades"] and not R["pos"] and not R["harvest"]:
         R["funded"] = round(eq, 4)  # ilk işlemden önce taban = hesaptaki gerçek tutar (artık küçük USDT kâr sayılmaz)
@@ -332,13 +340,19 @@ def _sync(D, R, cfg):
         _note(R, "risk", f"Günlük zarar sınırı (%{cfg['daily_loss_pct']}) doldu; pozisyonlar kapatılıyor, bugün yeni işlem yok")
         _close_all(D, R, "günlük zarar sınırı")
     loss = R.get("realized", 0.0) + sum(p.get("upl", 0) for p in R["pos"].values())  # yalnız işlemlerden gelen sonuç
-    if R["dead"].startswith("toplam zarar") and not R["pos"] and loss > -abs(cfg["max_loss"]):
+    floor, limit = _loss_floor(R, cfg, loss)
+    R["loss_left"] = round(max(0.0, loss - floor), 2)  # uygulama: masayı durduran kayba kalan tutar
+    if R["dead"].startswith("toplam zarar") and not R["pos"] and loss > floor and _false_stop(R, loss):
         # durma, hesaptan para çıkışı zarar sanıldığı için olmuştu (işlemlerin sonucu sınırın içinde):
         # başlangıç, borsadaki tutara göre yeniden kurulur ve masa açılır
         R["dead"], R["funded"] = "", round(max(0.0, total - loss), 4)
         _note(R, "info", "Masa yeniden açıldı: durma, hesaptan para çıkışı zarar sanıldığı için olmuştu")
-    if not R["dead"] and ((R["funded"] > 0 and total - R["funded"] <= -abs(cfg["max_loss"])) or loss <= -abs(cfg["max_loss"])):
-        R["dead"] = f"toplam zarar {cfg['max_loss']:g} $ sınırına ulaştı"
+    if not R["dead"] and ((R["funded"] > 0 and total - R["funded"] <= floor) or loss <= floor):
+        R["dead"] = (f"toplam zarar {cfg['max_loss']:g} $ sınırına ulaştı" if floor == -abs(cfg["max_loss"])
+                     else f"toplam zarar sınırına ulaştı (kâr zirvesinden {limit:.2f} $ geri verildi)")
+        R.pop("dead_at", None)
+        if loss <= floor:
+            R["dead_at"] = round(loss, 4)  # gerçek zararla durdu: sınır sonradan gevşese de kendiliğinden açılmaz (_false_stop)
         _note(R, "risk", f"MASA DURDU: {R['dead']}. Ayarlardan yeniden başlatılana kadar işlem yok")
         _close_all(D, R, "toplam zarar sınırı")
     if stale:
@@ -394,8 +408,11 @@ def _sync(D, R, cfg):
         R["harvest"] = round(R["harvest"] + amt, 4)
         _note(R, "info", f"Kâr {amt:.2f} USDT fon hesabına alınmış (doğrulandı; KASA süpürmesine dahil olur)")
         R["day_eq"] = max(0.0, R["day_eq"] - amt)
-    elif not R["pos"] and R.get("realized", 0) - R["harvest"] >= 1 and eq > want + 1:
-        amt = math.floor(min(eq - want, R.get("realized", 0) - R["harvest"]) * 100) / 100  # yalnız gerçekleşen kâr
+    elif cfg.get("_harvest", True) and not R["pos"] and R.get("realized", 0) - R["harvest"] - R.get("taken", 0.0) >= 1 and eq > want + 1:
+        # Kâr fona yalnız KASA'ya süpürme açıkken (Çekim izni) alınır. Kapalıyken kâr masada kalır: sonraki işlemlerin
+        # risk ve teminat hesabı büyüyen kasaya göre yapılır (bileşik büyüme). İzin sonradan açılırsa birikmiş kâr
+        # (pozisyon yokken) buradan fona alınır; başlangıç (funded) ikisinde de değişmez.
+        amt = math.floor(min(eq - want, R.get("realized", 0) - R["harvest"] - R.get("taken", 0.0)) * 100) / 100  # yalnız gerçekleşen kâr
         if amt >= 1 and avail >= amt:
             R["harv_try"] = {"eq": eq, "amt": amt, "ts": time.time()}
             try:
@@ -411,6 +428,39 @@ def _sync(D, R, cfg):
     if not R["equity"] or time.time() * 1000 - R["equity"][-1][0] >= 15 * 60000:
         R["equity"].append([int(time.time() * 1000), round(R["eq"] + R["harvest"], 2)])
         R["equity"] = R["equity"][-700:]
+
+
+def _loss_floor(R, cfg, loss):
+    """Masayı tamamen durduran sonuç seviyesi (işlemlerin toplam kâr/zararı bunun altına inerse masa durur) ve sınır.
+    Eski kural: başlangıçtan "max_loss" kadar zarar (floor = −max_loss). Kâr masada bileşirken bu kural kazanılmış
+    kârın tamamını da geri verirdi (30 USDT'lik masa 300 olduktan sonra ancak 9'a inince dururdu). Otomatik kurallar
+    + bileşik kâr açıkken sınır kâr zirvesinden ölçülür: sınır = max(max_loss, zirvedeki kasa × CORE_MAX_LOSS).
+    Hiç kâr yokken (zirve 0) eski kuralla birebir aynıdır. Para ekleme/çıkarma zirveyi değiştirmez (yalnız işlem sonucu).
+    Geçmiş test (bileşik, 54 koşu: 3/5/10x, 13 coin kümesi, 6 başlangıç): zirveden %70 yalnız 2 koşuda tetiklendi,
+    %60 10, %50 37 koşuda (olağan düşüşlerde durdurur); başlangıçtan %70 hiç tetiklenmedi (kâr sonrası korumuyor)."""
+    ml = abs(cfg["max_loss"])
+    if cfg.get("_harvest", True) or cfg.get("auto", True) is False:
+        return -ml, ml
+    from . import kaldirac
+    R["peak"] = round(max(float(R.get("peak") or 0.0), loss), 4)
+    # zirvedeki kasa = başlangıç + zirve kâr − masadan çıkmış kâr (fona alınan / elle çekilen): masada olmayan para
+    # sayılmaz (yoksa Çekim izni açık→kapalı geçişinde sınır masadaki paradan büyük çıkar, masa hiç durmazdı)
+    limit = max(ml, kaldirac.CORE_MAX_LOSS * max(0.0, R["funded"] + R["peak"] - R["harvest"] - R.get("taken", 0.0)))
+    return R["peak"] - limit, limit
+
+
+def _false_stop(R, loss):
+    """Durmuş masa kendiliğinden yalnız durma yanlış alarmsa açılır (para çıkışı zarar sanılmış, işlem sonucu sınırın
+    içinde). İşlem zararıyla durmuşsa sınır sonradan gevşese de (En fazla kayıp artırıldı / bütçeyle ölçeklendi, Çekim
+    izni açılıp kapandı) durmuş kalır: yalnız Ayarlar'daki "Yeniden başlat" açar. Eski kayıtta (dead_at yok) durma
+    anındaki sınır durma metninden okunur."""
+    if R.get("dead_at") is not None:
+        return False
+    m = re.match(r"toplam zarar ([0-9.e+]+) \$", R["dead"])
+    try:
+        return not m or loss > -float(m.group(1))
+    except ValueError:
+        return True
 
 
 def _open(D, R, cfg, ev):
@@ -441,10 +491,13 @@ def _open(D, R, cfg, ev):
     n = math.floor(qty / sp["ctVal"] / sp["lotSz"] + 1e-9) * sp["lotSz"]
     if n < sp["minSz"]:
         n = sp["minSz"]  # en küçük sözleşme: teminata sığıyor ve risk hedefin 3 katını aşmıyorsa kabul
+        # Ölçek (küçük kasa): kasa/pozisyon sayısı payı en küçük sözleşmeye yetmiyorsa pay kasanın 1/3'üne kadar
+        # genişler (eski alt sınır; kullanılabilir teminatı aşamaz). Risk sınırı (hedefin 3 katı) aynen geçerlidir.
+        cap = max(cap, min(eq / 3, R["avail"]) * 0.97)
         if n * sp["ctVal"] * px / lev > cap or n * sp["ctVal"] * dist > 3 * risk:
             _note(R, "risk", f"GERÇEK ENGEL {c} {name}: en küçük işlem bile bütçe/risk sınırını aşıyor")
             return
-    stop, tp = px - side * dist, px + side * tpd
+    stop, tp = px - side * dist, max(px + side * tpd, sp["tickSz"])  # kısa yönde uzak kâr al (24 ATR) sıfırın altına inmesin: borsa emri reddederdi
     D.lever(c, side, lev)  # burada hata olursa emir gönderilmemiştir (bekleyen kayıt açılmaz)
     cl = CL + os.urandom(12).hex()
     # Emir kimliği gönderimden ÖNCE kayda geçer: yanıt kaybolsa da (ya da bot o an yeniden başlasa da) emir ve
@@ -639,10 +692,12 @@ def step(state, S, paper_cfg, N=None):
         (state.get("locked") or {}).pop("levr", None)
         try:
             R["reset"], R["dead"], R["halt"] = cfg.get("real_reset", 0), "", ""
-            R["funded"], R["harvest"], R["realized"] = R["eq"], 0.0, 0.0
+            R["funded"], R["harvest"], R["realized"], R["peak"], R["taken"] = R["eq"], 0.0, 0.0, 0.0, 0.0
+            R.pop("dead_at", None)
             _note(R, "info", "Masa ayarlardan yeniden başlatıldı")
         finally:
             _LOCK.release()
+    cfg["_harvest"] = bool((S.get("xfer") or {}).get("wd_on"))  # Çekim izni kapalı: kâr masada kalır (bileşik)
     cfg["_held"] = list(L.get("positions") or {})
     cfg["_stops"] = {c: p.get("stop") for c, p in (L.get("positions") or {}).items()}
     _W["cfg"] = cfg
@@ -708,7 +763,7 @@ def public(state):
     wins = [t for t in done if t["pnl"] > 0]
     upl = sum(p.get("upl", 0) for p in R["pos"].values())
     return {"on": R.get("on"), "equity": round(R["eq"], 2), "funded": R["funded"], "harvest": R["harvest"], "lev_cur": R.get("lev_cur"),
-            "pnl": round(R.get("realized", 0.0) + upl, 2), "upl": round(upl, 2),
+            "pnl": round(R.get("realized", 0.0) + upl, 2), "upl": round(upl, 2), "loss_left": R.get("loss_left"),
             "halt": R["halt"], "dead": R["dead"], "err": R["err"], "sync": R.get("sync"),
             "positions": [{"sym": c, "side": "UZUN" if p["side"] > 0 else "KISA", "ts": p["ts"], "entry": p["entry"],
                            "now": p["now"], "stop": p["stop"], "tp": p["tp"], "liq": p["liq"], "margin": round(p["margin"], 2),

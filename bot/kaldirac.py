@@ -9,6 +9,14 @@ Yöntem (62 günlük 1 saatlik veride denendi): 20 saatlik kanal kırılımı, 2
   Ölçücü  her işlemde kasanın %1'i riske edilir (zarar durdurmaya kadar); teminat kasanın en fazla 1/3'ü
   Çıkışçı zarar durdur 2 ATR, kâr al 4 ATR, kâra geçince iz süren stop; 20/50 ortalamalar ters dönerse çık
 Veri çekme arka planda yapılır; ana turu bekletmez. Herkese açık OKX verisi kullanılır, anahtar gerekmez.
+
+KANITLANMIŞ ÇEKİRDEK (CORE, "auto" açıkken ayarların üstüne yazılır): 12 coinin 2,5 yıllık (22.000 saat) verisi,
+60 günlük 15 pencere, ücret %0,05 + kayma %0,05/yön. Eski kural (zarar durdur 2 ATR) yalnız ayarlandığı son iki
+pencerede kârlıydı: önceki 13 pencerede ortalama sıfır, 2,5 yıl bileşik hesapta kasa eriyor (risk %3, 10x: 100 → 3).
+Zarar durdur genişledikçe (3–10 ATR, hepsi 2'den iyi; plato) işlem sayısı ve ücret yükü düşüyor: 6 ATR ile 15
+pencerenin 11'i artıda, 12 rastgele coin kümesinin 12'si artıda, kayma %0,15'te de artıda, uzun ve kısa taraf ayrı
+ayrı artıda (düşen piyasada kazanç kısa taraftan gelir; ayrı rejim anahtarı fayda vermedi). Bileşik büyüme işlem
+başına %2–3 riskte en yüksek, üstünde azalıyor (%5: düşüş %80+): "daha çok risk" daha hızlı kazandırmıyor.
 """
 import json
 import threading
@@ -24,8 +32,9 @@ DEFAULT = {
     "lev": 3,             # kaldıraç (izole)
     "risk_pct": 1.0,      # işlem başına riske edilen kasa yüzdesi
     "max_pos": 3,
-    "sl_atr": 2.0,
-    "tp_atr": 4.0,
+    "sl_atr": 6.0,        # zarar durdur: 6 ATR (2 ATR saatlik gürültünün içinde kalıyordu; bkz. KANITLANMIŞ ÇEKİRDEK)
+    "tp_atr": 24.0,       # kâr al uzakta: çıkışı iz süren stop ve eğilim dönüşü yapar
+    "auto": True,         # True: CORE kuralları kullanılır (ayarlardaki eski değerler yok sayılır); False: elle ayar
     "daily_loss_pct": 5,  # gün içi zarar bu yüzdeye ulaşırsa pozisyonlar kapanır, o gün yeni işlem yok
     "fee_pct": 0.05,      # OKX taker ücreti (her yön)
     "slip_pct": 0.05,
@@ -37,6 +46,11 @@ DEFAULT = {
                           # varsayımıyla) zararda (8 coin −56/100); 1 saatlik normal mod +40/100. Al-kaç 4 kat çok işlem
                           # yaptığı için maliyete çok duyarlı; normal modun kârı da kayma %0,15'te sıfıra iner
 }
+# Kanıtlanmış çekirdek: "auto" açıkken bu değerler geçerlidir (settings.apply yazar). Hepsi kasaya oranlıdır;
+# kasa 6 USDT de olsa birkaç bin USDT de olsa aynı kurallar çalışır. Kaldıraç buraya girmez: kullanıcı seçer.
+CORE = {"brk_h": 20, "trend_h": 200, "trend_on": True, "sl_atr": 6.0, "tp_atr": 24.0,
+        "risk_pct": 2.0, "max_pos": 6, "daily_loss_pct": 10}
+CORE_MAX_LOSS = 0.70  # masayı tamamen durduran toplam zarar: bütçenin oranı (ölçülen en büyük düşüş ~%50; bütçeyle büyür)
 EVERY = 5        # fiyat kontrolü (sn)
 CANDLE_EVERY = 300  # mum yenileme (sn); karar kapanmış saatlik mumla verilir
 

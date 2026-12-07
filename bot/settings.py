@@ -24,7 +24,7 @@ DEFAULTS = {
     "clear_all": 0,  # zaman damgası yeniyse (clear ile birlikte) işlem geçmişleri de silinir
     "xfer": {"daily_max": 10000, "sweep_on": True, "sweep_pct": 50, "sweep_days": 7, "sweep_min": 10, "use_bot": False, "wd_on": False},  # para aktarımı ve kâr süpürme
     "dust": [],
-    "gspot": {"on": True, "real": False, "trail": False, "bank": 100.0, "budget": 50.0, "max_loss": 15.0, "lot_pct": 10.0, "lot2_pct": 45.0,
+    "gspot": {"on": True, "real": False, "auto": True, "trail": False, "bank": 100.0, "budget": 50.0, "max_loss": 15.0, "lot_pct": 10.0, "lot2_pct": 45.0,
               "lot3_pct": 77.0, "step_pct": 3.3, "step3_pct": 6.6, "lot_tp_pct": 3.5, "stop_pct": 10.0, "max_lots": 5,
               "max_coins": 5, "use_pct": 85.0, "sma_hours": 72, "trend_filter_pct": 5.0, "vol_filter": 4.0, "coins": 30, "instant": True},  # Global spot masası ($)
     "ban": {"spot": [], "lev": [], "gspot": []},  # kara liste: masa başına yeni işlem açılmayacak coinler
@@ -34,7 +34,7 @@ DEFAULTS = {
     "xfer_req": [],  # uygulamadan aktarım istekleri [{id, ts, dir, amt, src}]; her biri bir kez işlenir
     "convert": {"ts": 0},
     "target": {"on": False, "amount": 20000, "mode": "profit"},  # açıksa hedefe ulaşınca her şey satılır ve bot durur
-    "lev": {"on": True, "bank": 100.0, "lev": 3, "risk_pct": 1.0, "max_pos": 3, "sl_atr": 2.0, "tp_atr": 4.0, "daily_loss_pct": 5, "fee_pct": 0.05, "slip_pct": 0.05, "coins": ["BTC", "ETH", "SOL", "XRP", "DOGE", "HYPE", "ZEC", "PEPE"], "brk_h": 20, "trend_h": 200, "trend_on": True, "fast": False, "real": False, "real_budget": 30.0, "real_lev": 3, "max_loss": 10.0, "real_reset": 0, "cross_ok": True, "ret": 0},  # kaldıraç deneme masası (sanal para, en fazla 3x)
+    "lev": {"on": True, "bank": 100.0, "lev": 3, "risk_pct": 1.0, "max_pos": 3, "sl_atr": 6.0, "tp_atr": 24.0, "auto": True, "daily_loss_pct": 5, "fee_pct": 0.05, "slip_pct": 0.05, "coins": ["BTC", "ETH", "SOL", "XRP", "DOGE", "HYPE", "ZEC", "PEPE"], "brk_h": 20, "trend_h": 200, "trend_on": True, "fast": False, "real": False, "real_budget": 30.0, "real_lev": 3, "max_loss": 10.0, "real_reset": 0, "cross_ok": True, "ret": 0},  # kaldıraç deneme masası (sanal para, en fazla 3x)
     # mode: "profit" = toplam kâr bu tutara ulaşınca; "total" = bottaki para + kasadaki yedek toplamı bu tutara ulaşınca   # zaman damgası yeniyse alım-satım hesabındaki boş TL'nin tamamı seçili pariteye çevrilir  # seçili coinleri elle sat: zaman damgası yeniyse listedekiler bir kez satılır
     "strategy": "grid",
     "quote": "USDT",        # yeni alımların paritesi: TRY, USDT ya da USDC
@@ -179,6 +179,36 @@ def _warn(text):
         print(text)
 
 
+GSPOT_MAX_LOSS = 0.30  # Global spot: yeni alımı durduran toplam zarar en az bütçenin bu oranı (varsayılan 15/50 ile aynı oran)
+
+
+def scale(s):
+    """Kasaya göre ölçeklenen kurallar (kullanıcı para ekledikçe elle ayar gerekmesin):
+      - Futures "auto" açıksa geçmiş testle seçilen çekirdek kurallar (kaldirac.CORE) ayarların üstüne yazılır;
+        kaldıraç seçimine dokunulmaz.
+      - "En fazla kayıp" sabit USDT tutarıdır; bütçe büyüyünce oransal olarak çok küçük kalıp masayı ilk dalgalanmada
+        durdururdu. Etkin sınır = max(ayardaki tutar, bütçe × oran). Küçültmez, yalnız bütçeyle birlikte büyütür.
+    Uygulama aynı hesabı gösterir (src/app.ts: levEff / gsMaxLoss)."""
+    from . import kaldirac
+    lv = s.get("lev")
+    if isinstance(lv, dict) and lv.get("auto", True) is not False:
+        # Kullanıcının kendi değerleri "raw" altında saklanır: uygulama ayar dosyasını okuyamayıp bu (ölçeklenmiş) kopyayı
+        # düzenlerse Kaydet, çekirdek değerleri ve büyütülmüş sınırı kalıcı ayar olarak yazmasın (src/app.ts: rawSet)
+        lv.setdefault("raw", {k: lv.get(k) for k in (*kaldirac.CORE, "max_loss")})
+        lv.update(kaldirac.CORE)
+        try:
+            lv["max_loss"] = round(max(float(lv.get("max_loss") or 0), kaldirac.CORE_MAX_LOSS * float(lv.get("real_budget") or 0)), 2)
+        except (TypeError, ValueError):
+            pass
+    g = s.get("gspot")
+    if isinstance(g, dict) and g.get("auto", True) is not False:
+        g.setdefault("raw", {"max_loss": g.get("max_loss")})
+        try:
+            g["max_loss"] = round(max(float(g.get("max_loss") or 0), GSPOT_MAX_LOSS * float(g.get("budget") or 0)), 2)
+        except (TypeError, ValueError):
+            pass
+
+
 def apply(s):
     """Yüzdeleri 10.000 TL tabanına çevirip config'e yazar; motor bunları bakiyeye göre ölçekler."""
     s.pop("meme", None)  # memecoin masası kaldırıldı: eski ayarları yok sayılır
@@ -190,6 +220,7 @@ def apply(s):
             s[k]["real"] = s[k].get("on", True) is not False
     if isinstance(s.get("ban"), dict):
         s["ban"].pop("meme", None)
+    scale(s)
     base = config.START_CASH
     if s.get("quote") not in config.QUOTES:
         s["quote"] = "USDT"

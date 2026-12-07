@@ -213,6 +213,12 @@ def lot_size(c, base, n, k=1.0):
     # tam haliyle en küçük emri karşılıyorsa tutar en küçük emre yükseltilir (yine de 1. kademeden büyük olmaz)
     if amt < MIN_ORDER <= base * c["lot"]:
         amt = MIN_ORDER
+    # Ölçek (küçük kasa): 1. kademe bile en küçük emrin altındaysa (ör. bütçe 50 USDT'nin altında) masa hiç alım
+    # yapamıyordu. Kullanılabilir bütçe (bütçe × kullanım oranı) en küçük emri karşılıyorsa kademe en küçük emir kadar
+    # alınır; kaç coin/kademe alınacağını zaten "kullanılabilir bütçe" ve nakit sınırı belirler (küçük kasada az,
+    # kasa büyüdükçe kendiliğinden çok). Yarım lot günlerinde (k < 1) yükseltilmez: ücret koruması geçerli kalır.
+    if amt < MIN_ORDER and k >= 1 and base * c["lot"] < MIN_ORDER <= base * c.get("use", 0):
+        amt = MIN_ORDER
     return amt
 
 

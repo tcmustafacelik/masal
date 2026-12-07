@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.114.2';
+const APP_VERSION = '1.115.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -1024,7 +1024,7 @@ function renderLevR() {
         return S?.live_z && !pw ? `<div class="warn">${ic('i-lock')}<div>Gerçek futures masasını görmek için kilidi aç.</div></div>` : '';
     const usd = (v, d = 2) => U(v, d), esc = escH;
     const pf = (v) => nf(v, v >= 100 ? 2 : v >= 1 ? 4 : Math.min(8, 2 - Math.floor(Math.log10(v || 1))));
-    const lv = (orig || S?.settings)?.lev || {}, ml = +lv.max_loss || 10, left = Math.max(0, ml + Math.min(0, R.pnl));
+    const lv = levEff((orig || S?.settings)?.lev), left = R.loss_left != null ? Math.max(0, +R.loss_left) : Math.max(0, (+lv.max_loss || 10) + Math.min(0, R.pnl)), ml = Math.max(+lv.max_loss || 10, left);
     const pos = (R.positions || []).map((p) => {
         const g = p.margin ? p.pnl / p.margin * 100 : 0, up = p.side === 'UZUN', now = +p.now || +p.entry;
         const k = (v) => Math.max(0, Math.min(100, (v - p.stop) / ((p.tp - p.stop) || 1) * 100)), key = 'lev:' + p.sym, busy = DESK_BUSY[key] && Date.now() - DESK_BUSY[key] < 60000;
@@ -1183,7 +1183,7 @@ function levWatch() {
     const L = S?.lev;
     if (!L)
         return '';
-    const lv = (orig || S?.settings)?.lev || {};
+    const lv = levEff((orig || S?.settings)?.lev);
     const pf = (v) => nf(v, v >= 100 ? 2 : v >= 1 ? 4 : Math.min(8, 2 - Math.floor(Math.log10(v || 1))));
     const pk = (r) => { const v = r.dist || 0; return (r.side === 'UZUN' ? v <= 0 : v >= 0) ? -Math.abs(v) - 1000 : Math.abs(v); };
     const w = (L.watch || []).slice().sort((a, b) => pk(a) - pk(b)).map((r) => {
@@ -1204,7 +1204,7 @@ function volHot(r) {
     return v >= 2 * m;
 }
 function openLevOpen(sym, side0) {
-    const L = S?.lev, R = S?.levr, lv = (orig || S?.settings)?.lev || {}, r = (L?.watch || []).find((w) => w.sym === sym);
+    const L = S?.lev, R = S?.levr, lv = levEff((orig || S?.settings)?.lev), r = (L?.watch || []).find((w) => w.sym === sym);
     if (!r)
         return;
     if (r.open) {
@@ -1219,7 +1219,7 @@ function openLevOpen(sym, side0) {
     document.getElementById('qTitle').textContent = `${sym} · futures`;
     const draw = () => {
         const up = side > 0, against = r.up != null && r.up !== up;
-        const atr = +r.atr || 0, dist = (+lv.sl_atr || 2) * atr, tpd = (+lv.tp_atr || 4) * atr, qty = atr ? Math.min(eq * risk / 100 / dist, eq / 3 * lev / r.px) : 0, nt = qty * r.px, mg = nt / lev;
+        const atr = +r.atr || 0, dist = (+lv.sl_atr || 6) * atr, tpd = (+lv.tp_atr || 24) * atr, qty = atr ? Math.min(eq * risk / 100 / dist, eq / Math.max(3, +lv.max_pos || 3) * lev / r.px) : 0, nt = qty * r.px, mg = nt / lev;
         const calc = atr && nt ? `<div class="pavg"><div><span>Teminat</span><b>${U(mg, 2)}</b></div><div><span>İşlem büyüklüğü</span><b>${U(nt, 2)}</b></div><div><span>Kaldıraç</span><b>${lev}x</b></div></div>
       ${pnlCalc({ u: 'USDT', now: 0, size: nt, side, ref: mg, min: -15, max: 15, what: 'Fiyat', marks: [['Kâr al', side * tpd / r.px * 100, tpd * qty], ['Zarar durdur', -side * dist / r.px * 100, -dist * qty]] })}` : '';
         document.getElementById('qText').innerHTML = `<div class="xfs">
@@ -1229,8 +1229,8 @@ function openLevOpen(sym, side0) {
         <div>${ic('i-chart')}<span>Fiyat</span><b>${nf(r.px, r.px >= 100 ? 2 : 4)} USDT</b></div>
         <div>${ic('i-layers')}<span>Kaldıraç</span><b>${lev}x · izole</b></div>
         <div>${ic('i-shield')}<span>Risk</span><b>en fazla %${nf(risk, 1)} · ≈ ${U(eq * risk / 100, 2)}</b></div>
-        <div>${ic('i-stop')}<span>Zarar durdur</span><b>${nf(+lv.sl_atr || 2, 1)} ATR geride (borsada kurulur)</b></div>
-        <div>${ic('i-target')}<span>Kâr al</span><b>${nf(+lv.tp_atr || 4, 1)} ATR ileride</b></div>
+        <div>${ic('i-stop')}<span>Zarar durdur</span><b>${nf(+lv.sl_atr || 6, 1)} ATR geride (borsada kurulur)</b></div>
+        <div>${ic('i-target')}<span>Kâr al</span><b>${nf(+lv.tp_atr || 24, 1)} ATR ileride</b></div>
       </div>
       ${calc}
       <p class="hint">Açtıktan sonra bot kendi kuralıyla yönetir: kâr al, zarar durdur, iz süren stop; eğilim 2 saat ters kalırsa kapatır. İstersen Pozisyonlar'dan elle kapatırsın.</p>
@@ -1273,7 +1273,7 @@ document.addEventListener('click', e => {
     openCoin(sy + '-USDT', 'sw', [], r ? [['Sinyal', `${r.side === 'UZUN' ? '↑ UZUN' : '↓ KISA'} · sinyale %${nf(Math.abs(r.dist || 0), 1)}`]] : undefined, ['Elle aç', () => openLevOpen(sy, sd)]);
 });
 function openGBuy(inst0) {
-    const gs = (orig || S?.settings)?.gspot || {}, P = S?.gspot, RR = S?.gspotr;
+    const gs = gsEff((orig || S?.settings)?.gspot), P = S?.gspot, RR = S?.gspotr;
     const real = !!RR, G = real ? RR : P, desk = real ? 'gspotr' : 'gspot';
     if (!G) {
         toast('Global masası henüz hazır değil');
@@ -1352,7 +1352,7 @@ document.addEventListener('click', e => {
 const gReal = (G) => (+G?.phys || 0) + (+G?.fund_res || 0) + (G?.positions || []).reduce((a, p) => a + (+p.val || 0), 0);
 const sgnU = (v) => (v < 0 ? '−' : '+') + U(Math.abs(v), 2);
 function renderGspot() {
-    const gs = (orig || S?.settings)?.gspot || {}, P = S?.gspot, RR = S?.gspotr;
+    const gs = gsEff((orig || S?.settings)?.gspot), P = S?.gspot, RR = S?.gspotr;
     const real = !!RR, G = RR, desk = 'gspotr';
     if (gs.on === false && !(RR?.positions || []).length)
         return `<h2 class="mh">${ic('i-globe')}Global spot<span class="hsum">kapalı</span><button class="mset" type="button" data-sett="gspot">${ic('i-gear')}Ayarlar</button></h2>
@@ -2260,7 +2260,7 @@ function openFutFund(dir) {
         <div>${ic('i-shield')}<span>Ücret</span><b>Ücretsiz · hesap içi</b></div>
         <div>${ic('i-clock')}<span>Süre</span><b>Birkaç saniye</b></div>
       </div>
-      <p class="hint" style="margin:8px 2px 0">Bot parayı Global fon hesabından futures işlem hesabına geçirir. Zarar sınırı (${U(+lv.max_loss || 0, 0)}) aynı kalır.</p>
+      <p class="hint" style="margin:8px 2px 0">Bot parayı Global fon hesabından futures işlem hesabına geçirir. Zarar sınırı bütçeyle birlikte ölçeklenir.</p>
       <button class="btn primary xgo" id="ffGo">${ic('i-out')}Futures'a aktar</button></div>`;
         const inp = document.getElementById('ffAmt'), upd = () => {
             const a = +inp.value || 0;
@@ -3261,6 +3261,18 @@ let token = localStore('masal_token') || '', orig = null, draft = null, sellArm 
 const SNAMES = { grid: 'Kademeli', dip: 'Düşüşte al', trend: 'Trend takibi' };
 const P = (o, k) => k.split('.').reduce((a, x) => a?.[x], o);
 const SETP = (o, k, v) => { const ks = k.split('.'); const last = ks.pop(); ks.reduce((a, x) => a[x], o)[last] = v; };
+const LEV_CORE = { brk_h: 20, trend_h: 200, trend_on: true, sl_atr: 6, tp_atr: 24, risk_pct: 2, max_pos: 6, daily_loss_pct: 10 };
+const LEV_AUTO_F = new Set(['lev.risk_pct', 'lev.max_pos', 'lev.brk_h', 'lev.trend_h', 'lev.daily_loss_pct', 'lev.sl_atr', 'lev.tp_atr']);
+function levEff(l) { l = l || {}; if (l.auto === false)
+    return l; return { ...l, ...LEV_CORE, max_loss: Math.round(Math.max(+l.max_loss || 0, .7 * (+l.real_budget || 0)) * 100) / 100 }; }
+function rawSet(st) { if (!st)
+    return null; const o = JSON.parse(JSON.stringify(st)); for (const k of ['lev', 'gspot'])
+    if (o[k]?.raw) {
+        Object.assign(o[k], o[k].raw);
+        delete o[k].raw;
+    } return o; }
+function gsEff(g) { g = g || {}; if (g.auto === false)
+    return g; return { ...g, max_loss: Math.round(Math.max(+g.max_loss || 0, .3 * (+g.budget || 0)) * 100) / 100 }; }
 const MIN_ORDER = 10;
 const pctTL = (p) => tl((draft.budget || 0) * p / 100, 0);
 const sizeTL = (p) => { const v = (draft.budget || 0) * p / 100; return v < MIN_ORDER ? `${tl(v, 2)} (${MIN_ORDER} TL altı, alım yapılamaz)` : tl(v, 0); };
@@ -3389,21 +3401,21 @@ const SECTIONS = [
     { t: 'Kâr hedefi', i: 'i-flag', f: [
             ['target.amount', 'Hedef kâr', () => `Bu kârda her şey satılır, bot durur`, 'TL', 500, 100, 1e8, 0]
         ] },
-    { t: 'Futures', i: 'i-layers', sw: [], f: [
+    { t: 'Futures', i: 'i-layers', sw: [['lev.auto', 'Otomatik kurallar', 'Açık: bot 2,5 yıllık geçmiş testle seçilen kurallarla çalışır ve her şey kasaya oranlanır; para ekleyince ayar gerekmez. Kapalı: aşağıdaki değerler elle girilir']], f: [
             ['lev.real_budget', 'Bütçe', 'Global fon hesabından futures\'a geçecek para', 'USDT', 5, 5, 10000, 0],
-            ['lev.max_loss', 'En fazla kayıp', 'Toplam zarar buna ulaşınca masa tamamen durur', 'USDT', 5, 1, 10000, 0],
+            ['lev.max_loss', 'En fazla kayıp', () => { const l = draft.lev || {}, e = levEff(l); return l.auto !== false && +e.max_loss > (+l.max_loss || 0) ? `Otomatik: şu an ${U(e.max_loss, 0)} (bütçeyle büyür)` : 'Toplam zarar buna ulaşınca masa tamamen durur'; }, 'USDT', 5, 1, 10000, 0],
             ['lev.real_lev', 'Kaldıraç', 'İzole marjin', 'x', 1, 1, 20, 0],
             ['lev.risk_pct', 'İşlem başına risk', 'Zarar durdurmaya kadar kaybedilecek; kasanın', '%', .5, .5, 5, 1],
             ['lev.max_pos', 'En fazla pozisyon', 'Aynı anda açık', 'adet', 1, 1, 10, 0],
             ['lev.brk_h', 'Kırılım süresi', 'Fiyat son bu kadar saatin zirvesini/dibini kırınca işlem açılır; kısa = daha sık işlem', 'saat', 1, 4, 48, 0],
             ['lev.trend_h', 'Eğilim ortalaması', 'İşlem bu ortalamanın yönünde açılır', 'saat', 10, 50, 280, 0],
             ['lev.daily_loss_pct', 'Günlük zarar sınırı', 'Aşılırsa pozisyonlar kapanır, o gün işlem yok', '%', 1, 1, 20, 0],
-            ['lev.sl_atr', 'Zarar durdur mesafesi', 'Saatlik oynaklığın (ATR) katı', 'kat', .5, 1, 5, 1],
-            ['lev.tp_atr', 'Kâr al mesafesi', 'Saatlik oynaklığın (ATR) katı', 'kat', .5, 1, 10, 1]
+            ['lev.sl_atr', 'Zarar durdur mesafesi', 'Saatlik oynaklığın (ATR) katı', 'kat', .5, 1, 12, 1],
+            ['lev.tp_atr', 'Kâr al mesafesi', 'Saatlik oynaklığın (ATR) katı', 'kat', .5, 1, 40, 1]
         ] },
-    { t: 'Global spot', i: 'i-globe', sw: [['gspot.instant', 'Anlık alım', 'Açık: fiyat değince hemen alır · kapalı: 15 dk mum kapanışını bekler. Satış her zaman anlık'], ['gspot.trail', 'Kârı izleyen stop', 'Kademe hedefin yarısına gelince stop alışa çekilir; hedefte hemen satılmaz, zirveden hedefin yarısı kadar dönünce satar']], f: [
+    { t: 'Global spot', i: 'i-globe', sw: [['gspot.instant', 'Anlık alım', 'Açık: fiyat değince hemen alır · kapalı: 15 dk mum kapanışını bekler. Satış her zaman anlık'], ['gspot.trail', 'Kârı izleyen stop', 'Kademe hedefin yarısına gelince stop alışa çekilir; hedefte hemen satılmaz, zirveden hedefin yarısı kadar dönünce satar'], ['gspot.auto', 'Zarar sınırı bütçeyle büyüsün', 'Açık: En fazla kayıp, bütçenin %30\'undan küçük kalmaz; para ekleyince elle artırmak gerekmez']], f: [
             ['gspot.budget', 'Bütçe', 'Gerçek masanın kullanacağı en fazla para; alım anında Global fon hesabından işlem hesabına geçer', 'USDT', 10, 0, 100000, 0],
-            ['gspot.max_loss', 'En fazla kayıp', 'Toplam zarar buna ulaşınca yeni alım durur, elle yeniden başlatılır; eldeki coinler kurallarıyla satılır', 'USDT', 5, 1, 100000, 0],
+            ['gspot.max_loss', 'En fazla kayıp', () => { const g = draft.gspot || {}, e = gsEff(g); return g.auto !== false && +e.max_loss > (+g.max_loss || 0) ? `Otomatik: şu an ${U(e.max_loss, 0)} (bütçeyle büyür)` : 'Toplam zarar buna ulaşınca yeni alım durur, elle yeniden başlatılır; eldeki coinler kurallarıyla satılır'; }, 'USDT', 5, 1, 100000, 0],
             ['gspot.lot_pct', '1. kademe', 'Bütçenin; en az 5 USDT olmalı', '%', 1, 1, 100, 0],
             ['gspot.lot2_pct', '2. kademe büyüklüğü', '1. kademenin', '%', 5, 10, 100, 0],
             ['gspot.lot3_pct', '3. ve sonraki kademeler', '1. kademenin', '%', 5, 10, 100, 0],
@@ -3428,7 +3440,10 @@ const SECTIONS = [
 ];
 const TGT_TOTAL = ['target.amount', 'Hedef toplam para', () => `Bot + kasa bu tutara ulaşınca her şey satılır`, 'TL', 500, 100, 1e8, 0];
 const GRID_HIDE = new Set(['risk.stop_pct', 'risk.max_positions', 'risk.trade_pct']);
-function secFields(sec) { return draft?.strategy === 'grid' ? sec.f.filter(f => !GRID_HIDE.has(f[0])) : sec.f; }
+function secFields(sec) {
+    const f = draft?.strategy === 'grid' ? sec.f.filter(f => !GRID_HIDE.has(f[0])) : sec.f;
+    return sec.t === 'Futures' && draft?.lev?.auto !== false ? f.filter(x => !LEV_AUTO_F.has(x[0])) : f;
+}
 const STRAT_F = {
     grid: [['grid.sma_hours', 'Ortalama süresi', '1. alım bu ortalamanın altında yapılır', 'saat', 2, 4, 72, 0],
         ['grid.step_pct', '1. ve 2. kademe aralığı', '1. alım ortalamadan, 2. alım 1. alımdan bu kadar aşağıda', '%', .5, .5, 20, 1],
@@ -3466,7 +3481,7 @@ const SUMS = {
     grid: () => `${(() => { const l = draft.budget * draft.grid.lot_pct / 100, a = (draft.grid.lot2_pct ?? 100) / 100, c = (draft.grid.lot3_pct ?? 100) / 100; return a === 1 && c === 1 ? tl(l, 0) + ' kademe' : `${nf(l, 0)} → ${nf(l * a, 0)} → ${tl(l * c, 0)}`; })()} · ${draft.grid.max_coins} coine kadar · en çok ${tl(draft.budget * (draft.grid.use_pct ?? 40) / 100, 0)}${draft.grid.instant ? ' · anlık alım' : ''}`,
     dip: () => `Düşüş ${pc(draft.dip.dip_pct)} · kâr ${pc(draft.dip.take_profit_pct)} · en çok ${draft.dip.max_hold_hours} saat`,
     trend: () => `İz süren stop ${pc(draft.trend.trailing_pct)}`,
-    'Futures': () => { const l = draft.lev || {}; return `${l.on === false ? 'Kapalı' : 'Açık'} · bütçe ${U(l.real_budget ?? 30, 0)} · en fazla ${U(l.max_loss ?? 10, 0)} kayıp · ${l.real_lev ?? 3}x`; },
+    'Futures': () => { const l = levEff(draft.lev); return `${l.on === false ? 'Kapalı' : 'Açık'} · bütçe ${U(l.real_budget ?? 30, 0)} · en fazla ${U(l.max_loss ?? 10, 0)} kayıp · ${l.real_lev ?? 3}x${l.auto !== false ? ' · otomatik' : ''}`; },
     'Global spot': () => { const g = draft.gspot || {}; return g.on === false ? 'Kapalı' : `Açık · bütçe ${U(g.budget ?? 50, 0)} · kademe kârı ${pc(g.lot_tp_pct ?? 3.5)} · ${g.max_coins ?? 5} coin`; },
     'Aktarım ve KASA': () => { const x = draft.xfer || {}; return `Günde en çok ${U(x.daily_max || 10000, 0)} · ${+x.sweep_pct > 0 && x.wd_on ? `kârın ${pc(x.sweep_pct)}'i ${x.sweep_days} günde bir KASA'ya` : +x.sweep_pct > 0 ? 'kâr süpürme Çekim izni bekliyor' : 'kâr süpürme kapalı'}`; }
 };
@@ -4025,9 +4040,9 @@ function spotExtra() {
 function gspotExtra() {
     const g = draft.gspot || {};
     let h = '';
-    const l1 = (+g.budget || 0) * (+g.lot_pct || 0) / 100;
+    const l1 = (+g.budget || 0) * (+g.lot_pct || 0) / 100, use = (+g.budget || 0) * (+g.use_pct || 0) / 100;
     if (l1 < 5)
-        h += `<div class="warn">${ic('i-info')}<div>1. kademe ${U(l1, 2)}; 5 USDT'nin altındaki kademe alınmaz. Bütçeyi ya da 1. kademe yüzdesini artır.</div></div>`;
+        h += use >= 5 ? `<div class="warn">${ic('i-info')}<div>1. kademe ${U(l1, 2)}; borsanın en küçük emri 5 USDT olduğu için kademeler 5 USDT alınır (en çok ${Math.floor(use / 5)} kademe). Bütçe büyüdükçe kendiliğinden yüzdeye döner.</div></div>` : `<div class="warn">${ic('i-info')}<div>Kullanılabilir bütçe ${U(use, 2)}; 5 USDT'nin altında emir verilemez. Masa bütçe artana kadar bekler.</div></div>`;
     const GR = S?.gspotr;
     if (GR?.halt) {
         const set = !!g.reset && g.reset !== orig?.gspot?.reset;
@@ -4036,8 +4051,13 @@ function gspotExtra() {
     return h;
 }
 function futExtra() {
-    const R = S?.levr, l = draft.lev || {};
+    const R = S?.levr, l = draft.lev || {}, e = levEff(l);
     let h = '';
+    if (l.auto !== false)
+        h += `<div class="corebox"><div class="cbh">${ic('i-shield')}<b>Geçmiş testle seçilen kurallar</b><em>kasaya oranlı</em></div>
+    <div class="cbg"><div><span>İşlem başına risk</span><b>%${nf(e.risk_pct, 0)}</b></div><div><span>Zarar durdur</span><b>${nf(e.sl_atr, 0)} ATR</b></div><div><span>En fazla pozisyon</span><b>${e.max_pos}</b></div>
+    <div><span>Günlük zarar sınırı</span><b>%${e.daily_loss_pct}</b></div><div><span>Kırılım · eğilim</span><b>${e.brk_h} · ${e.trend_h} sa</b></div><div><span>Masayı durduran kayıp</span><b>${U(e.max_loss, 0)}</b></div></div>
+    <p class="hint">Düşen piyasada KISA, yükselende UZUN açar; rejime göre ayar değiştirmek gerekmez. Masayı durduran kayıp, bütçenin %70'inden küçük kalmaz.</p></div>`;
     if (+l.max_loss > +l.real_budget)
         h += `<div class="warn">${ic('i-info')}<div>En fazla kayıp bütçeden büyük; bütçeden fazlası zaten kaybedilemez.</div></div>`;
     if (R?.dead)
@@ -4101,7 +4121,7 @@ async function loadSettings() {
             document.getElementById('setForm').innerHTML = `<div class="empty">${ic('i-lock')}<div>Ayarlar şifreli. Görmek ve değiştirmek için önce gerçek hesabın kilidini aç (OKX şifren).</div></div>`;
             return;
         }
-        orig = S?.settings || null;
+        orig = rawSet(S?.settings);
         if (e === 401) {
             token = '';
             localStorage.removeItem('masal_token');
@@ -4117,7 +4137,7 @@ async function loadSettings() {
     if (orig && orig.grid && orig.grid.vol_filter == null)
         orig.grid.vol_filter = 2;
     if (orig)
-        orig.lev = { on: true, bank: 100, lev: 3, risk_pct: 1, max_pos: 3, sl_atr: 2, tp_atr: 4, daily_loss_pct: 5, fee_pct: .05, slip_pct: .05, coins: ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'HYPE', 'ZEC', 'PEPE'], real: false, real_budget: 30, real_lev: 3, max_loss: 10, real_reset: 0, brk_h: 20, trend_h: 200, trend_on: true, fast: false, ...(orig.lev || {}) };
+        orig.lev = { on: true, bank: 100, auto: true, lev: 3, risk_pct: 1, max_pos: 3, sl_atr: 6, tp_atr: 24, daily_loss_pct: 5, fee_pct: .05, slip_pct: .05, coins: ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'HYPE', 'ZEC', 'PEPE'], real: false, real_budget: 30, real_lev: 3, max_loss: 10, real_reset: 0, brk_h: 20, trend_h: 200, trend_on: true, fast: false, ...(orig.lev || {}) };
     if (orig) {
         delete orig.meme;
         delete orig.ban?.meme;
@@ -4135,7 +4155,7 @@ async function loadSettings() {
     if (orig)
         banSync(orig);
     if (orig)
-        orig.gspot = { on: true, real: false, bank: 100, budget: 50, max_loss: 15, lot_pct: 10, lot2_pct: 45, lot3_pct: 77, step_pct: 3.3, step3_pct: 6.6, lot_tp_pct: 3.5, stop_pct: 10, max_lots: 5, max_coins: 5, use_pct: 85, sma_hours: 72, trend_filter_pct: 5, vol_filter: 4, coins: 30, instant: true, trail: false, ...(orig.gspot || {}) };
+        orig.gspot = { on: true, real: false, auto: true, bank: 100, budget: 50, max_loss: 15, lot_pct: 10, lot2_pct: 45, lot3_pct: 77, step_pct: 3.3, step3_pct: 6.6, lot_tp_pct: 3.5, stop_pct: 10, max_lots: 5, max_coins: 5, use_pct: 85, sma_hours: 72, trend_filter_pct: 5, vol_filter: 4, coins: 30, instant: true, trail: false, ...(orig.gspot || {}) };
     if (orig) {
         orig.live = true;
         for (const k of ['gspot', 'lev'])

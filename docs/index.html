@@ -987,6 +987,137 @@ em.lk.in{display:inline-block;width:auto;padding:2px 5px;margin:0 0 0 6px;vertic
 .dsc .dk{font-style:normal;font-size:9px;font-weight:800;padding:2px 0;border-radius:5px;text-align:center}
 .dsc em{font-style:normal;font-size:9.5px;font-weight:800;text-align:center;padding:3px 0;border-radius:6px}.dsc em.ok{background:var(--green-bg);color:var(--green)}.dsc em.wn{background:var(--amber-bg);color:var(--amber-ink)}
 .jrn .dk{font-style:normal;font-size:9px;font-weight:800;padding:2px 0;border-radius:5px;text-align:center}
+
+/* ═════════ TEMA "Katman" — yeni nesil görünüm (zümrüt · şampanya, özgün) ═════════
+   Tek kural seti: (1) yüzeyler iki kat: sayfa + kart, arada ince çizgi ve yumuşak gölge  (2) köşeler 14 / 10 px, hap yok
+   (3) seçili öğe HER YERDE aynı: kendi renginin yumuşak tonu + ince kenar + kalın yazı; boyut değişmez
+   (4) açılır-kapanır göstergesi bölümün kendi renginde küçük kutu  (5) sayfa arkasında sabit, çok hafif zümrüt/şampanya ışık */
+:root{--bg:#EEF1EB;--surface:#FCFCF9;--line:#D8DCD1;--line2:#E6E9E0;--text:#1C231F;--muted:#5C655D;--faint:#8C948A;
+ --acc:#1F6B50;--acc-bg:#DFEEE5;--acc-line:#A6CCB8;--acc-ink:#134834;--gold:#B0873A;--gold-bg:#F4ECD8;--pri-bg:#17483A;--logo-bg:#17483A;
+ --header-bg:rgba(238,241,235,.84);--r:14px;--r-sm:10px;--strip:linear-gradient(90deg,#1F6B50,#D2B46E 50%,#1F6B50);
+ --soft:inset 0 1px 0 rgba(255,255,255,.75),0 1px 2px rgba(30,45,35,.05),0 10px 26px -14px rgba(30,45,35,.22);
+ --glow1:rgba(31,107,80,.12);--glow2:rgba(210,180,110,.17);--onc:#fff}
+[data-theme=dark]{--bg:#0E1311;--surface:#161C19;--line:#2A332E;--line2:#212925;--text:#E3E9E1;--muted:#97A199;--faint:#68726A;
+ --acc:#5FC79A;--acc-bg:#152E24;--acc-line:#2B5846;--acc-ink:#A8E4C8;--gold:#DDBB78;--gold-bg:#2A2414;--pri-bg:#5FC79A;--pri-fg:#0B1411;--logo-bg:#1D5A44;
+ --header-bg:rgba(14,19,17,.8);--strip:linear-gradient(90deg,#3F9C78,#DDBB78 50%,#3F9C78);
+ --soft:inset 0 1px 0 rgba(255,255,255,.045),0 12px 30px -16px rgba(0,0,0,.75);--glow1:rgba(95,199,154,.10);--glow2:rgba(221,187,120,.07);--onc:#0B1411}
+body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
+ background:radial-gradient(520px 300px at 105% -40px,var(--glow2),transparent 70%),radial-gradient(480px 380px at -15% 12%,var(--glow1),transparent 70%)}
+header{backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3)}
+:focus-visible{outline:2px solid color-mix(in srgb,var(--acc) 55%,transparent);outline-offset:2px}
+h2{font-weight:700;letter-spacing:.7px}
+.card,.acch,.hsumk div{box-shadow:var(--soft)}
+.acc.open .acch{box-shadow:none}
+.hero{border-radius:16px;background:radial-gradient(280px 150px at 100% 0,var(--glow2),transparent 72%),radial-gradient(260px 170px at 0 100%,var(--glow1),transparent 72%),var(--surface)}
+/* menü karoları (üst menü, ayar sekmeleri): seçili = kendi rengi */
+.deck button{--tc:var(--acc);--tb:var(--acc-bg);box-shadow:var(--soft);transition:background .18s,border-color .18s}
+.deck button[data-v=spot]{--tc:var(--blue);--tb:var(--blue-bg)}.deck button[data-v=gspot]{--tc:var(--teal);--tb:var(--teal-bg)}
+.deck button[data-v=fut]{--tc:var(--violet);--tb:var(--violet-bg)}.deck button[data-v=kasa]{--tc:var(--amber);--tb:var(--amber-bg)}
+.deck .dic{background:var(--tb);color:var(--tc);transition:background .18s,color .18s}
+.deck b{font-weight:650}
+.deck button.on{background:color-mix(in srgb,var(--tb) 78%,var(--surface));border-color:color-mix(in srgb,var(--tc) 48%,var(--line));box-shadow:none}
+.deck button.on b{color:color-mix(in srgb,var(--tc) 78%,var(--text));font-weight:800}
+.deck button.on .dic{background:var(--tc);color:var(--onc)}
+.stabs{box-shadow:none;background:color-mix(in srgb,var(--line2) 70%,var(--surface))}
+.stb.on{background:color-mix(in srgb,var(--tb) 80%,var(--surface));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tc) 45%,transparent)}
+.stb.on::after{display:none}.stb.on .ic{color:var(--onc)}.stb.on .nm{font-weight:800}
+/* seçenek karoları ve dilimli seçiciler */
+.tile.on{background:color-mix(in srgb,var(--acc-bg) 80%,var(--surface));border-color:var(--acc-line);box-shadow:none}
+.tile.on b{font-weight:800}
+.seg{border-radius:10px;background:color-mix(in srgb,var(--line2) 75%,var(--surface));box-shadow:inset 0 0 0 1px var(--line2)}
+.seg button{border-radius:8px}
+.seg button.on{background:var(--surface);color:var(--acc-ink);font-weight:750;box-shadow:inset 0 0 0 1px var(--acc-line),0 1px 2px rgba(20,30,25,.06)}
+.lvt button.on b{font-weight:800}
+/* açılır-kapanır: renkli gösterge kutusu */
+.acch .chev{box-sizing:border-box;width:22px;height:22px;padding:4px;border-radius:7px;color:var(--cc,var(--acc));background:var(--cb,var(--acc-bg))}
+/* düğmeler, anahtar, sayaç */
+.btn{box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 1px 2px rgba(30,45,35,.05)}
+[data-theme=dark] .btn{box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+.btn.primary{background:linear-gradient(180deg,color-mix(in srgb,var(--pri-bg) 86%,#fff),var(--pri-bg));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 8px 16px -10px var(--pri-bg)}
+.ibtn{box-shadow:var(--soft)}
+.sw.on .track{background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 82%,#fff),var(--acc))}
+.step{border-radius:var(--r-sm)}.step button{border-radius:7px}
+.toast{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);background:color-mix(in srgb,var(--surface) 92%,transparent)}
+.qsh .qb{border-radius:18px 18px 0 0}
+.warn{border:1px solid color-mix(in srgb,var(--amber) 22%,transparent)}
+/* Futures · kanıtlanmış kurallar kutusu */
+.corebox{border:1px solid var(--acc-line);border-radius:12px;background:linear-gradient(180deg,color-mix(in srgb,var(--acc-bg) 70%,var(--surface)),var(--surface) 70%);padding:10px 11px;margin:2px 0 8px}
+.corebox .cbh{display:flex;align-items:center;gap:7px;color:var(--acc-ink)}.corebox .cbh svg{width:16px;height:16px;flex:none}
+.corebox .cbh b{font-size:13px;font-weight:750}.corebox .cbh em{margin-left:auto;font-style:normal;font-size:10px;font-weight:800;letter-spacing:.03em;padding:3px 7px;border-radius:6px;background:var(--acc);color:var(--onc)}
+.corebox .cbg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:9px}
+.corebox .cbg div{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:54px;padding:6px 4px;border:1px solid var(--line2);border-radius:10px;background:var(--surface)}
+.corebox .cbg span{font-size:10px;line-height:1.25;color:var(--muted)}.corebox .cbg b{font-size:13.5px;font-weight:750;font-variant-numeric:tabular-nums;margin-top:2px}
+.corebox .hint{margin:8px 2px 0}
+
+/* ═════════ TEMA "Katman" · 2. adım: kimlik (başlık bandı, tek tip menü rayı, tek tip bölüm başlığı, masa sırtı) ═════════ */
+:root{--band1:#17483A;--band2:#0F3328;--band-fg:#F6F1E1;--band-mut:rgba(246,241,225,.66);--band-chip:rgba(255,255,255,.09);--band-line:rgba(255,255,255,.16)}
+[data-theme=dark]{--band1:#15281F;--band2:#0E1A15;--band-chip:rgba(255,255,255,.06);--band-line:rgba(255,255,255,.11)}
+/* başlık: koyu zümrüt bant + altında şampanya şerit (ayarlar başlığı da aynı) */
+header{background:linear-gradient(180deg,var(--band1),var(--band2));border-bottom:0;color:var(--band-fg);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 6px 18px -12px rgba(10,30,22,.55)}
+header::after{content:'';display:block;height:2px;background:var(--strip)}
+header .ttl b{color:var(--band-fg);font-weight:700;letter-spacing:.3px}header .ttl span{color:var(--band-mut)}
+header .ibtn,header .mode{background:var(--band-chip);border-color:var(--band-line);color:var(--band-fg);box-shadow:none}
+header .mode b{color:var(--band-fg)}header .mode small{color:var(--band-mut)}
+header .mode .mi,header .mode.real .mi{background:rgba(255,255,255,.12);color:#BFE8D3}
+header .mode.real{border-color:rgba(160,225,195,.45)}header .mode.real .mi::after{border-color:#8FDDB9}
+header .mode.halt .mi{background:rgba(255,120,105,.2);color:#FFB9AE}
+header .upd{color:var(--band-mut)}header .upd b{color:var(--band-fg)}header .upd b.dn,header .upd .dn{color:#FFB9AE}header .upd .up{color:#A9E8CB}
+header .logo{filter:drop-shadow(0 0 0 rgba(0,0,0,0));border-radius:10px;box-shadow:0 0 0 1px rgba(210,180,110,.55)}
+.sethead{margin:0 -14px 12px;padding:12px 14px 12px;background:linear-gradient(180deg,var(--band1),var(--band2));color:var(--band-fg);position:relative;box-shadow:0 6px 18px -12px rgba(10,30,22,.55)}
+.sethead::after{content:'';position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--strip)}
+.sethead b{font-weight:700;letter-spacing:.3px}.sethead .ibtn{background:var(--band-chip);border-color:var(--band-line);color:var(--band-fg);box-shadow:none}
+/* üst menü: ayar sekmeleriyle AYNI ray (tek standart). Karolar eşit, seçili = kendi rengi + ince kenar + kalın yazı */
+.dnav{margin-top:0}#deck{margin-top:10px}@media(min-width:600px){.sethead{border-radius:0 0 14px 14px}}
+.deck,#deck{padding:4px;gap:3px;border-radius:14px;border:1px solid var(--line);background:color-mix(in srgb,var(--line2) 70%,var(--surface))}
+.deck button{border:0;border-radius:10px;background:transparent;box-shadow:none;padding:7px 2px 7px;min-height:62px;justify-content:center;color:var(--muted)}
+.deck button b{color:var(--text)}
+.deck button.on{background:color-mix(in srgb,var(--tb) 82%,var(--surface));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tc) 45%,transparent)}
+.stabs{border-radius:14px}.stb{border-radius:10px;min-height:62px}
+/* bölüm başlığı: tek standart — küçük renkli simge kutusu, büyük harf etiket, ince çizgi, sağda özet */
+h2{gap:7px;margin:0 2px 8px;color:var(--muted)}
+h2>svg.i{box-sizing:content-box;width:13px;height:13px;padding:4px;border-radius:7px;background:color-mix(in srgb,currentColor 13%,transparent);color:var(--acc)}
+h2::after{content:'';flex:1 1 0;min-width:0;height:1px;background:var(--line);order:1}
+@media(max-width:350px){h2{gap:6px}h2>svg.i{padding:0;background:none;width:15px;height:15px}h2::after{display:none}h2 .hsum{margin-left:auto}}
+h2 .hsum{order:2;margin-left:0;color:var(--faint);font-weight:650;font-size:11.5px}h2 .mset{order:3;margin-left:0}
+.mh{margin-top:16px}
+#setv h2:has(.hb),.fgh,.banc .bnh,[data-theme=dark] #setv h2:has(.hb),[data-theme=dark] .fgh,:root[data-theme=dark] .banc .bnh,[data-theme=dark] .banc .bnh{background:none;box-shadow:none;padding:0;border-radius:0;color:var(--muted);font-weight:700;letter-spacing:.7px;gap:7px}
+#setv h2:has(.hb){margin:14px 2px 8px}
+#setv h2:has(.hb) .hb,.fgh svg,.banc .bnh svg{width:21px;height:21px;border-radius:7px;flex:none;box-sizing:border-box;padding:4px;background:var(--acc-bg);color:var(--acc);display:grid;place-items:center}
+#setv h2:has(.hb) .hb{padding:0}#setv h2:has(.hb) .hb svg{width:13px;height:13px}
+#setv h2 .hb.c-green{background:var(--green-bg);color:var(--green)}#setv h2 .hb.c-amber{background:var(--amber-bg);color:var(--amber)}#setv h2 .hb.c-blue{background:var(--blue-bg);color:var(--blue)}
+#setv h2 .hb.c-violet{background:var(--violet-bg);color:var(--violet)}#setv h2 .hb.c-gray{background:var(--line2);color:var(--muted)}#setv h2 .hb.c-red{background:var(--red-bg);color:var(--red)}#setv h2 .hb.c-teal{background:var(--teal-bg);color:var(--teal)}
+#setv h2:has(.hb) .hsum{color:var(--faint)!important;opacity:1}
+.fgh{margin:6px 0 6px}.fgh::after,.banc .bnh::after{content:'';flex:1 1 12px;height:1px;background:var(--line2)}
+.banc .bnh small{order:2}
+/* toplam varlık: imza kartı — üstte şerit, büyük rakam, eşit hücreli dağılım */
+.ovw{margin-top:12px}
+.ovw .ob{position:relative;overflow:hidden;border-radius:16px;padding:15px 14px 14px;box-shadow:var(--soft);
+ background:radial-gradient(300px 150px at 100% 0,var(--glow2),transparent 72%),radial-gradient(260px 170px at 0 100%,var(--glow1),transparent 72%),var(--surface)}
+.ovw .ob::before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:var(--strip)}
+.ovw .oh svg{box-sizing:content-box;width:14px;height:14px;padding:5px;border-radius:8px;background:var(--acc-bg);color:var(--acc)}
+.ovw .oh b{font-weight:700}
+.ovw .obig{margin-top:12px}.ovw .obig strong{font-size:30px;letter-spacing:-.8px}
+.ovw .abar{height:12px;border-radius:6px;gap:3px;margin-top:14px;background:transparent}.ovw .abar i{border-radius:4px}
+.ovw .oleg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px}
+.ovw .oleg span{display:flex;align-items:center;gap:6px;min-height:32px;padding:5px 9px;border:1px solid var(--line2);border-radius:10px;background:color-mix(in srgb,var(--surface) 70%,transparent);font-size:10.5px;line-height:1.25;min-width:0}
+.ovw .oleg b{margin-left:auto;font-size:12.5px;font-weight:750}
+/* masa kartları: solda masanın renginde sırt, köşede hafif ton */
+.hdesk{gap:9px}
+.hdesk button{--dk:var(--acc);border-radius:14px;padding:12px 12px 12px 15px;box-shadow:var(--soft);background:linear-gradient(135deg,color-mix(in srgb,var(--dk) 8%,var(--surface)),var(--surface) 46%)}
+.hdesk button:has(.h1){--dk:var(--blue)}.hdesk button:has(.h2){--dk:var(--violet)}.hdesk button:has(.h5){--dk:var(--teal)}.hdesk button:has(.h4){--dk:var(--amber)}.hdesk button:has(.h3){--dk:var(--green)}
+.hdesk button::before{content:'';position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:var(--dk)}
+.hdesk .hi{width:30px;height:30px;border-radius:9px;margin-bottom:6px}
+.hdesk .hn{font-weight:700;letter-spacing:.2px}.hdesk .hv{font-size:18px;font-weight:750;letter-spacing:-.3px}
+.hdesk .hp{top:12px;right:11px}
+/* son hareketler */
+.hfeed{padding:4px 12px}.hfeed .hr{padding:9px 0}.hfeed .hk{width:28px;height:28px}
+.hfeed .hm b{font-weight:700}
+/* alt bilgi: sade, parıltısız */
+.fv2{background:var(--surface);box-shadow:var(--soft);border-radius:12px;margin-top:18px}.fv2::after{display:none}
+.card{border-radius:14px}
+/* küçük düzeltmeler: çok küçük fiyat kırpılmasın (alt satıra iner); futures uç simgesi açık temada da renkli */
+.wgrid .wr>.wpx{flex-wrap:wrap;row-gap:0}.wgrid .wr>.wpx small{overflow:visible;text-overflow:clip}
+.xe.e6{background:var(--violet-bg);color:var(--violet)}.xe.e7{background:var(--teal-bg);color:var(--teal)}
 </style>
 </head>
 <body>
@@ -1053,13 +1184,13 @@ em.lk.in{display:inline-block;width:auto;padding:2px 5px;margin:0 0 0 6px;vertic
 </header>
 
 <div class="upbar" id="upbar" hidden></div>
-<nav class="deck wrap" id="deck">
+<nav class="wrap dnav"><div class="deck" id="deck">
   <button data-v="home" class="on"><span class="dic d0"><svg class="i"><use href="#i-spark"/></svg></span><b>Özet</b><small id="dkHome">hepsi</small></button>
   <button data-v="spot"><span class="dic d1"><svg class="i"><use href="#i-coins"/></svg></span><b>Spot</b><small id="dkSpot">OKX TR</small></button>
   <button data-v="gspot"><span class="dic d5"><svg class="i"><use href="#i-globe"/></svg></span><b>Global</b><small id="dkG">—</small></button>
   <button data-v="fut"><span class="dic d2"><svg class="i"><use href="#i-layers"/></svg></span><b>Futures</b><small id="dkFut">—</small></button>
   <button data-v="kasa"><span class="dic d4"><svg class="i"><use href="#i-vault"/></svg></span><b>Kasalar</b><small id="dkKasa">aktarım</small></button>
-</nav>
+</div></nav>
 <section class="wrap ovw" id="ovw" hidden></section>
 <main class="wrap" id="homev"><div id="homeBody"></div></main>
 <main class="wrap" id="futv" hidden><div id="futBody"></div></main>
@@ -1187,6 +1318,6 @@ em.lk.in{display:inline-block;width:auto;padding:2px 5px;margin:0 0 0 6px;vertic
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script src="app.js?v=1.114.2"></script>
+<script src="app.js?v=1.115.0"></script>
 </body>
 </html>
