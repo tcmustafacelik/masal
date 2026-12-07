@@ -103,6 +103,31 @@ def kick(known):
     _ST["t"].start()
 
 
+def dump():
+    """Kayda yazılacak hâl: yasaklar ve çekim kapalılığının ilk görüldüğü anlar (bot yeniden başlayınca kaybolmasın)."""
+    now = time.time() * 1000
+    return {"bans": {c: list(v) for c, v in dict(BANS).items() if v[0] > now}, "seen": dict(_SEEN)}
+
+
+def load(d):
+    """Oturum başında kayıttaki yasaklar geri yüklenir: yasak oturum değişince 10 dk boşa düşmez."""
+    if not isinstance(d, dict):
+        return
+    now = time.time() * 1000
+    for c, v in (d.get("bans") or {}).items():
+        try:
+            if float(v[0]) > now and float(v[0]) > BANS.get(c, (0,))[0]:
+                BANS[c] = (float(v[0]), str(v[1]), str(v[2]) if len(v) > 2 else "")
+        except (TypeError, ValueError, IndexError):
+            continue
+    for c, t in (d.get("seen") or {}).items():
+        try:
+            if now - float(t) < 6 * 3600_000:  # çok eski gözlem yeniden doğrulanır
+                _SEEN.setdefault(c, float(t))
+        except (TypeError, ValueError):
+            continue
+
+
 def banned(inst):
     """Coin şu an haber yasağında mı: (True, sebep) / (False, '')."""
     c = str(inst).split("-")[0].upper()

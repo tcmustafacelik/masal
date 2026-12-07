@@ -156,11 +156,11 @@ def heartbeat(n, minutes=30):
         return True
     m = {"topic": n.topic, "title": "Bot durdu", "priority": 5, "tags": ["rotating_light"],
          "message": f"Masal botu {minutes} dakikadır çalışmıyor. Uygulamayı açıp kontrol et. "
-                    "OKX'teki kâr al / zarar durdur emirleri çalışmaya devam ediyor.",
+                    "OKX'teki zarar durdur emirleri (Spot, Global, Futures) çalışmaya devam ediyor.",
          "delay": f"{minutes}m", "sequence_id": HB_ID}
     if n.en:
         m["title"], m["message"] = "Bot stopped", (f"The Masal bot has not run for {minutes} minutes. Open the app to check. "
-                                                    "Take-profit / stop-loss orders on OKX keep working.")
+                                                    "Stop-loss orders on OKX (Spot, Global, Futures) keep working.")
     try:
         urllib.request.urlopen(urllib.request.Request("https://ntfy.sh/", data=json.dumps(m).encode(), method="POST",
                                                       headers={"Content-Type": "application/json", "User-Agent": "masal/1.0"}),

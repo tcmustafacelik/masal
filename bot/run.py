@@ -881,8 +881,12 @@ def _turn(state, S, N, t_start):
             live_events += [(ts, inst, i) for i, (ts, _) in enumerate(bars) if ts > seen]
 
     run_bars(ports, events, series)
-    try:  # 2: haber yasağı (arka planda, 10 dk'da bir)
+    try:  # 2: haber yasağı (arka planda, 10 dk'da bir); yasaklar kayıtta durur, oturum değişince kaybolmaz
         from . import gspot as _gs
+        if not getattr(haber, "_LOADED", False):
+            haber.load(state.get("haber_kayit"))
+            haber._LOADED = True
+        state["haber_kayit"] = haber.dump()
         haber.kick({i.split("-")[0] for i in live_series} | {i.split("-")[0] for i in (_gs._SNAP.get("uni") or [])}
                    | {i.split("-")[0] for i in ((state.get("gspotr") or {}).get("positions") or {})})
     except Exception as e:
