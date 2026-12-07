@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.110.0';
+const APP_VERSION = '1.110.1';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -802,16 +802,30 @@ function nobetH(x) {
     const tone = (v) => v === 'sakin' ? 'ok' : v === 'devrede' ? 'bad' : 'wn';
     return `<h2 class="mh">${ic('i-shield')}Ajan nöbeti<span class="hsum">yalnız durdurur, al demez</span></h2>
     <div class="card nbt">${rows.map(([k, i, n, v, d]) => `<div class="nb ${k}"><span class="nbi">${ic(i)}</span><div><b>${n}</b><small>${d}</small></div><em class="${tone(v)}">${v.toLocaleUpperCase('tr-TR')}</em></div>`).join('')}</div>
+    ${dayH(x)}
     ${journalH(x)}`;
 }
-function journalRows(x) {
+function dayH(x) {
+    const GR = S?.gspotr, r = +(S?.xfer?.usdtry || USDTTRY || 0) || 1;
+    const rows = [['TR', (x?.dlog || []).slice(-1)[0], r], ['GL', (GR?.dlog || []).slice(-1)[0], 1]];
+    const has = rows.filter(([, d]) => d);
+    if (!has.length)
+        return `<h2 class="mh">${ic('i-day')}Günlük sayım<span class="hsum">gün bitince</span></h2><div class="card"><p class="hint" style="margin:0">İlk sayım bu gece yarısı yapılır.</p></div>`;
+    return `<h2 class="mh">${ic('i-day')}Günlük sayım<span class="hsum">${new Date(has[0][1].day + 'T12:00:00').toLocaleDateString(LANG === 'en' ? 'en-GB' : 'tr-TR', { day: 'numeric', month: 'long' })}</span></h2>
+    <div class="card dsc">${has.map(([d, v, k]) => `<div class="ds"><i class="dk ${d.toLowerCase()}">${d}</i>
+      <span><b>${v.lots}</b><small>kademe</small></span><span><b>${v.stops}</b><small>stop</small></span>
+      <span><b>${nf(v.fees / k, 2)}</b><small>ücret</small></span><span><b class="${cls(v.net)}">${sgn(v.net / k)}</b><small>net</small></span>
+      <em class="${v.lot_k < 1 ? 'wn' : 'ok'}">${v.lot_k < 1 ? 'LOT YARI' : 'LOT TAM'}</em></div>`).join('')}
+      <p class="hint">Tutarlar USDT. Ücret kârdan büyükse ertesi gün kademeler yarı tutarla alınır.</p></div>`;
+}
+function journalRows(x, spot) {
     const GR = S?.gspotr, FR = S?.levr, fee = +(S?.fee || 0.001);
     const cat = (side, r) => /elle/i.test(r) ? 'elle' : side === 'AL' ? 'kademe' : /acil|fren|günlük|toplam zarar/i.test(r) ? 'fren'
         : /zarar|stop|başa baş/i.test(r) && !/izleyen/i.test(r) ? 'stop' : 'kâr';
     const gk = { rejim: 'rejim', btc: 'rejim', bicak: 'bıçak', hacim: 'hacim', haber: 'haber', esitleme: 'eşitleme', birlikte: 'birlikte', ucret: 'ücret', strateji: 'strateji' };
     const out = [];
     const r = +(S?.xfer?.usdtry || USDTTRY || 0) || 1, q = (_) => r;
-    for (const t of (x?.recent || []))
+    for (const t of (spot || x?.recent || []))
         out.push([t.ts, 'TR', t.inst, t.side, cat(t.side, t.reason || ''), (+t.fee || (+t.amount || 0) * fee) / q(t.inst), (+t.amount || 0) / q(t.inst)]);
     for (const t of (GR?.trades || []))
         out.push([t.ts, 'GL', t.inst, t.side, cat(t.side, t.reason || ''), +t.fee || (+t.usd || 0) * 0.001, +t.usd || 0]);
@@ -837,10 +851,19 @@ function journalH(x) {
     <div class="card jrn">${r.length ? r.map(([ts, d, inst, side, why, fee]) => `${dh(ts)}<div class="jr"><time>${masaClock(ts)}</time><i class="dk ${d.toLowerCase()}">${d}</i><b>${escH(sym(inst))}</b><em class="js ${side === 'AL' ? 'al' : side === 'ENGEL' ? 'en' : 'sat'}">${side}</em><span class="jw w-${why.replace(/[^a-zçğıöşü]/g, '')}">${escH(why)}</span><small>${fee ? nf(fee, fee < 1 ? 3 : 2) : '—'}</small></div>`).join('')
         : `<div class="empty">${ic('i-list')}<div>Henüz kayıt yok</div></div>`}</div>`;
 }
-document.addEventListener('click', e => {
+document.addEventListener('click', async (e) => {
     if (!e.target.closest?.('#jExp'))
         return;
-    const x = S?.strategies?.live, rows = journalRows(x);
+    const x = S?.strategies?.live;
+    let spot;
+    try {
+        const d = await getData('trades.json');
+        spot = d.strategies?.live || (d.live_enc && pw ? await unseal(d.live_enc, pw) : undefined);
+    }
+    catch (er) {
+        spot = undefined;
+    }
+    const rows = journalRows(x, spot);
     const iso = (t) => { const d = new Date(t), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
     const csv = 'saat;masa;cift;islem;sebep;ucret_usdt;tutar_usdt\n' + rows.map(([ts, d, inst, side, why, fee, amt]) => [iso(ts), d, inst, side, why, nf(fee, 4), nf(amt, 2)].join(';')).join('\n');
     const a = document.createElement('a');

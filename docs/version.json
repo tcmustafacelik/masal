@@ -1,10 +1,17 @@
 {
-  "version": "1.110.0",
+  "version": "1.110.1",
   "date": "2026-12-07",
   "notes": [
-    "Yeni güvenlik kuralları: rejim ve BTC kapısı, kuru hacim, birlikte düşen coin, ücret kontrolü, haber yasağı (hack/delist/çekim durdu 24 sa), eşitleme sapması; kârı izleyen stop; günlük sayım ve yarım lot; elle alım kilidi; strateji değişince satış yok; Spot acil freni Ayarlar'dan kaldırma; Futures kaldıraç seçici (1-20×); Kasalar'da Aktar ve Çek ayrı (çekim izni); Ajan nöbeti ve emir günlüğü (dışa aktarım)"
+    "Ajan masasına günlük sayım kartı (dünkü kademe, stop, ücret, net ve lot durumu); emir günlüğü dışa aktarımı Spot'un bütün işlem geçmişini içeriyor"
   ],
   "history": [
+    {
+      "version": "1.110.1",
+      "date": "2026-12-07",
+      "notes": [
+        "Ajan masasına günlük sayım kartı (dünkü kademe, stop, ücret, net ve lot durumu); emir günlüğü dışa aktarımı Spot'un bütün işlem geçmişini içeriyor"
+      ]
+    },
     {
       "version": "1.110.0",
       "date": "2026-12-07",
@@ -101,13 +108,6 @@
       "date": "2026-11-25",
       "notes": [
         "Kapat/Sat sonrası kaydırılan satır yerine döner"
-      ]
-    },
-    {
-      "version": "1.103.1",
-      "date": "2026-11-25",
-      "notes": [
-        "Aday kutularında kaydır → Al / Pozisyon aç; ayarlar sekmeleri yeni tasarım; kara liste çerçevesi kesilmez"
       ]
     }
   ]

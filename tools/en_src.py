@@ -6,6 +6,7 @@ import os
 
 EN = {
     # ---- genel / üst çubuk
+    "Günlük sayım": "Daily count", "gün bitince": "at day end", "İlk sayım bu gece yarısı yapılır.": "The first count runs at midnight.", "LOT YARI": "HALF LOT", "LOT TAM": "FULL LOT",
     "Ajan nöbeti": "Agent watch", "yalnız durdurur, al demez": "only blocks, never says buy", "Rejim": "Regime", "Merdiven": "Ladder", "Bıçak": "Knife", "Haber": "News", "Fren": "Brake", "Kilit": "Lock",
     "kapı kapalı": "gate closed", "sakin": "calm", "al demez": "won't buy", "devrede": "active", "yasak var": "ban active", "eşitleme bekler": "awaiting sync", "yarım lot": "half lot", "kademede": "in ladder",
     "Emir günlüğü": "Order log", "Dışa aktar": "Export", "Henüz kayıt yok": "No records yet", "Aktar": "Transfer", "Çek": "Withdraw", "izin açık": "allowed", "izin kapalı": "not allowed",

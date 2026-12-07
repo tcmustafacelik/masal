@@ -1,4 +1,4 @@
-const APP_VERSION='1.110.0';
+const APP_VERSION='1.110.1';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -448,17 +448,31 @@ function nobetH(x: any): string {
   const tone = (v: string) => v === 'sakin' ? 'ok' : v === 'devrede' ? 'bad' : 'wn';
   return `<h2 class="mh">${ic('i-shield')}Ajan nöbeti<span class="hsum">yalnız durdurur, al demez</span></h2>
     <div class="card nbt">${rows.map(([k, i, n, v, d]) => `<div class="nb ${k}"><span class="nbi">${ic(i)}</span><div><b>${n}</b><small>${d}</small></div><em class="${tone(v)}">${v.toLocaleUpperCase('tr-TR')}</em></div>`).join('')}</div>
+    ${dayH(x)}
     ${journalH(x)}`;
 }
+/** 17: Günde bir kez say — dünün kademe, stop, ücret ve net sonucu; ücret kârdan büyükse bugün lot yarı */
+function dayH(x: any): string {
+  const GR: any = (S as any)?.gspotr, r = +((S as any)?.xfer?.usdtry || USDTTRY || 0) || 1;
+  const rows: [string, any, number][] = [['TR', (x?.dlog || []).slice(-1)[0], r], ['GL', (GR?.dlog || []).slice(-1)[0], 1]];
+  const has = rows.filter(([, d]) => d);
+  if (!has.length) return `<h2 class="mh">${ic('i-day')}Günlük sayım<span class="hsum">gün bitince</span></h2><div class="card"><p class="hint" style="margin:0">İlk sayım bu gece yarısı yapılır.</p></div>`;
+  return `<h2 class="mh">${ic('i-day')}Günlük sayım<span class="hsum">${new Date(has[0][1].day + 'T12:00:00').toLocaleDateString(LANG === 'en' ? 'en-GB' : 'tr-TR', {day: 'numeric', month: 'long'})}</span></h2>
+    <div class="card dsc">${has.map(([d, v, k]) => `<div class="ds"><i class="dk ${d.toLowerCase()}">${d}</i>
+      <span><b>${v.lots}</b><small>kademe</small></span><span><b>${v.stops}</b><small>stop</small></span>
+      <span><b>${nf(v.fees / k, 2)}</b><small>ücret</small></span><span><b class="${cls(v.net)}">${sgn(v.net / k)}</b><small>net</small></span>
+      <em class="${v.lot_k < 1 ? 'wn' : 'ok'}">${v.lot_k < 1 ? 'LOT YARI' : 'LOT TAM'}</em></div>`).join('')}
+      <p class="hint">Tutarlar USDT. Ücret kârdan büyükse ertesi gün kademeler yarı tutarla alınır.</p></div>`;
+}
 /** 9: Emir günlüğü — her dolum (saat, çift, sebep, ücret) ve kapıya takılan alımlar (rejim, bıçak…); CSV dışa aktarım */
-function journalRows(x: any): [number, string, string, string, string, number, number][] {
+function journalRows(x: any, spot?: any[]): [number, string, string, string, string, number, number][] {
   const GR: any = (S as any)?.gspotr, FR: any = (S as any)?.levr, fee = +((S as any)?.fee || 0.001);
   const cat = (side: string, r: string) => /elle/i.test(r) ? 'elle' : side === 'AL' ? 'kademe' : /acil|fren|günlük|toplam zarar/i.test(r) ? 'fren'
     : /zarar|stop|başa baş/i.test(r) && !/izleyen/i.test(r) ? 'stop' : 'kâr';
   const gk: Record<string, string> = {rejim: 'rejim', btc: 'rejim', bicak: 'bıçak', hacim: 'hacim', haber: 'haber', esitleme: 'eşitleme', birlikte: 'birlikte', ucret: 'ücret', strateji: 'strateji'};
   const out: [number, string, string, string, string, number, number][] = [];
   const r = +((S as any)?.xfer?.usdtry || USDTTRY || 0) || 1, q = (_: string) => r; // Spot kayıtları TL tutarlıdır: USDT'ye çevrilir (tek birim)
-  for (const t of (x?.recent || []) as any[]) out.push([t.ts, 'TR', t.inst, t.side, cat(t.side, t.reason || ''), (+t.fee || (+t.amount || 0) * fee) / q(t.inst), (+t.amount || 0) / q(t.inst)]);
+  for (const t of (spot || x?.recent || []) as any[]) out.push([t.ts, 'TR', t.inst, t.side, cat(t.side, t.reason || ''), (+t.fee || (+t.amount || 0) * fee) / q(t.inst), (+t.amount || 0) / q(t.inst)]);
   for (const t of (GR?.trades || []) as any[]) out.push([t.ts, 'GL', t.inst, t.side, cat(t.side, t.reason || ''), +t.fee || (+t.usd || 0) * 0.001, +t.usd || 0]);
   for (const t of (FR?.trades || []) as any[]) out.push([t.ts, 'FT', t.sym + '-USDT-SWAP', 'KAPAT', cat('SAT', t.reason || ''), +t.fee || 0, +t.pnl || 0]);
   for (const b of (x?.blk || []) as any[]) out.push([b.ts, 'TR', b.inst, 'ENGEL', gk[b.gate] || b.gate, 0, 0]);
@@ -474,9 +488,12 @@ function journalH(x: any): string {
     <div class="card jrn">${r.length ? r.map(([ts, d, inst, side, why, fee]) => `${dh(ts)}<div class="jr"><time>${masaClock(ts)}</time><i class="dk ${d.toLowerCase()}">${d}</i><b>${escH(sym(inst))}</b><em class="js ${side === 'AL' ? 'al' : side === 'ENGEL' ? 'en' : 'sat'}">${side}</em><span class="jw w-${why.replace(/[^a-zçğıöşü]/g, '')}">${escH(why)}</span><small>${fee ? nf(fee, fee < 1 ? 3 : 2) : '—'}</small></div>`).join('')
       : `<div class="empty">${ic('i-list')}<div>Henüz kayıt yok</div></div>`}</div>`;
 }
-document.addEventListener('click', e => {
+document.addEventListener('click', async e => {
   if (!(e.target as HTMLElement).closest?.('#jExp')) return;
-  const x: any = S?.strategies?.live, rows = journalRows(x);
+  const x: any = S?.strategies?.live;
+  let spot: any[] | undefined;  // Spot'un bütün işlem geçmişi (yüklenemezse son kayıtlar)
+  try { const d = await getData('trades.json'); spot = d.strategies?.live || (d.live_enc && pw ? await unseal(d.live_enc, pw) : undefined) } catch (er) { spot = undefined }
+  const rows = journalRows(x, spot);
   const iso = (t: number) => { const d = new Date(t), p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
   const csv = 'saat;masa;cift;islem;sebep;ucret_usdt;tutar_usdt\n' + rows.map(([ts, d, inst, side, why, fee, amt]) => [iso(ts), d, inst, side, why, nf(fee, 4), nf(amt, 2)].join(';')).join('\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], {type: 'text/csv;charset=utf-8'}));
