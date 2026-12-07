@@ -1,4 +1,4 @@
-const APP_VERSION='1.112.1';
+const APP_VERSION='1.112.2';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -1668,9 +1668,9 @@ const swBusy=(t: HTMLElement)=>Date.now()-swJust<400||!!t.closest('#now,#gspotBo
 function swipeBox(box: HTMLElement, act: (b: HTMLElement)=>void){let sx=0,sy=0,el:HTMLElement=null,dx=0,lock='';
   const start=(x,y,t)=>{const w=(t as HTMLElement).closest<HTMLElement>('.swr');if(!w)return;el=w;sx=x;sy=y;dx=0;lock='';swDrag=true;w.classList.add('drag')};
   const move=(x,y,ev)=>{if(!el)return;const ddx=x-sx,ddy=y-sy;if(!lock)lock=Math.abs(ddx)>8&&Math.abs(ddx)>Math.abs(ddy)?'x':(Math.abs(ddy)>8?'y':'');
-    if(lock!=='x')return;ev.preventDefault?.();swDrag=true;const base=el.classList.contains('open')?-88:0;dx=Math.min(0,Math.max(-110,base+ddx));
+    if(lock!=='x')return;ev.preventDefault?.();swDrag=true;el.classList.add('sx');const base=el.classList.contains('open')?-88:0;dx=Math.min(0,Math.max(-110,base+ddx));
     (el.querySelector('.swc') as HTMLElement).style.transform=`translateX(${dx}px)`};
-  const end=()=>{if(!el){swDrag=false;return}const c=el.querySelector('.swc') as HTMLElement;c.style.transform='';el.classList.remove('drag');
+  const end=()=>{if(!el){swDrag=false;return}const c=el.querySelector('.swc') as HTMLElement;c.style.transform='';el.classList.remove('drag','sx');
     if(lock==='x'){swOpen=dx<-44?el.dataset.i:'';box.querySelectorAll<HTMLElement>('.swr').forEach(w=>w.classList.toggle('open',w.dataset.i===swOpen))}
     if(lock==='x')swJust=Date.now();el=null;swDrag=false;lock=''};
   box.addEventListener('touchstart',e=>start(e.touches[0].clientX,e.touches[0].clientY,e.target),{passive:true});

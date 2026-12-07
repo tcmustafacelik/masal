@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.112.1';
+const APP_VERSION = '1.112.2';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -2797,6 +2797,7 @@ function swipeBox(box, act) {
             return;
         ev.preventDefault?.();
         swDrag = true;
+        el.classList.add('sx');
         const base = el.classList.contains('open') ? -88 : 0;
         dx = Math.min(0, Math.max(-110, base + ddx));
         el.querySelector('.swc').style.transform = `translateX(${dx}px)`;
@@ -2808,7 +2809,7 @@ function swipeBox(box, act) {
         }
         const c = el.querySelector('.swc');
         c.style.transform = '';
-        el.classList.remove('drag');
+        el.classList.remove('drag', 'sx');
         if (lock === 'x') {
             swOpen = dx < -44 ? el.dataset.i : '';
             box.querySelectorAll('.swr').forEach(w => w.classList.toggle('open', w.dataset.i === swOpen));

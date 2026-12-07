@@ -1,10 +1,17 @@
 {
-  "version": "1.112.1",
+  "version": "1.112.2",
   "date": "2026-12-07",
   "notes": [
-    "Al-kaç modu kaldırıldı (geçmiş testte zararda); Futures kırılım 20 sa ve eğilim 200 sa'ye döndü (senin risk ayarlarınla test edildi); haber yasağında kaynak gösteriliyor, çekim listesinden gelen yasak iki taramada doğrulanıyor; Ajan masasında Sonuçlar tek kartta"
+    "Basılı tutunca kutucuğun arkasında beliren yeşil 'Al' kutusu düzeltildi (yalnız sola kaydırınca görünür); Futures hızlı kazanç ayarı: 10× kaldıraç, işlem başı risk %3, en fazla kayıp bütçe kadar"
   ],
   "history": [
+    {
+      "version": "1.112.2",
+      "date": "2026-12-07",
+      "notes": [
+        "Basılı tutunca kutucuğun arkasında beliren yeşil 'Al' kutusu düzeltildi (yalnız sola kaydırınca görünür); Futures hızlı kazanç ayarı: 10× kaldıraç, işlem başı risk %3, en fazla kayıp bütçe kadar"
+      ]
+    },
     {
       "version": "1.112.1",
       "date": "2026-12-07",
@@ -101,13 +108,6 @@
       "date": "2026-11-30",
       "notes": [
         "Borsadan para çekilince kayıt kendiliğinden düzelir: Global spot olmayan parayla alım denemez, Futures çekimi zarar sanıp durmaz"
-      ]
-    },
-    {
-      "version": "1.106.0",
-      "date": "2026-11-26",
-      "notes": [
-        "Ajan masası: Al-kaç (Futures) ve Global alıcı kartları, canlı akışta üç masa (TR · GL · FT), Çıkışçı'da bekleme süreleri"
       ]
     }
   ]
