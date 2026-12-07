@@ -1,0 +1,117 @@
+"""Haber yalnız yasak koyar (madde 2): al sinyali üretmez.
+
+OKX duyurularında bir coin için hack / güvenlik olayı, delist ya da çekim durdurma geçiyorsa, ya da OKX Global'de
+o coinin bütün ağlarında çekim kapalıysa, o coin 24 saat yeni alıma kapalıdır. Eldeki kademeler kendi kurallarıyla
+satılmaya devam eder. Veri arka planda 10 dakikada bir okunur; ana tur beklemez. Okunamazsa eldeki yasaklar sürer.
+"""
+import json
+import re
+import threading
+import time
+import urllib.request
+
+BAN_H = 24
+EVERY = 600
+_KW = re.compile(r"delist|hack|exploit|security incident|compromis|(suspen|halt|pause)\w*\b[^.]{0,40}withdraw|withdraw\w*\b[^.]{0,20}(suspen|halt|pause)", re.I)
+_PAIR = re.compile(r"\b([A-Z][A-Z0-9]{1,11})\s*[/-]\s*(USDT|USDC|USD|BTC|ETH|EUR|TRY)\b")
+_SUF = re.compile(r"^([A-Z][A-Z0-9]{1,11}?)(USDT|USDC|TRY|EUR)$")
+_TOK = re.compile(r"\b[A-Z][A-Z0-9]{1,11}\b")
+_SKIP = {"OKX", "USD", "USDT", "USDC", "EUR", "TRY", "API", "SPOT", "UTC", "AND", "THE", "FOR", "NFT", "DEX", "CEX", "KYC",
+         "P2P", "AML", "EEA", "UK", "US", "AUS", "OTC", "ETF", "APY", "VIP", "PM", "AM", "GMT"}
+BANS = {}      # coin -> (bitiş ms, sebep)
+_ST = {"t": None, "last": 0.0, "err": ""}
+
+
+def _get(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "masal-bot", "Accept-Language": "en-US"})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return json.loads(r.read().decode())
+
+
+def _why(title):
+    t = title.lower()
+    return ("hack / güvenlik olayı" if re.search(r"hack|exploit|security|compromis", t)
+            else "çekim durdu" if "withdraw" in t else "delist")
+
+
+def _scan(known):
+    now = time.time() * 1000
+    found, err = {}, ""
+    try:
+        _ann(known, now, found)
+    except Exception as e:
+        err = f"duyurular: {e}"[:120]
+    _wd(known, now, found)
+    return found, err
+
+
+def _ann(known, now, found):
+    for p in (1, 2):
+        d = _get(f"https://www.okx.com/api/v5/support/announcements?page={p}")
+        for x in ((d.get("data") or [{}])[0].get("details") or []):
+            title, ts = str(x.get("title") or ""), float(x.get("pTime") or 0)
+            if not _KW.search(title) or now - ts > BAN_H * 3600_000:
+                continue
+            pairs = _PAIR.findall(title)
+            # "ABC/BTC paritesi" başlığında yalnız ABC (taban) yasaklanır; parite ekli tek kelime (ABCUSDT) de ABC sayılır
+            quotes = {q for b, q in pairs}
+            toks = {b for b, q in pairs} | {(_SUF.match(t).group(1) if _SUF.match(t) else t) for t in _TOK.findall(title)}
+            toks -= quotes - {b for b, q in pairs}
+            for c in toks - _SKIP:
+                if c in known:
+                    found[c] = (ts + BAN_H * 3600_000, _why(title))
+
+
+def _wd(known, now, found):
+    try:  # OKX Global: coinin hiçbir ağında çekim açık değilse "çekim durdu"
+        from . import transfer
+        ex = transfer.Ex("https://www.okx.com", "OKXG")
+        if ex.ok:
+            ok = {}
+            for r in ex.req("GET", "/api/v5/asset/currencies"):
+                c = r.get("ccy")
+                if c in known:
+                    ok[c] = ok.get(c, False) or bool(r.get("canWd"))
+            for c, w in ok.items():
+                if not w:
+                    found[c] = (now + BAN_H * 3600_000, "çekim durdu")
+    except Exception as e:
+        _ST["err"] = f"çekim listesi: {e}"[:120]
+
+
+def kick(known):
+    """known: izlenen ve eldeki coinlerin kısaltmaları (BTC, ETH…)."""
+    if (_ST["t"] and _ST["t"].is_alive()) or time.time() - _ST["last"] < EVERY:
+        return
+
+    def run(k=frozenset(known)):
+        try:
+            _ST["err"] = ""
+            found, err = _scan(k)  # duyurular okunamasa da çekim listesinden bulunan yasaklar uygulanır
+            for c, v in found.items():
+                if v[0] > BANS.get(c, (0, ""))[0]:
+                    BANS[c] = v
+            _ST["err"] = err or _ST["err"]
+        except Exception as e:
+            _ST["err"] = str(e)[:120]
+        _ST["last"] = time.time()
+    _ST["t"] = threading.Thread(target=run, daemon=True)
+    _ST["t"].start()
+
+
+def banned(inst):
+    """Coin şu an haber yasağında mı: (True, sebep) / (False, '')."""
+    c = str(inst).split("-")[0].upper()
+    v = BANS.get(c)
+    if not v:
+        return False, ""
+    if v[0] <= time.time() * 1000:
+        BANS.pop(c, None)
+        return False, ""
+    return True, v[1]
+
+
+def public():
+    now = time.time() * 1000
+    return {"bans": [{"sym": c, "until": int(u), "why": w} for c, (u, w) in sorted(BANS.items()) if u > now],
+            "err": _ST["err"], "at": int(_ST["last"] * 1000)}

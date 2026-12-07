@@ -23,7 +23,7 @@ import threading
 import time
 import urllib.request
 
-from . import config
+from . import config, gates
 
 BASE = "https://www.okx.com"
 DEFAULT = {
@@ -172,7 +172,7 @@ def cfg_of(S):
             "max_lots": int(f("max_lots", 1, 10)), "max_coins": int(f("max_coins", 1, 20)), "use": f("use_pct", 5, 100) / 100,
             "sma_n": int(f("sma_hours", 4, 72)) * BPH, "cf": f("trend_filter_pct", 0, 50) / 100,
             "vol_k": f("vol_filter", 0, 50) or None, "coins": int(f("coins", 5, 60)),
-            "instant": bool(g.get("instant", DEFAULT["instant"]))}
+            "instant": bool(g.get("instant", DEFAULT["instant"])), "trail": bool(g.get("trail", True))}
 
 
 def new_state(cash):
@@ -189,9 +189,24 @@ def _sma(xs, n):
     return sum(xs[-n:]) / n if len(xs) >= n else None
 
 
-def lot_size(c, base, n):
-    a = base * c["lot"]
-    return a if n <= 0 else a * (c["lot2"] if n == 1 else c["lot3"])
+def lot_size(c, base, n, k=1.0):
+    """Sıradaki kademe tutarı: 2. ve 3. kademe 1.'den büyük olmaz (15); k: günlük ücret sayımının lot çarpanı (17)."""
+    a = base * c["lot"] * k
+    return a if n <= 0 else a * min(1.0, c["lot2"] if n == 1 else c["lot3"])
+
+
+def gate_why(G, c, snap, inst, rows):
+    """Yeni kademe kapıları (1, 2, 8, 10, 11, 13, 14): kapalıysa (anahtar, sebep), açıksa None."""
+    from . import haber
+    if G.get("short_ts"):
+        return "esitleme", "borsadaki adet/para kayıttan az, eşitleme bekleniyor"
+    hb, why = haber.banned(inst)
+    if hb:
+        return "haber", why
+    btc = [x[1] for x in (snap["c"].get("BTC-USDT") or [])]
+    held = [[x[1] for x in (snap["c"].get(i) or [])] for i in G["positions"] if i not in (inst, "BTC-USDT")]
+    return gates.check([x[1] for x in rows], [x[2] for x in rows], BPH, btc=btc, held=[h for h in held if h],
+                       is_btc=inst == "BTC-USDT", tp=c["tp"], fee=FEE, slip=SLIP)
 
 
 def _entry_ok(c, rows, add):
@@ -255,13 +270,21 @@ def decide(G, c, snap, base, can_buy, ts, avoid=()):
         b = bid.get(inst)
         if not b:
             continue
-        done = [l for l in pos["lots"] if b >= l["entry"] * (1 + c["tp"])]
+        if c.get("trail", True):  # 16: hedefin yarısında stop başa başa, hedefte hemen satılmaz (zirveden geri gelince)
+            done, why = [], ""
+            for l in pos["lots"]:
+                w = gates.trail_exit(l, b, c["tp"], FEE)
+                if w:
+                    done.append(l)
+                    why = w
+        else:
+            done, why = [l for l in pos["lots"] if b >= l["entry"] * (1 + c["tp"])], "Kademe kârı"
         qty = sum(l["qty"] for l in pos["lots"])
         avg = sum(l["cost"] for l in pos["lots"]) / qty if qty else 0
         if avg and b <= avg * (1 - c["stop"]):
             acts.append(("sell", inst, list(pos["lots"]), "Zarar sınırı", b))
         elif done:
-            acts.append(("sell", inst, done, "Kademe kârı", b))
+            acts.append(("sell", inst, done, why, b))
     if not can_buy:
         return acts
     room = c["use"] * base - _used(G)
@@ -291,12 +314,20 @@ def decide(G, c, snap, base, can_buy, ts, avoid=()):
         if any(x[1] == inst for x in acts):
             continue
         n = len(pos["lots"]) if pos else 0
-        amt = lot_size(c, base, n)
+        amt = lot_size(c, base, n, float(G.get("lot_k") or 1.0))
         if not pos and n_coins >= c["max_coins"]:
+            continue
+        if amt < MIN_ORDER and float(G.get("lot_k") or 1.0) < 1:
+            gates.note_block(G, inst, "ucret", "yarım lot en küçük emrin altında", ts)
             continue
         if amt < MIN_ORDER or amt > room + 0.01 or amt > cash:
             continue
         if not _entry_ok(c, rows, bool(pos)):
+            gates.note_block(G, inst, "bicak", "düşen bıçak / hacim patlaması", ts)
+            continue
+        g = gate_why(G, c, snap, inst, rows)
+        if g:
+            gates.note_block(G, inst, g[0], g[1], ts)
             continue
         acts.append(("buy", inst, round(amt, 2), f"{n + 1}. kademe", a))
         room -= amt
@@ -701,10 +732,15 @@ def manual_buy(state, S, inst, amt=None, desk="gspotr"):
     n = len(pos["lots"]) if pos else 0
     if n >= c["max_lots"]:
         return no(f"en çok {c['max_lots']} kademe")
+    with _LOCK:
+        rows = list(_SNAP["c"].get(inst) or [])
+    t = _target(c, rows, pos) if len(rows) >= WARM else None
+    if not t or a > t:  # 3: fiyat bot hedefinin üstündeyse elle alım da yapılmaz ("yine de al" yok)
+        return no("fiyat bot hedefinin üstünde" + (f" ({a:.6g} > {t:.6g})" if t else " (hedef yok)"))
     if not pos and len(G["positions"]) >= c["max_coins"]:
         return no(f"en çok {c['max_coins']} coin")
     try:
-        amt = float(amt) if amt else lot_size(c, G["start"], n)
+        amt = float(amt) if amt else lot_size(c, G["start"], n, float(G.get("lot_k") or 1.0))
     except (TypeError, ValueError):
         return no("tutar okunamadı")
     if amt < MIN_ORDER:
@@ -751,6 +787,8 @@ def step(state, S, N=None):
         R["funded"] = c["budget"]
         _note(R, "info", f"Gerçek Global spot masası açıldı · bütçe ${c['budget']:.2f}", ts)
     if R:
+        from datetime import datetime, timedelta, timezone
+        gates.day_roll(R, datetime.now(timezone(timedelta(hours=3))).strftime("%Y-%m-%d"), R["trades"], FEE, "usd")
         _apply_results(R)
         if c["real"] or R["positions"]:
             recon(R)
@@ -804,8 +842,9 @@ def watch(G, c, snap, avoid=()):
         t = _target(c, rows, pos)
         if not t:
             continue
+        gw = gate_why(G, c, snap, inst, rows)
         out.append({"i": inst, "p": a, "t": t, "g": round((a / t - 1) * 100, 2), "h": len(pos["lots"]) if pos else 0,
-                    "f": not _entry_ok(c, rows, bool(pos)), "fs": inst in avoid})
+                    "f": not _entry_ok(c, rows, bool(pos)), "fs": inst in avoid, "k": gw[0] if gw else "", "kw": gw[1] if gw else ""})
     out.sort(key=lambda x: x["g"])
     return out[:12]
 
@@ -844,4 +883,6 @@ def public(G, snap_bid=None):
             "win_rate": round(len(wins) / len(sells) * 100) if sells else None, "watch": G.get("watch"),
             "fav": config.top_earners(G["trades"]), "warm": warm, "uni": n, "stats": G["stats"],
             "phys": round(max(0.0, G.get("phys", 0.0)), 2), "fund_res": round(max(0.0, G["cash"] - G.get("phys", 0.0)), 2), "nousd": bool(G.get("cool") and G.get("nousd_ts")),
-            "coins": list(agg.values()), "recon": G.get("recon")}
+            "coins": list(agg.values()), "recon": G.get("recon"),
+            "blk": (G.get("blk") or [])[-60:][::-1], "dlog": G.get("dlog") or [], "lot_k": G.get("lot_k", 1.0),
+            "drift": bool(G.get("short_ts"))}

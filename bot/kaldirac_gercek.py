@@ -21,7 +21,21 @@ import time
 
 from . import config, transfer
 
-DEFAULT = {"real": False, "real_budget": 30.0, "real_lev": 2, "max_loss": 10.0, "real_reset": 0}
+DEFAULT = {"real": False, "real_budget": 30.0, "real_lev": 3, "max_loss": 10.0, "real_reset": 0, "ret": 0}
+LEVS = (1, 2, 3, 5, 10, 20)  # 5: uygulamadaki kaldıraç seçenekleri (varsayılan 3x)
+
+
+def lev_of(cfg, R):
+    """Kullanılacak kaldıraç. Açık (ya da açılmakta olan) pozisyon varken ayar değişse de eski kaldıraç kalır;
+    pozisyonlar kapanınca yeni seçim geçerli olur."""
+    try:
+        v = int(float(cfg.get("real_lev") or 3))
+    except (TypeError, ValueError):
+        v = 3
+    v = max([x for x in LEVS if x <= max(1, v)])
+    if (not R.get("pos") and not R.get("opening")) or not R.get("lev_cur"):
+        R["lev_cur"] = v
+    return int(R.get("lev_cur") or v)
 TITLE = "Futures"
 SYNC = 10
 CL = "mslf"  # masanın açma emirlerinin kimlik öneki (clOrdId): emir ve ondan doğan pozisyon bu önekle tanınır
@@ -334,6 +348,19 @@ def _sync(D, R, cfg):
             R["eq"], R["avail"] = round(eq + amt, 4), round(avail + amt, 4)
             if R["day_eq"]:
                 R["day_eq"] += amt
+    elif (cfg.get("ret") and cfg["ret"] != R.get("ret") and not R["pos"] and not R.get("opening")
+          and R["funded"] > want + 0.5):
+        # 6: Futures → Global aktarımı: bütçe düşürüldü, fazlası (yalnız masanın kendi parası) fon hesabına döner
+        R["ret"] = cfg["ret"]
+        amt = math.floor(min(R["funded"] - want, max(0.0, eq - want), avail) * 100) / 100
+        if amt >= 0.5:
+            D.ex.move("USDT", amt, transfer.TRADING, transfer.FUNDING)
+            R["funded"] = round(R["funded"] - amt, 4)
+            R["eq"], R["avail"] = round(eq - amt, 4), round(avail - amt, 4)
+            R["day_eq"] = max(0.0, R["day_eq"] - amt)
+            _note(R, "info", f"{amt:.2f} USDT futures'tan Global fon hesabına geçti (bütçe {R['funded']:.2f} $)")
+        else:
+            _note(R, "info", "Futures'tan geri alınacak boş para yok (pozisyon ya da zarar)")
     elif ht and eq <= ht["eq"] - ht["amt"] * 0.9:
         # Önceki kâr aktarımının yanıtı kaybolmuştu ama para fona geçmiş: kâr sayılır (zarar sanılıp masa durmasın)
         amt = ht["amt"]
@@ -368,7 +395,11 @@ def _open(D, R, cfg, ev):
     if bad:
         _note(R, "risk", f"GERÇEK ENGEL {c} {name}: {bad}")
         return
-    lev = int(max(1, min(3, cfg["real_lev"])))
+    lev = lev_of(cfg, R)
+    if dist / px >= 0.8 / lev:
+        # zarar durdur, tasfiye fiyatına çok yakın (ya da ötesinde): bu kaldıraçla stop çalışmadan pozisyon tasfiye olur
+        _note(R, "risk", f"GERÇEK ENGEL {c} {name}: stop %{dist / px * 100:.1f} uzakta, {lev}x kaldıraçta tasfiyeye çok yakın")
+        return
     sp = D.specs().get(f"{c}-USDT-SWAP")
     if not sp:
         _note(R, "risk", f"GERÇEK ENGEL {c}: sözleşme bilgisi yok")
@@ -649,7 +680,7 @@ def public(state):
     done = R["trades"]
     wins = [t for t in done if t["pnl"] > 0]
     upl = sum(p.get("upl", 0) for p in R["pos"].values())
-    return {"on": R.get("on"), "equity": round(R["eq"], 2), "funded": R["funded"], "harvest": R["harvest"],
+    return {"on": R.get("on"), "equity": round(R["eq"], 2), "funded": R["funded"], "harvest": R["harvest"], "lev_cur": R.get("lev_cur"),
             "pnl": round(R.get("realized", 0.0) + upl, 2), "upl": round(upl, 2),
             "halt": R["halt"], "dead": R["dead"], "err": R["err"], "sync": R.get("sync"),
             "positions": [{"sym": c, "side": "UZUN" if p["side"] > 0 else "KISA", "ts": p["ts"], "entry": p["entry"],

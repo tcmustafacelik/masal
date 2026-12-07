@@ -88,6 +88,11 @@ interface Strategy {
   equity_series?: EquityPoint[];
   halted?: boolean;
   halt_reason?: string | null;
+  key_wait?: string | null;
+  lot_k?: number;
+  blk?: {ts: number, inst: string, gate: string, why: string}[];
+  dlog?: {day: string, lots: number, stops: number, fees: number, net: number, lot_k: number}[];
+  drift?: string[];
   blocked_today?: boolean;
   watch?: Watch | null;
   target_done?: string | null;

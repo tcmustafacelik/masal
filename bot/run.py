@@ -8,8 +8,8 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from . import config, okx, report, settings, vault
-from .live import tr_err, spot_snapshot
+from . import config, gates, haber, okx, report, settings, vault
+from .live import tr_err, spot_snapshot, fiyat
 from .notify import Notifier
 from .engine import Portfolio, new_state, run_bars, watch, step_for, lot_for
 
@@ -96,20 +96,33 @@ def setup_live(state, S):
         print("Gerçek mod istendi ama OKX anahtarları tanımlı değil; deneme modunda çalışılıyor.")
     L = state.get("live")
     if L and L.get("key") != key and L.get("armed") and L["positions"]:
-        # Gerçek modda strateji değişti: eski stratejinin coinleri önce satılır
-        from .live import LivePortfolio
-        old = LivePortfolio(L, True)
-        ts = int(time.time() * 1000)
-        for inst in list(L["positions"]):
-            old._sell_lots(ts, inst, L["last_prices"].get(inst, 0), list(L["positions"][inst]["lots"]), "Strateji değişti")
+        # 4: Canlıda strateji değişince eski coinler kendiliğinden SATILMAZ. Bot yeni alımı durdurur, eski strateji
+        # eldeki coinleri kendi kâr al / zarar durdur kurallarıyla yönetmeye devam eder; pozisyonları sen kapatınca
+        # (ya da kendiliğinden kapanınca) yeni strateji başlar.
+        if not L.get("key_wait"):
+            note(L, f"Strateji değişikliği bekliyor: önce eldeki {len(L['positions'])} coini kapat. O zamana kadar yeni alım yok")
+        L["key_wait"] = key
+        key = L["key"]
+    elif L:
+        L.pop("key_wait", None)
+    # Acil fren ayarlardan yeniden başlatıldı: fren kalkar, kayıt girilen bütçeyle temiz başlar (eldeki coin yoksa)
+    rs = int(S.get("live_reset") or 0)
+    if L and rs and rs != int(L.get("reset") or 0):
         if L["positions"]:
-            note(L, "Strateji değişikliği bekletildi: bazı coinler satılamadı, bir sonraki turda tekrar denenecek")
-            key = L["key"]
+            L["halted"], L["reset"], L["halt_reason"] = False, rs, ""
+            note(L, "Acil fren kaldırıldı (eldeki coinler kayıtta kaldı)")
+        else:
+            old_log = L.get("log", [])
+            L = new_state(key, cash=budget)
+            L.update(base=budget, topups=0, last_topup=None, checkpoint=budget, log=old_log, reset=rs,
+                     wd_off=float(L0.get("wd_off") or 0.0), wd_ids=list(L0.get("wd_ids") or []))
+            note(L, f"Acil fren kaldırıldı: bot {tr(budget)} TL ile yeniden başladı")
+            state["live"] = L
     if not L or L.get("key") != key or (armed and L.get("armed") is False):
         # İlk kurulumda, strateji değişince ya da denemeden gerçeğe geçince temiz başlanır
         old_log = (L or {}).get("log", [])
         L = new_state(key, cash=budget)
-        L.update(base=budget, topups=0, last_topup=None, checkpoint=budget, log=old_log,
+        L.update(base=budget, topups=0, last_topup=None, checkpoint=budget, log=old_log, reset=L0.get("reset", 0),
                  wd_off=float(L0.get("wd_off") or 0.0), wd_ids=list(L0.get("wd_ids") or []))
         note(L, f"Gerçek hesap {'GERÇEK' if armed else 'deneme'} modunda {tr(budget)} TL ile başladı "
                 f"({config.STRATEGIES[key]['name']})")
@@ -374,6 +387,14 @@ def buy_selected(p, S):
             p._note(int(now), f"Elle alım yapılmadı: {inst.split('-')[0]} kara listede")
             continue
         n = len((L["positions"].get(inst) or {}).get("lots") or [])
+        if L.get("key_wait"):
+            p._note(int(now), f"Elle alım yapılmadı: {inst.split('-')[0]} · strateji değişikliği bekliyor")
+            continue
+        tgt = next((it["t"] for it in ((L.get("watch") or {}).get("items") or []) if it.get("i") == inst), None)
+        if not tgt or price > tgt:
+            p._note(int(now), f"Elle alım yapılmadı: {inst.split('-')[0]} fiyatı bot hedefinin üstünde"
+                    + (f" ({fiyat(price)} > {fiyat(tgt)})" if tgt else " (hedef yok)"))
+            continue
         notes = len(p.log)
         if not p._buy(int(now), inst, price, amt, f"{n + 1}. kademe · elle alım") and len(p.log) == notes:
             # alım olmadı ve sebebi kayda geçmedi (boş nakit 10 TL'nin altında ya da coin bu hesapta işleme kapalı)
@@ -621,7 +642,8 @@ def instant_sells(live):
     hepsi birden satılır; mum kapanışı beklenmez (borsada kademe başına kâr al emri olmadığı için bu kontrol bota düşer)."""
     c, s = live.cfg, live.s
     ptp = c.get("pos_tp") or 0
-    if s["key"] != "grid" or ptp <= 0 or not s["positions"]:
+    trail = ptp <= 0 and c.get("trail", True)
+    if s["key"] != "grid" or (ptp <= 0 and not trail) or not s["positions"]:
         return
     prices = okx.prices_tl()
     ts = int(time.time() * 1000)
@@ -632,6 +654,16 @@ def instant_sells(live):
         if not price:
             continue
         s["last_prices"][inst] = prices.get(inst, price)
+        if trail:  # 16: kârı izleyen stop anlık fiyatla (alış tahtası) izlenir
+            out, why = [], ""
+            for l in pos["lots"]:
+                w = gates.trail_exit(l, price, c["lot_tp"], config.FEE_RATE)
+                if w:
+                    out.append(l)
+                    why = w
+            if out:
+                live._sell_lots(ts, inst, price, out, why)
+            continue
         cost = sum(l["cost"] for l in pos["lots"])
         qty = sum(l["qty"] for l in pos["lots"])
         if qty > 0 and price >= cost / qty * (1 + ptp):
@@ -656,11 +688,13 @@ def instant_buys(live, series):
         inst = it["i"]
         # Alım şartı satış (ask) fiyatıyla kontrol edilir: gerçekte ödenecek fiyat budur
         price = okx.ASK.get(inst) or prices.get(inst)
-        if not price or it["f"] or price > it["t"]:
+        if it.get("k") and price and price <= it["t"]:
+            live._gate(ts, inst, [x for _, x in series[inst][-300:]] if inst in series else [price])  # günlüğe yazılır
+        if not price or it["f"] or it.get("k") or price > it["t"]:
             if prices.get(inst):
                 s["last_prices"][inst] = prices[inst]
             continue
-        if s["halted"] or s["blocked_today"] or s.get("paused") or not live._room(lot_for(c, c["max_lots"] - 1)):
+        if s["halted"] or s["blocked_today"] or s.get("paused") or s.get("key_wait") or not live._room(live._lot(c["max_lots"] - 1)):
             break  # en küçük kademeye bile yer yok
         # Bekçi: alış-satış farkı yüksekse (sığ tahta) alım yapılmaz; kayma zarara çevirir
         spread = okx.SPREAD.get(inst, 0)
@@ -680,11 +714,11 @@ def instant_buys(live, series):
         if pos:
             n = len(pos["lots"])
             last_e = pos["lots"][-1]["entry"]
-            if n < c["max_lots"] and price <= last_e * (1 - step_for(c, n)) and live._room(lot_for(c, n)):
-                bought = live._buy(ts, inst, price, lot_for(c, n),
+            if n < c["max_lots"] and price <= last_e * (1 - step_for(c, n)) and live._room(live._lot(n)):
+                bought = live._buy(ts, inst, price, live._lot(n),
                                    f"{n + 1}. kademe · anlık · son alımın %{(1 - price / last_e) * 100:.1f} altında · fark %{spread * 100:.2f}")
-        elif live._can_open() and len(s["positions"]) < c["max_coins"] and live._room(c["lot"]):
-            bought = live._buy(ts, inst, price, c["lot"], f"1. kademe · anlık · {why}")
+        elif live._can_open() and len(s["positions"]) < c["max_coins"] and live._room(live._lot(0)):
+            bought = live._buy(ts, inst, price, live._lot(0), f"1. kademe · anlık · {why}")
         s["last_prices"][inst] = prices.get(inst, price)
         any_buy = any_buy or bool(bought)
         if bought and live.armed:
@@ -815,6 +849,12 @@ def _turn(state, S, N, t_start):
             live_events += [(ts, inst, i) for i, (ts, _) in enumerate(bars) if ts > seen]
 
     run_bars(ports, events, series)
+    try:  # 2: haber yasağı (arka planda, 10 dk'da bir)
+        from . import gspot as _gs
+        haber.kick({i.split("-")[0] for i in live_series} | {i.split("-")[0] for i in (_gs._SNAP.get("uni") or [])}
+                   | {i.split("-")[0] for i in ((state.get("gspotr") or {}).get("positions") or {})})
+    except Exception as e:
+        print("Haber kontrolü başlatılamadı:", e)
     run_bars([live], live_events, live_series)
     liquidate(live, S)
     sell_selected(live, S)

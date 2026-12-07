@@ -937,6 +937,43 @@ em.lk.in{display:inline-block;width:auto;padding:2px 5px;margin:0 0 0 6px;vertic
 .hero::before,.qsh .qb::before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:var(--strip);pointer-events:none}
 .hero{box-shadow:var(--soft)}
 #splash .nm{color:var(--acc-ink)}
+/* 5: kaldıraç seçici · 7: ajan nöbeti · 9: emir günlüğü · 6: çekim kilidi */
+.field.lvf{display:block}.lvf .lb{margin-bottom:8px}
+.lvt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.lvt button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:48px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text);font:inherit;-webkit-tap-highlight-color:transparent;user-select:none;cursor:pointer}
+.lvt button b{font-size:15px;font-weight:750;font-variant-numeric:tabular-nums}
+.lvt button small{font-size:10px;color:var(--muted)}
+.lvt button.on{background:var(--acc-bg);border-color:var(--acc-line);color:var(--acc-ink)}
+.lvt button.hi.on{background:var(--amber-bg);border-color:var(--amber-line);color:var(--amber-ink)}
+.lvt.off button{opacity:.5;cursor:default}
+.lvf .warn{margin-top:8px}
+.nbt{padding:4px 11px}
+.nbt .nb{display:flex;align-items:center;gap:10px;padding:8px 0}
+.nbt .nb+.nb{border-top:1px solid var(--line2)}
+.nbt .nbi{width:28px;height:28px;flex:none;border-radius:8px;display:grid;place-items:center;background:var(--acc-bg);color:var(--acc)}
+.nbt .nbi svg{width:15px;height:15px}
+.nbt .nb>div{flex:1;min-width:0}
+.nbt .nb b{display:block;font-size:13px;font-weight:700}
+.nbt .nb small{display:block;font-size:11px;color:var(--muted);line-height:1.35}
+.nbt .nb em{flex:none;font-style:normal;font-size:9.5px;font-weight:800;letter-spacing:.03em;padding:3px 7px;border-radius:6px;min-width:62px;text-align:center}
+.nbt em.ok{background:var(--green-bg);color:var(--green)}
+.nbt em.wn{background:var(--amber-bg);color:var(--amber-ink)}
+.nbt em.bad{background:var(--red-bg);color:var(--red)}
+.nbt .hb .nbi{background:var(--amber-bg);color:var(--amber)}.nbt .fr .nbi{background:var(--red-bg);color:var(--red)}.nbt .kl .nbi{background:var(--line2);color:var(--muted)}
+.jrn{padding:4px 11px}
+.jrn .jr{display:grid;grid-template-columns:38px 26px minmax(0,1fr) 46px 62px 44px;align-items:center;gap:6px;padding:6px 0;font-size:12px}
+.jrn .jr+.jr{border-top:1px solid var(--line2)}
+.jrn .jd{display:flex;justify-content:space-between;font-size:10.5px;font-weight:750;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding:9px 0 4px}
+.jrn .jd span{text-transform:none;letter-spacing:0;font-weight:600}.jrn .jd+.jr{border-top:none}
+.jrn time{color:var(--muted);font-variant-numeric:tabular-nums}
+.jrn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.jrn .js{font-style:normal;font-size:10px;font-weight:800;text-align:center;border-radius:5px;padding:2px 0}
+.jrn .js.al{background:var(--green-bg);color:var(--green)}.jrn .js.sat{background:var(--red-bg);color:var(--red)}.jrn .js.en{background:var(--line2);color:var(--muted)}
+.jrn .jw{font-size:11px;font-weight:650;color:var(--muted);text-align:center}
+.jrn .jw.w-stop,.jrn .jw.w-fren{color:var(--red)}.jrn .jw.w-kâr,.jrn .jw.w-kademe{color:var(--green)}.jrn .jw.w-rejim,.jrn .jw.w-bıçak{color:var(--amber-ink)}
+.jrn small{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.xf .xt button.lk{opacity:.5}
+.jrn .dk{font-style:normal;font-size:9px;font-weight:800;padding:2px 0;border-radius:5px;text-align:center}
 </style>
 </head>
 <body>
@@ -1137,6 +1174,6 @@ em.lk.in{display:inline-block;width:auto;padding:2px 5px;margin:0 0 0 6px;vertic
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script src="app.js?v=1.109.1"></script>
+<script src="app.js?v=1.110.0"></script>
 </body>
 </html>

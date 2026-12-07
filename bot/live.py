@@ -529,7 +529,10 @@ class LivePortfolio(Portfolio):
         k, c, r = self.s["key"], self.cfg, self.risk
         if k == "grid":
             # Toplu kâr al açıkken borsaya kademe başına kâr al emri konmaz (yalnız zarar durdur); kâr, ortalamaya göre bot satar
-            return (None if (c.get("pos_tp") or 0) > 0 else entry * (1 + c["lot_tp"])), entry * (1 - c["stop"])
+            # Toplu kâr al ya da kârı izleyen stop (16) açıkken borsaya kâr al emri konmaz; kâr tarafını bot yönetir,
+            # borsada yalnız zarar durdur durur
+            own = (c.get("pos_tp") or 0) > 0 or c.get("trail", True)
+            return (None if own else entry * (1 + c["lot_tp"])), entry * (1 - c["stop"])
         if k == "dip":
             return entry * (1 + c["take_profit"]), entry * (1 - r["stop_loss"])
         return None, entry * (1 - r["stop_loss"])
@@ -558,6 +561,9 @@ class LivePortfolio(Portfolio):
         base: o okuma başlarken kayıttaki miktarlar; arada kaydı değişen coin (alım/satım) bu turda karşılaştırılmaz.
         pending: aynı okumada borsada bekleyen korumalar; koruması tetiklenmiş/sonuçlanmamış coin karşılaştırılmaz
         (satış geliri önce reconcile ile kayda geçmeli)."""
+        miss0 = self.s.get("missing") or {}
+        for k in [k for k in miss0 if k not in self.s["positions"]]:
+            miss0.pop(k, None)  # pozisyonu kapanan coinin eksik kaydı kalırsa eşitleme kapısı bütün alımları kilitler
         if not self.armed or not self.s["positions"]:
             return
         now = int(time.time() * 1000)
@@ -589,7 +595,7 @@ class LivePortfolio(Portfolio):
                     continue
                 pos = self.s["positions"][inst]
             rec = sum(l["qty"] for l in pos["lots"])
-            if rec <= 0 or got >= rec * 0.97:
+            if rec <= 0 or got >= rec * 0.98:
                 miss.pop(inst, None)
                 continue
             if now - miss.setdefault(inst, now) < 50_000:
@@ -686,7 +692,9 @@ class LivePortfolio(Portfolio):
             if inst not in self.s["positions"] or self._is_unsure(inst):
                 continue  # sonucu doğrulanmamış emri olan coin: önce emir kayda geçer, koruma sonra kurulur
             pos = self.s["positions"][inst]
-            want_tp = self.s.get("key") != "grid" or not ((self.cfg.get("pos_tp") or 0) > 0)
+            # borsada kâr al emri olmalı mı: toplu kâr al ya da kârı izleyen stop açıkken kâr tarafını bot yönetir
+            # (_targets ile aynı kural; ayrışırsa koruma her kontrolde silinip yeniden kurulur)
+            want_tp = self.s.get("key") != "grid" or not ((self.cfg.get("pos_tp") or 0) > 0 or self.cfg.get("trail", True))
             for lot in list(pos["lots"]):
                 if not lot.get("algo"):
                     self._protect(now, inst, lot)

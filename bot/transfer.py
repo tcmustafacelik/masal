@@ -33,7 +33,7 @@ FUNDING, TRADING = "6", "18"
 HARD_DAILY_MAX = 10000  # USDT: güvenlik tavanı — ayardan daha yükseği girilse de günlük aktarım bunu aşamaz
 # Borsanın geçici "meşgul" cevapları: istek işlenmeden reddedilir, yeniden denemek güvenlidir
 BUSY = {"50011", "50013", "50001", "50061"}
-DEFAULT = {"daily_max": 10000, "sweep_on": True, "sweep_pct": 50, "sweep_days": 7, "sweep_min": 10, "use_bot": False}
+DEFAULT = {"daily_max": 10000, "sweep_on": True, "sweep_pct": 50, "sweep_days": 7, "sweep_min": 10, "use_bot": False, "wd_on": False}
 
 
 # Uç başına istek aralığı (sn): OKX sınırlarının biraz altında. Bot, Global spot, futures, aktarım ve bakiye
@@ -658,6 +658,10 @@ def step(state, S, N):
         except (TypeError, ValueError):
             continue
         if not (1 <= amt <= 1e6):
+            continue
+        if ROUTES[r["dir"]][2] is None and not ((S.get("xfer") or {}).get("wd_on")):
+            # 6: çekim (borsadan KASA'ya) ayrı anahtarla açılır; kapalıyken istek işlenmez
+            _note(X, f"Çekim yapılmadı: {NAMES[ROUTES[r['dir']][0]]} → KASA {amt:.2f} USDT · Çekim izni kapalı (Ayarlar › Kasalar)")
             continue
         job = {"id": rid, "dir": r["dir"], "amt": amt, "src": r.get("src") or "bos", "ts": int(float(r.get("ts") or now * 1000)),
                "stage": "new", "msg": "sırada"}

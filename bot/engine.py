@@ -1,7 +1,7 @@
 """Sanal portföy, stratejiler ve risk kuralları. Canlı çalışma ve geçmiş test aynı motoru kullanır."""
 from datetime import datetime, timedelta, timezone
 
-from . import config
+from . import config, gates
 
 TZ = timezone(timedelta(hours=config.TZ_OFFSET_HOURS))
 
@@ -118,13 +118,14 @@ class Portfolio:
     def _can_open(self):
         # Kademeli stratejide coin sayısını kendi ayarı (max_coins) belirler; genel "en fazla pozisyon" sınırı diğer stratejiler içindir
         limit = self.cfg["max_coins"] if self.s["key"] == "grid" else self.risk["max_positions"]
-        return (not self.s["halted"] and not self.s["blocked_today"] and not self.s.get("paused")
+        return (not self.s["halted"] and not self.s["blocked_today"] and not self.s.get("paused") and not self.s.get("key_wait")
                 and len(self.s["positions"]) < limit
                 and self.s["cash"] >= 50)
 
     # ---------- gün ve fren kontrolleri ----------
     def start_bar(self, ts):
         day = datetime.fromtimestamp(ts / 1000, TZ).strftime("%Y-%m-%d")
+        gates.day_roll(self.s, day, self.s.get("trades") or [], config.FEE_RATE)  # 17: günlük sayım, lot yarılama
         if self.s["day"]["date"] != day:
             self.s["day"] = {"date": day, "start_equity": round(self.equity(), 2)}
             self.s["blocked_today"] = False
@@ -214,6 +215,8 @@ class Portfolio:
         if k and inst:
             v = vol_ratio(inst)
             if v and v > k:
+                if not getattr(self, "quiet", False):
+                    gates.note_block(self.s, inst, "bicak", f"hacim patlaması ×{v:.1f}", self.s["last_bar"].get(inst, 0))
                 return False
         if extra and not c.get("filter_all"):
             return True
@@ -224,18 +227,61 @@ class Portfolio:
             n, lag = 48 * config.BPH, 24 * config.BPH
             now, prev = sma(closes, n), sma(closes[:-lag], n)
             if now and prev and now < prev * (1 - cf):
+                if inst and not getattr(self, "quiet", False):
+                    gates.note_block(self.s, inst, "bicak", "düşen bıçak (48 sa ortalama düşüyor)", self.s["last_bar"].get(inst, 0))
                 return False
         if c.get("confirm") and len(closes) > 1 and closes[-1] <= closes[-2]:
             return False
         return True
 
+    def _lot(self, n):
+        """Sıradaki kademe tutarı: 2. ve 3. kademe 1.'den büyük olmaz (15); ücret kârı geçtiyse gün boyu yarım lot (17)."""
+        return lot_for(self.cfg, n) * float(self.s.get("lot_k") or 1.0)
+
+    def _gate(self, ts, inst, closes):
+        """Yeni kademe kapıları (1, 2, 8, 10, 11, 13, 14). Kapalıysa günlüğe bir kez yazılır, False döner."""
+        g = self.gate_why(inst, closes)
+        if g:
+            gates.note_block(self.s, inst, g[0], g[1], ts)
+            return False
+        return True
+
+    def gate_why(self, inst, closes):
+        """Kapalı kapı (anahtar, sebep) ya da None; kayda bir şey yazmaz (uygulamadaki liste de bunu kullanır)."""
+        from . import haber, okx
+        c = self.cfg
+        if self.s.get("key_wait"):
+            g = ("strateji", "strateji değişikliği bekliyor")
+        elif self.s.get("missing"):
+            g = ("esitleme", "borsadaki adet kayıttan az, eşitleme bekleniyor")
+        else:
+            hb, why = haber.banned(inst)
+            g = ("haber", why) if hb else None
+        if not g:
+            btc = _win(MARKET_REF)
+            held = [_win(i) for i in self.s["positions"] if i != inst and i != MARKET_REF]
+            tp = None if (c.get("pos_tp") or 0) > 0 else c.get("lot_tp")
+            g = gates.check(closes, okx.VOL.get(inst), config.BPH, btc=btc, held=[h for h in held if h], is_btc=inst == MARKET_REF,
+                            tp=tp, fee=config.FEE_RATE, slip=config.SLIPPAGE)
+        return g
+
     def _grid(self, ts, inst, closes, price, pos):
         c = self.cfg
         if pos:
             # Toplu kâr al açıkken kademeler tek tek satılmaz; bütün kademelerin ortalamasına göre hepsi birlikte satılır
-            done = [] if (c.get("pos_tp") or 0) > 0 else [l for l in pos["lots"] if price >= l["entry"] * (1 + c["lot_tp"])]
+            if (c.get("pos_tp") or 0) > 0:
+                done, why = [], "Kademe kârı"
+            elif c.get("trail", True):  # 16: kârı izleyen stop (hedefte hemen satılmaz)
+                done, why = [], ""
+                for l in pos["lots"]:
+                    w = gates.trail_exit(l, price, c["lot_tp"], config.FEE_RATE)
+                    if w:
+                        done.append(l)
+                        why = w
+            else:
+                done, why = [l for l in pos["lots"] if price >= l["entry"] * (1 + c["lot_tp"])], "Kademe kârı"
             if done:
-                self._sell_lots(ts, inst, price, done, "Kademe kârı")
+                self._sell_lots(ts, inst, price, done, why)
                 pos = self.s["positions"].get(inst)
                 if not pos:
                     return
@@ -250,14 +296,16 @@ class Portfolio:
             if price <= avg * (1 - c["stop"]):
                 self._sell_lots(ts, inst, price, list(pos["lots"]), "Zarar sınırı")
             elif (len(pos["lots"]) < c["max_lots"] and not self.s["halted"] and not self.s["blocked_today"]
-                  and not self.s.get("paused") and self._room(lot_for(c, len(pos["lots"])))
-                  and price <= pos["lots"][-1]["entry"] * (1 - step_for(c, len(pos["lots"]))) and self._entry_ok(closes, price, True, inst)):
-                self._buy(ts, inst, price, lot_for(c, len(pos["lots"])), f"{len(pos['lots']) + 1}. kademe")
+                  and not self.s.get("paused") and self._room(self._lot(len(pos["lots"])))
+                  and price <= pos["lots"][-1]["entry"] * (1 - step_for(c, len(pos["lots"]))) and self._entry_ok(closes, price, True, inst)
+                  and self._gate(ts, inst, closes)):
+                self._buy(ts, inst, price, self._lot(len(pos["lots"])), f"{len(pos['lots']) + 1}. kademe")
             return
         m = sma(closes, int(c.get("sma_h", 20)) * config.BPH)  # son N saatin ortalaması (ayarlardan)
-        if (self._can_open() and len(self.s["positions"]) < c["max_coins"] and self._room(c["lot"])
-                and m and price <= m * (1 - c["step"]) and self._entry_ok(closes, price, False, inst)):
-            self._buy(ts, inst, price, c["lot"], "1. kademe")
+        if (self._can_open() and len(self.s["positions"]) < c["max_coins"] and self._room(self._lot(0))
+                and m and price <= m * (1 - c["step"]) and self._entry_ok(closes, price, False, inst)
+                and self._gate(ts, inst, closes)):
+            self._buy(ts, inst, price, self._lot(0), "1. kademe")
 
 
 def vol_ratio(inst):
@@ -291,8 +339,22 @@ def _dip_rank(series, inst, idx):
     return closes[-1] / (sum(closes) / len(closes)) if closes else 1.0
 
 
+SER = {}  # işlenen mum dizileri: BTC bağı ve birlikte düşen coin kapısı buradan okur
+CUR = {}  # her coinin şu ana kadar işlenen son mum sırası (geriye dönük testte gelecekteki mum görülmesin)
+
+
+def _win(inst, n=300):
+    bars, i = SER.get(inst) or [], CUR.get(inst)
+    if i is None:
+        return []
+    return [c for _, c in bars[max(0, i - n + 1): i + 1]]
+
+
 def run_bars(portfolios, events, series):
     """events: (ts, inst, idx) listesi; series[inst]: [(ts, close)]. Zaman sırasıyla işler."""
+    SER.clear()
+    SER.update(series)
+    CUR.clear()
     events.sort()
     i = 0
     while i < len(events):
@@ -303,6 +365,8 @@ def run_bars(portfolios, events, series):
             i += 1
         th = config.STRATEGIES["grid"].get("mkt_filter") or 0
         MARKET["down"] = _market_down(series, group, th) if th else False
+        for _, inst, idx in group:
+            CUR[inst] = idx
         for p in portfolios:
             p.start_bar(ts)
             for _, inst, idx in sorted(group, key=lambda g: _dip_rank(series, g[1], g[2])):
@@ -316,7 +380,7 @@ def lot_for(c, n):
     kadardır (kullanıcı tercihi: 444 → 444 → 222)."""
     if n <= 0:
         return c["lot"]
-    return c["lot"] * (c.get("lot2", 1.0) if n == 1 else c.get("lot3", 1.0))
+    return c["lot"] * min(1.0, c.get("lot2", 1.0) if n == 1 else c.get("lot3", 1.0))  # 15: 1. kademeden büyük olmaz
 
 
 def step_for(c, n):
@@ -331,6 +395,16 @@ def watch(p, series):
     c = p.cfg
     if p.s["key"] != "grid":
         return None
+    p.quiet = True  # liste için yapılan kontroller günlüğe "engel" yazmaz (yalnız gerçek alım denemesi yazar)
+    try:
+        return _watch(p, series, c)
+    finally:
+        p.quiet = False
+
+
+def _watch(p, series, c):
+    for i, b in series.items():  # kapılar (BTC bağı, birlikte düşenler) her coinin güncel mumunu görsün
+        CUR.setdefault(i, len(b) - 1)
     out = []
     for inst, bars in series.items():
         closes = [x for _, x in bars[-300:]]
@@ -350,8 +424,10 @@ def watch(p, series):
                 continue
             target = m * (1 - c["step"])
             filt = not p._entry_ok(closes, price, bool(pos), inst)
+        CUR.setdefault(inst, len(bars) - 1)
+        gw = p.gate_why(inst, closes)
         out.append({"i": inst, "p": price, "t": target, "g": round((price / target - 1) * 100, 2),
-                    "f": filt, "h": len(pos["lots"]) if pos else 0})
+                    "f": filt, "h": len(pos["lots"]) if pos else 0, "k": gw[0] if gw else "", "kw": gw[1] if gw else ""})
     out.sort(key=lambda x: x["g"])
     used = sum(l["cost"] for q in p.s["positions"].values() for l in q["lots"])
     cap = (c.get("max_use") or 1) * p.s.get("start_cash", config.START_CASH)

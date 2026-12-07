@@ -6,6 +6,12 @@ import os
 
 EN = {
     # ---- genel / üst çubuk
+    "Ajan nöbeti": "Agent watch", "yalnız durdurur, al demez": "only blocks, never says buy", "Rejim": "Regime", "Merdiven": "Ladder", "Bıçak": "Knife", "Haber": "News", "Fren": "Brake", "Kilit": "Lock",
+    "kapı kapalı": "gate closed", "sakin": "calm", "al demez": "won't buy", "devrede": "active", "yasak var": "ban active", "eşitleme bekler": "awaiting sync", "yarım lot": "half lot", "kademede": "in ladder",
+    "Emir günlüğü": "Order log", "Dışa aktar": "Export", "Henüz kayıt yok": "No records yet", "Aktar": "Transfer", "Çek": "Withdraw", "izin açık": "allowed", "izin kapalı": "not allowed",
+    "Çekim izni": "Withdrawal permission", "Kârı izleyen stop": "Trailing profit stop", "Kaldıraç": "Leverage", "varsayılan": "default", "yüksek risk": "high risk", "düşük risk": "low risk",
+    "Kilitli": "Locked", "Alım kilitli.": "Buying locked.", "Acil freni kaldır, yeniden başlat": "Release emergency brake, restart", "Kaydedince yeniden başlar": "Restarts when saved",
+    "Strateji değişikliği bekliyor.": "Strategy change pending.", "Bugün yarım lot.": "Half lot today.", "Global'e aktar": "Move to Global", "TR ↔ Global": "TR ↔ Global", "Global ↔ Futures": "Global ↔ Futures", "KASA'dan yatır": "Deposit from KASA",
     "Hacim patlaması": "Volume spike", "Hacim ortalamanın {0} katı": "Volume is {0}x the average",
     "Masal": "Masal", "masal": "masal", "Senin için çalışır": "Works for you",
     "Ayarlar": "Settings", "Yenile": "Refresh", "Bildirimler": "Notifications", "Çalışma modu": "Run mode",

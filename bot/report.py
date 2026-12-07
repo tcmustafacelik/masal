@@ -10,11 +10,19 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "summary.jso
 
 # Herkese açık özette gösterilmeyen ayarlar (para tutarları, cüzdan, kara liste, istekler): uygulama kilidi açınca
 # şifreli kutudaki tam ayarları kullanır
-BOT_VER = "1.109.1"
+BOT_VER = "1.110.0"
 _PRIVATE = {"budget", "kasa", "real_total", "target", "xfer", "ban", "fav", "notify", "sell", "buy", "convert", "liquidate",
             "xfer_req", "xfer_cancel", "dust", "desk_cmd", "test_req", "clear", "clear_all", "topup"}
-_PRIVATE_SUB = {"lev": ("real_budget", "max_loss", "real", "real_reset", "cross_ok"),
+_PRIVATE_SUB = {"lev": ("real_budget", "max_loss", "real", "real_reset", "cross_ok", "ret"),
                 "gspot": ("budget", "max_loss", "real")}
+
+
+def _haber():
+    try:
+        from . import haber
+        return haber.public()
+    except Exception:
+        return None
 
 
 def public_settings(S):
@@ -138,6 +146,10 @@ def build(state, S=None):
             "equity_series": s["equity"][-24 * 30 * config.BPH:][::config.BPH],
             "halted": s["halted"], "halt_reason": s["halt_reason"], "blocked_today": s["blocked_today"],
             "watch": s.get("watch") if live else None,
+            # emir günlüğü (9) ve Ajan nöbeti (7): engellenen alımlar, günlük sayım, lot çarpanı, bekleyen kilitler
+            "blk": (s.get("blk") or [])[-60:][::-1] if live else None,
+            "dlog": s.get("dlog") or [], "lot_k": s.get("lot_k", 1.0), "key_wait": s.get("key_wait"),
+            "drift": sorted((s.get("missing") or {}).keys()),
             "notifs": s.get("notifs", [])[-150:] if live else None,
             "cfg": {k: p.cfg.get(k) for k in ("step", "lot", "lot_tp", "max_lots", "max_coins", "stop", "max_use", "coin_filter", "instant", "step3", "lot2", "lot3", "sma_h")}
             if s["key"] == "grid" else None,
@@ -147,7 +159,7 @@ def build(state, S=None):
         "mode": "Sanal", "start_cash": config.START_CASH,
         "risk": config.RISK, "fee": config.FEE_RATE, "slippage": config.SLIPPAGE,
         "universe": state.get("universe", []), "strategies": strategies, "settings": S, "okx": state.get("okx"), "perf": state.get("perf"), "bot_ver": BOT_VER, "lev": _lev(state), "xfer": _xfer(state, S), "levr": _levr(state),
-        "gspot": _gs(state, "gspot"), "gspotr": _gs(state, "gspotr"),
+        "gspot": _gs(state, "gspot"), "gspotr": _gs(state, "gspotr"), "haber": _haber(),
     }
     if vault.password() and "live" in strategies:
         # Gerçek hesap bilgileri herkese açık sayfada şifreli durur; uygulama OKX şifresiyle çözer
