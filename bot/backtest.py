@@ -16,11 +16,8 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "backtest.js
 def main(days=30, custom=False):
     req = None
     if custom:  # uygulamadan "Bu ayarlarla test et": kayıtlı ayarlara dokunmadan, istenen ayarlarla test
-        try:
-            with open(settings.PATH, encoding="utf-8") as f:
-                req = json.load(f).get("test_req")
-        except Exception:
-            req = None
+        req = settings.peek("test_req")  # istek, ayarlarla birlikte şifreli kutuda durur
+        req = req if isinstance(req, dict) else None
     if req and isinstance(req.get("s"), dict):
         s = settings._merge(settings.DEFAULTS, req["s"])
         settings.apply(s)

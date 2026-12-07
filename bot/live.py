@@ -133,9 +133,11 @@ class OkxPrivate:
                 "tgtCcy": "quote_ccy" if quote else "base_ccy", "clOrdId": cl}
         try:
             oid = self._req("POST", "/api/v5/trade/order", body)[0]["ordId"]
-        except RuntimeError:
-            raise  # borsa emri açıkça reddetti
         except Exception as e:
+            if isinstance(e, RuntimeError) and not str(e).startswith("OKX 50"):
+                raise  # borsa emri açıkça reddetti
+            # ağ hatası ya da borsanın "sonuç belirsiz" kodu (50xxx: sistem meşgul / zaman aşımı): emir işlenmiş
+            # olabilir, kendi kimliğiyle borsada aranır (bulunmazsa asıl hata yükselir, emir verilmemiştir)
             oid, gone = None, False
             for _ in range(4):
                 time.sleep(0.7)
@@ -816,7 +818,14 @@ class LivePortfolio(Portfolio):
             self._book_sell(ts, inst, o, lots, want, reason)
         except Exception as e:
             self._note(ts, f"HATA satış {inst}: {tr_err(e)}")
-            self._emit("alerts", "Satış hatası", f"{inst}: {tr_err(e)}", 5, ["rotating_light"])
+            # satış yeniden denenir (anlık kontrolde 15 sn'de bir): aynı coin için telefona 10 dakikada bir bildirim
+            # (her denemede gönderilirse bildirim hizmetinin günlük sınırı dolar, gerçek uyarılar da gidemez)
+            w, now = self.s.setdefault("sell_err", {}), int(time.time() * 1000)
+            if now - w.get(inst, 0) >= 600_000:
+                for k in [k for k, v in w.items() if now - v >= 86_400_000]:
+                    del w[k]
+                w[inst] = now
+                self._emit("alerts", "Satış hatası", f"{inst}: {tr_err(e)}", 5, ["rotating_light"])
 
     def _book_sell(self, ts, inst, o, lots, want, reason):
         """Dolmuş satış emrini kayda geçirir (nakit, işlem, kısmi dolumda kalan kademe, bildirim)."""

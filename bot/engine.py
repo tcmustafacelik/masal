@@ -252,7 +252,9 @@ class Portfolio:
         c = self.cfg
         if self.s.get("key_wait"):
             g = ("strateji", "strateji değişikliği bekliyor")
-        elif self.s.get("missing"):
+        elif any(k in self.s["positions"] for k in (self.s.get("missing") or {})):
+            # yalnız eldeki coinin eksik kaydı kilitler: pozisyonu kapanmış coinin kaydı kaldıysa (eşitleme yalnız
+            # pozisyon varken çalışır, onu temizleyemez) bütün alımlar sonsuza kadar kilitli kalırdı
             g = ("esitleme", "borsadaki adet kayıttan az, eşitleme bekleniyor")
         else:
             hb, why = haber.banned(inst)

@@ -117,6 +117,20 @@ def _deep(base, over):
     return out
 
 
+def peek(key):
+    """Ayar dosyasındaki tek bir ham alan (DEFAULTS'ta olmayan, ör. uygulamanın "bu ayarlarla test et" isteği).
+    Ayarlar şifreli kutuda (sec) durduğu için kutunun içine de bakılır; okunamazsa None."""
+    try:
+        with open(PATH, encoding="utf-8") as f:
+            data = json.load(f)
+        from . import vault
+        if vault.is_sealed(data.get("sec")):
+            data = _deep(vault.unseal(data["sec"]), {k: v for k, v in data.items() if k != "sec"})
+        return data.get(key)
+    except Exception:
+        return None
+
+
 def load():
     """Ayarları okur. Dosya bozuksa ya da bir değer kullanılamaz durumdaysa (boş/yanlış tür) işlem ayarlarında
     varsayılana DÖNÜLMEZ: varsayılanda gerçek mod kapalı, bütçe ve zarar sınırları farklıdır; gerçek hesap yanlış

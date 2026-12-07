@@ -19,6 +19,7 @@ import json
 import math
 import os
 import queue
+import re
 import threading
 import time
 import urllib.request
@@ -418,20 +419,38 @@ def _fill(ex, inst, oid=None, cl=None):
     return "live", 0.0, 0.0, 0.0, ""
 
 
+class _Unsure(Exception):
+    """Emir gönderildi (ya da gönderilmiş olabilir) ama sonucu öğrenilemedi: emir "olmadı" sayılmaz, kayıt bekler ve
+    emir kendi kimliğiyle (clOrdId) yeniden sorulur. Böylece dolmuş bir emir kayıtsız kalmaz, ikinci kez de verilmez."""
+
+
+def _rejected(e):
+    """Borsa emri açıkça reddetti mi (emir kesinlikle yok)? Ağ hatası, bozuk/boş yanıt ve borsanın "sonuç belirsiz"
+    kodları (50xxx: sistem meşgul / zaman aşımı) ret sayılmaz (kaldirac_gercek._rejected ile aynı kural)."""
+    m = re.match(r"(\d+):", str(e)) if isinstance(e, RuntimeError) else None
+    return bool(m) and not m.group(1).startswith("50")
+
+
 def _place(ex, inst, side, sz, cl, quote):
-    """Piyasa emri ve sonucu. Borsa reddettiyse (RuntimeError) emir verilmemiştir. Ağ hatasında emir verilmiş
-    olabilir: kendi kimliğiyle (clOrdId) aranır; bulunamazsa verilmemiş sayılır."""
+    """Piyasa emri ve sonucu. Borsa açıkça reddettiyse (RuntimeError) emir verilmemiştir. Ağ hatasında emir verilmiş
+    olabilir: kendi kimliğiyle (clOrdId) aranır; borsa "yok" derse verilmemiş sayılır. Borsaya sorulamıyorsa (bağlantı
+    hâlâ yok) _Unsure yükselir: emir beklemede kalır, sonra yeniden sorulur."""
+    o = None
     try:
         o = ex.market(inst, side, sz, quote=quote, cl=cl)
-        return _fill(ex, inst, oid=o.get("ordId"))
-    except RuntimeError:
-        raise
-    except Exception:
+    except Exception as e:
+        if _rejected(e):
+            raise
+    try:
+        if o is not None:
+            return _fill(ex, inst, oid=o.get("ordId"))
         time.sleep(1.5)
         f = _fill(ex, inst, cl=cl)
-        if f is None:
-            raise RuntimeError("emir yanıtı alınamadı; borsada da bulunamadı (verilmedi)")
-        return f
+    except Exception as e:
+        raise _Unsure(str(e)[:120])
+    if f is None:
+        raise RuntimeError("emir yanıtı alınamadı; borsada da bulunamadı (verilmedi)")
+    return f
 
 
 def _check(ex, job):
@@ -467,7 +486,10 @@ def _work():
                     bal[x["ccy"]] = float(x.get("cashBal") or x.get("availBal") or 0)
                 res.update(ok=True, bal=bal, fund=ex.funding("USDT"))
             elif job.get("check"):
-                res.update(_check(ex, job))
+                try:
+                    res.update(_check(ex, job))
+                except Exception as e:  # borsaya sorulamadı: sonuç hâlâ bilinmiyor (emir "yok" sayılmaz)
+                    raise _Unsure(str(e)[:120])
             elif job["act"] == "buy":
                 # İşlem hesabındaki USDT futures masasıyla ortak: Global spot yalnız kendi parasını (phys: fon
                 # hesabından kendisinin geçirdiği + satışlardan gelen − alımlara giden) kullanır, futures'ınkine dokunmaz
@@ -511,6 +533,8 @@ def _work():
                         got = done * px + (fee if fccy == "USDT" else 0)
                         res.update(ok=True, got=got, px=px, ratio=min(1.0, done / want) if want else 1.0,
                                    fee=abs(fee) * (1 if fccy == "USDT" else px))
+        except _Unsure as e:
+            res.update(ok=False, unsure=True, fail=str(e)[:160])
         except Exception as e:
             res.update(ok=False, fail=str(e)[:160], err=True)
         with _LOCK:
@@ -609,15 +633,26 @@ def _apply_results(R):
             continue
         if ((R["pending"].get(inst) or {}).get("job") or {}).get("cl") != r.get("cl"):
             continue  # bu emrin sonucu zaten işlendi (ör. kimlikle sorgu ve asıl yanıt ikisi de geldi)
-        R["pending"].pop(inst, None)
         sym = inst.split("-")[0]
+        if r.get("moved"):  # fon hesabından geçen para emrin sonucundan bağımsız olarak işlem hesabındadır
+            R["phys"] = R.get("phys", 0.0) + r["moved"]
+            _note(R, "info", f"Fon hesabından işlem hesabına {r['moved']:.2f} USDT geçti", ts)
+        if r.get("unsure"):
+            # Emir verilmiş olabilir ama sonucu öğrenilemedi (bağlantı): kayıt beklemede kalır (bu coinde yeni emir yok),
+            # emir 30 sn sonra kendi kimliğiyle yeniden sorulur. Eskiden "hata" sayılıp bırakılıyordu: dolmuş alım
+            # kayıtsız kalıyor ve 1 dk sonra aynı alım ikinci kez veriliyordu.
+            p = R["pending"][inst]
+            p["ts"] = ts - 60_000
+            p.pop("asked", None)
+            if not p.get("unsure"):
+                p["unsure"] = 1
+                _note(R, "risk", f"{sym}: emrin sonucu öğrenilemedi (bağlantı); borsadan doğrulanacak, emir iki kez verilmez", ts)
+            continue
+        R["pending"].pop(inst, None)
         if not r.get("ok") and not r.get("gone"):
             # başarısız emir her turda (2-3 sn) yeniden denenmesin: 1 dk (USDT yoksa 5 dk) bekler
             R.setdefault("cool", {})[inst] = ts + (300_000 if r.get("nousd") else 60_000)
         if r["act"] == "buy":
-            if r.get("moved"):
-                R["phys"] = R.get("phys", 0.0) + r["moved"]
-                _note(R, "info", f"Fon hesabından işlem hesabına {r['moved']:.2f} USDT geçti", ts)
             if r.get("ok"):
                 R["phys"] = R.get("phys", 0.0) - r["cost"]
                 _book_buy(R, inst, r["qty"], r["cost"], r["px"], r["why"], ts, r.get("fee"))
@@ -656,12 +691,18 @@ def _apply_results(R):
                 _note(R, "risk", f"HATA satış {sym}: {r['fail']} (yeniden denenecek)", ts)
 
 
-PHYS = {"v": 0.0}  # Global spot'un işlem hesabındaki USDT'si: futures masası kendi bakiyesinden bunu düşer
+# Global spot'un işlem hesabındaki USDT'si: futures masası kendi bakiyesinden bunu düşer.
+# busy / n: emir sürerken (ve sonucu kayda geçene kadar) "v" borsadaki gerçek paydan farklıdır (alımda USDT çıkmış ama
+# v henüz düşmemiştir); futures masası o sırada okuduğu bakiyeyi kullanmaz. n her yeni emirde artar (okuma sırasında
+# başlayıp biten emir de fark edilsin).
+PHYS = {"v": 0.0, "busy": False, "n": 0}
 FUNDRES = {"v": 0.0}  # Global spot'un fon hesabında bekleyen (henüz kullanmadığı) parası: elle aktarımlar buna dokunmaz
 
 
 def _send(R, acts):
     _start_worker()
+    if acts:
+        PHYS["busy"], PHYS["n"] = True, PHYS["n"] + 1  # emir sıraya girmeden önce: futures bu sırada okuduğu bakiyeyi kullanmaz
     free = R.get("phys", 0.0) - sum(p["job"].get("amt", 0) for p in R["pending"].values() if p["act"] == "buy")
     ts = int(time.time() * 1000)
     for a in acts:
@@ -765,6 +806,7 @@ def step(state, S, N=None):
     P = state.get("gspot")
     R = state.get("gspotr")
     PHYS["v"] = max(0.0, (R or {}).get("phys", 0.0))  # futures masası her eşitlemede bunu kendi bakiyesinden düşer
+    PHYS["busy"] = bool((R or {}).get("pending"))
     # gerçek masa açıkken fon hesabında onun için ayrılan: boştaki nakdi − işlem hesabına geçirdiği
     FUNDRES["v"] = max(0.0, (R or {}).get("cash", 0.0) - PHYS["v"]) if (R and c["real"]) else 0.0
     if not c["on"] and not (R and R["positions"]):
@@ -803,7 +845,9 @@ def step(state, S, N=None):
                 _start_worker()
                 _Q.put({**p["job"], "check": True})
             elif p.get("asked") and ts - p["asked"] > 120_000:
-                R["pending"].pop(inst, None)
+                # sorgunun yanıtı gelmedi (ör. bot o sırada yeniden başladı): emir doğrulanmadan kayıt bırakılmaz,
+                # yeniden sorulur (borsa "emir yok" ya da "doldu" diyene kadar bu coinde yeni emir verilmez)
+                p.pop("asked", None)
         # aktarımda masanın parasından gönderilen kısım bütçeden düşülür; bütçe ayarı değişince sıfırlanır
         if R.get("budget_set") is not None and abs(c["budget"] - R["budget_set"]) > 0.005:
             R["wd_off"] = 0.0
@@ -830,6 +874,7 @@ def step(state, S, N=None):
         _mark(R, snap, ts)
         R["watch"] = None
         PHYS["v"] = max(0.0, R.get("phys", 0.0))
+        PHYS["busy"] = bool(R["pending"])  # sonuçlar kayda geçti, pay güncel: bekleyen emir yoksa bakiye yeniden güvenilir
 
 
 def watch(G, c, snap, avoid=()):

@@ -240,7 +240,7 @@ def step(state, S):
             # eğilim art arda 2 saatlik mum ters kalırsa kapatılır; arada zarar durdur zaten borsada korur.
             p["against"] = p.get("against", 0) + 1
             if p["against"] >= 2:
-                _close(L, c, px.get(c, k["c"]), ts, f"eğilim döndü (20/50 ort., 2 mum)", cfg)
+                _close(L, c, px.get(c, k["c"]), ts, "eğilim döndü (20/50 ort., 2 mum)", cfg)
             continue
         if p:
             p["against"] = 0

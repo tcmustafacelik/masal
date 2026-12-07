@@ -67,7 +67,7 @@ class _Desk:
     def __init__(self):
         self.ex = transfer.Ex("https://www.okx.com", "OKXG")
         self.spec = {}
-        self.lev_set = set()
+        self.lev_set = {}  # (sözleşme, yön) -> borsada en son ayarlanan kaldıraç
         self.pos_mode = None
 
     def specs(self):
@@ -104,11 +104,13 @@ class _Desk:
     def lever(self, c, side, lev):
         """Kaldıracı ayarlar (emirden önce; burada hata olursa hiçbir emir gönderilmemiştir)."""
         inst = f"{c}-USDT-SWAP"
-        lk = (inst, lev, side if self.mode() == "long_short_mode" else 0)
-        if lk not in self.lev_set:
+        # Borsadaki SON ayar hatırlanır. Eskiden "bu kaldıraç bir kez ayarlandı" diye tutuluyordu: oturum içinde 3x → 10x → 3x
+        # yapılınca üçüncüsü borsaya gönderilmiyor, borsa 10x'te kalırken bot 3x'e göre hesap yapıyordu.
+        lk = (inst, side if self.mode() == "long_short_mode" else 0)
+        if self.lev_set.get(lk) != lev:
             self.ex.req("POST", "/api/v5/account/set-leverage",
                         {"instId": inst, "lever": str(lev), "mgnMode": "isolated", **self._ps(side)})
-            self.lev_set.add(lk)
+            self.lev_set[lk] = lev
 
     def open(self, c, side, contracts, stop, tp, lev, cl=None):
         inst = f"{c}-USDT-SWAP"
@@ -222,7 +224,20 @@ def _close_all(D, R, reason):
 
 def _sync(D, R, cfg):
     R["err"] = ""  # bu eşitlemede yeniden oluşmayan eski uyarı kalmasın
+    from . import gspot
+    g_n, g_busy = gspot.PHYS.get("n", 0), gspot.PHYS.get("busy")
     eq, avail = D.balance()
+    # İşlem hesabındaki USDT Global spot masasıyla ortak. Onun emri sürerken (ya da sonucu henüz kayda geçmemişken)
+    # okunan bakiye ara durumdadır: alımda USDT çıkmış ama masanın payı henüz düşmemiştir, futures'ın parası alım tutarı
+    # kadar az görünür. Bu okuma kullanılmaz (en çok 60 sn; sonra eski davranış): yoksa 20 $'lık masada 5 $'lık bir
+    # Global spot alımı "günlük zarar sınırı" sanılıp pozisyonlar kapatılıyor, pozisyon yokken "hesaptan para çıkmış"
+    # sanılıp bütçe düşülüyor ve fon hesabından fazladan para çekiliyordu.
+    stale = bool((g_busy or gspot.PHYS.get("busy") or gspot.PHYS.get("n", 0) != g_n)
+                 and R.get("sync") and time.time() - R.get("bal_ok", 0) < 60)
+    if stale:
+        eq, avail = R.get("eq") or 0.0, R.get("avail") or 0.0
+    else:
+        R["bal_ok"] = time.time()
     live = D.positions()
     prev = R.get("eq") or 0.0
     if (prev - eq > 0.5 and not R["pos"] and not live and not R.get("opening") and not R.get("fund_try")
@@ -316,6 +331,8 @@ def _sync(D, R, cfg):
         R["dead"] = f"toplam zarar {cfg['max_loss']:g} $ sınırına ulaştı"
         _note(R, "risk", f"MASA DURDU: {R['dead']}. Ayarlardan yeniden başlatılana kadar işlem yok")
         _close_all(D, R, "toplam zarar sınırı")
+    if stale:
+        return  # bakiye bu turda güvenilir değil: para aktarımı (bütçe / kâr / geri alma) bir sonraki eşitlemede
     # bütçe: fon hesabından işlem hesabına (yalnız bir kez / bütçe artınca); kâr: pozisyon yokken fona geri
     ht = R.pop("harv_try", None)
     if ht and (R["pos"] or time.time() - ht.get("ts", 0) > 300):

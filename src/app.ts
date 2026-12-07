@@ -1,4 +1,4 @@
-const APP_VERSION='1.112.2';
+const APP_VERSION='1.113.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -624,7 +624,7 @@ function renderLevR(): string {
   const st = R.dead ? `<b class="dn">Durdu: ${esc(R.dead)}. Ayarlar → Futures → Yeniden başlat.</b>` : R.halt ? `<b class="dn">Bugün durduruldu: günlük zarar sınırı.</b>` : !R.on ? '<b>Kapalı.</b> Ayarlar → Futures\'tan açılır.' : '';
   return `<h2 class="mh">${ic('i-layers')}Futures<span class="hsum"><em class="rbadge">GERÇEK</em>OKX Global</span><button class="mset" type="button" data-sett="fut">${ic('i-gear')}Ayarlar</button></h2>
     <div class="card mdesk">
-      ${deskHero('Masa', R.equity, `bütçe ${usd(R.funded)} · ${lv.real_lev ?? 2}x izole`, R.pnl, R.funded, left, ml,
+      ${deskHero('Masa', R.equity, `bütçe ${usd(R.funded)} · ${lv.real_lev ?? 3}x izole`, R.pnl, R.funded, left, ml,
         [['Pozisyon', String((R.positions || []).length)], ['İşlem', String(R.closed ?? (R.trades || []).length)], ['Kazanma', R.win_rate == null ? '—' : '%' + R.win_rate], ...(R.harvest ? [['Fona alınan', usd(R.harvest)]] as [string,string][] : [])])}
       <p class="mnote">${ic('i-lock')}Zarar durdur borsada kayıtlı. ${st}</p>
       ${deskReal('levr')}
@@ -715,7 +715,7 @@ function volHot(r: any): boolean{const v = r?.vr || 0; if (v < 3) return false;
 function openLevOpen(sym: string, side0: number){
   const L: any=(S as any)?.lev,R: any=(S as any)?.levr,lv: any=(orig||S?.settings as any)?.lev||{},r: any=(L?.watch||[]).find((w: any)=>w.sym===sym);
   if(!r)return;if(r.open){toast(`${sym} zaten açık; kapatmak için Pozisyonlar'daki Kapat'ı kullan`);return}
-  let side=side0;const real=!!(R&&+R.funded>0),lev=+(real?(lv.real_lev??2):lv.lev)||3,eq=real?(+R.equity||+R.funded||0):(+L?.equity||+L?.bank||0),risk=+lv.risk_pct||1;
+  let side=side0;const real=!!(R&&+R.funded>0),lev=+(real?(lv.real_lev??3):lv.lev)||3,eq=real?(+R.equity||+R.funded||0):(+L?.equity||+L?.bank||0),risk=+lv.risk_pct||1;
   const q=document.getElementById('qsh');q.dataset.n='';qHead('i-layers','Vazgeç');document.getElementById('qTitle').textContent=`${sym} · futures`;
   const draw=()=>{const up=side>0,against=r.up!=null&&r.up!==up;
     const atr=+r.atr||0,dist=(+lv.sl_atr||2)*atr,tpd=(+lv.tp_atr||4)*atr,qty=atr?Math.min(eq*risk/100/dist,eq/3*lev/r.px):0,nt=qty*r.px,mg=nt/lev;
@@ -809,7 +809,7 @@ function renderGspot(): string {
   const pf = (v: number) => nf(v, v >= 100 ? 2 : v >= 1 ? 4 : Math.min(8, 2 - Math.floor(Math.log10(v || 1))));
   const ml = real ? +(gs.max_loss ?? 15) : 0, left = real ? Math.max(0, ml + Math.min(0, G.pnl)) : 0;
   // Eldeki coinler: Spot ekranındaki satırın aynısı (coin simgesi, alış → şimdi, kâr al / zarar sınırı çubuğu, sola kaydır: Sat)
-  const tpP = tp / 100, slP = +(gs.stop_pct ?? 50) / 100;
+  const tpP = tp / 100, slP = +(gs.stop_pct ?? 10) / 100;
   const pos = (G.positions || []).map((p: any) => {const g = p.cost ? p.pnl / p.cost * 100 : 0, sl = p.avg * (1 - slP), tpx = p.avg * (1 + tpP);
     const k = (v: number) => Math.max(0, Math.min(100, (v - sl) / (tpx - sl) * 100)), busy = p.pending || (DESK_BUSY[desk + ':' + p.inst] && Date.now() - DESK_BUSY[desk + ':' + p.inst] < 60000);
     const row = `<div class="row pos swc">${cico(p.inst)}
@@ -2092,7 +2092,7 @@ const SUMS={
  grid:()=>`${(()=>{const l=draft.budget*draft.grid.lot_pct/100,a=(draft.grid.lot2_pct??100)/100,c=(draft.grid.lot3_pct??100)/100;return a===1&&c===1?tl(l,0)+' kademe':`${nf(l,0)} → ${nf(l*a,0)} → ${tl(l*c,0)}`})()} · ${draft.grid.max_coins} coine kadar · en çok ${tl(draft.budget*(draft.grid.use_pct??40)/100,0)}${draft.grid.instant?' · anlık alım':''}`,
  dip:()=>`Düşüş ${pc(draft.dip.dip_pct)} · kâr ${pc(draft.dip.take_profit_pct)} · en çok ${draft.dip.max_hold_hours} saat`,
  trend:()=>`İz süren stop ${pc(draft.trend.trailing_pct)}`,
- 'Futures':()=>{const l=(draft as any).lev||{};return `${l.on===false?'Kapalı':'Açık'} · bütçe ${U(l.real_budget??30,0)} · en fazla ${U(l.max_loss??10,0)} kayıp · ${l.real_lev??2}x`},
+ 'Futures':()=>{const l=(draft as any).lev||{};return `${l.on===false?'Kapalı':'Açık'} · bütçe ${U(l.real_budget??30,0)} · en fazla ${U(l.max_loss??10,0)} kayıp · ${l.real_lev??3}x`},
  'Global spot':()=>{const g=(draft as any).gspot||{};return g.on===false?'Kapalı':`Açık · bütçe ${U(g.budget??50,0)} · kademe kârı ${pc(g.lot_tp_pct??3.5)} · ${g.max_coins??5} coin`},
  'Aktarım ve KASA':()=>{const x=(draft as any).xfer||{};return `Günde en çok ${U(x.daily_max||10000,0)} · ${+x.sweep_pct>0?`kârın ${pc(x.sweep_pct)}'i ${x.sweep_days} günde bir KASA'ya`:'kâr süpürme kapalı'}`}};
 const SEC_C={'Global spot':'teal','Futures':'red','Kasa':'teal','Kasadan ekleme':'teal','Koruma':'red','Kâr hedefi':'green','Aktarım ve KASA':'amber'};
@@ -2395,14 +2395,15 @@ async function loadSettings(){
   if(!orig){document.getElementById('setForm').innerHTML=`<div class="empty">${ic('i-info')}<div>Ayarlar yüklenemedi</div></div>`;return}
   if(orig&&orig.grid&&orig.grid.use_pct==null)orig.grid.use_pct=40;
   if(orig&&orig.grid&&(orig.grid as any).vol_filter==null)(orig.grid as any).vol_filter=2;
-  if(orig)(orig as any).lev={on:true,bank:100,lev:3,risk_pct:1,max_pos:3,sl_atr:2,tp_atr:4,daily_loss_pct:5,fee_pct:.05,slip_pct:.05,coins:['BTC','ETH','SOL','XRP','DOGE','HYPE','ZEC','PEPE'],real:false,real_budget:30,real_lev:2,max_loss:10,real_reset:0,brk_h:20,trend_h:200,trend_on:true,fast:false,...((orig as any).lev||{})};
+  if(orig)(orig as any).lev={on:true,bank:100,lev:3,risk_pct:1,max_pos:3,sl_atr:2,tp_atr:4,daily_loss_pct:5,fee_pct:.05,slip_pct:.05,coins:['BTC','ETH','SOL','XRP','DOGE','HYPE','ZEC','PEPE'],real:false,real_budget:30,real_lev:3,max_loss:10,real_reset:0,brk_h:20,trend_h:200,trend_on:true,fast:false,...((orig as any).lev||{})};
   if(orig){delete (orig as any).meme;delete (orig as any).ban?.meme} // memecoin masası kaldırıldı: eski ayarları bir sonraki kayıtta silinir
   if(orig)(orig as any).xfer={daily_max:10000,sweep_on:true,sweep_pct:50,sweep_days:7,sweep_min:10,...((orig as any).xfer||{})};
   if(orig&&orig.grid&&orig.grid.trend_filter_pct==null)orig.grid.trend_filter_pct=1;
+  if(orig&&orig.grid&&(orig.grid as any).instant==null)(orig.grid as any).instant=true; // botun varsayılanı açık: kayıtta yoksa anahtar kapalı görünmesin
   if(orig&&!orig.notify)orig.notify={enabled:false,topic:'',trades:true,alerts:true,daily:true,money:true};
   if(orig?.notify&&orig.notify.daily_hour==null)orig.notify.daily_hour=21;
   if(orig)banSync(orig); // kara liste üç masada ortak
-  if(orig)(orig as any).gspot={on:true,real:false,bank:100,budget:50,max_loss:15,lot_pct:10,lot2_pct:45,lot3_pct:77,step_pct:3.3,step3_pct:6.6,lot_tp_pct:3.5,stop_pct:50,max_lots:5,max_coins:5,use_pct:85,sma_hours:72,trend_filter_pct:5,vol_filter:4,coins:30,...((orig as any).gspot||{})};
+  if(orig)(orig as any).gspot={on:true,real:false,bank:100,budget:50,max_loss:15,lot_pct:10,lot2_pct:45,lot3_pct:77,step_pct:3.3,step3_pct:6.6,lot_tp_pct:3.5,stop_pct:10,max_lots:5,max_coins:5,use_pct:85,sma_hours:72,trend_filter_pct:5,vol_filter:4,coins:30,instant:true,trail:false,...((orig as any).gspot||{})};
   if(orig){orig.live=true;for(const k of ['gspot','lev'])if((orig as any)[k])(orig as any)[k].real=(orig as any)[k].on!==false} // deneme modu yok: masa açıksa gerçek
   topicPlain='';
   if(pw&&typeof orig.notify?.topic==='object'){try{topicPlain=await unseal(orig.notify.topic,pw)}catch(e){}}else if(typeof orig.notify?.topic==='string')topicPlain=orig.notify.topic;

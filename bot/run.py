@@ -585,14 +585,29 @@ def _series(insts):
 
 
 _SPOT = {}
+_PX = {"t": 0.0, "v": None}
+
+
+def _prices(reuse=0.0):
+    """Anlık fiyat listesi (tek istek, ~100 KB). reuse (sn): bu kadar taze bir okuma varsa yeniden indirilmez
+    (aynı turda anlık satış ve anlık alım kontrolü aynı listeyi kullanır; tur başına bir istek ve ~0,1 sn kazanılır)."""
+    if reuse and _PX["v"] is not None and 0 <= time.monotonic() - _PX["t"] < reuse:
+        return _PX["v"]
+    v = okx.prices_tl()
+    _PX["v"], _PX["t"] = v, time.monotonic()
+    return v
 
 
 def _spot_sync(live):
     """Borsadaki korumaların (kâr al / zarar durdur) ve coin bakiyelerinin durumu arka planda okunur; biten okumanın
     sonucu burada, ana turda kayda işlenir (tur borsayı beklemez). Eksik koruma varsa hemen burada kurulur."""
+    L = live.s
+    miss = L.get("missing")
+    if miss:  # pozisyonu kapanan coinin "eksik" kaydı kalmasın (eşitleme kapısı ve uygulamadaki uyarı takılı kalırdı)
+        for k in [k for k in miss if k not in L["positions"]]:
+            del miss[k]
     if not live.armed:
         return
-    L = live.s
     th = _SPOT.get("t")
     alive = bool(th and th.is_alive())  # önce bakılır: bu arada biten okumanın sonucu aşağıda alınır
     snap = _SPOT.pop("out", None)
@@ -637,6 +652,9 @@ def _spot_sync(live):
     _SPOT["t"].start()
 
 
+_ISELL = {}  # coin -> anlık satışın yeniden denenebileceği an (ms); başarısız denemeden sonra 15 sn
+
+
 def instant_sells(live):
     """Toplu kâr al açıkken: coinin bütün kademelerinin alış ortalamasının %X üstüne (satış/alış tahtası fiyatıyla) çıkıldığı an
     hepsi birden satılır; mum kapanışı beklenmez (borsada kademe başına kâr al emri olmadığı için bu kontrol bota düşer)."""
@@ -645,10 +663,21 @@ def instant_sells(live):
     trail = ptp <= 0 and c.get("trail", True)
     if s["key"] != "grid" or (ptp <= 0 and not trail) or not s["positions"]:
         return
-    prices = okx.prices_tl()
+    prices = _prices()
     ts = int(time.time() * 1000)
+    for k in [k for k, v in _ISELL.items() if v <= ts or k not in s["positions"]]:
+        del _ISELL[k]
+
+    def sell(inst, price, lots, why):
+        # Satış olmadıysa (borsa hatası, serbest bakiye yok, sonucu doğrulanmamış emir) her turda (1 sn) yeniden
+        # denenmez: her deneme borsadaki zarar durdur emrini iptal edip günlüğe ve telefona hata yazar. 15 sn beklenir;
+        # arada koruma yeniden kurulur.
+        n0 = sum(len(p["lots"]) for p in s["positions"].values())
+        live._sell_lots(ts, inst, price, lots, why)
+        if live.armed and sum(len(p["lots"]) for p in s["positions"].values()) == n0:
+            _ISELL[inst] = ts + 15_000
     for inst, pos in list(s["positions"].items()):
-        if not pos.get("lots") or (hasattr(live, "_is_unsure") and live._is_unsure(inst)):
+        if not pos.get("lots") or inst in _ISELL or (hasattr(live, "_is_unsure") and live._is_unsure(inst)):
             continue
         price = okx.BID.get(inst) or prices.get(inst)
         if not price:
@@ -662,13 +691,13 @@ def instant_sells(live):
                     out.append(l)
                     why = w
             if out:
-                live._sell_lots(ts, inst, price, out, why)
+                sell(inst, price, out, why)
             continue
         cost = sum(l["cost"] for l in pos["lots"])
         qty = sum(l["qty"] for l in pos["lots"])
         if qty > 0 and price >= cost / qty * (1 + ptp):
-            live._sell_lots(ts, inst, price, list(pos["lots"]),
-                            f"Toplu kâr · {len(pos['lots'])} kademe · ortalamanın %{(price / (cost / qty) - 1) * 100:.1f} üstünde")
+            sell(inst, price, list(pos["lots"]),
+                 f"Toplu kâr · {len(pos['lots'])} kademe · ortalamanın %{(price / (cost / qty) - 1) * 100:.1f} üstünde")
 
 
 def instant_buys(live, series):
@@ -681,7 +710,9 @@ def instant_buys(live, series):
     if not w or not w["items"]:
         return w
     any_buy = False
-    prices = okx.prices_tl()  # TL karşılığı anlık fiyatlar (tek istek, bu turda okunur: alım kararı eski fiyatla verilmez)
+    # TL karşılığı anlık fiyatlar (tek istek, bu turda okunur: alım kararı eski fiyatla verilmez). Aynı turda anlık
+    # satış kontrolü az önce (0,5 sn içinde) okuduysa o liste kullanılır; arada satış yapıldıysa (saniyeler sürer) yeniden okunur
+    prices = _prices(reuse=0.5)
     ts = int(time.time() * 1000)
     s = live.s
     for it in sorted(w["items"], key=lambda x: (prices.get(x["i"], x["p"]) / x["t"])):
@@ -724,7 +755,7 @@ def instant_buys(live, series):
         if bought and live.armed:
             # gerçek alım birkaç saniye sürer: sıradaki coin için fiyatlar yeniden okunur; okunamazsa bu tur başka alım yapılmaz
             try:
-                prices = okx.prices_tl()
+                prices = _prices()
                 ts = int(time.time() * 1000)
             except Exception as e:
                 print("Fiyatlar yenilenemedi; kalan alımlar bir sonraki tura kaldı:", e)
@@ -790,6 +821,7 @@ def main():
 
 
 def _turn(state, S, N, t_start):
+    _PX["v"] = None  # fiyat listesi yalnız aynı tur içinde yeniden kullanılır (önceki turun fiyatıyla karar verilmez)
     if state.get("locked") and not state.get("locked_notified"):
         state["locked_notified"] = True
         N.add("alerts", "Eski gerçek hesap kaydı açılamadı",

@@ -1,10 +1,17 @@
 {
-  "version": "1.112.2",
+  "version": "1.113.0",
   "date": "2026-12-07",
   "notes": [
-    "Basılı tutunca kutucuğun arkasında beliren yeşil 'Al' kutusu düzeltildi (yalnız sola kaydırınca görünür); Futures hızlı kazanç ayarı: 10× kaldıraç, işlem başı risk %3, en fazla kayıp bütçe kadar"
+    "Fable denetimi: Global'de sonucu bilinmeyen emir artık kimliğiyle sorgulanıyor (çift alım yok); Futures, Global'in alımını zarar sanmıyor; Spot'ta başarısız satış her saniye denenmiyor ve bildirim seli yok; eşitleme kilidi kalıcı olmuyor; kaldıraç değişimi her zaman borsaya gidiyor; 'Bu ayarlarla test et' çalışıyor; tur başına fiyat listesi bir kez iniyor"
   ],
   "history": [
+    {
+      "version": "1.113.0",
+      "date": "2026-12-07",
+      "notes": [
+        "Fable denetimi: Global'de sonucu bilinmeyen emir artık kimliğiyle sorgulanıyor (çift alım yok); Futures, Global'in alımını zarar sanmıyor; Spot'ta başarısız satış her saniye denenmiyor ve bildirim seli yok; eşitleme kilidi kalıcı olmuyor; kaldıraç değişimi her zaman borsaya gidiyor; 'Bu ayarlarla test et' çalışıyor; tur başına fiyat listesi bir kez iniyor"
+      ]
+    },
     {
       "version": "1.112.2",
       "date": "2026-12-07",
@@ -101,13 +108,6 @@
       "date": "2026-11-30",
       "notes": [
         "Global spot masası ve hesap bakiyesi kaydı da artık şifreli saklanıyor"
-      ]
-    },
-    {
-      "version": "1.107.0",
-      "date": "2026-11-30",
-      "notes": [
-        "Borsadan para çekilince kayıt kendiliğinden düzelir: Global spot olmayan parayla alım denemez, Futures çekimi zarar sanıp durmaz"
       ]
     }
   ]

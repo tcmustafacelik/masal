@@ -82,7 +82,12 @@ def read_json(path):
 
 def custom_backtest():
     """Uygulamadan istenen "bu ayarlarla test et" isteği varsa çalıştırır."""
-    req = (read_json("docs/ayarlar.json").get("test_req") or {})
+    # İstek, ayarlarla birlikte şifreli kutuda durur: dosyanın düz hâlinde görünmez (eskiden düz dosyaya bakıldığı için
+    # uygulamadaki "Bu ayarlarla test et" hiç başlamıyor, ekranda "Test çalışıyor…" kalıyordu). Tur zaten ayarları
+    # açıp okuduğu için (settings.load) onun açtığı kopya kullanılır; dosya yeniden okunup çözülmez.
+    from . import settings
+    req = (settings._GOOD.get("d") or {}).get("test_req")
+    req = req if isinstance(req, dict) else {}
     done = (read_json("docs/data/backtest.json").get("custom") or {}).get("ts")
     if req.get("ts") and req.get("ts") != done and req.get("ts") != getattr(custom_backtest, "started", None):
         if start_bt("--custom"):
