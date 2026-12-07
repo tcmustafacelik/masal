@@ -855,6 +855,10 @@ def _turn(state, S, N, t_start):
                    | {i.split("-")[0] for i in ((state.get("gspotr") or {}).get("positions") or {})})
     except Exception as e:
         print("Haber kontrolü başlatılamadı:", e)
+    try:
+        gates.market_kick()  # piyasa anahtarı: BTC 5 günlük ortalama (arka planda, 5 dk'da bir)
+    except Exception as e:
+        print("Piyasa anahtarı başlatılamadı:", e)
     run_bars([live], live_events, live_series)
     liquidate(live, S)
     sell_selected(live, S)

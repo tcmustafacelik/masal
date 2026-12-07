@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.110.3';
+const APP_VERSION = '1.111.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -779,7 +779,7 @@ function renderMasa() {
     <div class="card mfeed">${feed.length ? feed.slice(0, 30).map(([ts, k, tag, txt]) => `<div class="fr"><time>${masaClock(ts)}</time><em class="ft ${k}">${tag}</em><div>${txt}</div></div>`).join('') : `<div class="empty">${ic('i-list')}<div>Henüz kayıt yok</div></div>`}</div>`);
 }
 function nobetH(x) {
-    const GR = S?.gspotr, GP = S?.gspot, FR = S?.levr || {}, HB = S?.haber;
+    const GR = S?.gspotr, GP = S?.gspot, FR = S?.levr || {}, HB = S?.haber, PY = S?.piyasa;
     const it = [...(x?.watch?.items || []), ...(GP?.watch || [])];
     const kc = (k) => it.filter(i => i.k === k).length;
     const pos = [...(x?.positions || []), ...(GR?.positions || [])], lots = pos.reduce((a, p) => a + (+p.lots || (p.lots_n) || 1), 0);
@@ -788,8 +788,8 @@ function nobetH(x) {
     const fren = [x?.halted ? 'Spot acil fren' : '', x?.blocked_today ? 'Spot günlük sınır' : '', GR?.halt ? 'Global zarar sınırı' : '', FR.dead ? 'Futures durdu' : FR.halt ? 'Futures günlük sınır' : ''].filter(Boolean);
     const kil = [(x?.drift || []).length ? `Spot ${x.drift.map(sym).join(', ')} eşitleme` : '', GR?.drift ? 'Global eşitleme' : '', x?.key_wait ? 'strateji bekliyor' : ''].filter(Boolean);
     const rows = [
-        ['rj', 'i-chart', 'Rejim', kc('btc') ? 'kapı kapalı' : kc('rejim') ? 'kapı kapalı' : 'sakin',
-            kc('btc') ? 'BTC 20 sa ortalamanın altında ve düşüyor: altcoinlere yeni kademe yok' : kc('rejim') ? `${kc('rejim')} coinde fiyat ortalamanın altında ve ortalama düşüyor` : 'Coinler ve BTC ortalamanın üstünde ya da ortalama yükseliyor'],
+        ['rj', 'i-chart', 'Piyasa', !PY || PY.down ? 'kapı kapalı' : 'sakin',
+            !PY || PY.stale ? 'BTC verisi yok ya da eski; gelene kadar temkinli: yeni kademe yok (Global masası kendi kapısıyla çalışır)' : PY.down ? `BTC ${nf(PY.px, 0)} · 5 günlük ortalama ${nf(PY.ma, 0)}: altında, yeni kademe yok` : `BTC ${nf(PY.px, 0)} · 5 günlük ortalamanın (${nf(PY.ma, 0)}) üstünde: Spot'ta alım serbest`],
         ['md', 'i-layers', 'Merdiven', half ? 'yarım lot' : lots ? 'kademede' : 'sakin',
             `${pos.length} coinde ${lots} kademe${half ? ' · dün ücret kârı geçti, bugün lot yarı' : ''}${kc('hacim') ? ` · ${kc('hacim')} coinde hacim kuru` : ''}`],
         ['bc', 'i-stop', 'Bıçak', it.some(i => i.f) ? 'al demez' : 'sakin',
@@ -822,7 +822,7 @@ function journalRows(x, spot) {
     const GR = S?.gspotr, FR = S?.levr, fee = +(S?.fee || 0.001);
     const cat = (side, r) => /elle/i.test(r) ? 'elle' : side === 'AL' ? 'kademe' : /acil|fren|günlük|toplam zarar/i.test(r) ? 'fren'
         : /zarar|stop|başa baş/i.test(r) && !/izleyen/i.test(r) ? 'stop' : 'kâr';
-    const gk = { rejim: 'rejim', btc: 'rejim', bicak: 'bıçak', hacim: 'hacim', haber: 'haber', esitleme: 'eşitleme', ucret: 'ücret', strateji: 'strateji' };
+    const gk = { piyasa: 'rejim', rejim: 'rejim', btc: 'rejim', bicak: 'bıçak', hacim: 'hacim', haber: 'haber', esitleme: 'eşitleme', ucret: 'ücret', strateji: 'strateji' };
     const out = [];
     const r = +(S?.xfer?.usdtry || USDTTRY || 0) || 1, q = (_) => r;
     for (const t of (spot || x?.recent || []))

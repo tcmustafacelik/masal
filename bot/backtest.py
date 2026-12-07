@@ -36,6 +36,14 @@ def main(days=30, custom=False):
         except Exception as e:
             print("Atlandı:", inst, e)
     events = [(ts, inst, i) for inst, s in series.items() for i, (ts, _) in enumerate(s)]
+    # Piyasa anahtarı testte canlı duruma bakmaz: o anki BTC mumlarından (15 dk → saatlik) hesaplanır
+    from . import engine, gates
+    def _mkt():
+        w = engine._win(engine.MARKET_REF, 800)
+        closed = w[::-config.BPH][::-1] if w else []
+        b = gates.below(closed[:-1], w[-1] if w else None)
+        return (False, "") if b is None else ((True, "BTC 5 günlük ortalamanın altında") if b[0] else (False, ""))
+    gates.market_state = _mkt
 
     results = {}
     for key in config.STRATEGIES:

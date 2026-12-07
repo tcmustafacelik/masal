@@ -1,29 +1,87 @@
-"""Alım kapıları — Spot TR ve Global spot ortak kullanır.
+"""Alım kapıları — Spot TR ve Global spot ortak kullanır (tasarım 2, geçmiş veriyle seçildi).
 
 Hepsi yalnız YENİ kademeyi durdurur: eldeki kademelerin kâr al ve zarar durdur kuralları çalışmaya devam eder.
-Her kapı (kapalı mı, kısa sebep) döndürür; sebep emir günlüğüne ve Ajan nöbeti kartına yazılır.
+Her kapı (anahtar, kısa sebep) döndürür; sebep emir günlüğüne ve Ajan nöbeti kartına yazılır.
 
-  1  Rejim       fiyat 20 saatlik ortalamanın altında VE ortalama düşüyor → coinde yeni kademe yok
-  10 BTC bağı    aynı şart BTC'de → hiçbir altcoine yeni kademe yok
-  14 Hacim       son mumun hacmi önceki 15 mumun ortalamasının altında → yeni alım yok
-  (11 "birlikte düşenler" kapısı kaldırıldı: iki ayrı 60 günlük geçmiş testte (BTC −%42 ve +%35) bir kez bile
-   devreye girmedi — coin sınırı zaten 3–5 olduğu için 3 bağlı coin + 4. aday durumu oluşmuyor)
-  13 Ücret       kademe kârı, gidiş-dönüş ücret + kaymadan büyük değilse kademe alınmaz
+  Piyasa      BTC son 5 günün (120 saat) ortalamasının altındaysa hiçbir coinde yeni kademe yok (BTC'nin kendisi hariç)
+  Hacim       son mumun hacmi önceki 15 mumun ortalamasının altında → yeni alım yok
+  Ücret       kademe kârı, gidiş-dönüş ücret + kaymadan büyük değilse kademe alınmaz
+
+Neden böyle: iki ayrı 60 günlük dönemde (BTC −%42 ve +%35) 30 coinle yarıştırıldı. Eski kurallar düşüşte −%15,2,
+yükselişte +%5,6; coin başına 20 saatlik rejim kapısı ve 20 saatlik BTC kapısı düşüşte −%3,1 ama yükselişte −%0,6
+(kademe stratejisi düşüşte alır; kısa rejim kapısı tam o anlarda kapanıyordu). 5 günlük piyasa anahtarı + hacim +
+izleyen stop + yarım lot + %4 kâr/%3 aralık: düşüşte −%4,8, yükselişte +%5,2 (yarım lot açık), en büyük düşüş
+%5,4 / %1,4. Bağımsız denetim (40 rastgele coin kümesi, başlangıç kaydırma): iki dönem toplamı ort. −%1,2 (önceki
+kapılar −%2,4, eski −%11,8); kazancın kaynağı piyasa anahtarı, kademe ayarı kısmen şans. Beklenti: sıfıra yakın,
+düşüşte belirgin korunma. Global spot masası ayrı test edilmediği için eski kapılarla (coin 20 sa rejim + BTC 20 sa)
+devam eder (check_global).
 """
+import json
+import threading
+import time
+import urllib.request
 
-REGIME_H = 20      # saat
+MKT_H = 120        # saat: piyasa anahtarının BTC ortalaması
 VOL_N = 15         # mum
+MKT = {"down": None, "px": 0.0, "ma": 0.0, "at": 0.0, "err": "", "t": None}
 
 
-def _sma(xs, n):
-    return sum(xs[-n:]) / n if n > 0 and len(xs) >= n else None
+def below(closed, now_px=None, h=MKT_H):
+    """Saf hesap: kapanmış saatlik kapanışların son h tanesinin ortalaması ve anlık fiyat. (altında mı, fiyat, ortalama)
+    ya da veri yetmezse None. Geriye dönük test de bunu kullanır."""
+    if len(closed) < h:
+        return None
+    ma = sum(closed[-h:]) / h
+    px = now_px if now_px else closed[-1]
+    return px < ma, px, ma
 
 
-def regime_closed(closes, bph, h=REGIME_H):
-    """Fiyat son h saatin ortalamasının altında ve ortalama bir saat öncekinden düşük."""
-    n = int(h * bph)
-    m, m0 = _sma(closes, n), _sma(closes[:-int(bph)] if bph >= 1 else closes, n)
-    return bool(m and m0 and closes[-1] < m and m < m0)
+def _market_fetch():
+    try:
+        req = urllib.request.Request("https://www.okx.com/api/v5/market/candles?instId=BTC-USDT&bar=1H&limit=300",
+                                     headers={"User-Agent": "masal-bot"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            data = json.loads(r.read().decode())["data"]
+        closed = [float(x[4]) for x in reversed(data) if x[8] == "1"]
+        now_px = float(data[0][4]) if data else None  # açık mumun son fiyatı: ani düşüşe saat kapanışını beklemeden tepki
+        b = below(closed, now_px)
+        if b is None:
+            raise ValueError(f"yalnız {len(closed)} saatlik mum")
+        MKT.update(down=b[0], px=b[1], ma=b[2], at=time.time(), err="")
+    except Exception as e:
+        MKT["err"] = str(e)[:120]
+
+
+def market_kick(every=300):
+    """BTC saatlik mumları arka planda 5 dakikada bir okunur; ana tur beklemez."""
+    if (MKT["t"] and MKT["t"].is_alive()) or time.time() - MKT["at"] < every:
+        return
+    if MKT["err"] and time.time() - MKT.get("try", 0) < 30:
+        return
+    MKT["try"] = time.time()
+    MKT["t"] = threading.Thread(target=_market_fetch, daemon=True)
+    MKT["t"].start()
+
+
+def market_stale():
+    return MKT["down"] is None or time.time() - MKT["at"] > 1800
+
+
+def market_state():
+    """(kapalı mı, sebep). Hiç okunamadıysa ya da 30 dakikadır güncel değilse temkinli: kapalı, sebebi ayrı yazılır.
+    Geriye dönük test bu fonksiyonu kendi hesabıyla değiştirir (canlı duruma ve saate bakmasın)."""
+    if market_stale():
+        return True, "BTC verisi yok ya da eski (temkinli bekleme)"
+    return (True, "BTC 5 günlük ortalamanın altında") if MKT["down"] else (False, "")
+
+
+def market_down():
+    return market_state()[0]
+
+
+def market_public():
+    return {"down": market_down(), "stale": market_stale(), "px": round(MKT["px"], 2), "ma": round(MKT["ma"], 2),
+            "h": MKT_H, "at": int(MKT["at"] * 1000), "err": MKT["err"]}
 
 
 def vol_dry(vols, n=VOL_N):
@@ -41,7 +99,31 @@ def fee_ok(tp, fee, slip):
 
 
 def check(closes, vols, bph, btc=None, held=(), is_btc=False, tp=None, fee=0.001, slip=0.0005):
-    """Yeni kademe için kapıları sırayla dener; ilk kapalı kapının (anahtar, sebep) çiftini, hepsi açıksa None döndürür."""
+    """Yeni kademe için kapıları sırayla dener; ilk kapalı kapının (anahtar, sebep) çiftini, hepsi açıksa None döndürür.
+    (btc ve held artık kullanılmıyor; çağıranlar bozulmasın diye imzada duruyor.)"""
+    if tp is not None and not fee_ok(tp, fee, slip):
+        return "ucret", "kâr hedefi ücreti karşılamıyor"
+    if not is_btc:
+        md, why = market_state()
+        if md:
+            return "piyasa", why
+    if vols is not None and vol_dry(vols):
+        return "hacim", "hacim kuru"
+    return None
+
+
+def regime_closed(closes, bph, h=20):
+    """Fiyat son h saatin ortalamasının altında ve ortalama bir saat öncekinden düşük (Global masanın kapısı)."""
+    n, k = int(h * bph), max(1, int(bph))
+    if len(closes) < n + k:
+        return False
+    m, m0 = sum(closes[-n:]) / n, sum(closes[-n - k:-k]) / n
+    return closes[-1] < m and m < m0
+
+
+def check_global(closes, vols, bph, btc=None, is_btc=False, tp=None, fee=0.001, slip=0.0005):
+    """Global spot masası: ayarları farklı (stop %50, 5 kademe) ve yeni tasarımla ayrıca test edilmedi; bu yüzden
+    önceki kapılarla devam eder (ücret, BTC 20 sa, coin 20 sa rejim, hacim)."""
     if tp is not None and not fee_ok(tp, fee, slip):
         return "ucret", "kâr hedefi ücreti karşılamıyor"
     if btc and not is_btc and regime_closed(btc, bph):

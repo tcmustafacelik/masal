@@ -10,11 +10,19 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "summary.jso
 
 # Herkese açık özette gösterilmeyen ayarlar (para tutarları, cüzdan, kara liste, istekler): uygulama kilidi açınca
 # şifreli kutudaki tam ayarları kullanır
-BOT_VER = "1.110.3"
+BOT_VER = "1.111.0"
 _PRIVATE = {"budget", "kasa", "real_total", "target", "xfer", "ban", "fav", "notify", "sell", "buy", "convert", "liquidate",
             "xfer_req", "xfer_cancel", "dust", "desk_cmd", "test_req", "clear", "clear_all", "topup"}
 _PRIVATE_SUB = {"lev": ("real_budget", "max_loss", "real", "real_reset", "cross_ok", "ret"),
                 "gspot": ("budget", "max_loss", "real")}
+
+
+def _piyasa():
+    try:
+        from . import gates
+        return gates.market_public()
+    except Exception:
+        return None
 
 
 def _haber():
@@ -159,7 +167,7 @@ def build(state, S=None):
         "mode": "Sanal", "start_cash": config.START_CASH,
         "risk": config.RISK, "fee": config.FEE_RATE, "slippage": config.SLIPPAGE,
         "universe": state.get("universe", []), "strategies": strategies, "settings": S, "okx": state.get("okx"), "perf": state.get("perf"), "bot_ver": BOT_VER, "lev": _lev(state), "xfer": _xfer(state, S), "levr": _levr(state),
-        "gspot": _gs(state, "gspot"), "gspotr": _gs(state, "gspotr"), "haber": _haber(),
+        "gspot": _gs(state, "gspot"), "gspotr": _gs(state, "gspotr"), "haber": _haber(), "piyasa": _piyasa(),
     }
     if vault.password() and "live" in strategies:
         # Gerçek hesap bilgileri herkese açık sayfada şifreli durur; uygulama OKX şifresiyle çözer

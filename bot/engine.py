@@ -258,9 +258,8 @@ class Portfolio:
             hb, why = haber.banned(inst)
             g = ("haber", why) if hb else None
         if not g:
-            btc = _win(MARKET_REF)
             tp = None if (c.get("pos_tp") or 0) > 0 else c.get("lot_tp")
-            g = gates.check(closes, okx.VOL.get(inst), config.BPH, btc=btc, is_btc=inst == MARKET_REF,
+            g = gates.check(closes, okx.VOL.get(inst), config.BPH, is_btc=inst == MARKET_REF,
                             tp=tp, fee=config.FEE_RATE, slip=config.SLIPPAGE)
         return g
 
@@ -338,7 +337,7 @@ def _dip_rank(series, inst, idx):
     return closes[-1] / (sum(closes) / len(closes)) if closes else 1.0
 
 
-SER = {}  # işlenen mum dizileri: BTC bağı kapısı buradan okur
+SER = {}  # işlenen mum dizileri (izleme listesi ve geriye dönük test için)
 CUR = {}  # her coinin şu ana kadar işlenen son mum sırası (geriye dönük testte gelecekteki mum görülmesin)
 
 

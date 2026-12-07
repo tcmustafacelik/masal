@@ -204,8 +204,8 @@ def gate_why(G, c, snap, inst, rows):
     if hb:
         return "haber", why
     btc = [x[1] for x in (snap["c"].get("BTC-USDT") or [])]
-    return gates.check([x[1] for x in rows], [x[2] for x in rows], BPH, btc=btc,
-                       is_btc=inst == "BTC-USDT", tp=c["tp"], fee=FEE, slip=SLIP)
+    return gates.check_global([x[1] for x in rows], [x[2] for x in rows], BPH, btc=btc,
+                              is_btc=inst == "BTC-USDT", tp=c["tp"], fee=FEE, slip=SLIP)
 
 
 def _entry_ok(c, rows, add):
