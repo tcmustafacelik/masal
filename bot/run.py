@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from . import config, gates, haber, okx, report, settings, vault
 from .live import tr_err, spot_snapshot, fiyat
 from .notify import Notifier
-from .engine import Portfolio, new_state, run_bars, watch, step_for, lot_for
+from .engine import Portfolio, new_state, run_bars, watch, step_for
 
 STATE_FILE = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "state.json")
 
