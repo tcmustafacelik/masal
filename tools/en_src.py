@@ -554,7 +554,7 @@ EN = {
     "Zirveden bu kadar düşünce satılır": "Sold when it falls this far from the peak",
     "Bu süre dolunca satılır": "Sold when this time is up",
     "Bir günde borsalardan en fazla gönderilecek": "Max sent from exchanges in one day",
-    "Bu kadar günde bir": "Once every this many days", "Futures kârının bu kadarı KASA'ya gider; Çekim izni açıkken çalışır, 0 kapalı": "This share of futures profit goes to the vault; works while withdrawal permission is on, 0 off", "Kâr bundan azsa gönderilmez": "Not sent if profit is below this",
+    "Bu kadar günde bir": "Once every this many days", "Borsada stop ${0}": "Exchange stop ${0}", "Yeniden başlat": "Restart", "Toplam zarar buna ulaşınca yeni alım durur, elle yeniden başlatılır; eldeki coinler kurallarıyla satılır": "When total loss reaches this, new buys stop until restarted manually; held coins are sold by their rules", "Kaydedince yeniden başlar": "Restarts when saved", "Futures kârının bu kadarı KASA'ya gider; Çekim izni açıkken çalışır, 0 kapalı": "This share of futures profit goes to the vault; works while withdrawal permission is on, 0 off", "Kâr bundan azsa gönderilmez": "Not sent if profit is below this",
     "Kâr bundan azsa gönderilmez": "Not sent if profit is below this",
     "Gerçek kapalı · kasanın {0}'u · kâr {1} · zarar {2}": "Live off · {0} of wallet · profit {1} · loss {2}",
     "Satış isteği · {0} sn": "Sell request · {0} s",

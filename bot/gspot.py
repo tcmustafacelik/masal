@@ -62,6 +62,12 @@ _LOCK = threading.Lock()
 _SNAP = {"ts": 0, "bid": {}, "ask": {}, "last": {}, "vol": {}, "c": {}, "v": {}, "uni": [], "err": "", "bar": 0}
 _TH = {"t": None, "last": 0.0, "uni_t": 0.0}
 _INST = {}                  # instId -> (lotSz, minSz)
+_TICK = {}                  # instId -> tickSz (borsa stopunun tetik fiyatı bu adıma yuvarlanır)
+GUARD_CL = "mgs"            # botun Global spotta koyduğu borsa stoplarının kimlik öneki (algoClOrdId)
+GUARD_GAP = 0.01            # 13: borsa stopu botun zarar sınırının %1 altında; bot çalışırken satışı bot yapar,
+                            # bot kapalıyken (yeniden başlama, kesinti) coin borsadaki stopla korunur
+_GPLACED = set()            # konan ama sonucu henüz kayda geçmemiş borsa stoplarının kimlikleri (eşleştirme sahipsiz saymaz)
+_GLIVE = {}                 # instId -> işçinin bu oturumda en son koyduğu stop (satış, ana turun kaydı eskiyse de onu kaldırır)
 
 
 # ---------- piyasa verisi (herkese açık, anahtar gerekmez) ----------
@@ -104,6 +110,7 @@ def _fetch(held, n_coins):
                     if (x.get("quoteCcy") == "USDT" and x.get("state") == "live" and str(x.get("instCategory") or "1") == "1"
                             and x.get("ruleType", "normal") == "normal"):
                         _INST[x["instId"]] = (float(x.get("lotSz") or 0), float(x.get("minSz") or 0))
+                        _TICK[x["instId"]] = float(x.get("tickSz") or 0)
             cand = []
             for i, v in vol.items():
                 base = i.split("-")[0]
@@ -157,6 +164,13 @@ def _kick(held, n_coins):
 
 
 # ---------- kurallar ----------
+def _int(v):
+    try:
+        return max(0, int(float(v or 0)))
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
 def cfg_of(S):
     g = {**DEFAULT, **(S.get("gspot") or {})}
 
@@ -173,7 +187,8 @@ def cfg_of(S):
             "max_lots": int(f("max_lots", 1, 10)), "max_coins": int(f("max_coins", 1, 20)), "use": f("use_pct", 5, 100) / 100,
             "sma_n": int(f("sma_hours", 4, 72)) * BPH, "cf": f("trend_filter_pct", 0, 50) / 100,
             "vol_k": f("vol_filter", 0, 50) or None, "coins": int(f("coins", 5, 60)),
-            "instant": bool(g.get("instant", DEFAULT["instant"])), "trail": bool(g.get("trail", False))}
+            "instant": bool(g.get("instant", DEFAULT["instant"])), "trail": bool(g.get("trail", False)),
+            "reset": _int(g.get("reset"))}
 
 
 def new_state(cash):
@@ -466,6 +481,114 @@ def _check(ex, job):
     return {"ok": True, "got": sz * px + (fee if fccy == "USDT" else 0), "px": px, "ratio": min(1.0, sz / want) if want else 1.0}
 
 
+def _algo(ex, aid=None, cl=None):
+    """Borsa stopunun durumu (kimliğiyle). Borsa "böyle emir yok" derse None; sorulamazsa hata yükselir."""
+    try:
+        d = ex.req("GET", "/api/v5/trade/order-algo?" + (f"algoId={aid}" if aid else f"algoClOrdId={cl}"))
+    except RuntimeError as e:
+        if _rejected(e):
+            return None
+        raise
+    return d[0] if d else None
+
+
+def _guard_fired(ex, inst, a):
+    """Tetiklenmiş borsa stopunun satış sonucu {done, px, got, fee}. Satış emri henüz okunamıyorsa hata yükselir."""
+    oid = a.get("ordId") or next(iter(a.get("ordIdList") or []), "")
+    f = _fill(ex, inst, oid=oid) if oid else None
+    if not f or f[0] == "live":
+        raise RuntimeError("borsa stopu tetiklendi, satış sonucu henüz okunamadı")
+    st, done, px, fee, fccy = f
+    return {"aid": a.get("algoId"), "done": done, "px": px, "got": done * px + (fee if fccy == "USDT" else 0),
+            "fee": abs(fee) * (1 if fccy == "USDT" else px)}
+
+
+def _guard_off(ex, inst, g):
+    """Borsa stopunu kaldırır. None: kalktı ya da zaten yoktu. Stop o arada tetiklendiyse satış sonucu döner.
+    Kaldırılamazsa hata yükselir (stop borsada durur; satış yapılmaz, sonra yeniden denenir)."""
+    if not g or not (g.get("id") or g.get("cl")):
+        return None
+    a = _algo(ex, aid=g.get("id"), cl=None if g.get("id") else g.get("cl"))
+    if a and a.get("state") in ("live", "pause", "partially_effective"):
+        try:
+            ex.req("POST", "/api/v5/trade/cancel-algos", [{"algoId": a["algoId"], "instId": inst}])
+        except RuntimeError:
+            pass  # iptal reddedildi: stop o anda tetiklenmiş olabilir, durumu aşağıda yeniden okunur
+        a = _algo(ex, aid=a["algoId"])
+        if a and a.get("state") in ("live", "pause", "partially_effective"):
+            raise RuntimeError("borsa stopu kaldırılamadı")
+    if a and a.get("state") == "effective":
+        return _guard_fired(ex, inst, a)
+    return None
+
+
+def _guard_on(ex, inst, qty, px, cl):
+    """Bütün kademeler için tek borsa stopu (piyasa fiyatından satış). Dönüş: algoId."""
+    lot_sz, min_sz = _INST.get(inst, (0, 0))
+    tick = _TICK.get(inst) or 0
+    sz = _floor(qty, lot_sz)
+    trig = _floor(px, tick) if tick else float(f"{px:.6g}")
+    if sz <= 0 or (min_sz and sz < min_sz) or trig <= 0:
+        return None
+    _GPLACED.add(cl)
+    body = {"instId": inst, "tdMode": "cash", "side": "sell", "ordType": "conditional", "sz": _fmt(sz, lot_sz),
+            "slTriggerPx": _fmt(trig, tick) if tick else f"{trig:.6g}", "slOrdPx": "-1", "slTriggerPxType": "last",
+            "algoClOrdId": cl}
+    try:
+        return ex.req("POST", "/api/v5/trade/order-algo", body)[0]["algoId"]
+    except Exception as e:
+        if _rejected(e):
+            raise
+        a = _algo(ex, cl=cl)  # yanıt kayboldu: emir kimliğiyle aranır (iki kez konmaz)
+        if a is None:
+            raise RuntimeError("borsa stopu konamadı (yanıt yok, borsada da bulunamadı)")
+        return a["algoId"]
+
+
+def _guard_job(ex, job):
+    """Borsa stopunu güncel miktar/fiyata getirir: eskisi kaldırılır, yenisi konur."""
+    inst = job["inst"]
+    fired = _guard_off(ex, inst, job.get("old"))
+    _GLIVE.pop(inst, None)
+    if fired:
+        return {"ok": True, "fired": fired}
+    if not job.get("want"):
+        return {"ok": True, "guard": None}
+    q, px = job["want"]
+    aid = _guard_on(ex, inst, q, px, job["gcl"])
+    if aid:
+        _GLIVE[inst] = aid
+    return {"ok": True, "guard": {"id": aid, "cl": job["gcl"], "qty": q, "px": px} if aid else None}
+
+
+def _guard_orphans(ex, known, inst=None):
+    """Botun koyup kaydını kaybettiği borsa stopları (ör. konduğu anda bot yeniden başladı) kaldırılır.
+    inst verilirse (satış öncesi): o coindeki bütün bot stopları kaldırılır. Kullanıcının emirlerine dokunulmaz."""
+    rows = ex.req("GET", "/api/v5/trade/orders-algo-pending?instType=SPOT&ordType=conditional&limit=100"
+                  + (f"&instId={inst}" if inst else ""))
+    out = []
+    for r in rows or []:
+        cl = str(r.get("algoClOrdId") or "")
+        if inst and r.get("instId") != inst:
+            continue
+        if cl.startswith(GUARD_CL) and r.get("algoId") not in known and cl not in known and (inst or cl not in _GPLACED):
+            try:
+                ex.req("POST", "/api/v5/trade/cancel-algos", [{"algoId": r["algoId"], "instId": r["instId"]}])
+                out.append(r["instId"].split("-")[0])
+            except Exception as e:
+                print("Global spot: sahipsiz borsa stopu kaldırılamadı:", e)
+    return out
+
+
+def _coin(ex, base):
+    """İşlem hesabındaki coin: (serbest, toplam). Bekleyen emirdeki (borsa stopu) coin toplamda vardır, serbest değildir."""
+    for x in ex.req("GET", f"/api/v5/account/balance?ccy={base}")[0].get("details", []):
+        if x["ccy"] == base:
+            have = float(x.get("availBal") or 0)
+            return have, max(have, float(x.get("cashBal") or 0))
+    return 0.0, 0.0
+
+
 def _work():
     """Tek iş parçacığı: sıradaki gerçek emri verir, sonucu ana tura bırakır. Hata yükselmez, sonuca yazılır."""
     ex = _ex()
@@ -485,6 +608,24 @@ def _work():
                 for x in d[0]["details"]:
                     bal[x["ccy"]] = float(x.get("cashBal") or x.get("availBal") or 0)
                 res.update(ok=True, bal=bal, fund=ex.funding("USDT"))
+                # borsa stopları: tetiklenen (bot kapalıyken satılan) coin kayda satış olarak geçer
+                fired, gone = {}, []
+                for gi, g in (job.get("guards") or {}).items():
+                    try:
+                        a = _algo(ex, aid=g.get("id"), cl=None if g.get("id") else g.get("cl"))
+                        if a is None or a.get("state") in ("canceled", "order_failed", "partially_failed"):
+                            gone.append((gi, g.get("id"), g.get("cl")))
+                        elif a.get("state") == "effective":
+                            fired[gi] = {**_guard_fired(ex, gi, a), "gid": g.get("id"), "gcl": g.get("cl")}
+                    except Exception as e:
+                        print("Global spot: borsa stopu okunamadı:", gi, e)
+                res.update(fired=fired, ggone=gone)
+                try:
+                    res["orphan"] = _guard_orphans(ex, set(job.get("known") or ()))
+                except Exception as e:
+                    print("Global spot: borsa stopları listelenemedi:", e)
+            elif job.get("act") == "guard":
+                res.update(_guard_job(ex, job))
             elif job.get("check"):
                 try:
                     res.update(_check(ex, job))
@@ -516,13 +657,37 @@ def _work():
                         net = sz + (fee if fccy == base else 0)  # ücret coinden kesilir (eksi)
                         res.update(ok=True, qty=net, cost=sz * px, px=px, fee=abs(fee) * (px if fccy == base else 1))
             else:
-                have = 0.0
-                for x in ex.req("GET", f"/api/v5/account/balance?ccy={base}")[0].get("details", []):
-                    if x["ccy"] == base:
-                        have = float(x.get("availBal") or 0)
+                fired = _guard_off(ex, inst, job.get("guard"))  # borsa stopu satıştan önce kalkar (coin serbest kalır)
+                last = _GLIVE.get(inst)
+                if not fired and last and last != (job.get("guard") or {}).get("id"):
+                    # satış sıraya girdiğinde stop işi henüz bitmemişti (kayıt eskiydi): yeni konan stop da kalkar
+                    fired = _guard_off(ex, inst, {"id": last})
+                _GLIVE.pop(inst, None)
+                if fired:  # stop o arada tetiklenmiş: coin borsada satıldı, satış onun sonucuyla kayda geçer
+                    res.update(ok=True, fired=fired)
+                    with _LOCK:
+                        _RES.append(res)
+                    continue
+                res["gdrop"] = True
                 want = sum(l["qty"] for l in job["lots"])
+                for n in range(6):
+                    # Borsa stopu coin'i tutar; kaldırıldıktan sonra serbest kalması gecikebilir. Coin hesapta durduğu
+                    # hâlde serbest değilse beklenir (yoksa "küsurat" sanılıp kayıttan silinirdi).
+                    have, tot = _coin(ex, base)
+                    if have >= min(want, tot) * 0.98:
+                        break
+                    if n == 0:
+                        try:  # kaydı olmayan bir bot stopu coin'i tutuyor olabilir (ör. önceki oturumdan kalan)
+                            _guard_orphans(ex, set(), inst)
+                        except Exception as e:
+                            print("Global spot: satış öncesi borsa stopları listelenemedi:", e)
+                    time.sleep(0.5)
                 sz = _floor(min(want, have), lot_sz)
-                if sz <= 0 or (min_sz and sz < min_sz):
+                szt = _floor(min(want, tot), lot_sz)
+                if (sz <= 0 or (min_sz and sz < min_sz)) and szt > 0 and szt >= min_sz:
+                    # coin hesapta var ama serbest değil (bekleyen bir emirde): kayıt silinmez, satış yeniden denenir
+                    res.update(ok=False, fail=f"{base} borsada serbest değil (bekleyen bir emirde duruyor)")
+                elif sz <= 0 or (min_sz and sz < min_sz):
                     res.update(ok=False, dust=True, fail=f"hesapta satılabilecek {base} yok ya da en küçük emrin altında")
                 else:
                     f = _place(ex, inst, "sell", _fmt(sz, lot_sz), job["cl"], False)
@@ -543,14 +708,21 @@ def _work():
 
 def recon(R, force=False):
     """Masayı borsayla karşılaştırma isteği (10 dk'da bir kendiliğinden, uygulamadan "Eşleştir" ile hemen)."""
-    if not R or R.get("pending"):
-        return  # emir sürerken bakiye ara durumda olur; sonra denenir
+    if not R or R.get("pending") or R.get("gpend"):
+        return  # emir / borsa stopu işi sürerken bakiye ara durumda olur; sonra denenir
     now = time.time()
-    if not force and now - (R.get("recon") or {}).get("ts", 0) / 1000 < 600:
+    last = (R.get("recon") or {}).get("ts", 0)
+    # Oturumun ilk eşleştirmesi beklemez: bot kapalıyken tetiklenen borsa stopunun parası işlem hesabındadır ve kayda
+    # geçene kadar futures masası onu kendi parası görür
+    boot = bool(R.get("guard")) and last < _BOOT
+    if not force and not boot and now - last / 1000 < 600:
         return
     R.setdefault("recon", {})["ts"] = int(now * 1000)
     _start_worker()
-    _Q.put({"act": "recon", "inst": "RECON-USDT", "insts": list(R["positions"]), "force": force})
+    G = R.get("guard") or {}
+    known = {x for g in G.values() for x in (g.get("id"), g.get("cl")) if x}
+    _Q.put({"act": "recon", "inst": "RECON-USDT", "insts": list(R["positions"]), "force": force,
+            "guards": {i: dict(g) for i, g in G.items()}, "known": sorted(known)})
 
 
 def _recon_apply(R, r, ts):
@@ -561,6 +733,18 @@ def _recon_apply(R, r, ts):
     if not r.get("ok"):
         R["recon"] = {"ts": ts, "err": str(r.get("fail") or "")[:120]}
         return
+    G = R.setdefault("guard", {})
+    for inst, f in (r.get("fired") or {}).items():
+        g = G.get(inst) or {}
+        if (f.get("gid") and g.get("id") == f["gid"]) or (not f.get("gid") and g.get("cl") == f.get("gcl")):
+            G.pop(inst, None)
+        _book_fired(R, inst, f, ts)
+    for inst, gid, gcl in r.get("ggone") or []:
+        g = G.get(inst) or {}
+        if (gid and g.get("id") == gid) or (not gid and g.get("cl") == gcl):
+            G.pop(inst, None)  # stop borsada yok (elle kaldırıldı / reddedildi): sonraki turda yeniden konur
+    if r.get("orphan"):
+        _note(R, "info", "Kaydı olmayan borsa stopu kaldırıldı: " + ", ".join(r["orphan"]), ts)
     bal, items, fixed = r["bal"], [], []
     usdt, fund = bal.get("USDT", 0.0), r.get("fund", 0.0)
     # Borsada kayıttakinden az para/coin varsa (elle çekildi / satıldı) kendiliğinden yapılan kontrol de düzeltir;
@@ -617,6 +801,77 @@ def _recon_apply(R, r, ts):
         _note(R, "info", "Borsayla eşleştirildi: kayıt borsayla aynı", ts)
 
 
+def _book_fired(R, inst, f, ts):
+    """13: borsadaki stop tetiklendi (coin borsada satıldı): satış kayda geçer. Aynı tetiklenme iki kez sayılmaz."""
+    seen = R.setdefault("gfired", [])
+    if f.get("aid") and f["aid"] in seen:
+        return
+    if f.get("aid"):
+        seen.append(f["aid"])
+        R["gfired"] = seen[-30:]
+    sym = inst.split("-")[0]
+    R["phys"] = R.get("phys", 0.0) + f["got"]
+    pos = R["positions"].get(inst)
+    if not pos or f["done"] <= 0:
+        R["cash"] = round(R["cash"] + f["got"], 6)
+        _note(R, "risk", f"{sym}: borsa stopu sattı ({f['got']:.2f} USDT); kayıtta coin yoktu, nakde eklendi", ts)
+        return
+    tot = sum(l["qty"] for l in pos["lots"])
+    k = min(1.0, f["done"] / tot) if tot else 1.0
+    lots = list(pos["lots"])
+    if k < 0.98:  # kısmi: her kademenin satılan kısmı kapanır, kalanı kayıtta durur
+        parts = []
+        for l in lots:
+            part = {"qty": l["qty"] * k, "entry": l["entry"], "cost": l["cost"] * k, "ts": l["ts"], "part": 1}
+            l["qty"] *= 1 - k
+            l["cost"] *= 1 - k
+            pos["lots"].append(part)
+            parts.append(part)
+        lots = parts
+    _book_sell(R, inst, lots, f["got"], f["px"], "Borsa stopu", ts, f.get("fee"))
+    _note(R, "risk", f"{sym}: borsadaki stop tetiklendi, {f['done']:.6g} {sym} {f['px']:.6g} fiyattan satıldı", ts)
+
+
+_BOOT = int(time.time() * 1000)  # bu oturumun başlangıcı: önceki oturumdan kalan yarım iş tanınır
+
+
+def _guard_want(c, pos):
+    """13: borsada durması gereken stop (miktar, tetik fiyatı): bütün kademeler, botun zarar sınırının %1 altı."""
+    q = sum(l["qty"] for l in (pos or {}).get("lots", []))
+    if q <= 0:
+        return None
+    avg = sum(l["cost"] for l in pos["lots"]) / q
+    return (q * 0.999, avg * (1 - c["stop"]) * (1 - GUARD_GAP))  # ücret yuvarlaması: borsadaki miktarı aşmasın
+
+
+def _guard_sync(R, c, ts):
+    """Elde coin varken borsada da stop dursun (bot kapalıyken de çalışır); miktar/fiyat değişince güncellenir."""
+    G, P, cool = R.setdefault("guard", {}), R.setdefault("gpend", {}), R.setdefault("gcool", {})
+    for inst in [i for i, p in P.items() if p["ts"] < _BOOT]:
+        # önceki oturumda yarım kalan iş: konmuş olabilecek stop kimliğiyle tanınır, sonraki adımda kaldırılır/yenilenir
+        G[inst] = {"id": None, "cl": P.pop(inst)["gcl"], "qty": -1.0, "px": -1.0}
+    for inst in sorted(set(G) | set(R["positions"])):
+        if inst in R["pending"] or inst in P or cool.get(inst, 0) > ts:
+            continue
+        pos = R["positions"].get(inst)
+        want = _guard_want(c, pos)
+        if want and inst not in _INST:
+            continue  # emir ölçüleri henüz okunmadı
+        lot_sz, min_sz = _INST.get(inst, (0, 0))
+        if want and (_floor(want[0], lot_sz) <= 0 or (min_sz and _floor(want[0], lot_sz) < min_sz)):
+            want = None  # en küçük emrin altında: borsada stop konamaz (bot kendi stopuyla korur)
+        g = G.get(inst)
+        if not g and not want:
+            continue
+        if (g and want and abs(g["qty"] - want[0]) <= max(lot_sz, want[0] * 0.005)
+                and abs(g["px"] - want[1]) <= want[1] * 0.003):
+            continue
+        gcl = GUARD_CL + os.urandom(12).hex()
+        P[inst] = {"ts": ts, "gcl": gcl}
+        _start_worker()
+        _Q.put({"act": "guard", "inst": inst, "old": dict(g) if g else None, "want": want, "gcl": gcl})
+
+
 def _start_worker():
     if _W["t"] is None or not _W["t"].is_alive():
         _W["t"] = threading.Thread(target=_work, daemon=True)
@@ -631,9 +886,30 @@ def _apply_results(R):
         if r.get("act") == "recon":
             _recon_apply(R, r, ts)
             continue
+        if r.get("act") == "guard":
+            G = R.setdefault("guard", {})
+            R.setdefault("gpend", {}).pop(inst, None)
+            _GPLACED.discard(r.get("gcl"))  # sonuç kayda geçti: bundan sonra stopu kayıt tanır (kayıtsız kalırsa sahipsizdir)
+            if r.get("ok") and r.get("fired"):
+                G.pop(inst, None)
+                _book_fired(R, inst, r["fired"], ts)
+            elif r.get("ok"):
+                if r.get("guard"):
+                    G[inst] = r["guard"]
+                else:
+                    G.pop(inst, None)
+            else:
+                # stop konamadı/kaldırılamadı: 5 dk sonra yeniden denenir (eski kayıt durur: kaldırma yeniden denenir)
+                R.setdefault("gcool", {})[inst] = ts + 300_000
+                if ts - (R.get("gerr_ts") or {}).get(inst, 0) > 3600_000:
+                    R.setdefault("gerr_ts", {})[inst] = ts
+                    _note(R, "risk", f"{inst.split('-')[0]}: borsa stopu güncellenemedi ({str(r.get('fail') or '')[:90]}); bot kendi stopuyla korur", ts)
+            continue
         if ((R["pending"].get(inst) or {}).get("job") or {}).get("cl") != r.get("cl"):
             continue  # bu emrin sonucu zaten işlendi (ör. kimlikle sorgu ve asıl yanıt ikisi de geldi)
         sym = inst.split("-")[0]
+        if r.get("act") == "sell" and (r.get("gdrop") or r.get("fired")):
+            R.setdefault("guard", {}).pop(inst, None)  # satıştan önce borsa stopu kalktı (ya da tetiklenmişti)
         if r.get("moved"):  # fon hesabından geçen para emrin sonucundan bağımsız olarak işlem hesabındadır
             R["phys"] = R.get("phys", 0.0) + r["moved"]
             _note(R, "info", f"Fon hesabından işlem hesabına {r['moved']:.2f} USDT geçti", ts)
@@ -667,7 +943,9 @@ def _apply_results(R):
         else:
             pos = R["positions"].get(inst)
             lots = [l for l in (pos or {}).get("lots", []) if l["ts"] in r["lot_ts"]]
-            if r.get("ok") and pos:
+            if r.get("ok") and r.get("fired"):
+                _book_fired(R, inst, r["fired"], ts)
+            elif r.get("ok") and pos:
                 if r["ratio"] < 0.999:  # kısmi doldu: her kademenin satılan kısmı kapanır, kalanı kayıtta durur
                     k, parts = r["ratio"], []
                     for l in lots:
@@ -712,8 +990,9 @@ def _send(R, acts):
             job = {"act": "buy", "inst": inst, "amt": a[2], "why": a[3], "cl": cl, "phys": round(max(0.0, free), 6)}
             free -= a[2]
         else:
+            g = (R.get("guard") or {}).get(inst)
             job = {"act": "sell", "inst": inst, "lots": [dict(l) for l in a[2]], "lot_ts": [l["ts"] for l in a[2]],
-                   "why": a[3], "cl": cl}
+                   "why": a[3], "cl": cl, "guard": dict(g) if g else None}
         R["pending"][inst] = {"ts": ts, "act": a[0], "job": job}  # kayıtta durur: bot yeniden başlarsa emir kimlikle sorulur
         _Q.put(job)
 
@@ -860,17 +1139,22 @@ def step(state, S, N=None):
             R["funded"] = budget
             _note(R, "info", f"Bütçe ${budget:.2f} oldu", ts)
         eq = _equity(R, snap["bid"])
-        if not R["halt"] and eq <= R["start"] - c["max_loss"]:
+        if c["reset"] and c["reset"] != R.get("reset", 0):
+            # 8: elle yeniden başlatma (Ayarlar › Global spot): o ana kadarki kayıp sayılmaz, sınır yeniden başlar
+            R["reset"], R["halt"] = c["reset"], ""
+            R["loss_off"] = round(max(0.0, R["start"] - eq), 2)
+            _note(R, "info", "Global spot yeniden başlatıldı; kayıp sayacı sıfırlandı", ts)
+        if not R["halt"] and eq <= R["start"] - R.get("loss_off", 0.0) - c["max_loss"]:
+            # 8: zarar sınırı dolunca masa kendiliğinden açılmaz (fiyat geri gelse de); yalnız elle yeniden başlatılır
             R["halt"] = f"toplam zarar ${c['max_loss']:.0f} sınırına ulaştı; yeni alım yok"
             _note(R, "risk", "DUR: " + R["halt"], ts)
             if N:
-                N.add("alerts", "Global spot: yeni alım durdu", R["halt"].capitalize() + ". Eldeki coinler kurallarıyla satılır.", 4, ["warning"])
-        elif R["halt"] and eq > R["start"] - c["max_loss"] * 0.8:
-            R["halt"] = ""
+                N.add("alerts", "Global spot: yeni alım durdu", R["halt"].capitalize() + ". Eldeki coinler kurallarıyla satılır; Ayarlar › Global spot › Yeniden başlat ile açılır.", 4, ["warning"])
         can = c["real"] and not R["halt"] and not S.get("paused")
         acts = decide(R, c, snap, R["start"], can, ts, _fut_short(state))
         if acts:
             _send(R, acts)
+        _guard_sync(R, c, ts)
         _mark(R, snap, ts)
         R["watch"] = None
         PHYS["v"] = max(0.0, R.get("phys", 0.0))
@@ -912,7 +1196,8 @@ def public(G, snap_bid=None):
         b = bid.get(inst) or p["lots"][-1]["entry"]
         pos.append({"inst": inst, "sym": inst.split("-")[0], "lots": len(p["lots"]), "qty": qty, "cost": round(cost, 2),
                     "val": round(qty * b, 2), "pnl": round(qty * b - cost, 2), "avg": cost / qty if qty else 0, "px": b,
-                    "pending": inst in G["pending"], "ts": p.get("ts")})
+                    "pending": inst in G["pending"], "ts": p.get("ts"),
+                    "gs": ((G.get("guard") or {}).get(inst) or {}).get("px") if ((G.get("guard") or {}).get(inst) or {}).get("id") else None})
     sells = [t for t in G["trades"] if t["side"] == "SAT"]
     wins = [t for t in sells if t["pnl"] > 0]
     eq = G.get("eq", G["cash"])

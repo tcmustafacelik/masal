@@ -1,4 +1,4 @@
-const APP_VERSION='1.113.1';
+const APP_VERSION='1.114.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -813,7 +813,7 @@ function renderGspot(): string {
   const pos = (G.positions || []).map((p: any) => {const g = p.cost ? p.pnl / p.cost * 100 : 0, sl = p.avg * (1 - slP), tpx = p.avg * (1 + tpP);
     const k = (v: number) => Math.max(0, Math.min(100, (v - sl) / (tpx - sl) * 100)), busy = p.pending || (DESK_BUSY[desk + ':' + p.inst] && Date.now() - DESK_BUSY[desk + ':' + p.inst] < 60000);
     const row = `<div class="row pos swc">${cico(p.inst)}
-      <div class="mid"><b><span class="sy">${esc(p.sym)}</span>${pq(p.inst)}${p.lots > 1 ? `<i class="kd">${p.lots} kademe</i>` : ''}</b><span>Alış ${pf(p.avg)} → şimdi ${pf(p.px)}<br>${ago(p.ts)} alındı · maliyet ${usd(p.cost)}</span>
+      <div class="mid"><b><span class="sy">${esc(p.sym)}</span>${pq(p.inst)}${p.lots > 1 ? `<i class="kd">${p.lots} kademe</i>` : ''}</b><span>Alış ${pf(p.avg)} → şimdi ${pf(p.px)}<br>${ago(p.ts)} alındı · maliyet ${usd(p.cost)}${p.gs ? `<br><i class="gst">${ic('i-shield')}Borsada stop ${pf(p.gs)}</i>` : ''}</span>
         <div class="rng"><i class="av" style="left:${k(p.avg).toFixed(1)}%"></i><i class="mk ${cls(p.pnl)}" style="left:${k(p.px).toFixed(1)}%"></i></div>
         <div class="rngl"><em class="dn">Zarar sınırı ${pf(sl)}</em><em class="up">Kâr al ${pf(tpx)}</em></div></div>
       <div class="end"><b>${usd(p.val)}</b><small class="etl">${usdTL(p.val)}</small>${busy ? `<span class="sellst"><i class="spn"></i>Satılıyor</span>` : `<span class="pill ${cls(p.pnl) || 'z'}"><i>${p.pnl >= 0 ? '▲' : '▼'}</i>${usd(Math.abs(p.pnl))}</span><span class="est ${cls(p.pnl)}">${spc(g, 1)}${pTL(p.pnl)}</span>`}</div></div>`;
@@ -2030,7 +2030,7 @@ const SECTIONS=[
   ['lev.tp_atr','Kâr al mesafesi','Saatlik oynaklığın (ATR) katı','kat',.5,1,10,1]]},
  {t:'Global spot',i:'i-globe',sw:[['gspot.instant','Anlık alım','Açık: fiyat değince hemen alır · kapalı: 15 dk mum kapanışını bekler. Satış her zaman anlık'],['gspot.trail','Kârı izleyen stop','Kademe hedefin yarısına gelince stop alışa çekilir; hedefte hemen satılmaz, zirveden hedefin yarısı kadar dönünce satar']],f:[
   ['gspot.budget','Bütçe','Gerçek masanın kullanacağı en fazla para; alım anında Global fon hesabından işlem hesabına geçer','USDT',10,0,100000,0],
-  ['gspot.max_loss','En fazla kayıp','Toplam zarar buna ulaşınca yeni alım durur; eldeki coinler kurallarıyla satılır','USDT',5,1,100000,0],
+  ['gspot.max_loss','En fazla kayıp','Toplam zarar buna ulaşınca yeni alım durur, elle yeniden başlatılır; eldeki coinler kurallarıyla satılır','USDT',5,1,100000,0],
   ['gspot.lot_pct','1. kademe','Bütçenin; en az 5 USDT olmalı','%',1,1,100,0],
   ['gspot.lot2_pct','2. kademe büyüklüğü','1. kademenin','%',5,10,100,0],
   ['gspot.lot3_pct','3. ve sonraki kademeler','1. kademenin','%',5,10,100,0],
@@ -2262,6 +2262,7 @@ function renderForm(){
   document.querySelectorAll<HTMLElement>('#tgtMode button').forEach(b=>b.onclick=()=>{draft.target.mode=b.dataset.m;renderForm()});
   for(const sec of SECTIONS)for(const [k] of ((sec as any).sw||[])){const b=document.getElementById('sw_'+k.replace('.','_'));
     if(b)b.onclick=()=>{SETP(draft,k,!P(draft,k));renderForm()}}
+  const grs=document.getElementById('gsReset');if(grs)grs.onclick=()=>{SETP(draft,'gspot.reset',Date.now());renderForm()};
   const rst=document.getElementById('levReset');if(rst)rst.onclick=()=>{SETP(draft,'lev.real_reset',Date.now());renderForm()};
   const srs=document.getElementById('spotReset');if(srs)srs.onclick=()=>{(draft as any).live_reset=Date.now();renderForm()};
   const trs=document.getElementById('trailSw');if(trs)trs.onclick=()=>{(draft.grid as any).trail=(draft.grid as any).trail===false;renderForm()};
@@ -2358,6 +2359,8 @@ function spotExtra(){const L: any=S?.strategies?.live;if(!L?.halted)return '';
     <p class="hint">Fren devrede: ${escH(String(L.halt_reason||''))}. OKX TR'ye para yatırdıysan bütçeyi (Kasa) yatırdığın tutara göre gir, sonra buna dokunup kaydet. Bot bu bütçeyle temiz başlar.</p></div>`}
 function gspotExtra(){const g=(draft as any).gspot||{};let h='';
   const l1=(+g.budget||0)*(+g.lot_pct||0)/100;if(l1<5)h+=`<div class="warn">${ic('i-info')}<div>1. kademe ${U(l1,2)}; 5 USDT'nin altındaki kademe alınmaz. Bütçeyi ya da 1. kademe yüzdesini artır.</div></div>`;
+  const GR: any=(S as any)?.gspotr;if(GR?.halt){const set=!!g.reset&&g.reset!==(orig as any)?.gspot?.reset;
+    h+=`<div style="margin:4px 0 8px"><button class="btn xsync${set?' on':''}" type="button" id="gsReset">${ic('i-refresh')}${set?'Kaydedince yeniden başlar':'Yeniden başlat'}</button><p class="hint">Masa durdu: ${escH(String(GR.halt))}. Yeniden başlatınca kayıp sayacı sıfırlanır.</p></div>`}
   return h}
 function futExtra(){const R=(S as any)?.levr,l=(draft as any).lev||{};let h='';
   if(+l.max_loss>+l.real_budget)h+=`<div class="warn">${ic('i-info')}<div>En fazla kayıp bütçeden büyük; bütçeden fazlası zaten kaybedilemez.</div></div>`;
