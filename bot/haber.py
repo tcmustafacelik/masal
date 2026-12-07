@@ -18,7 +18,8 @@ _SUF = re.compile(r"^([A-Z][A-Z0-9]{1,11}?)(USDT|USDC|TRY|EUR)$")
 _TOK = re.compile(r"\b[A-Z][A-Z0-9]{1,11}\b")
 _SKIP = {"OKX", "USD", "USDT", "USDC", "EUR", "TRY", "API", "SPOT", "UTC", "AND", "THE", "FOR", "NFT", "DEX", "CEX", "KYC",
          "P2P", "AML", "EEA", "UK", "US", "AUS", "OTC", "ETF", "APY", "VIP", "PM", "AM", "GMT"}
-BANS = {}      # coin -> (bitiş ms, sebep)
+BANS = {}      # coin -> (bitiş ms, sebep, kaynak)
+_SEEN = {}     # coin -> çekim kapalılığının ilk görüldüğü an (ms)
 _ST = {"t": None, "last": 0.0, "err": ""}
 
 
@@ -59,7 +60,7 @@ def _ann(known, now, found):
             toks -= quotes - {b for b, q in pairs}
             for c in toks - _SKIP:
                 if c in known:
-                    found[c] = (ts + BAN_H * 3600_000, _why(title))
+                    found[c] = (ts + BAN_H * 3600_000, _why(title), "OKX duyurusu: " + title[:90])
 
 
 def _wd(known, now, found):
@@ -72,9 +73,12 @@ def _wd(known, now, found):
                 c = r.get("ccy")
                 if c in known:
                     ok[c] = ok.get(c, False) or bool(r.get("canWd"))
+            # yanlış alarmı azaltmak için: çekim kapalılığı en az 10 dk arayla iki taramada görülürse yasak konur
             for c, w in ok.items():
-                if not w:
-                    found[c] = (now + BAN_H * 3600_000, "çekim durdu")
+                if w:
+                    _SEEN.pop(c, None)
+                elif now - _SEEN.setdefault(c, now) >= 600_000:
+                    found[c] = (now + BAN_H * 3600_000, "çekim durdu", "OKX Global çekim listesi: bütün ağlarda çekim kapalı")
     except Exception as e:
         _ST["err"] = f"çekim listesi: {e}"[:120]
 
@@ -113,5 +117,6 @@ def banned(inst):
 
 def public():
     now = time.time() * 1000
-    return {"bans": [{"sym": c, "until": int(u), "why": w} for c, (u, w) in sorted(BANS.items()) if u > now],
+    return {"bans": [{"sym": c, "until": int(v[0]), "why": v[1], "src": v[2] if len(v) > 2 else ""}
+                     for c, v in sorted(BANS.items()) if v[0] > now],
             "err": _ST["err"], "at": int(_ST["last"] * 1000)}

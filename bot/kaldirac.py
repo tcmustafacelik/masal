@@ -33,7 +33,7 @@ DEFAULT = {
     "brk_h": 20,          # kırılım kanalı (saat): fiyat son brk_h saatin zirvesini/dibini kırınca sinyal. Küçüldükçe daha sık işlem
     "trend_h": 200,       # eğilim süzgeci: bu kadar saatlik ortalamanın yönünde işlem (en fazla 280)
     "trend_on": True,     # False: eğilim süzgeci kapalı, yönü yalnız kırılım belirler (daha sık ve daha riskli)
-    "fast": False,        # al-kaç: 15 dk mumlarla karar. Geçmiş testte (BTC −%42 ve +%35 dönemleri, ücret + kayma %0,1/yön
+    "fast": False,        # KALDIRILDI (her zaman kapalı) — al-kaç: 15 dk mumlarla karar. Geçmiş testte (BTC −%42 ve +%35 dönemleri, ücret + kayma %0,1/yön
                           # varsayımıyla) zararda (8 coin −56/100); 1 saatlik normal mod +40/100. Al-kaç 4 kat çok işlem
                           # yaptığı için maliyete çok duyarlı; normal modun kârı da kayma %0,15'te sıfıra iner
 }
@@ -159,7 +159,7 @@ def _close(L, c, px, ts, reason, cfg):
 
 
 def step(state, S):
-    cfg = {**DEFAULT, **(S.get("lev") or {})}
+    cfg = {**DEFAULT, **(S.get("lev") or {}), "fast": False}  # al-kaç (15 dk) kaldırıldı: geçmiş testte zararda
     if not cfg.get("on"):
         return
     L = state.get("lev")
@@ -314,7 +314,7 @@ def _enter(L, c, side, k, x, cfg, lev, ts, why):
 def manual_open(state, S, sym, side):
     """Uygulamadan elle açma: botun kurallarıyla (ATR'ye göre zarar durdur, kâr al, iz süren stop, eğilim dönünce kapat)
     açılır ve sonrasını bot yönetir. Günlük zarar sınırı ve pozisyon sayısı sınırı elle açmada da geçerlidir."""
-    cfg = {**DEFAULT, **(S.get("lev") or {})}
+    cfg = {**DEFAULT, **(S.get("lev") or {}), "fast": False}  # al-kaç (15 dk) kaldırıldı: geçmiş testte zararda
     L = state.get("lev")
     side = 1 if int(side or 0) > 0 else -1
     name = "UZUN" if side > 0 else "KISA"

@@ -1,10 +1,17 @@
 {
-  "version": "1.112.0",
+  "version": "1.112.1",
   "date": "2026-12-07",
   "notes": [
-    "Futures 1 saatlik normal moda alındı (al-kaç geçmiş testte zararda); piyasa anahtarı açılınca/kapanınca bildirim; Ajan masasında Test ve gerçek kartı; emir günlüğünde borsanın kestiği gerçek ücret"
+    "Al-kaç modu kaldırıldı (geçmiş testte zararda); Futures kırılım 20 sa ve eğilim 200 sa'ye döndü (senin risk ayarlarınla test edildi); haber yasağında kaynak gösteriliyor, çekim listesinden gelen yasak iki taramada doğrulanıyor; Ajan masasında Sonuçlar tek kartta"
   ],
   "history": [
+    {
+      "version": "1.112.1",
+      "date": "2026-12-07",
+      "notes": [
+        "Al-kaç modu kaldırıldı (geçmiş testte zararda); Futures kırılım 20 sa ve eğilim 200 sa'ye döndü (senin risk ayarlarınla test edildi); haber yasağında kaynak gösteriliyor, çekim listesinden gelen yasak iki taramada doğrulanıyor; Ajan masasında Sonuçlar tek kartta"
+      ]
+    },
     {
       "version": "1.112.0",
       "date": "2026-12-07",
@@ -101,13 +108,6 @@
       "date": "2026-11-26",
       "notes": [
         "Ajan masası: Al-kaç (Futures) ve Global alıcı kartları, canlı akışta üç masa (TR · GL · FT), Çıkışçı'da bekleme süreleri"
-      ]
-    },
-    {
-      "version": "1.105.1",
-      "date": "2026-11-25",
-      "notes": [
-        "Ayar başlıkları renkli şerit oldu (her bölüm kendi rengiyle)"
       ]
     }
   ]
