@@ -13,8 +13,11 @@ yükselişte +%5,6; coin başına 20 saatlik rejim kapısı ve 20 saatlik BTC ka
 izleyen stop + yarım lot + %4 kâr/%3 aralık: düşüşte −%4,8, yükselişte +%5,2 (yarım lot açık), en büyük düşüş
 %5,4 / %1,4. Bağımsız denetim (40 rastgele coin kümesi, başlangıç kaydırma): iki dönem toplamı ort. −%1,2 (önceki
 kapılar −%2,4, eski −%11,8); kazancın kaynağı piyasa anahtarı, kademe ayarı kısmen şans. Beklenti: sıfıra yakın,
-düşüşte belirgin korunma. Global spot masası ayrı test edilmediği için eski kapılarla (coin 20 sa rejim + BTC 20 sa)
-devam eder (check_global).
+düşüşte belirgin korunma.
+Global spot masası ayrıca test edildi (kendi karar kodu, 20 rastgele coin grubu, bağımsız denetimle tekrarlandı):
+aynı piyasa anahtarı + zarar sınırı %10 + izleyen stop kapalı → iki dönem toplamı ort. +2,5 (17/20 artıda); önceki
+ayar (eski kapılar, %50 stop) −7,5. Sağlam olan %50'den %10–20 bandına inmek; 10 ile 11 arasında kanıt farkı yok.
+Gerçekçi beklenti: sıfır civarı, düşüşte belirgin korunma.
 """
 import json
 import threading
@@ -107,29 +110,6 @@ def check(closes, vols, bph, btc=None, held=(), is_btc=False, tp=None, fee=0.001
         md, why = market_state()
         if md:
             return "piyasa", why
-    if vols is not None and vol_dry(vols):
-        return "hacim", "hacim kuru"
-    return None
-
-
-def regime_closed(closes, bph, h=20):
-    """Fiyat son h saatin ortalamasının altında ve ortalama bir saat öncekinden düşük (Global masanın kapısı)."""
-    n, k = int(h * bph), max(1, int(bph))
-    if len(closes) < n + k:
-        return False
-    m, m0 = sum(closes[-n:]) / n, sum(closes[-n - k:-k]) / n
-    return closes[-1] < m and m < m0
-
-
-def check_global(closes, vols, bph, btc=None, is_btc=False, tp=None, fee=0.001, slip=0.0005):
-    """Global spot masası: ayarları farklı (stop %50, 5 kademe) ve yeni tasarımla ayrıca test edilmedi; bu yüzden
-    önceki kapılarla devam eder (ücret, BTC 20 sa, coin 20 sa rejim, hacim)."""
-    if tp is not None and not fee_ok(tp, fee, slip):
-        return "ucret", "kâr hedefi ücreti karşılamıyor"
-    if btc and not is_btc and regime_closed(btc, bph):
-        return "btc", "BTC ortalamanın altında ve düşüyor"
-    if regime_closed(closes, bph):
-        return "rejim", "ortalamanın altında ve düşüyor"
     if vols is not None and vol_dry(vols):
         return "hacim", "hacim kuru"
     return None

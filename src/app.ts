@@ -1,4 +1,4 @@
-const APP_VERSION='1.111.0';
+const APP_VERSION='1.111.1';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -435,7 +435,7 @@ function nobetH(x: any): string {
   const kil = [(x?.drift || []).length ? `Spot ${(x.drift as string[]).map(sym).join(', ')} eşitleme` : '', GR?.drift ? 'Global eşitleme' : '', x?.key_wait ? 'strateji bekliyor' : ''].filter(Boolean);
   const rows: [string, string, string, string, string][] = [
     ['rj', 'i-chart', 'Piyasa', !PY || PY.down ? 'kapı kapalı' : 'sakin',
-      !PY || PY.stale ? 'BTC verisi yok ya da eski; gelene kadar temkinli: yeni kademe yok (Global masası kendi kapısıyla çalışır)' : PY.down ? `BTC ${nf(PY.px, 0)} · 5 günlük ortalama ${nf(PY.ma, 0)}: altında, yeni kademe yok` : `BTC ${nf(PY.px, 0)} · 5 günlük ortalamanın (${nf(PY.ma, 0)}) üstünde: Spot'ta alım serbest`],
+      !PY || PY.stale ? 'BTC verisi yok ya da eski; gelene kadar temkinli: yeni kademe yok' : PY.down ? `BTC ${nf(PY.px, 0)} · 5 günlük ortalama ${nf(PY.ma, 0)}: altında, yeni kademe yok` : `BTC ${nf(PY.px, 0)} · 5 günlük ortalamanın (${nf(PY.ma, 0)}) üstünde: alım serbest`],
     ['md', 'i-layers', 'Merdiven', half ? 'yarım lot' : lots ? 'kademede' : 'sakin',
       `${pos.length} coinde ${lots} kademe${half ? ' · dün ücret kârı geçti, bugün lot yarı' : ''}${kc('hacim') ? ` · ${kc('hacim')} coinde hacim kuru` : ''}`],
     ['bc', 'i-stop', 'Bıçak', it.some(i => i.f) ? 'al demez' : 'sakin',

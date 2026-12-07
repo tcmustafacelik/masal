@@ -1,10 +1,17 @@
 {
-  "version": "1.111.0",
+  "version": "1.111.1",
   "date": "2026-12-07",
   "notes": [
-    "Yeni alım tasarımı (geçmiş veriyle seçildi, Fable denetledi): Spot'ta BTC 5 günlük ortalamanın altındayken yeni kademe yok, üstündeyken alım serbest; kademe kârı %4, aralık %3. Ajan nöbetinde Piyasa satırı. Global spot önceki kapılarla devam ediyor"
+    "Global spot da yeni tasarımda (geçmiş veriyle ölçüldü, Fable denetledi): BTC 5 günlük ortalamanın altında yeni kademe yok, zarar sınırı %10, kârı izleyen stop kapalı; küçük bütçede 2. kademe en küçük emre yükseltilir"
   ],
   "history": [
+    {
+      "version": "1.111.1",
+      "date": "2026-12-07",
+      "notes": [
+        "Global spot da yeni tasarımda (geçmiş veriyle ölçüldü, Fable denetledi): BTC 5 günlük ortalamanın altında yeni kademe yok, zarar sınırı %10, kârı izleyen stop kapalı; küçük bütçede 2. kademe en küçük emre yükseltilir"
+      ]
+    },
     {
       "version": "1.111.0",
       "date": "2026-12-07",
@@ -101,13 +108,6 @@
       "date": "2026-11-25",
       "notes": [
         "Kara liste üç masada ortak (Spot · Global · Futures); coin simgeli yeni tasarım, renkli Öneriler başlığı"
-      ]
-    },
-    {
-      "version": "1.104.1",
-      "date": "2026-11-25",
-      "notes": [
-        "Global ve Futures ayarlarında Spot ile aynı çalışma kartı: masayı durdur / hepsini sat-kapat"
       ]
     }
   ]

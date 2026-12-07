@@ -38,7 +38,7 @@ DEFAULT = {
     "step_pct": 3.3,
     "step3_pct": 6.6,
     "lot_tp_pct": 3.5,
-    "stop_pct": 50.0,
+    "stop_pct": 10.0,       # geçmiş testte %50 düşen coini çok uzun tutuyordu; %10 iki dönemde de en iyisi
     "max_lots": 5,
     "max_coins": 5,
     "use_pct": 85.0,        # coinlere yatırılan toplam para kasanın bu yüzdesini aşmaz
@@ -172,7 +172,7 @@ def cfg_of(S):
             "max_lots": int(f("max_lots", 1, 10)), "max_coins": int(f("max_coins", 1, 20)), "use": f("use_pct", 5, 100) / 100,
             "sma_n": int(f("sma_hours", 4, 72)) * BPH, "cf": f("trend_filter_pct", 0, 50) / 100,
             "vol_k": f("vol_filter", 0, 50) or None, "coins": int(f("coins", 5, 60)),
-            "instant": bool(g.get("instant", DEFAULT["instant"])), "trail": bool(g.get("trail", True))}
+            "instant": bool(g.get("instant", DEFAULT["instant"])), "trail": bool(g.get("trail", False))}
 
 
 def new_state(cash):
@@ -192,7 +192,12 @@ def _sma(xs, n):
 def lot_size(c, base, n, k=1.0):
     """Sıradaki kademe tutarı: 2. ve 3. kademe 1.'den büyük olmaz (15); k: günlük ücret sayımının lot çarpanı (17)."""
     a = base * c["lot"] * k
-    return a if n <= 0 else a * min(1.0, c["lot2"] if n == 1 else c["lot3"])
+    amt = a if n <= 0 else a * min(1.0, c["lot2"] if n == 1 else c["lot3"])
+    # küçük bütçede sonraki kademe (ya da yarım lot günü) en küçük emrin altına düşüp hiç alınmamasın: 1. kademe
+    # tam haliyle en küçük emri karşılıyorsa tutar en küçük emre yükseltilir (yine de 1. kademeden büyük olmaz)
+    if amt < MIN_ORDER <= base * c["lot"]:
+        amt = MIN_ORDER
+    return amt
 
 
 def gate_why(G, c, snap, inst, rows):
@@ -203,9 +208,8 @@ def gate_why(G, c, snap, inst, rows):
     hb, why = haber.banned(inst)
     if hb:
         return "haber", why
-    btc = [x[1] for x in (snap["c"].get("BTC-USDT") or [])]
-    return gates.check_global([x[1] for x in rows], [x[2] for x in rows], BPH, btc=btc,
-                              is_btc=inst == "BTC-USDT", tp=c["tp"], fee=FEE, slip=SLIP)
+    return gates.check([x[1] for x in rows], [x[2] for x in rows], BPH,
+                       is_btc=inst == "BTC-USDT", tp=c["tp"], fee=FEE, slip=SLIP)
 
 
 def _entry_ok(c, rows, add):
