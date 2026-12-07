@@ -1,4 +1,4 @@
-const APP_VERSION='1.115.0';
+const APP_VERSION='1.115.1';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -703,7 +703,7 @@ function levWatch(): string {
     return `<div class="swr wsw${swOpen==='t:${escH(r.sym)}'?' open':''}" data-i="t:${escH(r.sym)}"><button class="swb buy" type="button" data-nb="${escH(r.sym)}" data-ls="${up ? 1 : -1}">${ic(up ? 'i-buy' : 'i-sell')}Pozisyon aç</button><div class="wr swc ${up ? 'wu' : 'wd'}" data-lo="${escH(r.sym)}" data-ls="${up ? 1 : -1}" role="button"><div><b>${escH(r.sym)}</b><em>${r.open ? 'AÇIK' : up ? '↑ UZUN' : '↓ KISA'}</em>${volHot(r) ? `<span class="vsp" title="Hacim ortalamanın ${nf(r.vr, 1)} katı">${ic('i-bolt')}×${nf(r.vr, 1)}</span>` : ''}</div><div class="wpx"><span>${ps}</span><small>${pxTL(r.px)}</small></div><div class="wfk"><small class="${past && !r.open ? 'up' : ''}">Fark ${past ? '−' : '+'}%${nf(d, 1)}</small><small>${r.open ? 'pozisyon açık' : past ? 'kırıldı' : 'sinyale'}</small></div><i style="width:${(r.open || past ? 100 : near).toFixed(0)}%"></i></div></div>`}).join('');
   return `<h2 class="mh">${ic('i-eye')}İzlenen coinler<span class="hsum">sinyale uzaklık · saatlik</span></h2>
     <div class="card"><div class="wgrid">${w || `<div class="empty">${ic('i-refresh')}<div>Mumlar yükleniyor</div></div>`}</div>
-    <p class="hint">Elle açmak için coine dokun. Çubuk dolu = sinyale yakın. Fiyat son ${lv.brk_h??20} saatin zirvesini aşınca UZUN, dibini kırınca KISA açılır (${lv.trend_on===false?'eğilim filtresi kapalı':`${lv.fast?Math.min(70,lv.trend_h??200):lv.trend_h??200} saatlik ortalamanın yönünde`}).</p></div>
+    <p class="hint">Elle açmak için coine dokun. Çubuk dolu = sinyale yakın. Fiyat son ${lv.brk_h??20} saatin zirvesini aşınca UZUN, dibini kırınca KISA açılır (${lv.trend_on===false?'eğilim filtresi kapalı':`${lv.trend_h??200} saatlik ortalamanın yönünde`}).</p></div>
 `;
 }
 /** Hacim patlaması: coinin son mum hacmi kendi ortalamasının 3 katını VE izlenen coinlerin ortanca oranının 2 katını aşmalı.

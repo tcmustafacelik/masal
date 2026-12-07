@@ -1207,7 +1207,7 @@ def watch(G, c, snap, avoid=()):
     return out[:12]
 
 
-def public(G, snap_bid=None):
+def public(G):
     if not G:
         return None
     with _LOCK:

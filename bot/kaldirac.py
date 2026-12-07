@@ -275,8 +275,6 @@ def step(state, S):
         why = (f"{hs(brk)} zirvesi kırıldı ({k['hh']:.6g})" if side > 0 else f"{hs(brk)} dibi kırıldı ({k['ll']:.6g})")
         if trend_on:
             why += f", {hs(trend)} ort. {'üstünde' if side > 0 else 'altında'}"
-        if per > 1:
-            why += " · al-kaç"
         name = "UZUN" if side > 0 else "KISA"
         bad = None
         if L["halt"]:
