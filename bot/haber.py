@@ -123,8 +123,8 @@ def load(d):
             continue
     for c, t in (d.get("warned") or {}).items() if isinstance(d.get("warned"), dict) else []:
         try:
-            _WARNED.setdefault(c, float(t))
-        except (TypeError, ValueError):
+            _WARNED.setdefault(c, [float(t[0]), str(t[1])])
+        except (TypeError, ValueError, IndexError, KeyError):
             continue
     for c, t in (d.get("seen") or {}).items():
         try:
@@ -146,7 +146,7 @@ def flagged(inst):
     return True, v[1]
 
 
-_WARNED = {}   # coin -> uyarısı verilen haberin bitiş anı (aynı haber için coin başına bir uyarı: bildirim seli olmaz)
+_WARNED = {}   # coin -> [uyarı anındaki haber bitişi (ms), haberin kimliği]: aynı haber için coin başına bir uyarı (bildirim seli olmaz)
 PENDING = []   # gönderilmeyi bekleyen "haberli coin alındı" bildirimleri (ana tur drain() ile alır)
 
 
@@ -159,9 +159,16 @@ def buy_warn(inst):
             return ""
         hb, why = flagged(inst)
         c = str(inst).split("-")[0].upper()
-        if not hb or _WARNED.get(c) == BANS[c][0]:
+        if not hb:
             return ""
-        _WARNED[c] = BANS[c][0]
+        # Haberin kimliği sebep + kaynaktır, bitiş anı değil: çekim listesinden gelen haber her taramada (10 dk) bitişini
+        # ileri alır; bitişe bakılsaydı aynı haber için her yeni kademede yeniden bildirim giderdi.
+        v, now = BANS[c], time.time() * 1000
+        sig = f"{v[1]}|{v[2] if len(v) > 2 else ''}"
+        w = _WARNED.get(c)
+        if w and w[1] == sig and now < w[0]:
+            return ""
+        _WARNED[c] = [v[0], sig]
         for k in [k for k in _WARNED if k not in BANS]:
             del _WARNED[k]
         text = f"Haberli coin alındı: {c} ({why}). Haber denetimi yalnız uyarı modunda olduğu için alım engellenmedi."

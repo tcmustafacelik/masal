@@ -98,8 +98,8 @@ def _merge(base, extra, bad=None, path="", _own=False):
 
 _GOOD = {}
 # Bozuk gelirse varsayılanı zararsız olan alanlar (görünüm, bildirim, tek seferlik istek listeleri)
-_SOFT = {"clear_all", "ban", "lang", "theme", "accent", "notify", "dust", "buy", "desk_cmd", "xfer_cancel", "xfer_req", "sell", "convert", "clear", "liquidate", "kural"}
-# ("kural" bozuk gelirse bot durmaz: strateji "grid"e düşer, bkz. kural_rules)
+_SOFT = {"clear_all", "ban", "haber_mode", "lang", "theme", "accent", "notify", "dust", "buy", "desk_cmd", "xfer_cancel", "xfer_req", "sell", "convert", "clear", "liquidate", "kural"}
+# ("kural" bozuk gelirse bot durmaz: strateji "grid"e düşer, bkz. kural_rules · "haber_mode" bozuk gelirse temkinli olan "yasak" geçerlidir)
 _SOFT_PATHS = ("lev.kural", "lev.kural_on")  # Futures kendi kuralım: türü bozuk gelirse bot durmaz, kural kullanılmaz
 
 
@@ -194,7 +194,8 @@ def load():
         s["strategy"] = "grid"
     # Kendi kuralım seçiliyken kural şeması bozuk / eksikse (ya da türü yanlış gelip atlandıysa) bot çökmez,
     # varsayılan örnekle de işlem açmaz: strateji "grid"e düşer
-    if s["strategy"] == "kural" and (any(p.split(".")[0] == "kural" for p in bad) or kural_rules(s.get("kural")) is None):
+    kural_bad = any(p.split(".")[0] == "kural" for p in bad)
+    if s["strategy"] == "kural" and (kural_bad or kural_rules(s.get("kural")) is None):
         if not _GOOD.get("warn_kural"):  # _warn tek metin tutar; ayrı anahtar, iki uyarı her turda sırayla yazılmasın
             _GOOD["warn_kural"] = True
             print("Kendi kuralım şeması kullanılamıyor; strateji Kademeli olarak çalışıyor")
@@ -206,6 +207,10 @@ def load():
     if any(p == "lev.kural" or p.startswith("lev.kural.") for p in bad) and isinstance(s.get("lev"), dict):
         s["lev"]["kural"] = None
     apply(s)
+    if kural_bad or kural_rules(s.get("kural")) is None:
+        # Kural okunamıyorsa eldeki "Kendi kuralım" coinleri kullanıcının yazmadığı hazır örnekle satılmaz / alınmaz:
+        # koşulsuz kural hiçbir zaman sağlanmaz, pozisyonu zarar sınırı (bot + borsadaki zarar durdur) korur
+        config.STRATEGIES["kural"]["rules"] = {"long_in": [], "long_out": []}
     _GOOD["s"] = copy.deepcopy(s)
     return s
 

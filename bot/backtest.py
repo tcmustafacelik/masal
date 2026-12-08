@@ -35,7 +35,21 @@ def _write(out):
 
 def lev_test(req, s, days, fetch=None):
     """Futures: kendi kuralın ile çekirdek (otomatik) kurallar aynı mumlarda, aynı ücret ve kaymayla yan yana.
-    Sonuç backtest.json içinde "lev" alanına yazılır; Spot yarışının sonuçlarına dokunulmaz. fetch: test için veri kaynağı."""
+    Sonuç backtest.json içinde "lev" alanına yazılır; Spot yarışının sonuçlarına dokunulmaz. fetch: test için veri kaynağı.
+    Test yarıda hata verirse de istek "bitti" diye işaretlenir (sonuçsuz, açıklamalı): yoksa uygulama "Test çalışıyor…"da
+    kalır ve bot aynı isteği her oturumda (saatte bir) yeniden başlatırdı."""
+    try:
+        return _lev_test(req, s, days, fetch)
+    except Exception as e:
+        print("Futures kural testi çalıştırılamadı:", type(e).__name__, e)
+        out = _old()
+        out["lev"] = {"ts": req.get("ts"), "generated": int(time.time() * 1000), "days": days, "symbols": [], "hold_pct": 0,
+                      "results": {}, "err": "Test çalıştırılamadı; ayarları kontrol edip yeniden dene"}
+        _write(out)
+        return out["lev"]
+
+
+def _lev_test(req, s, days, fetch=None):
     from . import kaldirac
     lv = dict(s.get("lev") or {})
     lv.pop("raw", None)
