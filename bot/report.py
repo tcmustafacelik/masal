@@ -13,8 +13,8 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "summary.jso
 BOT_VER = "1.118.1"
 _PRIVATE = {"budget", "kasa", "real_total", "target", "xfer", "ban", "fav", "notify", "sell", "buy", "convert", "liquidate",
             "xfer_req", "xfer_cancel", "dust", "desk_cmd", "test_req", "clear", "clear_all", "topup"}
-_PRIVATE_SUB = {"lev": ("real_budget", "max_loss", "real", "real_reset", "cross_ok", "ret"),
-                "gspot": ("budget", "max_loss", "real")}
+_PRIVATE_SUB = {"lev": ("real_budget", "max_loss", "real", "real_reset", "cross_ok", "ret", "add_fold"),
+                "gspot": ("budget", "max_loss", "real", "add_fold")}
 
 
 def _design(state):

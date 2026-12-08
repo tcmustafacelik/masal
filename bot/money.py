@@ -31,7 +31,9 @@ def fetch_events(api):
         rows = api._req("GET", "/api/v5/asset/deposit-history?limit=20")
         for r in rows:
             if str(r.get("state")) == "2":
-                out.append((f"dep:{r.get('depId')}", "yatirma", r.get("ccy"), _amt(r.get("amt")), int(r.get("ts") or 0)))
+                # 6. alan (otomatik bölüştürme için): ext = zincirden gelen yatırma (işlem kodu var, OKX iç transferi değil)
+                out.append((f"dep:{r.get('depId')}", "yatirma", r.get("ccy"), _amt(r.get("amt")), int(r.get("ts") or 0),
+                            {"ext": bool(r.get("txId")) and not r.get("from"), "dep": r.get("depId")}))
         if len(rows) >= 20:
             floor["yatirma"] = min(int(r.get("ts") or 0) for r in rows)
     except Exception as e:
@@ -46,7 +48,7 @@ def fetch_events(api):
     except Exception as e:
         print("Çekme geçmişi okunamadı:", e)
     try:
-        seen_dw = {(k, c, round(a, 6)) for _, k, c, a, _ in out}
+        seen_dw = {(e[1], e[2], round(e[3], 6)) for e in out}
         for r in api._req("GET", "/api/v5/asset/bills?limit=30"):
             kind = BILL_TYPES.get(str(r.get("type")))
             if not kind or kind == "iptal":
@@ -112,13 +114,20 @@ def scan(state, L, N, note, data=None):
     now = int(time.time() * 1000)
     fresh = [e for e in events if e[0] not in seen]
     found = False
-    for key, kind, ccy, amt, ts in fresh:
+    for ev in fresh:
+        key, kind, ccy, amt, ts = ev[:5]
         # ilk çalıştırmada sadece son 6 saattekiler bildirilir; eskiler sessizce kaydedilir
         if not mem.get("init") and now - ts > 6 * 3600 * 1000:
             continue
         if ccy in ("USDT", "USDC") and abs(amt) < 0.01 or ccy == "TRY" and abs(amt) < 0.5:
             continue  # kuruş artıkları (ör. 0.000001 USDT) bildirilmez
         found = True
+        if kind == "yatirma":
+            # Onaylanmış yeni yatırma: otomatik bölüştürme (transfer._split_step) bu listeden okur. Kimlik borsanın kaydıdır;
+            # aynı yatırma ikinci kez buraya düşse de orada bir kez sayılır.
+            meta = ev[5] if len(ev) > 5 and isinstance(ev[5], dict) else {}
+            mem["deps"] = (mem.get("deps") or [])[-49:] + [{"key": key, "ccy": ccy, "amt": amt, "ts": ts,
+                                                           "ext": bool(meta.get("ext")), "dep": meta.get("dep")}]
         title, body, tags = MSG[kind]
         x = _fmt(ccy, amt)
         note(L, f"{title}: {SIGN[kind]}{x}")
