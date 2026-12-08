@@ -1,10 +1,17 @@
 {
-  "version": "1.117.0",
+  "version": "1.117.1",
   "date": "2026-12-08",
   "notes": [
-    "Kasalardan aktarılan para artık zarar sayılmıyor (Spot −%100 ve acil fren düzeldi); Futures zarar sınırı masadaki gerçek paraya göre; Global bütçesi aktarımlardan sonra doğru; uygulama mobil veriyi 4–7 kat az kullanıyor; Ayarlar başlığı sabit"
+    "Global: borsada elle satılan ya da çekilen coin artık zarar sayılmıyor"
   ],
   "history": [
+    {
+      "version": "1.117.1",
+      "date": "2026-12-08",
+      "notes": [
+        "Global: borsada elle satılan ya da çekilen coin artık zarar sayılmıyor"
+      ]
+    },
     {
       "version": "1.117.0",
       "date": "2026-12-08",
@@ -101,13 +108,6 @@
       "date": "2026-12-07",
       "notes": [
         "Yeni alım tasarımı (geçmiş veriyle seçildi, Fable denetledi): Spot'ta BTC 5 günlük ortalamanın altındayken yeni kademe yok, üstündeyken alım serbest; kademe kârı %4, aralık %3. Ajan nöbetinde Piyasa satırı. Global spot önceki kapılarla devam ediyor"
-      ]
-    },
-    {
-      "version": "1.110.3",
-      "date": "2026-12-07",
-      "notes": [
-        "Geçmiş veriyle ölçüldü: hiç devreye girmeyen 'birlikte düşen coin' kapısı kaldırıldı; diğer kapılar düşüşte zararı belirgin azalttığı için kaldı"
       ]
     }
   ]

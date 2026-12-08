@@ -790,6 +790,13 @@ def _recon_apply(R, r, ts):
         items.append({"sym": b, "bot": mine, "ex": ex})
         if fix and mine > 0 and ex < mine * 0.98:
             k = max(0.0, ex / mine)
+            # coin borsadan elle satıldı / çekildi: masadan çıkan değer kâr/zarar sayılmaz, başlangıç o kadar düşer
+            # (o ana kadarki kâr/zarar korunur: çıkan miktar şimdiki fiyatla değerlenir, fiyat yoksa maliyetle)
+            with _LOCK:
+                px = (_SNAP.get("bid") or {}).get(inst) or 0.0
+            out = (mine - max(0.0, ex)) * px if px > 0 else sum(l["cost"] for l in pos["lots"]) * (1 - k)
+            R["start"] = round(R["start"] - out, 2)
+            R["eq"] = round(R.get("eq", 0.0) - out, 2)
             if k < 0.02:
                 del R["positions"][inst]
                 fixed.append(f"{b} borsada yok, kayıttan çıkarıldı")
