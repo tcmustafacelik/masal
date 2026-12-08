@@ -381,6 +381,8 @@ EN = {
     "Kademeli ayarları": "Grid settings",
     "{0} → {1} → {2} {3} · {4} coine kadar · en çok {5} {6} · anlık alım": "{0} → {1} → {2} {3} · up to {4} coins · at most {5} {6} · instant buy",
     "{0} → {1} → {2} {3} · {4} coine kadar · en çok {5} {6}": "{0} → {1} → {2} {3} · up to {4} coins · at most {5} {6}",
+    "{0} {1} kademe · {2} coine kadar · en çok {3} {4} · anlık alım": "{0} {1} per level · up to {2} coins · at most {3} {4} · instant buy",
+    "{0} {1} kademe · {2} coine kadar · en çok {3} {4}": "{0} {1} per level · up to {2} coins · at most {3} {4}",
     "Ortalama süresi": "Average period", "Alım fiyatı son bu kadar saatin ortalamasına göre hesaplanır; kısa süre daha sık alır":
         "The buy price is based on the average of this many hours; a shorter period buys more often",
     "saat": "hours", "adet": "pcs", "gün": "days",
@@ -1027,6 +1029,7 @@ EN = {
     "{0} {1} · son {2} gün · {3} coin · saatlik mum · ücret ve kayma dahil · hiç dokunmasan {4}": "{0} {1} · last {2} days · {3} coins · hourly candles · fees and slippage included · buy and hold {4}",
     "Kuralın {0} uzun, {1} kısa işlem açtı.": "Your rule opened {0} long and {1} short trades.",
     "Kural okunamadı: giriş koşulu eksik ya da bozuk.": "The rule could not be read: an entry condition is missing or invalid.",
+    "Test çalıştırılamadı; ayarları kontrol edip yeniden dene.": "The test could not be run; check the settings and try again.",
     "Sinyal motorunun benzetimidir; geçmiş sonuç geleceği garanti etmez.": "This simulates the signal engine; past results do not guarantee the future.",
     "Kuralımı son {0} günde test et": "Test my rule on the last {0} days",
     "Kaydetmeden dener: kendi kuralın ile Otomatik kurallar aynı mumlarda yan yana gösterilir.": "Tries it without saving: your own rule and the Automatic rules are shown side by side on the same candles.",

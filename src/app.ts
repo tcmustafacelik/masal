@@ -1916,7 +1916,7 @@ function renderLog(x){
 
 function renderBacktest(){
   const box=document.getElementById('backtest');
-  if(!B){setH(box,`<div class="empty">${ic('i-flag')}<div>Geçmiş test sonucu henüz yok</div></div>`);return}
+  if(!B?.results){setH(box,`<div class="empty">${ic('i-flag')}<div>Geçmiş test sonucu henüz yok</div></div>`);return} // (dosyada yalnız Futures kural testi olabilir)
   const rows=Object.entries(B.results).sort((a,b)=>b[1].pnl_pct-a[1].pnl_pct);
   setH(box,rows.map(([k,r],i)=>`<div class="row ${i===0?'best':''}"><div class="rank">${i+1}</div>
       <div class="mid"><b>${r.name}${k===sel?' · seçili':''}</b><span>${r.trades} işlem · kazanma %${nf(r.win_rate,0)} · en büyük düşüş %${nf(r.max_drawdown,1)}</span></div>
@@ -1927,8 +1927,8 @@ function renderBacktest(){
 function renderChart(){
   const box=document.getElementById('chartBox'),leg=document.getElementById('legend'),note=document.getElementById('chartNote');
   const src=view==='live'?Object.fromEntries(Object.entries(S.strategies).filter(([k,v])=>v.equity_series&&(k==='live'||!S.strategies.live||S.strategies.live.locked)).map(([k,v])=>[k,v.equity_series]))
-    :(B?Object.fromEntries(Object.entries(B.results).map(([k,v])=>[k,v.equity])):{});
-  setT(note,view==='live'?(S.created?'Başlangıç '+dt(S.created).split(' ')[0]:''):(B?'Son '+B.days+' gün':''));
+    :(B?.results?Object.fromEntries(Object.entries(B.results).map(([k,v])=>[k,v.equity])):{});
+  setT(note,view==='live'?(S.created?'Başlangıç '+dt(S.created).split(' ')[0]:''):(B?.results?'Son '+B.days+' gün':''));
   for(const k in src){const st=view==='live'?(S.strategies[k]?.start_cash||S.start_cash):S.start_cash;src[k]=[...src[k]].sort((a,b)=>a[0]-b[0]).map(([t,v,b0])=>[t,b0===0?0:(v/(b0||st)-1)*100])}
   const pts=Object.values(src).flat();
   if(pts.length<4||Object.values(src).every(s=>s.length<2)){
@@ -2238,16 +2238,17 @@ let TEST_DAYS=30;
 const TEST_T: Record<string,Record<number,string>>={spot:{7:'1–2 dakika',30:'3–4 dakika',90:'10–12 dakika'},lev:{7:'yaklaşık 1 dakika',30:'1–2 dakika',90:'2–3 dakika'}};
 const testDaysH=(): string=>`<div class="tdays">${[7,30,90].map(d=>`<button type="button" data-td="${d}" class="${d===TEST_DAYS?'on':''}"><b>${d}</b><small>gün</small></button>`).join('')}</div>`;
 /** Yan yana sonuç tablosu: [ad, sonuç, vurgulu mu] */
-function cmpTable(rows: [string,any,boolean][]): string{
-  return `<div class="cmp"><div class="cmh"><span></span><span>Getiri</span><span>İşlem</span><span>Kazanma</span><span>En büyük düşüş</span></div>${rows.filter(r=>r[1]).map(([n,r,on])=>`<div class="cmr${on?' on':''}"><b>${n}</b><span class="${cls(r.pnl_pct)}">${spc(r.pnl_pct)}</span><span>${r.trades}</span><span>%${nf(r.win_rate,0)}</span><span>%${nf(r.max_drawdown,1)}</span></div>`).join('')}</div>`}
+function cmpTable(rows: [string,any,boolean][]): string{rows=rows.filter(r=>r[1]);if(!rows.length)return ''; // sonuçsuz (yarıda kalmış) testte boş tablo çizilmez
+  return `<div class="cmp"><div class="cmt"><div class="cmh"><span></span><span>Getiri</span><span>İşlem</span><span>Kazanma</span><span>En büyük düşüş</span></div>${rows.map(([n,r,on])=>`<div class="cmr${on?' on':''}"><b>${n}</b><span class="${cls(r.pnl_pct)}">${spc(r.pnl_pct)}</span><span>${r.trades}</span><span>%${nf(r.win_rate,0)}</span><span>%${nf(r.max_drawdown,1)}</span></div>`).join('')}</div></div>`}
 function sendTest(desk: 'spot'|'lev'){const s0=clean(draft);delete s0.test_req;delete s0._bad;
   const bad=desk==='lev'?kuralBad({lev:s0.lev}):kuralBad({strategy:s0.strategy,kural:s0.kural});if(bad){toast(bad);return}
   const keep=JSON.parse(JSON.stringify(orig));keep.test_req={ts:Date.now(),s:s0,days:TEST_DAYS,...(desk==='lev'?{desk:'lev'}:{})};
   save(keep,`Test istendi; sonuç ${TEST_T[desk][TEST_DAYS]} içinde burada görünür. Ayarların değişmedi.`,true)}
 function levTestDraw(){const el=document.getElementById('levTest');if(!el||!draft)return;
-  const req: any=orig?.test_req,lv: any=(B as any)?.lev,run=req&&req.desk==='lev'&&(!lv||lv.ts!==req.ts);
+  const req: any=orig?.test_req,lv: any=(B as any)?.lev,run=req&&req.desk==='lev'&&testPending(); // Spot ile aynı ölçüt: 45 dakikadan eski istek beklenmez
   let h=`<div class="fgh ksh">${ic('i-flag')}Geçmiş test</div>`;
   if(run)h+=`<div class="ktr">${ic('i-refresh')}<div><b>Test çalışıyor…</b><span>Son ${req.days||30} günün saatlik fiyatlarıyla deneniyor; ${TEST_T.lev[req.days]||TEST_T.lev[30]} sürer. Bot bu sırada çalışmaya devam eder.</span></div></div>`;
+  else if(lv?.results&&!lv.results.kural&&!lv.results.cekirdek)h+=`<p class="hint"><span>${escH(lv.err||'Test çalıştırılamadı; ayarları kontrol edip yeniden dene')}.</span></p>`; // test yarıda kaldı: yalnız açıklama
   else if(lv?.results){const R=lv.results;
     h+=cmpTable([['Kendi kuralım',R.kural,true],['Otomatik kurallar',R.cekirdek,false]])
       +`<p class="hint"><span>${dt(lv.generated)} · son ${lv.days} gün · ${(lv.symbols||[]).length} coin · saatlik mum · ücret ve kayma dahil · hiç dokunmasan ${spc(lv.hold_pct||0)}.</span>${R.kural?` <span>Kuralın ${R.kural.long} uzun, ${R.kural.short} kısa işlem açtı.</span>`:''}${lv.err?` <span>${escH(lv.err)}.</span>`:''} <span>Sinyal motorunun benzetimidir; geçmiş sonuç geleceği garanti etmez.</span></p>`}
@@ -2483,8 +2484,8 @@ function banSec(tab: string): string{const d=BAN_DESK[tab];if(!d)return '';const
   const rows=list.map(x=>`<div class="swr${swOpen==='ban:'+x?' open':''}" data-i="ban:${escH(x)}"><button class="swb" type="button" data-unban="${escH(x)}">${ic('i-trash')}Sil</button>
     <div class="row swc">${cico(x+'-USDT')}<div class="mid"><b>${escH(x)}</b><span class="bnd"><i>Spot</i><i>Global</i><i>Futures</i></span></div><div class="end"><em class="lk wn">YENİ İŞLEM YOK</em></div></div></div>`).join('');
   const hw=draft.haber_mode==='uyari';
-  return accOpen('ban_all','Kara liste','i-ban','red',(list.length?`${list.length} coin · üç masada ortak`:'boş · üç masada ortak')+(hw?' · haber: uyarı':''),secDirty(['ban','haber_mode']))+`<div class="card banc">
-    ${swRow('haberWarn',hw,'Haberde yalnız uyar','Açık: kötü haberli coin (çekim durdu, borsadan çıkarılıyor vb.) alınabilir, yalnız uyarı gösterilir. Kapalı: 24 saat yeni alım yok')}
+  return accOpen('ban_all','Kara liste','i-ban','red',(list.length?`${list.length} coin · üç masada ortak`:'boş · üç masada ortak')+(hw&&tab!=='fut'?' · haber: uyarı':''),secDirty(['ban','haber_mode']))+`<div class="card banc">
+    ${tab==='fut'?'':swRow('haberWarn',hw,'Haberde yalnız uyar','Açık: kötü haberli coin (çekim durdu, borsadan çıkarılıyor vb.) alınabilir, yalnız uyarı gösterilir. Kapalı: 24 saat yeni alım yok')/* Futures haber denetimi yapmaz: anahtar yalnız Spot ve Global'de görünür */}
     ${rows?`<div class="list banl" id="banList">${rows}</div>`:`<div class="bne">${ic('i-ban')}<span>Liste boş. Eklediğin coinde Spot, Global ve Futures yeni işlem açmaz.</span></div>`}
     <div class="banadd"><input class="inp" id="banIn" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Coin ara, ör. IRYS"><button class="btn primary" type="button" id="banAdd">${ic('i-plus')}Ekle</button></div>
     <div class="bant coins4" id="banSug" hidden></div>
