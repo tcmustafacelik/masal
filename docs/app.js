@@ -903,7 +903,7 @@ function deskHero(lbl, val, sub, pnl, base, left, ml, chips) {
     const usd = (v) => U(v, 2), pc = base > 0 ? pnl / base * 100 : 0, r = ml > 0 ? Math.max(0, Math.min(100, left / ml * 100)) : 0;
     const tv = usdTL(val), tp = usdTL(Math.abs(pnl));
     return `<div class="dhero"><div><small>${lbl}</small><strong>${usd(val)}</strong>${tv ? `<em class="dtl">≈ ${tv}</em>` : ''}<span>${sub}</span></div>
-    <div class="adf ${cls(pnl)}">${base > 0 ? `${pnl >= 0 ? '▲' : '▼'} %${nf(Math.abs(pc), 1)}<small>${pnl < 0 ? '−' : '+'}${usd(Math.abs(pnl))}</small>` : `${pnl >= 0 ? '▲' : '▼'} ${usd(Math.abs(pnl))}`}${tp ? `<small>${pnl < 0 ? '−' : '+'}${tp}</small>` : ''}${base > 0 ? '' : '<small>geçmiş sonuç</small>'}</div></div>
+    <div class="adf ${cls(pnl)}">${base > 0 ? `${pnl >= 0 ? '▲' : '▼'} %${nf(Math.abs(pc), 1)}<small>${pnl < 0 ? '−' : '+'}${usd(Math.abs(pnl))}</small>` : `${pnl >= 0 ? '▲' : '▼'} ${usd(Math.abs(pnl))}`}${tp ? `<small>${pnl < 0 ? '−' : '+'}${tp}</small>` : ''}${base > 0 || Math.abs(pnl) < 0.005 ? '' : '<small>geçmiş sonuç</small>'}</div></div>
     <div class="drisk"><div><span>${ic('i-shield')}Kalan risk</span><b>${usd(left)} / ${U(ml, ml < 10 && ml % 1 ? 2 : 0)}</b></div><div class="rb"><i class="${r > 60 ? 'ok' : r > 25 ? 'mid' : 'low'}" style="width:${r.toFixed(1)}%"></i></div></div>
     <div class="dchips">${chips.map(([k, v]) => `<span>${k}<b>${v}</b></span>`).join('')}</div>`;
 }
@@ -1387,11 +1387,11 @@ function renderGspot() {
     const warm = P && P.uni && P.warm < P.uni ? `<p class="hint">Mumlar yükleniyor: ${P.warm}/${P.uni} coin hazır. Bir coin, 60 saatlik verisi tamamlanınca alınabilir.</p>` : '';
     const empty = real && gReal(G) < 0.5;
     const ready = Math.min(+G.fund_res || 0, G.start);
-    const st = real ? (empty ? `<b class="dn">Masada para yok.</b> Kasalar'dan Global'e USDT gönder, sonra aşağıdaki Eşleştir'e dokun: boştaki para masaya eklenir.` : !(G.positions || []).length && !(+G.phys > 0.5) && (+G.fund_res || 0) > 0.5 ? `<b>Alım bekleniyor.</b> Fon hesabında ${usd(ready)} bu masaya ayrıldı; ilk alımda işlem hesabına geçer. Elle aktarımlar ve diğer masalar bu paraya dokunmaz.` : G.halt ? `<b class="dn">Yeni alım durdu: ${esc(G.halt)}.</b>` : !gs.real ? '<b>Gerçek mod kapalı:</b> yeni alım yok, eldeki coinler kurallarıyla satılır.' : 'Para Global fon hesabından alım anında işlem hesabına geçer; futures masasının parasına dokunulmaz.')
+    const st = real ? (empty ? (splitOn() ? `<b>Masada para yok.</b> Hata ya da zarar değil. OKX TR'ye yatırdığın para kendiliğinden bölüştürülür; yarısı bu masaya eklenir. Elle göndermek için Kasalar › Aktar, sonra Eşleştir.` : `<b>Masada para yok.</b> Hata ya da zarar değil. Kasalar'dan Global'e USDT gönder, sonra aşağıdaki Eşleştir'e dokun: boştaki para masaya eklenir.`) : !(G.positions || []).length && !(+G.phys > 0.5) && (+G.fund_res || 0) > 0.5 ? `<b>Alım bekleniyor.</b> Fon hesabında ${usd(ready)} bu masaya ayrıldı; ilk alımda işlem hesabına geçer. Elle aktarımlar ve diğer masalar bu paraya dokunmaz.` : G.halt ? `<b class="dn">Yeni alım durdu: ${esc(G.halt)}.</b>` : !gs.real ? '<b>Gerçek mod kapalı:</b> yeni alım yok, eldeki coinler kurallarıyla satılır.' : 'Para Global fon hesabından alım anında işlem hesabına geçer; futures masasının parasına dokunulmaz.')
         : '';
     return `<h2 class="mh">${ic('i-globe')}Global<span class="hsum"><em class="rbadge">GERÇEK</em>OKX Global</span><button class="mset" type="button" data-sett="gspot">${ic('i-gear')}Ayarlar</button></h2>
     <div class="card mdesk">
-      ${((h) => real && !empty ? h : h.replace(/<div class="drisk">[\s\S]*?<\/div><\/div>\s*/, ''))(deskHero('Masada gerçek para', real ? gReal(G) : G.equity, empty ? 'masa boş · bütçe ayarı ' + usd(+gs.budget || 0, 0) : real ? `bütçe ${usd(G.start)} · coin ${usd((G.positions || []).reduce((a, p) => a + (+p.val || 0), 0))} · USDT ${usd((+G.phys || 0) + (+G.fund_res || 0))}` : `boşta ${usd(G.cash)} · başlangıç ${usd(G.start)}`, G.pnl, empty ? 0 : G.start, left, ml, [['Coin', String((G.positions || []).length)], ['Satış', String(G.sells || 0)], ['Kazanma', G.win_rate == null ? '—' : '%' + G.win_rate], ['Kâr', '%' + nf(tp, 1)]]))}
+      ${((h) => real && !empty ? h : h.replace(/<div class="drisk">[\s\S]*?<\/div><\/div>\s*/, ''))(deskHero('Masada gerçek para', real ? gReal(G) : G.equity, empty ? (splitOn() ? 'masa boş · yeni yatırma kendiliğinden gelir' : 'masa boş · para gelince başlar') : real ? `bütçe ${usd(G.start)} · coin ${usd((G.positions || []).reduce((a, p) => a + (+p.val || 0), 0))} · USDT ${usd((+G.phys || 0) + (+G.fund_res || 0))}` : `boşta ${usd(G.cash)} · başlangıç ${usd(G.start)}`, G.pnl, empty ? 0 : G.start, left, ml, [['Coin', String((G.positions || []).length)], ['Satış', String(G.sells || 0)], ['Kazanma', G.win_rate == null ? '—' : '%' + G.win_rate], ['Kâr', '%' + nf(tp, 1)]]))}
       <p class="mnote">${ic('i-lock')}${st}${G.err ? ` <b class="dn">Uyarı: ${esc(G.err).slice(0, 90)}</b>` : ''}</p>
       ${real ? deskReal('gspotr') : ''}
     </div>
@@ -1633,7 +1633,7 @@ function renderNow(x) {
     else if (x.blocked_today)
         st = ['amb', 'i-stop', 'Bugünlük durdu', 'Günlük zarar sınırına ulaşıldı; yarın yeniden alım yapar. Satışlar sürüyor.'];
     else if (spotEmpty(x))
-        st = ['amb', 'i-wallet', 'Masada para yok', 'OKX TR alım-satım hesabında bota ait para yok; para gelene kadar alım yapılmaz. Para yatırınca Özet › Tümünü eşleştir ile bütçe güncellenir.'];
+        st = ['amb', 'i-wallet', 'Masada para yok', splitOn() ? 'OKX TR alım-satım hesabında bota ait para yok; hata ya da zarar değil. Yeni yatırdığın para otomatik bölüştürmeyle Futures ve Global spota gider. Spot için para ayıracaksan Ayarlar › Kasalar\'da bölüştürmeyi kapatıp yatır, sonra Özet › Tümünü eşleştir.' : 'OKX TR alım-satım hesabında bota ait para yok; hata ya da zarar değil. Para yatırınca Özet › Tümünü eşleştir ile bütçe güncellenir.'];
     else if (w && !w.room)
         st = ['amb', 'i-layers', 'Bütçe sınırı dolu', `Coinlere ayrılan ${tl(w.cap, 0)}'nin ${tl(used, 0)}'si kullanımda. Bir kademe kârla satılınca yeniden alır.`];
     else if (w && w.coins >= w.max_coins)
@@ -1683,6 +1683,7 @@ function sellPrice(inst, fallback) { return LP[inst]?.bid || LP[inst]?.last || f
 function liveEquity(x) { return x.cash + x.positions.reduce((a, p) => a + p.qty * sellPrice(p.inst, p.price), 0); }
 const spotGap = (x) => Math.max(0, +x?.cash_gap || 0);
 const spotBase = (x) => Math.max(0, (+x?.start_cash || 0) - spotGap(x));
+const splitOn = () => (S?.xfer?.split?.mode ?? (S?.settings?.xfer?.auto_split ?? 'split')) === 'split';
 const spotEmpty = (x) => !!x && !x.locked && !!x.armed && !(x.positions || []).length && (+x.cash || 0) < 1;
 function renderMetrics(x) {
     const eq = liveEquity(x), base = spotBase(x), gap = spotGap(x), pnl = eq - base, pct = base > 0 ? (eq / base - 1) * 100 : 0, today = x.today_pnl + (eq - x.equity);
@@ -1742,6 +1743,13 @@ function splitAdd(d, st) {
 function splitFold(st, d) { const t = +(S?.xfer?.split?.[d + '_total']) || 0; if (t > 0)
     st.add_fold = t; }
 function futBudget(l) { l = l || (orig || S?.settings)?.lev || {}; return Math.round(((+l.real_budget || 0) + splitAdd('fut', l)) * 100) / 100; }
+function gsStale() {
+    const G = S?.gspotr;
+    if (!G || G.start == null)
+        return null;
+    const st = Math.max(0, Math.round((+G.start || 0) * 100) / 100);
+    return gsBudget() - st > 0.5 ? st : null;
+}
 function gFree() {
     const G = S?.gspotr, r = G?.recon;
     if (r?.free != null && Date.now() - (r.ts || 0) < 300000)
@@ -1800,15 +1808,15 @@ document.addEventListener('click', async (e) => {
     b.disabled = true;
     fastWatch();
     const req = { id: 's' + Date.now().toString(36), ts: Date.now(), desk, act: 'sync', sym: '' };
-    const free = desk === 'gspotr' ? Math.floor(gFree() * 100) / 100 : 0, cur = gsBudget(), nb = Math.round((cur + free) * 100) / 100;
+    const free = desk === 'gspotr' ? Math.floor(gFree() * 100) / 100 : 0, cur = gsBudget(), stale = desk === 'gspotr' && free < 1 ? gsStale() : null, nb = stale != null ? stale : Math.round((cur + free) * 100) / 100;
     const ok = await cloudPatch(o => {
         o.desk_cmd = [...(o.desk_cmd || []).filter((x) => Date.now() - (x.ts || 0) < 600000), req];
-        if (free >= 1) {
+        if (free >= 1 || stale != null) {
             o.gspot = { ...(o.gspot || {}), budget: nb };
             splitFold(o.gspot, 'gs');
         }
-    }, 'Borsayla eşleştir: ' + desk + (free >= 1 ? ` · bütçe ${nb}` : ''));
-    toast(ok ? (free >= 1 ? `Eşleştirildi: boştaki ${U(free, 2)} masaya eklendi, bütçe ${U(nb, 2)}. Bot birkaç saniyede uygular` : 'Eşleştirme isteği gönderildi; bot birkaç saniyede borsayla karşılaştırır') : 'İstek gönderilemedi, tekrar dene', ok ? '' : patchWhy());
+    }, 'Borsayla eşleştir: ' + desk + (free >= 1 || stale != null ? ` · bütçe ${nb}` : ''));
+    toast(ok ? (free >= 1 ? `Eşleştirildi: boştaki ${U(free, 2)} masaya eklendi, bütçe ${U(nb, 2)}. Bot birkaç saniyede uygular` : stale != null ? `Eşleştirildi: bütçe ayarı masadaki paraya indirildi (${U(nb, 2)}). Kâr/zarar değişmez` : 'Eşleştirme isteği gönderildi; bot birkaç saniyede borsayla karşılaştırır') : 'İstek gönderilemedi, tekrar dene', ok ? '' : patchWhy());
     if (!ok) {
         delete DESK_BUSY['sync:' + desk];
         b.disabled = false;
@@ -1840,9 +1848,9 @@ async function syncAll() {
         b = Math.max(0, Math.round(base + free - (+x.cash || 0) - (+x.cash_gap || 0)));
         k = Math.round(b + (+o.fund_tl || 0));
     }
-    const gf = S?.gspotr ? Math.floor(gFree() * 100) / 100 : 0, gb = gsBudget(), nb = Math.round((gb + gf) * 100) / 100;
+    const gf = S?.gspotr ? Math.floor(gFree() * 100) / 100 : 0, gb = gsBudget(), gst = gf < 1 ? gsStale() : null, gw = gf >= 1 || gst != null, nb = gst != null ? gst : Math.round((gb + gf) * 100) / 100;
     const cur = orig || S?.settings || {};
-    if (gf < 1 && b != null && Math.abs(b - (+cur.budget || 0)) <= 1 && Math.abs(k - (+cur.kasa || 0)) <= 1) {
+    if (!gw && b != null && Math.abs(b - (+cur.budget || 0)) <= 1 && Math.abs(k - (+cur.kasa || 0)) <= 1) {
         toast('Hepsi zaten eşleşik');
         return;
     }
@@ -1858,15 +1866,15 @@ async function syncAll() {
             c.budget = b;
             c.kasa = k;
         }
-        if (gf >= 1) {
+        if (gw) {
             c.gspot = { ...(c.gspot || {}), budget: nb };
             splitFold(c.gspot, 'gs');
         }
-    }, 'Tümünü eşleştir' + (b != null ? ` · bütçe ${b}` : '') + (gf >= 1 ? ` · Global ${nb}` : ''));
+    }, 'Tümünü eşleştir' + (b != null ? ` · bütçe ${b}` : '') + (gw ? ` · Global ${nb}` : ''));
     if (ok) {
         if (b != null)
             SYNC_AT = now;
-        toast(`Eşleştirme gönderildi${b != null ? `: Spot bütçesi ${tl(b, 0)}` : ''}${gf >= 1 ? ` · Global'e ${U(gf, 2)} eklendi` : ''}. Bot birkaç saniyede karşılaştırır.`);
+        toast(`Eşleştirme gönderildi${b != null ? `: Spot bütçesi ${tl(b, 0)}` : ''}${gf >= 1 ? ` · Global'e ${U(gf, 2)} eklendi` : gst != null ? ` · Global bütçesi ${U(nb, 2)}` : ''}. Bot birkaç saniyede karşılaştırır.`);
     }
     else {
         SYNCALL_AT = 0;
@@ -3181,7 +3189,7 @@ function renderKasa(x) {
         setH(box, '');
         return;
     }
-    const active = x.start_cash, reserve = Math.max(0, x.kasa - active), aw = Math.min(100, active / x.kasa * 100);
+    const active = spotBase(x), reserve = Math.max(0, x.kasa - x.start_cash), aw = Math.min(100, active / x.kasa * 100), kgap = spotGap(x);
     const T = S?.settings?.topup || { amount: 600, profit_pct: 5, days: 1 }, amt = +T.amount || 0;
     const target = x.checkpoint * (1 + (+T.profit_pct || 5) / 100), prog = Math.max(0, Math.min(1, (liveEquity(x) - x.checkpoint) / (target - x.checkpoint || 1)));
     const waitMs = x.last_topup ? Math.max(0, x.last_topup + (+T.days || 0) * 864e5 - Date.now()) : 0, waitD = Math.ceil(waitMs / 864e5);
@@ -3191,6 +3199,7 @@ function renderKasa(x) {
     ${okxLine()}
     <div class="split"><i style="width:${aw}%;background:var(--amber)"></i></div>
     <div class="kv"><div>Botta aktif<b>${tl(active, 0)}</b></div><div>Kasada yedek<b>${tl(reserve, 0)}</b></div><div>Eklemeler<b>${x.topups} kez</b></div></div>
+    ${kgap >= 1 ? `<p class="hint" style="margin:8px 2px 0">Bütçe ayarı ${tl(x.start_cash, 0)}; ${tl(kgap, 0)}'si borsada yok (aktarıldı / çekildi). Zarar sayılmaz; Özet › Tümünü eşleştir ayarı masadaki paraya indirir.</p>` : ''}
     <div class="prog">${full ? `<div class="lbl"><span>${amt <= 0 ? 'Kasadan ekleme kapalı.' : 'Kasada ekleme için yeterli yedek yok; yeni ekleme yapılmayacak.'}</span></div>`
         : `<div class="lbl"><span>Sonraki +${tl(amt, 0)} için kâr hedefi</span><b>${tl(liveEquity(x), 0)} / ${tl(target, 0)}</b></div>
       <div class="bar2"><i style="width:${(prog * 100).toFixed(1)}%"></i></div>
@@ -3335,7 +3344,9 @@ function checks(d = draft, o = orig || {}, diff = true) {
     const L = S?.strategies?.live, inv = L && !L.locked ? (L.positions || []).reduce((a, p) => a + (p.cost || 0), 0) : 0;
     if (d.live && S?.okx && S.okx.try != null) {
         const free = S.okx.try + (S.okx.usdt_tl || 0);
-        if (free < per)
+        if (free < 1 && !inv)
+            add('info', 'Masada para yok', 'OKX TR alım-satım hesabı boş; para gelene kadar Spot alım yapmaz. Hata ya da zarar değildir.');
+        else if (free < per)
             add('bad', 'OKX\'te para yetmiyor', `Alım-satım hesabında ${T(free, 2)} var; bir alım için ${T(per)} gerekir. Fonlama'dan Alım-satım'a aktar.`);
         else if (free + inv < b * 0.97)
             add('warn2', 'OKX\'te para az', `Bot ${T(b)} ile çalışacak ama alım-satım hesabında ${T(free)} boşta${inv ? ` ve ${T(inv)} coinde` : ''} var.`);
@@ -3793,8 +3804,9 @@ function levPick() {
     const l = draft.lev || {}, cur = +(l.real_lev ?? 3) || 3, R = S?.levr, busy = (R?.positions || []).length > 0;
     return `<div class="field lvf"><div class="lb"><b>Kaldıraç</b><span>${busy ? `Açık pozisyon var: ${R?.lev_cur || cur}× ile sürüyor; kapanınca değiştirilebilir` : 'İzole marjin · stop tasfiyeye çok yakınsa işlem açılmaz'}</span></div>
     <div class="lvt${busy ? ' off' : ''}">${LEVS.map(v => `<button type="button" data-lv="${v}" class="${v === cur ? 'on' : ''}${v > 3 ? ' hi' : ''}"${busy ? ' disabled' : ''}><b>${v}×</b><small>${v === 3 ? 'varsayılan' : v > 3 ? 'yüksek risk' : 'düşük risk'}</small></button>`).join('')}</div>
-    ${cur > 3 ? `<div class="warn">${ic('i-info')}<div>${cur}× kaldıraçta fiyat yaklaşık %${nf(100 / cur, 0)} ters giderse pozisyon tasfiye olur. Bot, zarar durdurması tasfiyeye çok yakın olan işlemi açmaz.</div></div>` : ''}</div>`;
+    ${cur > 3 ? `<div class="warn">${ic('i-info')}<div>${cur}× kaldıraçta fiyat yaklaşık %${nf(100 / cur, 0)} ters giderse pozisyon tasfiye olur. Bot, zarar durdurması tasfiyeye çok yakın olan işlemi açmaz${LEV_SKIP[cur] ? `: geçmiş testte (2,5 yıl, 12 coin) ${cur}× kaldıraçta sinyallerin yaklaşık %${LEV_SKIP[cur]}'i bu yüzden atlandı (günlükte ENGEL olarak görünür; hata değildir)` : ''}.</div></div>` : ''}</div>`;
 }
+const LEV_SKIP = { 5: 5, 10: 38, 20: 85 };
 document.addEventListener('click', e => {
     const b = e.target.closest?.('[data-lv]');
     if (!b || b.disabled || !draft)
@@ -4370,7 +4382,7 @@ function gspotExtra() {
     {
         const G = S?.gspotr, b = +(orig?.gspot?.budget) || 0;
         if (G && g.on !== false && b - (+G.start || 0) > 0.5 && b - gReal(G) > 0.5)
-            h += `<div class="warn">${ic('i-info')}<div>Bütçe, masanın kullanabileceği en fazla paradır. Masada şu an ${U(gReal(G), 2)} var; masadan çıkan para (aktarım / çekim) bütçe ayarından düşülmez. Para gönderince Global › Eşleştir yeterli.</div></div>`;
+            h += `<div class="warn">${ic('i-info')}<div>Masada şu an ${U(gReal(G), 2)} var. Bütçe ayarındaki ${U(b, 0)} eski tutar: masadan çıkan para ayardan kendiliğinden düşmez, bot yalnız masadaki parayla çalışır (zarar sayılmaz). ${splitOn() ? 'Yeni yatırdığın para otomatik bölüştürmeyle kendiliğinden eklenir. ' : ''}Ayarı masadaki paraya indirmek için Özet › Tümünü eşleştir.</div></div>`;
     }
     const l1 = (+g.budget || 0) * (+g.lot_pct || 0) / 100, use = (+g.budget || 0) * (+g.use_pct || 0) / 100;
     if (l1 < 5)

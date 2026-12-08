@@ -503,7 +503,10 @@ def fund_to_trading(state, N):
                 moved.append(f"{amt:,.2f} {ccy}".replace(",", "X").replace(".", ",").replace("X", "."))
         if moved:
             state["okx"]["fund_tl"] = 0
-            N.add("money", "Para bota hazırlandı", f"{' ve '.join(moved)} Fonlama'dan Alım-satım hesabına alındı; bot artık kullanabilir.", 3, ["inbox_tray"])
+            split = ((state.get("xfer") or {}).get("split") or {}).get("on_ts")  # açıkken para masalara bölüştürülür, Spot botuna verilmez
+            N.add("money", "Para Alım-satım hesabına alındı" if split else "Para bota hazırlandı",
+                  f"{' ve '.join(moved)} Fonlama'dan Alım-satım hesabına alındı; "
+                  + ("yeni yatırma otomatik bölüştürülür." if split else "bot artık kullanabilir."), 3, ["inbox_tray"])
             print("Fonlamadan alım-satıma:", moved)
     except Exception as e:
         print("Fonlama aktarımı:", e)

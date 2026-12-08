@@ -131,6 +131,9 @@ def scan(state, L, N, note, data=None):
             mem["deps"] = (mem.get("deps") or [])[-49:] + [{"key": key, "ccy": ccy, "amt": amt, "ts": ts,
                                                            "ext": bool(meta.get("ext")), "dep": meta.get("dep")}]
         title, body, tags = MSG[kind]
+        if kind == "yatirma" and ((state.get("xfer") or {}).get("split") or {}).get("on_ts"):
+            # Otomatik bölüştürme açıkken para Spot botuna verilmez: "Alım-satım hesabına aktar" yönlendirmesi yanlış olurdu
+            body = "OKX TR hesabına {x} geldi. Otomatik bölüştürme açık: yeni yatırma yarı yarıya Futures ve Global spot masalarına gönderilir."
         x = _fmt(ccy, amt)
         note(L, f"{title}: {SIGN[kind]}{x}")
         N.add("money", f"{title}: {SIGN[kind]}{x}", body.format(x=x), 4, tags)
