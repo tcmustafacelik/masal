@@ -1,10 +1,17 @@
 {
-  "version": "1.119.0",
-  "date": "2026-12-08",
+  "version": "1.120.0",
+  "date": "2026-12-09",
   "notes": [
-    "Yeni para otomatik bölüştürülüyor: OKX TR'ye yatırdığın para kendiliğinden Global'e geçer, yarısı Futures'a yarısı Global spota; bütçeler büyür, kâr/zarar sayılmaz (Ayarlar › Kasalar'dan kapatılabilir)"
+    "Defter denetimi: masaların kâr/zararı yalnız işlemlerden hesaplanıyor; aktarılan para zarar sayılmıyor. Spot'taki sahte −%100 ve acil fren kendiliğinden kalkar, Global'deki eski −21,93 USDT düzelir; boş masa 'para yok' gösterir"
   ],
   "history": [
+    {
+      "version": "1.120.0",
+      "date": "2026-12-09",
+      "notes": [
+        "Defter denetimi: masaların kâr/zararı yalnız işlemlerden hesaplanıyor; aktarılan para zarar sayılmıyor. Spot'taki sahte −%100 ve acil fren kendiliğinden kalkar, Global'deki eski −21,93 USDT düzelir; boş masa 'para yok' gösterir"
+      ]
+    },
     {
       "version": "1.119.0",
       "date": "2026-12-08",
@@ -101,13 +108,6 @@
       "date": "2026-12-07",
       "notes": [
         "Basılı tutunca kutucuğun arkasında beliren yeşil 'Al' kutusu düzeltildi (yalnız sola kaydırınca görünür); Futures hızlı kazanç ayarı: 10× kaldıraç, işlem başı risk %3, en fazla kayıp bütçe kadar"
-      ]
-    },
-    {
-      "version": "1.112.1",
-      "date": "2026-12-07",
-      "notes": [
-        "Al-kaç modu kaldırıldı (geçmiş testte zararda); Futures kırılım 20 sa ve eğilim 200 sa'ye döndü (senin risk ayarlarınla test edildi); haber yasağında kaynak gösteriliyor, çekim listesinden gelen yasak iki taramada doğrulanıyor; Ajan masasında Sonuçlar tek kartta"
       ]
     }
   ]
