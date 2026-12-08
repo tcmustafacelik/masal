@@ -27,15 +27,16 @@ DEFAULTS = {
     "gspot": {"on": True, "real": False, "auto": True, "trail": False, "bank": 100.0, "budget": 50.0, "max_loss": 15.0, "lot_pct": 10.0, "lot2_pct": 45.0,
               "lot3_pct": 77.0, "step_pct": 3.3, "step3_pct": 6.6, "lot_tp_pct": 3.5, "stop_pct": 10.0, "max_lots": 5,
               "max_coins": 5, "use_pct": 85.0, "sma_hours": 72, "trend_filter_pct": 5.0, "vol_filter": 4.0, "coins": 30, "instant": True},  # Global spot masası ($)
-    "ban": {"spot": [], "lev": [], "gspot": []},
-    "haber_mode": "yasak",  # haber denetimi: "yasak" = kötü haberli coinde 24 saat yeni alım yok; "uyari" = alım engellenmez, yalnız uyarılır  # kara liste: masa başına yeni işlem açılmayacak coinler
+    "ban": {"spot": [], "lev": [], "gspot": []},  # kara liste: masa başına yeni işlem açılmayacak coinler
+    "haber_mode": "yasak",  # haber denetimi: "yasak" = kötü haberli coinde 24 saat yeni alım yok; "uyari" = alım engellenmez, yalnız uyarılır
     "buy": [],  # uygulamadan elle alım istekleri [{id, ts, inst, amt (TL)}]
     "desk_cmd": [],  # futures elle kapat/aç, eşleştir istekleri
     "xfer_cancel": [],  # iptal edilecek aktarım istekleri (id listesi)
     "xfer_req": [],  # uygulamadan aktarım istekleri [{id, ts, dir, amt, src}]; her biri bir kez işlenir
     "convert": {"ts": 0},
     "target": {"on": False, "amount": 20000, "mode": "profit"},  # açıksa hedefe ulaşınca her şey satılır ve bot durur
-    "lev": {"on": True, "bank": 100.0, "lev": 3, "risk_pct": 1.0, "max_pos": 3, "sl_atr": 6.0, "tp_atr": 24.0, "auto": True, "daily_loss_pct": 5, "fee_pct": 0.05, "slip_pct": 0.05, "coins": ["BTC", "ETH", "SOL", "XRP", "DOGE", "HYPE", "ZEC", "PEPE"], "brk_h": 20, "trend_h": 200, "trend_on": True, "real": False, "real_budget": 30.0, "real_lev": 3, "max_loss": 10.0, "real_reset": 0, "cross_ok": True, "ret": 0},  # futures masası (OKX Global)
+    "lev": {"on": True, "bank": 100.0, "lev": 3, "risk_pct": 1.0, "max_pos": 3, "sl_atr": 6.0, "tp_atr": 24.0, "auto": True, "daily_loss_pct": 5, "fee_pct": 0.05, "slip_pct": 0.05, "coins": ["BTC", "ETH", "SOL", "XRP", "DOGE", "HYPE", "ZEC", "PEPE"], "brk_h": 20, "trend_h": 200, "trend_on": True, "real": False, "real_budget": 30.0, "real_lev": 3, "max_loss": 10.0, "real_reset": 0, "cross_ok": True, "ret": 0,
+            "kural_on": False, "kural": {"dir": "both", "long_in": [], "long_out": [], "short_in": [], "short_out": []}},  # futures masası (OKX Global); kural: kendi kuralım (kaldirac.kural_lev)
     # sell: seçili coinleri elle sat (zaman damgası yeniyse listedekiler bir kez satılır) · convert: zaman damgası yeniyse
     # alım-satım hesabındaki boş TL'nin tamamı seçili pariteye çevrilir · target.mode: "profit" = toplam kâr bu tutara
     # ulaşınca; "total" = bottaki para + kasadaki yedek toplamı bu tutara ulaşınca
@@ -99,6 +100,11 @@ _GOOD = {}
 # Bozuk gelirse varsayılanı zararsız olan alanlar (görünüm, bildirim, tek seferlik istek listeleri)
 _SOFT = {"clear_all", "ban", "lang", "theme", "accent", "notify", "dust", "buy", "desk_cmd", "xfer_cancel", "xfer_req", "sell", "convert", "clear", "liquidate", "kural"}
 # ("kural" bozuk gelirse bot durmaz: strateji "grid"e düşer, bkz. kural_rules)
+_SOFT_PATHS = ("lev.kural", "lev.kural_on")  # Futures kendi kuralım: türü bozuk gelirse bot durmaz, kural kullanılmaz
+
+
+def _soft(path):
+    return path.split(".")[0] in _SOFT or any(path == p or path.startswith(p + ".") for p in _SOFT_PATHS)
 
 
 def _get(d, path):
@@ -172,8 +178,12 @@ def load():
     s = _merge(DEFAULTS, data, bad)
     for path in bad:
         if "s" in _GOOD:
-            _put(s, path, copy.deepcopy(_get(_GOOD["s"], path)))
-        elif path.split(".")[0] not in _SOFT:
+            try:
+                _put(s, path, copy.deepcopy(_get(_GOOD["s"], path)))
+            except (KeyError, TypeError):
+                if not _soft(path):  # (kural önceki turda kullanılamaz sayılıp boşaltılmış olabilir)
+                    raise
+        elif not _soft(path):
             raise RuntimeError(f"Ayar kullanılamıyor: {path}; bot bu ayarlarla çalışmaz (docs/ayarlar.json düzeltilmeli)")
     if bad:
         _warn("Kullanılamayan ayar değeri atlandı (son geçerli değer kullanılıyor): " + ", ".join(bad[:6]))
@@ -191,6 +201,10 @@ def load():
         s["strategy"] = "grid"
     else:
         _GOOD.pop("warn_kural", None)
+    # Futures kendi kuralım: bir alanının türü bozuk geldiyse son geçerli / varsayılan değerle karışık bir kural
+    # çalıştırılmaz; kural kullanılamaz sayılır (kaldirac: "kural_bozuk" → yeni işlem açılmaz, eldekiler korunur)
+    if any(p == "lev.kural" or p.startswith("lev.kural.") for p in bad) and isinstance(s.get("lev"), dict):
+        s["lev"]["kural"] = None
     apply(s)
     _GOOD["s"] = copy.deepcopy(s)
     return s

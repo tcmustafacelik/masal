@@ -60,19 +60,25 @@ def _side_temiz(side, num_ok):
     if ind == "price":
         return {"ind": "price"}
     n = side.get("n")
+    if isinstance(n, float) and n == int(n):
+        n = int(n)  # JSON'da 9.0 diye gelen mum sayısı da geçerlidir
     if ind in KURAL_IND and isinstance(n, int) and not isinstance(n, bool) and 2 <= n <= KURAL_MAX_N:
         return {"ind": ind, "n": n}
     return None
 
 
-def kural_temiz(rules):
+def kural_temiz(rules, keys=("long_in", "long_out"), bos=()):
     """Kural şemasını denetler: geçerliyse temiz kopyasını, bozuk ya da eksikse None döner (hata fırlatmaz).
-    İki liste de dolu olmalı: boş giriş hiç almaz, boş çıkış pozisyonu yalnız zarar sınırına bırakırdı."""
+    Spot'ta iki liste de dolu olmalı: boş giriş hiç almaz, boş çıkış pozisyonu yalnız zarar sınırına bırakırdı.
+    keys: denetlenecek listeler; bos: boş kalabilen listeler (Futures çıkışı: zarar durdur / kâr al zaten vardır)."""
     if not isinstance(rules, dict):
         return None
     out = {}
-    for key in ("long_in", "long_out"):
+    for key in keys:
         conds = rules.get(key)
+        if conds in (None, []) and key in bos:
+            out[key] = []
+            continue
         if not isinstance(conds, list) or not 1 <= len(conds) <= KURAL_MAX_COND:
             return None
         out[key] = []
@@ -307,7 +313,9 @@ class Portfolio:
             elif _conds_ok(closes, rules.get("long_out")):
                 self._sell_lots(ts, inst, price, list(pos["lots"]), "Kural çıkışı")
             return
-        if self._can_open() and _conds_ok(closes, rules.get("long_in")):
+        # Giriş koşulu sağlanınca ortak alım kapıları da sorulur (Kademeli ile aynı: strateji/eşitleme kilidi, haber
+        # yasağı, piyasa anahtarı, hacim kuru). Kapalıysa alınmaz, sebep emir günlüğüne yazılır; çıkış etkilenmez.
+        if self._can_open() and _conds_ok(closes, rules.get("long_in")) and self._gate(ts, inst, closes):
             self._buy(ts, inst, price, self.risk["trade_size"], "Kural girişi")
 
     def _entry_ok(self, closes, price, extra=False, inst=None):

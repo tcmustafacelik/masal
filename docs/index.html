@@ -1095,6 +1095,56 @@ h2 .hsum{order:2;margin-left:0;color:var(--faint);font-weight:650;font-size:11.5
 /* küçük düzeltmeler: çok küçük fiyat kırpılmasın (alt satıra iner); futures uç simgesi açık temada da renkli */
 .wgrid .wr>.wpx{flex-wrap:wrap;row-gap:0}.wgrid .wr>.wpx small{overflow:visible;text-overflow:clip}
 .xe.e6{background:var(--violet-bg);color:var(--violet)}.xe.e7{background:var(--teal-bg);color:var(--teal)}
+/* Kural yapıcı (Kendi kuralım) ve geçmiş test karşılaştırması: Spot ve Futures aynı bileşenler */
+.stiles{grid-template-columns:repeat(4,minmax(0,1fr))}.stiles .tile{min-height:62px;padding:8px 3px 7px}
+.tiles.k2{grid-template-columns:repeat(2,minmax(0,1fr))}.k2 .tile,[data-g=levdir] .tile{min-height:64px;padding:8px 4px 7px}
+.fgh.ksh{margin:14px 0 7px}.corebox+.ksrc,.ksrc{margin:8px 2px 10px;font-size:11px;line-height:1.45;color:var(--muted)}
+.kgl{display:grid;gap:5px;margin:12px 0 2px;padding:10px 11px;border-radius:10px;background:var(--line2)}
+.kgl div{display:grid;grid-template-columns:38px minmax(0,1fr);gap:8px;align-items:baseline;font-size:11px;line-height:1.35}
+.kgl b{font-weight:750;font-size:11px;color:var(--acc-ink)}.kgl span{color:var(--muted)}
+.kb{margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.kbh{display:flex;align-items:center;gap:9px;margin-bottom:9px}
+.kbh .kbi{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:8px;background:var(--cb);color:var(--cc)}.kbh .kbi svg{width:15px;height:15px}
+.kbh div{flex:1;min-width:0}.kbh b{display:block;font-size:13px;font-weight:650}.kbh small{display:block;margin-top:1px;font-size:10.5px;line-height:1.3;color:var(--muted)}
+.kbh em{flex:none;font-style:normal;font-size:10.5px;font-weight:650;color:var(--faint);font-variant-numeric:tabular-nums}
+.kr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr) 32px;gap:5px;align-items:stretch}
+.kp{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;height:40px;padding:0 4px;border:1px solid var(--acc-line);border-radius:9px;background:var(--acc-bg);color:var(--acc-ink);font:inherit;font-size:12.5px;font-weight:700;line-height:1.15;text-align:center;font-variant-numeric:tabular-nums;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;transition:transform .08s ease}
+.kp.kop{border-color:var(--line);background:var(--surface);color:var(--text);font-weight:600;font-size:12px}
+.kp.kop em{flex:none;font-style:normal;font-weight:800;font-size:13px;color:var(--acc)}
+.kp:active,.kx:active,.kadd:active,.kq button:active,.kops button:active,.tdays button:active{transform:scale(.97)}
+.kx{display:grid;place-items:center;width:32px;height:40px;padding:0;border:1px solid var(--line2);border-radius:9px;background:transparent;color:var(--red);cursor:pointer;-webkit-tap-highlight-color:transparent}
+span.kx{border-color:transparent}.kx svg{width:15px;height:15px}
+.kand{display:flex;align-items:center;gap:8px;margin:5px 0}.kand i{flex:1;height:1px;background:var(--line2)}.kand b{font-size:10px;font-weight:750;letter-spacing:.6px;color:var(--faint)}
+.kw{display:flex;gap:6px;align-items:flex-start;margin-top:5px;padding:6px 8px;border-radius:8px;background:var(--amber-bg);color:var(--amber-ink);font-size:11px;line-height:1.4}.kw svg{flex:none;width:14px;height:14px;margin-top:1px}
+.kemp{padding:10px;border:1px dashed var(--line);border-radius:9px;text-align:center;font-size:11.5px;color:var(--faint)}
+.kadd{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:36px;margin-top:8px;border:1px dashed var(--acc-line);border-radius:9px;background:transparent;color:var(--acc-ink);font:inherit;font-size:12px;font-weight:650;cursor:pointer;-webkit-tap-highlight-color:transparent}.kadd svg{width:14px;height:14px}
+.hint.khint{margin:10px 2px 0;font-size:11px;line-height:1.45;color:var(--muted)}
+.btn.sm.kex,.btn.sm.ktb{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:10px}
+.ksheet .tiles .tile{min-height:60px}.ksheet .kdesc{margin:10px 2px 4px;font-size:12px;line-height:1.45;color:var(--muted)}
+.ksheet .field{border-top:1px solid var(--line2);margin-top:6px}
+.kq{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin-top:4px}
+.kq button{height:34px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--text);font:inherit;font-size:12.5px;font-weight:650;font-variant-numeric:tabular-nums;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.kq button.on{background:var(--acc-bg);border-color:var(--acc-line);color:var(--acc-ink);font-weight:750}
+.kops{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:8px}
+.kops button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;padding:10px 8px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--text);font:inherit;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.kops button em{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--line2);color:var(--muted);font-style:normal;font-size:15px;font-weight:800}
+.kops button b{font-size:13px;font-weight:650}.kops button small{font-size:10.5px;line-height:1.35;color:var(--muted)}
+.kops button.on{background:var(--acc-bg);border-color:var(--acc-line);box-shadow:inset 0 0 0 1px var(--acc-line)}.kops button.on b{font-weight:750}.kops button.on em{background:var(--acc);color:#fff}
+[data-theme=dark] .kops button.on em{color:#111827}
+.tdays{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+.tdays button{display:flex;align-items:baseline;justify-content:center;gap:4px;height:34px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--text);font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tdays button b{font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums}.tdays button small{font-size:10.5px;color:var(--muted)}
+.tdays button.on{background:var(--acc-bg);border-color:var(--acc-line);color:var(--acc-ink)}.tdays button.on b{font-weight:800}
+.trun{border-top:1px solid var(--line2);padding:2px 0 10px}.trun .btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:8px}
+.ktest{margin-top:4px}.ktest .hint{margin:8px 2px 0;font-size:11px;line-height:1.45}
+.ktr{display:flex;gap:9px;align-items:flex-start;padding:9px 10px;border-radius:10px;background:var(--blue-bg);font-size:11.5px;line-height:1.4}.ktr svg{flex:none;width:15px;height:15px;margin-top:1px;color:var(--blue)}.ktr b{display:block;font-size:12px}.ktr span{color:var(--muted)}
+.ckw{flex:1;min-width:0}
+.cmp{margin:7px 0 6px;border:1px solid var(--line2);border-radius:10px;overflow:hidden;background:var(--surface)}
+.cmh,.cmr{display:grid;grid-template-columns:minmax(0,1.45fr) repeat(4,minmax(0,1fr));gap:4px;align-items:center;padding:6px 8px}
+.cmh{background:var(--line2);font-size:9.5px;font-weight:650;line-height:1.2;color:var(--muted)}.cmh span{text-align:right}
+.cmr{border-top:1px solid var(--line2);font-size:11.5px;font-variant-numeric:tabular-nums}.cmr b{font-size:11.5px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}.cmr span{text-align:right;font-weight:650}
+.cmr.on{background:var(--acc-bg)}.cmr.on b{font-weight:750;color:var(--acc-ink)}
+.cmr .up{color:var(--green)}.cmr .dn{color:var(--red)}
 </style>
 </head>
 <body>

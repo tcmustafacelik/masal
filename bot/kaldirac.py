@@ -43,6 +43,11 @@ DEFAULT = {
     "brk_h": 20,          # kırılım kanalı (saat): fiyat son brk_h saatin zirvesini/dibini kırınca sinyal. Küçüldükçe daha sık işlem
     "trend_h": 200,       # eğilim süzgeci: bu kadar saatlik ortalamanın yönünde işlem (en fazla 280)
     "trend_on": True,     # False: eğilim süzgeci kapalı, yönü yalnız kırılım belirler (daha sık ve daha riskli)
+    # Kendi kuralım (kural yapıcı): yalnız "auto" KAPALIYKEN ve "kural_on" açıkken kullanılır; şema Spot'takiyle aynıdır
+    # (engine.kural_temiz), mum = 1 saat. dir: both | long | short. Çıkış listeleri boş kalabilir: pozisyon o zaman
+    # zarar durdur / kâr al (sl_atr, tp_atr) ve iz süren stopla kapanır. Kaldıraç, risk ölçekleme, tasfiye koruması aynıdır.
+    "kural_on": False,
+    "kural": {"dir": "both", "long_in": [], "long_out": [], "short_in": [], "short_out": []},
 }
 # Kanıtlanmış çekirdek: "auto" açıkken bu değerler geçerlidir (settings.apply yazar). Hepsi kasaya oranlıdır;
 # kasa 6 USDT de olsa birkaç bin USDT de olsa aynı kurallar çalışır. Kaldıraç buraya girmez: kullanıcı seçer.
@@ -129,6 +134,38 @@ def _ind(rows, brk=20, trend=200):
             "e200": _ema(c, trend)[-1], "hh": max(h[-brk - 1:-1]), "ll": min(l[-brk - 1:-1])}  # e200: eğilim ortalaması (trend_h)
 
 
+def kural_lev(k):
+    """Futures "kendi kuralım" şemasını denetler: geçerliyse temiz kopya (dir + gereken listeler), değilse None.
+    Yön neyse yalnız o yanın listeleri aranır; giriş listesi dolu olmalı, çıkış listesi boş kalabilir."""
+    from . import engine
+    if not isinstance(k, dict) or k.get("dir", "both") not in ("both", "long", "short"):
+        return None
+    d = k.get("dir", "both")
+    keys = (("long_in", "long_out") if d != "short" else ()) + (("short_in", "short_out") if d != "long" else ())
+    out = engine.kural_temiz(k, keys, ("long_out", "short_out"))
+    if out is None:
+        return None
+    out["dir"] = d
+    return out
+
+
+def sinyal_modu(cfg):
+    """Sinyali kim üretiyor: ("cekirdek" | "elle" | "kural" | "kural_bozuk", temiz kural ya da None).
+    Otomatik kurallar açıkken her zaman çekirdek; kapalıyken "kural_on" seçiliyse kural yapıcı, değilse elle ayar."""
+    if cfg.get("auto", True) is not False:
+        return "cekirdek", None
+    if not cfg.get("kural_on"):
+        return "elle", None
+    k = kural_lev(cfg.get("kural"))
+    return ("kural", k) if k else ("kural_bozuk", None)
+
+
+def _kural_n(rule):
+    """Kuraldaki en uzun gösterge penceresi (mum)."""
+    return max([side.get("n", 0) for key, conds in rule.items() if key != "dir" for c in conds
+                for side in (c["a"], c["b"])] or [0])
+
+
 def new_state(cfg):
     return {"bank": cfg["bank"], "start": cfg["bank"], "positions": {}, "trades": [], "log": [], "equity": [],
             "seen": {}, "day": "", "day_eq": cfg["bank"], "halt": "", "snap": 0,
@@ -203,85 +240,19 @@ def step(state, S):
         x = px.get(c)
         if not x:
             continue
-        p["now"] = x
-        s = p["side"]
-        if s * (x - p["stop"]) <= 0:
-            _close(L, c, x, ts, "iz süren stop" if p.get("trailed") else "zarar durdur", cfg)
-        elif s * (x - p["tp"]) >= 0:
-            _close(L, c, x, ts, "kâr al", cfg)
-        elif s * (x - p["entry"]) > 1.5 * p["atr"]:  # kâra geçti (1,5 ATR): stopu sl_atr arkaya çek
-            ns = x - s * cfg["sl_atr"] * p["atr"]
-            if s * (ns - p["stop"]) > 0:
-                p["stop"], p["trailed"] = ns, True
-                L.setdefault("ev", []).append(["trail", c, ns])  # gerçek masa borsadaki stopu da taşır
+        _manage(L, c, p, x, ts, cfg)
 
-    # günlük zarar sınırı
-    eq = L["bank"] + sum(_upnl(p, p["now"]) for p in L["positions"].values())
-    if not L["halt"] and eq <= L["day_eq"] * (1 - cfg["daily_loss_pct"] / 100):
-        for c in list(L["positions"]):
-            _close(L, c, L["positions"][c]["now"], ts, "günlük zarar sınırı", cfg)
-        L["halt"] = day
-        _note(L, ts, "risk", f"Günlük zarar sınırı (%{cfg['daily_loss_pct']}) doldu; bugün yeni işlem yok")
+    _daily(L, ts, cfg, day)  # günlük zarar sınırı
 
     # Gözcü + Bekçi + Ölçücü: kapanan saatlik mumla karar
-    brk, trend, trend_on = _windows(cfg)
-    need = max(60, brk + 2, trend + 10 if trend_on else 0)  # göstergelerin oturması için gereken mum sayısı
+    win = _windows(cfg)
+    mod, rule = sinyal_modu(cfg)
+    need = _need(win, rule)
     coins = {c for c in (cfg.get("coins") or []) if not config.banned("lev", c)}  # kara listedekiler yeni sinyal üretmez
     for c, rows in (snap["c"] or {}).items():
         if len(rows) < need:
             continue
-        if c not in coins and c not in L["positions"]:
-            # ayarlardan çıkarılan coin (mumları oturum sonuna kadar bellekte kalır): yeni sinyal üretmez, izleme listesinden düşer
-            (L.get("watch") or {}).pop(c, None)
-            continue
-        k = _ind(rows, brk, trend)
-        L.setdefault("watch", {})[c] = {"hh": k["hh"], "ll": k["ll"], "e200": k["e200"], "up": k["e20"] > k["e50"],
-                                        "trend": trend_on, "atr": k["atr"], "vr": k["vr"]}
-        if L["seen"].get(c) == k["t"]:
-            continue  # bu mum için karar verildi
-        L["seen"][c] = k["t"]
-        L["stats"]["checked"] += 1
-        p = L["positions"].get(c)
-        if p and ((p["side"] > 0 and k["e20"] < k["e50"]) or (p["side"] < 0 and k["e20"] > k["e50"])):
-            # Tek mumluk dönüş çoğu zaman sahte çıkıyordu (giriş sonrası 1 saatte küçük zararla kapanma):
-            # eğilim art arda 2 saatlik mum ters kalırsa kapatılır; arada zarar durdur zaten borsada korur.
-            p["against"] = p.get("against", 0) + 1
-            if p["against"] >= 2:
-                _close(L, c, px.get(c, k["c"]), ts, "eğilim döndü (20/50 ort., 2 mum)", cfg)
-            continue
-        if p:
-            p["against"] = 0
-            continue
-        if trend_on:
-            side = 1 if k["c"] > k["hh"] and k["c"] > k["e200"] else -1 if k["c"] < k["ll"] and k["c"] < k["e200"] else 0
-        else:  # eğilim süzgeci kapalı: yönü yalnız kırılım belirler
-            side = 1 if k["c"] > k["hh"] else -1 if k["c"] < k["ll"] else 0
-        if not side:
-            continue
-        # Kısa vadeli eğilim (20/50 ort.) kırılımın tersindeyse girilmez: aksi hâlde pozisyon bir sonraki mumda
-        # "eğilim döndü" diye küçük zararla kapanıyordu (deneme masasındaki kayıpların çoğu buydu).
-        if (side > 0) != (k["e20"] > k["e50"]):
-            continue
-        L["stats"]["signals"] += 1
-        hs = lambda n: f"{n:g} sa"
-        why = (f"{hs(brk)} zirvesi kırıldı ({k['hh']:.6g})" if side > 0 else f"{hs(brk)} dibi kırıldı ({k['ll']:.6g})")
-        if trend_on:
-            why += f", {hs(trend)} ort. {'üstünde' if side > 0 else 'altında'}"
-        name = "UZUN" if side > 0 else "KISA"
-        bad = None
-        if L["halt"]:
-            bad = "günlük zarar sınırı dolu"
-        elif len(L["positions"]) >= cfg["max_pos"]:
-            bad = f"en fazla {cfg['max_pos']} pozisyon"
-        elif not px.get(c):
-            bad = "fiyat yok"
-        elif side < 0 and not config.CROSS_OK and f"{c}-USDT" in ((state.get("gspotr") or {}).get("positions") or {}):
-            bad = "Global spot'ta elde (yükselişe oynuyor); ters pozisyon açılmaz"
-        if bad:
-            L["stats"]["blocked"] += 1
-            _note(L, ts, "risk", f"ENGEL {c} {name}: {bad}")
-            continue
-        _enter(L, c, side, k, px[c], cfg, lev, ts, why)
+        _decide(L, state, c, rows, px, ts, cfg, lev, win, coins, mod, rule)
 
     # Ayarlardan çıkarılmış coin izleme listesinde kalmasın (yeniden başlamadan sonra mumu bellekte olmadığı için
     # yukarıdaki döngü ona hiç uğramaz ve kayıt sonsuza kadar taşınırdı)
@@ -292,6 +263,115 @@ def step(state, S):
     if not L["equity"] or ts - L["equity"][-1][0] >= 15 * 60000:
         L["equity"].append([ts, round(eq, 2)])
         L["equity"] = L["equity"][-700:]
+
+
+def _manage(L, c, p, x, ts, cfg):
+    """Çıkışçı (tek pozisyon, tek fiyat): zarar durdur / kâr al / iz süren stop."""
+    p["now"] = x
+    s = p["side"]
+    if s * (x - p["stop"]) <= 0:
+        _close(L, c, x, ts, "iz süren stop" if p.get("trailed") else "zarar durdur", cfg)
+    elif s * (x - p["tp"]) >= 0:
+        _close(L, c, x, ts, "kâr al", cfg)
+    elif s * (x - p["entry"]) > 1.5 * p["atr"]:  # kâra geçti (1,5 ATR): stopu sl_atr arkaya çek
+        ns = x - s * cfg["sl_atr"] * p["atr"]
+        if s * (ns - p["stop"]) > 0:
+            p["stop"], p["trailed"] = ns, True
+            L.setdefault("ev", []).append(["trail", c, ns])  # gerçek masa borsadaki stopu da taşır
+
+
+def _daily(L, ts, cfg, day):
+    """Günlük zarar sınırı: dolduysa pozisyonlar kapanır, o gün yeni işlem yok."""
+    eq = L["bank"] + sum(_upnl(p, p["now"]) for p in L["positions"].values())
+    if not L["halt"] and eq <= L["day_eq"] * (1 - cfg["daily_loss_pct"] / 100):
+        for c in list(L["positions"]):
+            _close(L, c, L["positions"][c]["now"], ts, "günlük zarar sınırı", cfg)
+        L["halt"] = day
+        _note(L, ts, "risk", f"Günlük zarar sınırı (%{cfg['daily_loss_pct']}) doldu; bugün yeni işlem yok")
+
+
+def _need(win, rule):
+    """Göstergelerin oturması için gereken mum sayısı."""
+    brk, trend, trend_on = win
+    if rule:
+        return max(60, brk + 2, _kural_n(rule) + 2)
+    return max(60, brk + 2, trend + 10 if trend_on else 0)
+
+
+def _decide(L, state, c, rows, px, ts, cfg, lev, win, coins, mod, rule):
+    """Bir coinin kapanmış son mumuyla karar (Gözcü + Bekçi): çıkış sinyali ya da yeni pozisyon. Canlı tur ve geçmiş
+    test aynı kodu kullanır. mod "kural": giriş/çıkış kullanıcının koşullarından; "kural_bozuk": yeni işlem açılmaz."""
+    brk, trend, trend_on = win
+    if c not in coins and c not in L["positions"]:
+        # ayarlardan çıkarılan coin (mumları oturum sonuna kadar bellekte kalır): yeni sinyal üretmez, izleme listesinden düşer
+        (L.get("watch") or {}).pop(c, None)
+        return
+    k = _ind(rows, brk, trend)
+    L.setdefault("watch", {})[c] = {"hh": k["hh"], "ll": k["ll"], "e200": k["e200"], "up": k["e20"] > k["e50"],
+                                    "trend": trend_on, "atr": k["atr"], "vr": k["vr"]}
+    if L["seen"].get(c) == k["t"]:
+        return  # bu mum için karar verildi
+    L["seen"][c] = k["t"]
+    L["stats"]["checked"] += 1
+    p = L["positions"].get(c)
+    if mod == "kural_bozuk":
+        if not p:
+            _note(L, ts, "risk", "ENGEL kendi kuralın okunamadı; yeni işlem açılmıyor (Ayarlar › Futures)")
+        return  # eldeki pozisyonu zarar durdur / kâr al / iz süren stop yönetir
+    if mod == "kural":
+        from . import engine
+        closes = [r[3] for r in rows]
+        if p:
+            if engine._conds_ok(closes, rule.get("long_out" if p["side"] > 0 else "short_out")):
+                _close(L, c, px.get(c, k["c"]), ts, "kural çıkışı", cfg)
+            return
+        li = rule["dir"] != "short" and engine._conds_ok(closes, rule.get("long_in"))
+        si = rule["dir"] != "long" and engine._conds_ok(closes, rule.get("short_in"))
+        side = 0 if li == si else 1 if li else -1  # iki yön birden sağlanıyorsa (çelişki) işlem açılmaz
+        if not side:
+            return
+        why = f"kendi kuralın: {'uzun' if side > 0 else 'kısa'} giriş koşulları sağlandı"
+    else:
+        if p and ((p["side"] > 0 and k["e20"] < k["e50"]) or (p["side"] < 0 and k["e20"] > k["e50"])):
+            # Tek mumluk dönüş çoğu zaman sahte çıkıyordu (giriş sonrası 1 saatte küçük zararla kapanma):
+            # eğilim art arda 2 saatlik mum ters kalırsa kapatılır; arada zarar durdur zaten borsada korur.
+            p["against"] = p.get("against", 0) + 1
+            if p["against"] >= 2:
+                _close(L, c, px.get(c, k["c"]), ts, "eğilim döndü (20/50 ort., 2 mum)", cfg)
+            return
+        if p:
+            p["against"] = 0
+            return
+        if trend_on:
+            side = 1 if k["c"] > k["hh"] and k["c"] > k["e200"] else -1 if k["c"] < k["ll"] and k["c"] < k["e200"] else 0
+        else:  # eğilim süzgeci kapalı: yönü yalnız kırılım belirler
+            side = 1 if k["c"] > k["hh"] else -1 if k["c"] < k["ll"] else 0
+        if not side:
+            return
+        # Kısa vadeli eğilim (20/50 ort.) kırılımın tersindeyse girilmez: aksi hâlde pozisyon bir sonraki mumda
+        # "eğilim döndü" diye küçük zararla kapanıyordu (deneme masasındaki kayıpların çoğu buydu).
+        if (side > 0) != (k["e20"] > k["e50"]):
+            return
+        hs = lambda n: f"{n:g} sa"
+        why = (f"{hs(brk)} zirvesi kırıldı ({k['hh']:.6g})" if side > 0 else f"{hs(brk)} dibi kırıldı ({k['ll']:.6g})")
+        if trend_on:
+            why += f", {hs(trend)} ort. {'üstünde' if side > 0 else 'altında'}"
+    L["stats"]["signals"] += 1
+    name = "UZUN" if side > 0 else "KISA"
+    bad = None
+    if L["halt"]:
+        bad = "günlük zarar sınırı dolu"
+    elif len(L["positions"]) >= cfg["max_pos"]:
+        bad = f"en fazla {cfg['max_pos']} pozisyon"
+    elif not px.get(c):
+        bad = "fiyat yok"
+    elif side < 0 and not config.CROSS_OK and f"{c}-USDT" in ((state.get("gspotr") or {}).get("positions") or {}):
+        bad = "Global spot'ta elde (yükselişe oynuyor); ters pozisyon açılmaz"
+    if bad:
+        L["stats"]["blocked"] += 1
+        _note(L, ts, "risk", f"ENGEL {c} {name}: {bad}")
+        return
+    _enter(L, c, side, k, px[c], cfg, lev, ts, why)
 
 
 def _enter(L, c, side, k, x, cfg, lev, ts, why):
@@ -313,6 +393,78 @@ def _enter(L, c, side, k, x, cfg, lev, ts, why):
     L.setdefault("ev", []).append(["open", c, side, x, dist, cfg["tp_atr"] * k["atr"], why])
     _note(L, ts, "buy", f"AÇ {c} {name} {lev:g}x · teminat ${margin:.2f} · {why}")
     return True
+
+
+# ---------- geçmiş test (uygulamadaki "kendi kuralını test et": bot/backtest.py çağırır) ----------
+def history(c, bars):
+    """Kapanmış saatlik mumlar (sayfalı, herkese açık veri), eskiden yeniye: (ts, yüksek, düşük, kapanış, hacim)."""
+    out, after = {}, None
+    while len(out) < bars:
+        rows = _get(f"/api/v5/market/history-candles?instId={c}-USDT-SWAP&bar={BAR}&limit=100" + (f"&after={after}" if after else ""))
+        if not rows:
+            break
+        for r in rows:
+            if r[8] == "1":
+                out[int(r[0])] = (int(r[0]), float(r[2]), float(r[3]), float(r[4]), float(r[5] or 0))
+        after = rows[-1][0]
+        time.sleep(0.12)
+    return [out[t] for t in sorted(out)][-bars:]
+
+
+def replay(series, cfg, days):
+    """Sinyal motorunu geçmiş saatlik mumlarda yürütür; canlı turla aynı karar kodu (_manage, _daily, _decide, _enter,
+    _close), aynı ücret ve kayma. İleriye bakmaz: karar, kapanmış mumun kapanışıyla verilir; pozisyon bir sonraki
+    mumdan itibaren yönetilir. Mum içinde önce aleyhe olan uç denenir (zarar durdur, kâr aldan önce: temkinli sıra).
+    series: {coin: [(ts, yüksek, düşük, kapanış, hacim)]}. Dönen: getiri, işlem, kazanma oranı, en büyük düşüş."""
+    cfg = {**DEFAULT, **cfg}
+    L = new_state(cfg)
+    lev = max(1, min(3, float(cfg["lev"])))
+    win = _windows(cfg)
+    mod, rule = sinyal_modu(cfg)
+    need = _need(win, rule)
+    coins = {c for c in (cfg.get("coins") or []) if c in series and not config.banned("lev", c)}
+    idx = {c: {r[0]: i for i, r in enumerate(series[c])} for c in coins}
+    times = sorted({t for c in coins for t in idx[c]})[-int(days) * 24:]
+    peak, mdd, eqs = L["bank"], 0.0, []
+    for t in times:
+        ts = t + BAR_SEC * 1000  # mumun kapanış anı
+        bars = {c: series[c][idx[c][t]] for c in coins if t in idx[c]}
+        day = time.strftime("%Y-%m-%d", time.gmtime(ts / 1000 + 3 * 3600))
+        if day != L["day"]:
+            eq = L["bank"] + sum(_upnl(p, p["now"]) for p in L["positions"].values())
+            L["day"], L["day_eq"], L["halt"] = day, eq, ""
+        for c, p in list(L["positions"].items()):
+            b = bars.get(c)
+            if not b or p["ts"] >= ts:
+                continue
+            hi, lo, cl = b[1], b[2], b[3]
+            s = p["side"]
+            bad, good = (lo, hi) if s > 0 else (hi, lo)
+            if s * (bad - p["stop"]) <= 0:
+                _manage(L, c, p, p["stop"], ts, cfg)  # stop seviyesinden dolar (kayma _close içinde)
+            elif s * (good - p["tp"]) >= 0:
+                _manage(L, c, p, p["tp"], ts, cfg)
+            else:
+                _manage(L, c, p, cl, ts, cfg)
+        _daily(L, ts, cfg, day)
+        px = {c: b[3] for c, b in bars.items()}
+        for c in sorted(bars):
+            i = idx[c][t]
+            rows = series[c][max(0, i - 299): i + 1]
+            if len(rows) >= need:
+                _decide(L, {}, c, rows, px, ts, cfg, lev, win, coins, mod, rule)
+        L.pop("ev", None)
+        eq = L["bank"] + sum(_upnl(p, p["now"]) for p in L["positions"].values())
+        peak = max(peak, eq)
+        mdd = max(mdd, (peak - eq) / peak if peak > 0 else 0)
+        eqs.append([ts, round(eq, 2)])
+    done = L["trades"]
+    wins = [x for x in done if x["pnl"] > 0]
+    eq = L["bank"] + sum(_upnl(p, p["now"]) for p in L["positions"].values())
+    return {"pnl_pct": round((eq / L["start"] - 1) * 100, 2), "trades": len(done),
+            "win_rate": round(len(wins) / len(done) * 100, 1) if done else 0, "max_drawdown": round(mdd * 100, 2),
+            "long": sum(1 for x in done if x["side"] == "UZUN"), "short": sum(1 for x in done if x["side"] == "KISA"),
+            "open": len(L["positions"]), "mod": mod, "equity": eqs[::6]}
 
 
 def manual_open(state, S, sym, side):

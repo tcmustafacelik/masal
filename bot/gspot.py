@@ -960,6 +960,10 @@ def _apply_results(R):
             if r.get("ok"):
                 R["phys"] = R.get("phys", 0.0) - r["cost"]
                 _book_buy(R, inst, r["qty"], r["cost"], r["px"], r["why"], ts, r.get("fee"))
+                from . import haber
+                w = haber.buy_warn(inst)  # haber "yalnız uyarı" modunda kötü haberli coin alındı: günlüğe (bildirim ana turda, bir kez)
+                if w:
+                    _note(R, "info", w, ts)
             elif r.get("gone"):
                 pass
             elif r.get("nousd"):

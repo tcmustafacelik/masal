@@ -88,8 +88,9 @@ def custom_backtest():
     from . import settings
     req = (settings._GOOD.get("d") or {}).get("test_req")
     req = req if isinstance(req, dict) else {}
-    done = (read_json("docs/data/backtest.json").get("custom") or {}).get("ts")
-    if req.get("ts") and req.get("ts") != done and req.get("ts") != getattr(custom_backtest, "started", None):
+    bt = read_json("docs/data/backtest.json")
+    done = ((bt.get("custom") or {}).get("ts"), (bt.get("lev") or {}).get("ts"))  # Spot isteği / Futures kural testi
+    if req.get("ts") and req.get("ts") not in done and req.get("ts") != getattr(custom_backtest, "started", None):
         if start_bt("--custom"):
             custom_backtest.started = req["ts"]
             print("İstenen geçmiş test arka planda başladı")

@@ -1,7 +1,7 @@
 // Masal veri türleri: botun ürettiği dosyalar (docs/data/*.json) ve ayarlar (docs/ayarlar.json).
 // Bot tarafında bir alanın biçimi değişirse uygulama derlenmeden önce burada uyarı verir.
 
-type StrategyKey = 'grid' | 'dip' | 'trend' | 'live';
+type StrategyKey = 'grid' | 'dip' | 'trend' | 'kural' | 'live';
 type Side = 'AL' | 'SAT';
 
 /** [zaman (ms), bakiye, o andaki başlangıç parası] — eski kayıtlarda üçüncü değer olmayabilir */
@@ -136,9 +136,14 @@ interface Settings {
   dip: { dip_pct: number; rsi_max: number; take_profit_pct: number; max_hold_hours: number };
   trend: { trailing_pct: number };
   notify: { enabled: boolean; topic: string | Sealed; trades: boolean; alerts: boolean; daily: boolean; money?: boolean; daily_hour?: number; cleared?: number };
-  test_req?: { ts: number; s: Partial<Settings> };
+  /** Kendi kuralım (kural yapıcı): koşul = {a:{ind,n}, op, b:{ind,n}|{num}}; listedeki koşullar VE ile bağlı */
+  kural?: { long_in: KuralCond[]; long_out: KuralCond[] };
+  test_req?: { ts: number; s: Partial<Settings>; days?: number; desk?: string };
   _bad?: Set<string>;
 }
+
+interface KuralSide { ind?: string; n?: number; num?: number }
+interface KuralCond { a: KuralSide; op: string; b: KuralSide }
 
 interface Summary {
   updated: number;

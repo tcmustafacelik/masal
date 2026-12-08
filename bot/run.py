@@ -1039,6 +1039,11 @@ def _turn(state, S, N, t_start):
         kaldirac_gercek.step(state, S, {**kaldirac.DEFAULT, **(S.get("lev") or {})}, N)  # aynı kararlar gerçek parayla (OKX Global)
     except Exception as e:
         print("Gerçek kaldıraç masası hatası:", e)
+    try:  # haber "yalnız uyarı" modunda kötü haberli coin alındıysa (Spot / Global) haber başına bir bildirim
+        for w in haber.drain():
+            N.add("alerts", "Haberli coin alındı", w, 4, ["warning"])
+    except Exception as e:
+        print("Haber uyarısı gönderilemedi:", e)
     PERF["main"] = round(time.time() - t_start, 2)
     state["perf"] = dict(PERF)
     # Gönderilen bildirimler buluta da yazılır (gerçek hesabın şifreli kaydında): uygulama her cihazda aynı listeyi görür

@@ -408,6 +408,10 @@ class LivePortfolio(Portfolio):
         self._note(ts, f"AL {inst.split('-')[0]} {para(spent)} TL · fiyat {fiyat(avg)}")
         self._protect(ts, inst, lot)
         self._emit("trades", f"Alındı: {inst.split('-')[0]}", f"{para(spent)} TL · fiyat {fiyat(avg)} · {reason}", 3, ["shopping_cart"])
+        from . import haber
+        w = haber.buy_warn(inst)  # haber "yalnız uyarı" modunda: kötü haberli coin alındıysa günlüğe yazılır (bildirim ana turda, bir kez)
+        if w:
+            self._note(ts, w)
 
     # ---------- sonucu öğrenilemeyen emirler ----------
     def _is_unsure(self, inst):

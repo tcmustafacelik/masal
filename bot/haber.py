@@ -106,7 +106,8 @@ def kick(known):
 def dump():
     """Kayda yazılacak hâl: yasaklar ve çekim kapalılığının ilk görüldüğü anlar (bot yeniden başlayınca kaybolmasın)."""
     now = time.time() * 1000
-    return {"bans": {c: list(v) for c, v in dict(BANS).items() if v[0] > now}, "seen": dict(_SEEN)}
+    return {"bans": {c: list(v) for c, v in dict(BANS).items() if v[0] > now}, "seen": dict(_SEEN),
+            **({"warned": dict(_WARNED)} if _WARNED else {})}  # uyarısı verilmiş haberler: oturum değişince yinelenmesin
 
 
 def load(d):
@@ -119,6 +120,11 @@ def load(d):
             if float(v[0]) > now and float(v[0]) > BANS.get(c, (0,))[0]:
                 BANS[c] = (float(v[0]), str(v[1]), str(v[2]) if len(v) > 2 else "")
         except (TypeError, ValueError, IndexError):
+            continue
+    for c, t in (d.get("warned") or {}).items() if isinstance(d.get("warned"), dict) else []:
+        try:
+            _WARNED.setdefault(c, float(t))
+        except (TypeError, ValueError):
             continue
     for c, t in (d.get("seen") or {}).items():
         try:
@@ -138,6 +144,38 @@ def flagged(inst):
     if not v or v[0] <= time.time() * 1000:
         return False, ""
     return True, v[1]
+
+
+_WARNED = {}   # coin -> uyarısı verilen haberin bitiş anı (aynı haber için coin başına bir uyarı: bildirim seli olmaz)
+PENDING = []   # gönderilmeyi bekleyen "haberli coin alındı" bildirimleri (ana tur drain() ile alır)
+
+
+def buy_warn(inst):
+    """Alım kayda geçerken çağrılır. Uyarı modunda kötü haberli coin alındıysa günlüğe yazılacak metni döndürür ve
+    bildirimi sıraya koyar; değilse '' döner. Aynı haber süresince aynı coin için yalnız ilk alımda uyarır
+    (sonraki kademeler ve öbür masa yeniden bildirim üretmez)."""
+    try:
+        if MODE != "uyari":
+            return ""
+        hb, why = flagged(inst)
+        c = str(inst).split("-")[0].upper()
+        if not hb or _WARNED.get(c) == BANS[c][0]:
+            return ""
+        _WARNED[c] = BANS[c][0]
+        for k in [k for k in _WARNED if k not in BANS]:
+            del _WARNED[k]
+        text = f"Haberli coin alındı: {c} ({why}). Haber denetimi yalnız uyarı modunda olduğu için alım engellenmedi."
+        PENDING.append(text)
+        return text
+    except Exception:
+        return ""  # uyarı yazılamasa da alım kaydı bozulmaz
+
+
+def drain():
+    """Sıradaki uyarı bildirimlerini verir ve sırayı boşaltır."""
+    out = PENDING[:]
+    del PENDING[:len(out)]
+    return out
 
 
 def banned(inst):
