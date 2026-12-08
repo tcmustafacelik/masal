@@ -1137,6 +1137,10 @@ def step(state, S, N=None):
     PHYS["busy"] = bool((R or {}).get("pending"))
     # gerçek masa açıkken fon hesabında onun için ayrılan: boştaki nakdi − işlem hesabına geçirdiği
     FUNDRES["v"] = max(0.0, (R or {}).get("cash", 0.0) - PHYS["v"]) if (R and c["real"]) else 0.0
+    if R and c["real"] and c["add"] > 0:
+        # Otomatik bölüştürmeyle eklenip henüz nakde yazılmamış pay da ayrılır: bu tur aşağıda erken biterse (fiyatlar
+        # henüz okunmadı / masa kapalı) futures masası o parayı boşta sanıp kendi eksiğine çekmesin
+        FUNDRES["v"] += max(0.0, min(c["add"], c["budget"] + c["add"] - R.get("wd_off", 0.0) - R.get("funded", R["start"])))
     if not c["on"] and not (R and R["positions"]):
         return
     if not P or not P.get("scan"):

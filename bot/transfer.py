@@ -40,6 +40,7 @@ DEFAULT = {"daily_max": 10000, "sweep_on": True, "sweep_pct": 50, "sweep_days": 
            "auto_split": "split"}
 SPLIT_MIN = 10.0   # USDT: bundan küçük yatırma bekletilir, biriktikçe birlikte gider
 SPLIT_TRIES = 3    # başarısız bölüştürme aktarımı en çok bu kadar denenir (aynı kimlikle; para olduğu yerde kalır)
+_UNSURE = ("bağlantı hatası", "gönderim kontrolü")  # iş "new" ama istek borsaya ulaşmış olabilir (bkz. _run_jobs)
 
 
 # Uç başına istek aralığı (sn): OKX sınırlarının biraz altında. Bot, Global spot, futures, aktarım ve bakiye
@@ -265,6 +266,16 @@ def _already(ex, job, X):
     if not rows:
         return False
     job.update(stage="sent", wdId=rows[0].get("wdId"), sent_ts=int(rows[0].get("ts") or time.time() * 1000))
+    if job.get("src") == "split":
+        # Otomatik bölüştürmede tutar kurdan hesaplanır: kayıt geri döndüyse (yeniden başlama) yeniden hesaplanan tutar
+        # gönderilenden farklı olabilir. Gerçekte giden tutar borsanın kaydındadır; karşı hesaptaki yatırma onunla eşleşir
+        # (yoksa iş "ulaşması bekleniyor"da kalır, pay masalara yazılmaz).
+        try:
+            a = float(rows[0].get("amt") or 0)
+            if a > 0:
+                job["amt"] = a
+        except (TypeError, ValueError):
+            pass
     if not job.get("link"):  # zincirin 2. adımı aynı para: günlük sınıra bir kez sayılır
         X["day_sum"] = round(X.get("day_sum", 0) + job["amt"], 2)
     return True
@@ -777,6 +788,12 @@ def _split_step(X, state, cfg, C, N, now, busy):
     job = next((j for j in X["jobs"] if j["id"] == jid), None) if jid else None
     if jid and job is None:
         sp["job"] = None  # iş listeden çıkmış (temizlik): para olduğu yerde, yeniden istenmez
+    elif job and not on and not busy and job["stage"] == "new" and not str(job.get("msg") or "").startswith(_UNSURE):
+        # Özellik kapatıldı, iş henüz gönderilmedi: gönderilmez (para OKX TR'de kalır). Gönderilmiş / sonucu belirsiz iş
+        # sürer: yoldaki para masalara yazılır.
+        job.update(stage="failed", msg="iptal edildi: otomatik bölüştürme kapatıldı")
+        sp["job"] = None
+        _note(X, "Otomatik bölüştürme kapatıldı: gönderilmemiş aktarım durduruldu, para OKX TR'de kaldı")
     elif job and job["stage"] == "done" and jid not in sp["done"]:
         got = float(job.get("got") or job["amt"])
         fut = math.floor(got * 50) / 100
@@ -793,9 +810,9 @@ def _split_step(X, state, cfg, C, N, now, busy):
         N.add("money", "Yatırılan para bölüştürüldü", text + ". Masaların bütçesi o kadar arttı; kâr/zarar sayılmaz.", 4, ["moneybag"])
     elif job and job["stage"] == "failed" and not busy:
         n = int(job.get("tries") or 1)
-        if str(job.get("msg") or "").startswith("iptal edildi") or n >= SPLIT_TRIES:
+        if str(job.get("msg") or "").startswith("iptal edildi") or n >= SPLIT_TRIES or not on:
             sp["job"] = None
-            _note(X, f"Bölüştürme yapılmadı ({'iptal edildi' if n < SPLIT_TRIES else f'{n} denemede olmadı'}): para OKX TR'de kaldı")
+            _note(X, f"Bölüştürme yapılmadı ({'özellik kapalı' if not on and n < SPLIT_TRIES else 'iptal edildi' if n < SPLIT_TRIES else f'{n} denemede olmadı'}): para OKX TR'de kaldı")
         elif now * 1000 - job.get("fail_ts", 0) >= 3600_000 and job.get("fail_ts"):
             # yeniden deneme AYNI kimlikle: borsa bu kimliği gördüyse (istek aslında ulaşmışsa) ikinci kez göndermez
             job.pop("fail_ts")
@@ -816,7 +833,17 @@ def _split_step(X, state, cfg, C, N, now, busy):
         return
     val = lambda i: i["amt"] if i["ccy"] == "USDT" else i["amt"] / r
     big = next((i for i in sp["pend"] if val(i) >= SPLIT_MIN), None)
-    batch = [big] if big else (list(sp["pend"]) if sum(val(i) for i in sp["pend"]) >= SPLIT_MIN else [])
+    batch = [big] if big else []
+    if not big:
+        # Küçükler geliş sırasıyla, toplam SPLIT_MIN'e ulaşana kadar alınır (hepsi değil): grup her zaman aynı
+        # yatırmalardan oluşur. Kayıt geri dönüp arada yeni küçük yatırma geldiyse de önceki grup aynı kimlikle istenir,
+        # borsa onu tanır (_already); "hepsi birlikte" yeni bir kimlik üretip aynı parayı ikinci kez isterdi.
+        acc = 0.0
+        for n_, i in enumerate(sp["pend"]):
+            acc += val(i)
+            if acc >= SPLIT_MIN:
+                batch = list(sp["pend"][:n_ + 1])
+                break
     if not batch:
         return  # küçük tutar: biriktikçe gider
     tl = round(sum(i["amt"] for i in batch if i["ccy"] == "TRY"), 2)

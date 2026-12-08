@@ -31,9 +31,11 @@ def fetch_events(api):
         rows = api._req("GET", "/api/v5/asset/deposit-history?limit=20")
         for r in rows:
             if str(r.get("state")) == "2":
-                # 6. alan (otomatik bölüştürme için): ext = zincirden gelen yatırma (işlem kodu var, OKX iç transferi değil)
+                # 6. alan (otomatik bölüştürme için): ext = zincirden gelen yatırma (işlem kodu var, OKX iç transferi değil).
+                # OKX iç transferde "from" (gönderen hesap) ve "fromWdId" (gönderenin çekim kimliği) dolu gelir; biri bile
+                # doluysa zincir yatırması sayılmaz.
                 out.append((f"dep:{r.get('depId')}", "yatirma", r.get("ccy"), _amt(r.get("amt")), int(r.get("ts") or 0),
-                            {"ext": bool(r.get("txId")) and not r.get("from"), "dep": r.get("depId")}))
+                            {"ext": bool(r.get("txId")) and not r.get("from") and not r.get("fromWdId"), "dep": r.get("depId")}))
         if len(rows) >= 20:
             floor["yatirma"] = min(int(r.get("ts") or 0) for r in rows)
     except Exception as e:
