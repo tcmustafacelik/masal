@@ -134,7 +134,10 @@ def _conds_ok(closes, conds):
 
 
 def new_state(key, cash=None, scale=None):
-    cash = cash or config.START_CASH
+    # cash verilmediyse (geçmiş test) varsayılan taban; 0 verildiyse 0'dır. Eskiden "cash or START_CASH" yazıyordu:
+    # bütçesi 0 girilmiş gerçek masa yeniden başlatılınca kayıt 10.000 TL nakitle kuruluyor, borsayla eşitlenene kadar
+    # (90 sn) bot hesaptaki bütçe dışı parayla alım yapabiliyordu.
+    cash = config.START_CASH if cash is None else float(cash)
     return {
         "key": key,
         "start_cash": cash,
@@ -149,7 +152,15 @@ def new_state(key, cash=None, scale=None):
         "halted": False,
         "halt_reason": "",
         "blocked_today": False,
+        "rpnl": 0.0,  # kapanan işlemlerin toplam sonucu (defter: işlem geçmişi budansa / silinse de kaybolmaz; bkz. book_pnl)
     }
+
+
+def book_pnl(s, pnl):
+    """Kapanan işlemin sonucu kalıcı toplama eklenir. Masanın kâr/zararı yalnız buradan (ve eldeki coinlerin değer
+    farkından) gelir; nakdin başka sebeple azalması (aktarım, çekim, elle satış) kâr/zarar değildir (run.ledger)."""
+    if "rpnl" in s:  # eski kayıtta alan yoksa önce run.ledger kurar (o ana kadarki işlemlerden)
+        s["rpnl"] = round(float(s["rpnl"] or 0.0) + pnl, 6)
 
 
 class Portfolio:
@@ -203,6 +214,7 @@ class Portfolio:
         proceeds = qty * eff * (1 - config.FEE_RATE)
         self.s["cash"] += proceeds
         pnl = proceeds - cost
+        book_pnl(self.s, pnl)
         self.s["trades"].append({"ts": ts, "inst": inst, "side": "SAT", "price": price, "qty": qty,
                                  "amount": round(proceeds, 2), "pnl": round(pnl, 2),
                                  "pnl_pct": round(pnl / cost * 100, 2), "reason": reason})

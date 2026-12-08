@@ -378,6 +378,7 @@ def _book_sell(G, inst, lots, got, px, reason, ts, fee=None):
         return
     cost = sum(l["cost"] for l in lots)
     pnl = got - cost
+    _rp(G, pnl)
     G["cash"] = round(G["cash"] + got, 6)
     G["stats"]["sells"] += 1
     gone = {id(l) for l in lots}
@@ -389,6 +390,39 @@ def _book_sell(G, inst, lots, got, px, reason, ts, fee=None):
                         "reason": reason, **({"fee": round(fee, 6)} if fee is not None else {})})
     G["trades"] = G["trades"][-300:]
     _note(G, "exit", f"SAT {inst.split('-')[0]} ${got:.2f} · {'+' if pnl >= 0 else ''}{pnl:.2f}$ · {reason}", ts)
+
+
+def _rp(G, pnl):
+    """Kapanan işlemin sonucu kalıcı toplama eklenir (defter: işlem listesi budansa / silinse de kaybolmaz; _ledger)."""
+    if "rpnl" in G:  # eski kayıtta alan yoksa önce _ledger kurar
+        G["rpnl"] = round(float(G["rpnl"] or 0.0) + pnl, 6)
+
+
+def _ledger(R, ts):
+    """Defter denetimi (her tur): masanın kâr/zararı yalnız işlemlerden gelir.
+
+    Sağlam kayıtta  nakit = başlangıç + rpnl − eldeki coinlerin maliyeti  eşitliği tutar (rpnl: kapanan işlemlerin
+    toplam sonucu). Tutmuyorsa aradaki para işlemle değil başka yoldan çıkmıştır / girmiştir (borsada elle satılan
+    coin, küsurat olarak kayıttan düşen kademe, kayıtta olmayan coinin borsa stopundan gelen para): başlangıç o kadar
+    düzeltilir, kâr/zarar ve masayı durduran kayıp bundan etkilenmez.
+    Eski kayıt (rpnl yok): toplam, kayıttaki satışlardan kurulur. 1.117.1 öncesi eşleştirme, borsada elle satılan
+    coini başlangıcı düşürmeden kayıttan siliyordu; o fark "geçmiş sonuç" zararı olarak kalmıştı. Kayıtta karşılığı
+    (satış işlemi) olmayan fark böylece bir kez başlangıçtan düşülür (göç). İşlem listesi sınırına (300) dayanmış
+    kayıtta eski satışlar listede olmadığından mevcut sonuç aynen korunur."""
+    cost = _used(R)
+    if "rpnl" not in R:
+        if len(R["trades"]) >= 300:
+            R["rpnl"] = round(R["cash"] + cost - R["start"], 6)
+        else:
+            R["rpnl"] = round(sum(t.get("pnl") or 0 for t in R["trades"] if t.get("side") == "SAT"), 6)
+    miss = R["start"] + R["rpnl"] - cost - R["cash"]
+    if abs(miss) < 0.01:
+        return
+    R["start"] = round(R["start"] - miss, 2)
+    if abs(miss) >= 0.5:
+        _note(R, "info", f"Defter düzeltildi: {abs(miss):.2f} USDT işlemle değil başka yoldan masa" +
+              ("dan çıkmış" if miss > 0 else "ya girmiş") + " (aktarım / elle satış); kâr-zarar sayılmaz, başlangıç "
+              f"{R['start']:.2f} USDT oldu", ts)
 
 
 def _paper(G, acts, ts):
@@ -794,7 +828,9 @@ def _recon_apply(R, r, ts):
             # (o ana kadarki kâr/zarar korunur: çıkan miktar şimdiki fiyatla değerlenir, fiyat yoksa maliyetle)
             with _LOCK:
                 px = (_SNAP.get("bid") or {}).get(inst) or 0.0
-            out = (mine - max(0.0, ex)) * px if px > 0 else sum(l["cost"] for l in pos["lots"]) * (1 - k)
+            gone = sum(l["cost"] for l in pos["lots"]) * (1 - k)
+            out = (mine - max(0.0, ex)) * px if px > 0 else gone
+            _rp(R, out - gone)  # çıkan coinin o ana kadarki değer farkı işlem sonucu olarak kalır (defter tutsun)
             R["start"] = round(R["start"] - out, 2)
             R["eq"] = round(R.get("eq", 0.0) - out, 2)
             if k < 0.02:
@@ -1181,6 +1217,7 @@ def step(state, S, N=None):
                 # yeniden sorulur (borsa "emir yok" ya da "doldu" diyene kadar bu coinde yeni emir verilmez)
                 p.pop("asked", None)
         _budget(R, c, ts)
+        _ledger(R, ts)
         eq = _equity(R, snap["bid"])
         if c["reset"] and c["reset"] != R.get("reset", 0):
             # 8: elle yeniden başlatma (Ayarlar › Global spot): o ana kadarki kayıp sayılmaz, sınır yeniden başlar
@@ -1219,11 +1256,14 @@ def _budget(R, c, ts):
     budget = max(0.0, c["budget"] + c.get("add", 0.0) - R.get("wd_off", 0.0))  # add: otomatik bölüştürmeyle eklenen
     if c["real"] and abs(budget - R.get("funded", R["start"])) > 0.005:
         d = budget - R.get("funded", R["start"])  # bütçe değişti: fark nakde eklenir / nakitten düşülür
-        # Masadan çıkmış para (eşleştirme başlangıcı zaten düşürdü; "funded" eski tutarda kalır) ikinci kez düşülmez:
-        # en fazla masadaki nakit + coinlere yatırılan kadar azalır. Yoksa boş masada bütçeyi düşürmek nakdi eksiye
-        # çeker, masa bütçe yeniden yükseltilene kadar alım yapamaz.
+        # Masadan çıkmış para (eşleştirme / defter başlangıcı zaten düşürdü; "funded" eski tutarda kalır) ikinci kez
+        # düşülmez: düşürme önce o çıkmış paradan (funded − başlangıç) karşılanır, yalnız kalanı
+        # masadan alınır; o da en fazla masadaki nakit + coinlere yatırılan kadardır. Yoksa boş masada bütçeyi
+        # düşürmek nakdi eksiye çeker ya da (bütçe masadaki paraya eşitlenirken) masadaki gerçek parayı da silerdi.
         have = max(0.0, R["cash"]) + sum(l["cost"] for p in R["positions"].values() for l in p["lots"])
-        d = max(d, -have)
+        if d < 0:
+            out = max(0.0, R.get("funded", R["start"]) - R["start"])
+            d = max(min(0.0, d + out), -have)
         R["cash"] = round(R["cash"] + d, 6)
         R["start"] = round(R["start"] + d, 2)
         R["funded"] = budget

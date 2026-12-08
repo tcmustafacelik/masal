@@ -17,7 +17,7 @@ import urllib.request
 from datetime import datetime, timezone
 
 from . import config, okx
-from .engine import Portfolio
+from .engine import Portfolio, book_pnl
 
 
 def quote_of(inst):
@@ -753,6 +753,7 @@ class LivePortfolio(Portfolio):
                     share = min(1.0, filled / lot["qty"]) if lot["qty"] else 1.0
                     cost = lot["cost"] * share
                     pnl = proceeds - cost
+                    book_pnl(self.s, pnl)
                     reason = "Borsada kâr alındı" if avg_q >= (lot.get("entry_q") or lot["entry"]) else "Borsada zarar durduruldu"
                     self.s["cash"] += proceeds
                     self.s["trades"].append({"ts": now, "inst": inst, "side": "SAT", "price": avg, "qty": filled,
@@ -842,6 +843,7 @@ class LivePortfolio(Portfolio):
         cost = sum(l["cost"] for l in lots) * (filled / want if want else 1)
         self.s["cash"] += proceeds
         pnl = proceeds - cost
+        book_pnl(self.s, pnl)
         fee_tl = abs(fee) * (k if o.get("feeCcy") == quote_of(inst) else avg)
         self.s["trades"].append({"ts": ts, "inst": inst, "side": "SAT", "price": avg, "qty": filled,
                                  "amount": round(proceeds, 2), "pnl": round(pnl, 2),

@@ -92,6 +92,33 @@ def sync_cash(state, L):
     L["real_total"] = o.get("total_tl")
 
 
+def ledger(L):
+    """Defter denetimi (her tur): Spot masasının kâr/zararı yalnız işlemlerden gelir.
+
+    Sağlam kayıtta şu eşitlik tutar:  nakit + cash_gap − pending_cut = start_cash + rpnl − eldeki coinlerin maliyeti
+    (rpnl: kapanan işlemlerin toplam sonucu, engine.book_pnl). Tutmuyorsa aradaki para işlemle değil başka yoldan
+    masadan çıkmıştır (aktarım, çekim, borsada elle satılan coin, eski sürümde kayda geçmemiş nakit eşitlemesi):
+    "cash_gap"e yazılır; kâr/zarar, acil fren ve "Bugün" bundan etkilenmez. Eskiden bu fark yalnız sync_cash'in
+    yakaladığı anda tutuluyordu; başka yoldan (ya da o alan yokken) çıkan para "toplam zarar" görünüyor, boş masa
+    acil frende kalıyordu.
+    Eski kayıt (rpnl yok): toplam, kayıttaki işlemlerden kurulur (işlem listesi + budanmış coin özeti). Kayıtta
+    karşılığı olmayan fark böylece bir kez cash_gap'e geçer (göç); kullanıcının bir şey yapması gerekmez."""
+    cost = sum(l["cost"] for p in L["positions"].values() for l in p["lots"])
+    if "rpnl" not in L:
+        L["rpnl"] = round(sum(t.get("pnl", 0) for t in L.get("trades", []) if t.get("side") == "SAT")
+                          + sum(c.get("pnl", 0) for c in (L.get("coin_arch") or {}).values()), 6)
+    gap = float(L.get("cash_gap") or 0.0)
+    miss = L["start_cash"] + L["rpnl"] + float(L.get("pending_cut") or 0.0) - cost - L["cash"] - gap
+    if abs(miss) < 0.01:
+        return
+    new = round(max(0.0, gap + miss), 2)
+    if new == round(gap, 2):
+        return
+    L["cash_gap"] = new
+    if new - gap >= 1:
+        note(L, f"Defter düzeltildi: {tr(new - gap)} TL masadan işlemle çıkmamış (aktarım / çekim / elle satış); kâr-zarar sayılmaz")
+
+
 EQ_KEEP = 4  # bakiye seyrinde tam çözünürlükte (her mum) tutulan son nokta sayısı
 
 
@@ -180,9 +207,10 @@ def setup_live(state, S):
     L["kasa"], L["armed"] = float(S["kasa"]), armed
     L["budget_set"] = raw_budget
     sync_cash(state, L)
+    ledger(L)
     gap = float(L.get("cash_gap") or 0.0)
     if (L["halted"] and gap > 0 and not L["positions"]
-            and L["cash"] + gap >= L["start_cash"] * (1 - float(S["risk"]["kill_pct"]) / 100)):
+            and L["cash"] - float(L.get("pending_cut") or 0.0) + gap >= L["start_cash"] * (1 - float(S["risk"]["kill_pct"]) / 100)):
         # Fren, masadan çıkan para zarar sanıldığı için düşmüştü (işlemlerin sonucu sınırın içinde): kendiliğinden kalkar.
         # Masada para yoksa bot zaten alım yapmaz; uygulama "para yok" der.
         L["halted"], L["halt_reason"] = False, ""
