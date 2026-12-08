@@ -128,8 +128,22 @@ def load(d):
             continue
 
 
+MODE = "yasak"  # "uyari": kötü haber alımı engellemez, yalnız ekranda ve günlükte uyarı olur (ayar: haber_mode)
+
+
+def flagged(inst):
+    """Coin için geçerli kötü haber var mı (moddan bağımsız): (True, sebep) / (False, '')."""
+    c = str(inst).split("-")[0].upper()
+    v = BANS.get(c)
+    if not v or v[0] <= time.time() * 1000:
+        return False, ""
+    return True, v[1]
+
+
 def banned(inst):
-    """Coin şu an haber yasağında mı: (True, sebep) / (False, '')."""
+    """Coin şu an haber yasağında mı: (True, sebep) / (False, ''). Uyarı modunda hiçbir coin yasaklı sayılmaz."""
+    if MODE == "uyari":
+        return False, ""
     c = str(inst).split("-")[0].upper()
     v = BANS.get(c)
     if not v:
@@ -144,4 +158,4 @@ def public():
     now = time.time() * 1000
     return {"bans": [{"sym": c, "until": int(v[0]), "why": v[1], "src": v[2] if len(v) > 2 else ""}
                      for c, v in sorted(BANS.items()) if v[0] > now],
-            "err": _ST["err"], "at": int(_ST["last"] * 1000)}
+            "err": _ST["err"], "at": int(_ST["last"] * 1000), "mode": MODE}

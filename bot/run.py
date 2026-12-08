@@ -897,6 +897,7 @@ def _turn(state, S, N, t_start):
             haber.load(state.get("haber_kayit"))
             haber._LOADED = True
         state["haber_kayit"] = haber.dump()
+        haber.MODE = "uyari" if S.get("haber_mode") == "uyari" else "yasak"
         haber.kick({i.split("-")[0] for i in live_series} | {i.split("-")[0] for i in (_gs._SNAP.get("uni") or [])}
                    | {i.split("-")[0] for i in ((state.get("gspotr") or {}).get("positions") or {})})
     except Exception as e:

@@ -440,8 +440,8 @@ function nobetH(x: any): string {
       `${pos.length} coinde ${lots} kademe${half ? ' · dün ücret kârı geçti, bugün lot yarı' : ''}${kc('hacim') ? ` · ${kc('hacim')} coinde hacim kuru` : ''}`],
     ['bc', 'i-stop', 'Bıçak', it.some(i => i.f) ? 'al demez' : 'sakin',
       it.some(i => i.f) ? `${it.filter(i => i.f).length} coinde düşen bıçak / hacim patlaması: alım bekliyor` : 'Sert düşüş ya da panik hacmi yok'],
-    ['hb', 'i-info', 'Haber', bans.length ? 'yasak var' : 'sakin',
-      bans.length ? bans.slice(0, 4).map(b => `${escH(b.sym)} (${escH(b.why)}${b.src ? ' · ' + (String(b.src).startsWith('OKX duyurusu') ? 'duyuru' : 'çekim listesi') : ''})`).join(' · ') + ' · 24 saat yeni alım yok' : HB?.err ? 'Duyurular okunamadı; eldeki yasaklar sürer' : 'OKX duyurularında hack, delist ya da çekim durması yok'],
+    ['hb', 'i-info', 'Haber', bans.length ? (HB?.mode === 'uyari' ? 'uyarı var' : 'yasak var') : 'sakin',
+      bans.length ? bans.slice(0, 4).map(b => `${escH(b.sym)} (${escH(b.why)}${b.src ? ' · ' + (String(b.src).startsWith('OKX duyurusu') ? 'duyuru' : 'çekim listesi') : ''})`).join(' · ') + (HB?.mode === 'uyari' ? ' · yalnız uyarı, alım engellenmez' : ' · 24 saat yeni alım yok') : HB?.err ? 'Duyurular okunamadı; eldeki yasaklar sürer' : 'OKX duyurularında hack, delist ya da çekim durması yok'],
     ['fr', 'i-power', 'Fren', fren.length ? 'devrede' : 'sakin', fren.length ? fren.join(' · ') : 'Zarar sınırlarına uzak'],
     ['kl', 'i-lock', 'Kilit', kil.length ? 'eşitleme bekler' : 'sakin', kil.length ? kil.join(' · ') + ': yeni alım yok' : 'Borsadaki adetler kayıtla aynı; elle alım hedefin üstünde kilitli'],
   ];
@@ -2331,13 +2331,16 @@ const banTile=(x: string,k: string)=>`<button type="button" class="tile" ${k}="$
 function banSec(tab: string): string{const d=BAN_DESK[tab];if(!d)return '';const list=banList(),sg=banSugg();
   const rows=list.map(x=>`<div class="swr${swOpen==='ban:'+x?' open':''}" data-i="ban:${escH(x)}"><button class="swb" type="button" data-unban="${escH(x)}">${ic('i-trash')}Sil</button>
     <div class="row swc">${cico(x+'-USDT')}<div class="mid"><b>${escH(x)}</b><span class="bnd"><i>Spot</i><i>Global</i><i>Futures</i></span></div><div class="end"><em class="lk wn">YENİ İŞLEM YOK</em></div></div></div>`).join('');
-  return accOpen('ban_all','Kara liste','i-ban','red',list.length?`${list.length} coin · üç masada ortak`:'boş · üç masada ortak',secDirty(['ban']))+`<div class="card banc">
+  const hw=draft.haber_mode==='uyari';
+  return accOpen('ban_all','Kara liste','i-ban','red',(list.length?`${list.length} coin · üç masada ortak`:'boş · üç masada ortak')+(hw?' · haber: uyarı':''),secDirty(['ban','haber_mode']))+`<div class="card banc">
+    ${swRow('haberWarn',hw,'Haberde yalnız uyar','Açık: kötü haberli coin (çekim durdu, borsadan çıkarılıyor vb.) alınabilir, yalnız uyarı gösterilir. Kapalı: 24 saat yeni alım yok')}
     ${rows?`<div class="list banl" id="banList">${rows}</div>`:`<div class="bne">${ic('i-ban')}<span>Liste boş. Eklediğin coinde Spot, Global ve Futures yeni işlem açmaz.</span></div>`}
     <div class="banadd"><input class="inp" id="banIn" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Coin ara, ör. IRYS"><button class="btn primary" type="button" id="banAdd">${ic('i-plus')}Ekle</button></div>
     <div class="bant coins4" id="banSug" hidden></div>
     ${sg.length?`<div class="bnh">${ic('i-plus')}<span>ÖNERİLER</span><small>dokun, ekle</small></div><div class="bant coins4">${sg.map(x=>banTile(x,'data-ban')).join('')}</div>`:''}
     <p class="hint bnp">Elindeki coin kendi kuralıyla satılır. Silmek için satırı sola kaydır; <b>Kaydet</b>'e basınca geçerli olur.</p></div>`+ACC_END}
-function bindBan(){const d=BAN_DESK[STAB];if(!d)return;const add=(v: string)=>{v=banKey(v);if(!v||v.length>64){toast('Geçerli bir ad yaz');return}
+function bindBan(){const d=BAN_DESK[STAB];if(!d)return;
+  const hw=document.getElementById('haberWarn');if(hw)hw.onclick=()=>{draft.haber_mode=draft.haber_mode==='uyari'?'yasak':'uyari';OPEN.add('ban_all');renderForm()};const add=(v: string)=>{v=banKey(v);if(!v||v.length>64){toast('Geçerli bir ad yaz');return}
     if(banList().includes(v)){toast(v+' zaten listede');return}banSet(draft,v,true);OPEN.add('ban_all');renderForm()};
   const i=document.getElementById('banIn') as HTMLInputElement,b=document.getElementById('banAdd');
   if(b)b.onclick=()=>add(i.value);if(i)i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add(i.value)}};

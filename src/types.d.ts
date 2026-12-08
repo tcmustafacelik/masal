@@ -118,6 +118,7 @@ interface Sealed { enc: 1; iter: number; salt: string; iv: string; ct: string; z
 interface Settings {
   live: boolean;
   paused: boolean;
+  haber_mode?: string;
   liquidate: number;
   strategy: Exclude<StrategyKey, 'live'>;
   quote?: string;
