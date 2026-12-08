@@ -283,7 +283,8 @@ class Portfolio:
                 self._sell_lots(ts, inst, price, list(pos["lots"]), "Süre doldu")
             return
         m, r = sma(closes, c["sma"]), rsi(closes, c["rsi"])
-        if self._can_open() and m and r is not None and price <= m * (1 - c["dip_pct"]) and r < c["rsi_max"]:
+        if self._can_open() and m and r is not None and price <= m * (1 - c["dip_pct"]) and r < c["rsi_max"] \
+                and self._gate(ts, inst, closes):  # ortak alım kapıları (haber, piyasa, hacim, eşitleme, strateji kilidi)
             self._buy(ts, inst, price, self.risk["trade_size"], "Ortalamanın altında, aşırı satım")
 
     def _trend(self, ts, inst, closes, price, pos):
@@ -300,7 +301,7 @@ class Portfolio:
                 self._sell_lots(ts, inst, price, list(pos["lots"]), "Trend döndü")
             return
         b = ema(closes, c["base"])
-        if self._can_open() and pf <= ps and f > s and price > b:
+        if self._can_open() and pf <= ps and f > s and price > b and self._gate(ts, inst, closes):  # ortak alım kapıları
             self._buy(ts, inst, price, self.risk["trade_size"], "Yükseliş kesişimi")
 
     def _kural(self, ts, inst, closes, price, pos):

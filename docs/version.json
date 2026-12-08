@@ -1,10 +1,17 @@
 {
-  "version": "1.118.0",
+  "version": "1.118.1",
   "date": "2026-12-08",
   "notes": [
-    "Kural yapıcı: Spot ve Futures'ta kendi kuralını kur (EMA, SMA, RSI, fiyat), kaydetmeden önce 7/30/90 gün geçmiş testle şu anki stratejiyle karşılaştır; haberde 'yalnız uyar' anahtarı"
+    "Düşüşte al ve Trend takibi stratejileri de haber yasağı, BTC piyasa kapısı ve hacim kapısına uyuyor; çeviri tekrarları temizlendi"
   ],
   "history": [
+    {
+      "version": "1.118.1",
+      "date": "2026-12-08",
+      "notes": [
+        "Düşüşte al ve Trend takibi stratejileri de haber yasağı, BTC piyasa kapısı ve hacim kapısına uyuyor; çeviri tekrarları temizlendi"
+      ]
+    },
     {
       "version": "1.118.0",
       "date": "2026-12-08",
@@ -101,13 +108,6 @@
       "date": "2026-12-07",
       "notes": [
         "Futures 1 saatlik normal moda alındı (al-kaç geçmiş testte zararda); piyasa anahtarı açılınca/kapanınca bildirim; Ajan masasında Test ve gerçek kartı; emir günlüğünde borsanın kestiği gerçek ücret"
-      ]
-    },
-    {
-      "version": "1.111.1",
-      "date": "2026-12-07",
-      "notes": [
-        "Global spot da yeni tasarımda (geçmiş veriyle ölçüldü, Fable denetledi): BTC 5 günlük ortalamanın altında yeni kademe yok, zarar sınırı %10, kârı izleyen stop kapalı; küçük bütçede 2. kademe en küçük emre yükseltilir"
       ]
     }
   ]

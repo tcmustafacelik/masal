@@ -10,8 +10,9 @@ Kullanıcı kararları (masalar, risk, tasarım) hafızada zaten var; burada tek
 - `docs/ayarlar.json` — uygulamanın Ayarlar ekranı yazar; `docs/data/*.json`, `docs/bag/` — botun ürettiği veri. Elle değiştirme.
 - `bot/` (Python, giriş: `python -m bot.loop`):
   - `loop.py` kesintisiz tur · `run.py` tek tur/ana akış · `settings.py` ayarlar.json → bot · `config.py` sabitler
-  - `engine.py` strateji + risk · `live.py` OKX TR gerçek spot · `gspot.py` Global spot (grid)
-  - `kaldirac.py` futures sinyal · `kaldirac_gercek.py` futures gerçek emir
+  - `engine.py` strateji + risk (Kademeli, Düşüşte al, Trend, Kendi kuralım) · `live.py` OKX TR gerçek spot · `gspot.py` Global spot (grid, borsada duran stop)
+  - `gates.py` ortak alım kapıları (BTC piyasa, hacim, ücret, izleyen stop, günlük sayım) · `haber.py` haber yasağı / yalnız uyarı
+  - `kaldirac.py` futures sinyal (otomatik çekirdek / elle / kendi kuralım) · `kaldirac_gercek.py` futures gerçek emir
   - `transfer.py` TR ↔ Global ↔ KASA aktarımı · `money.py` yatırma/çekme izleme · `dust.py` küçük bakiye
   - `okx.py` herkese açık piyasa · `vault.py` kayıt şifreleme · `notify.py` ntfy bildirimi · `report.py` özet · `backtest.py`
 - `tools/surum.py` sürüm yayınlama · `tools/en_src.py` → `docs/en.json` · `tools/kontrol.py` anahtar kontrolü (salt okur)
