@@ -1,10 +1,17 @@
 {
-  "version": "1.118.1",
+  "version": "1.119.0",
   "date": "2026-12-08",
   "notes": [
-    "Düşüşte al ve Trend takibi stratejileri de haber yasağı, BTC piyasa kapısı ve hacim kapısına uyuyor; çeviri tekrarları temizlendi"
+    "Yeni para otomatik bölüştürülüyor: OKX TR'ye yatırdığın para kendiliğinden Global'e geçer, yarısı Futures'a yarısı Global spota; bütçeler büyür, kâr/zarar sayılmaz (Ayarlar › Kasalar'dan kapatılabilir)"
   ],
   "history": [
+    {
+      "version": "1.119.0",
+      "date": "2026-12-08",
+      "notes": [
+        "Yeni para otomatik bölüştürülüyor: OKX TR'ye yatırdığın para kendiliğinden Global'e geçer, yarısı Futures'a yarısı Global spota; bütçeler büyür, kâr/zarar sayılmaz (Ayarlar › Kasalar'dan kapatılabilir)"
+      ]
+    },
     {
       "version": "1.118.1",
       "date": "2026-12-08",
@@ -101,13 +108,6 @@
       "date": "2026-12-07",
       "notes": [
         "Al-kaç modu kaldırıldı (geçmiş testte zararda); Futures kırılım 20 sa ve eğilim 200 sa'ye döndü (senin risk ayarlarınla test edildi); haber yasağında kaynak gösteriliyor, çekim listesinden gelen yasak iki taramada doğrulanıyor; Ajan masasında Sonuçlar tek kartta"
-      ]
-    },
-    {
-      "version": "1.112.0",
-      "date": "2026-12-07",
-      "notes": [
-        "Futures 1 saatlik normal moda alındı (al-kaç geçmiş testte zararda); piyasa anahtarı açılınca/kapanınca bildirim; Ajan masasında Test ve gerçek kartı; emir günlüğünde borsanın kestiği gerçek ücret"
       ]
     }
   ]
