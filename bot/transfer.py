@@ -11,6 +11,8 @@ Akış (uygulamadaki istekler `xfer_req` listesinde gelir; her biri bir kez işl
   g2tr   Global → TR  : gelince USDT TL'ye çevrilip TR'de "Nakit"e (fon hesabı) konur; bankaya çekim kullanıcıdadır
   tr2k   TR → KASA     g2k   Global → KASA
 Kâr süpürme: Global'deki değer, Global'e giren net paranın üstüne çıkınca, belirlenen aralıkla kârın bir kısmı KASA'ya gider.
+Otomatik bölüştürme (xfer.auto_split = "split"): OKX TR'ye dışarıdan gelen yeni yatırma (bankadan TL, zincirden USDT)
+  aynı tr2g yoluyla Global'e gider; ulaşınca yarısı Futures, yarısı Global spot masasının bütçesine eklenir (bkz. _split_step).
 """
 import base64
 import copy
@@ -34,7 +36,11 @@ FUNDING, TRADING = "6", "18"
 HARD_DAILY_MAX = 10000  # USDT: güvenlik tavanı — ayardan daha yükseği girilse de günlük aktarım bunu aşamaz
 # Borsanın geçici "meşgul" cevapları: istek işlenmeden reddedilir, yeniden denemek güvenlidir
 BUSY = {"50011", "50013", "50001", "50061"}
-DEFAULT = {"daily_max": 10000, "sweep_on": True, "sweep_pct": 50, "sweep_days": 7, "sweep_min": 10, "use_bot": False, "wd_on": False}
+DEFAULT = {"daily_max": 10000, "sweep_on": True, "sweep_pct": 50, "sweep_days": 7, "sweep_min": 10, "use_bot": False, "wd_on": False,
+           "auto_split": "split"}
+SPLIT_MIN = 10.0   # USDT: bundan küçük yatırma bekletilir, biriktikçe birlikte gider
+SPLIT_TRIES = 3    # başarısız bölüştürme aktarımı en çok bu kadar denenir (aynı kimlikle; para olduğu yerde kalır)
+_UNSURE = ("bağlantı hatası", "gönderim kontrolü")  # iş "new" ama istek borsaya ulaşmış olabilir (bkz. _run_jobs)
 
 
 # Uç başına istek aralığı (sn): OKX sınırlarının biraz altında. Bot, Global spot, futures, aktarım ve bakiye
@@ -260,6 +266,16 @@ def _already(ex, job, X):
     if not rows:
         return False
     job.update(stage="sent", wdId=rows[0].get("wdId"), sent_ts=int(rows[0].get("ts") or time.time() * 1000))
+    if job.get("src") == "split":
+        # Otomatik bölüştürmede tutar kurdan hesaplanır: kayıt geri döndüyse (yeniden başlama) yeniden hesaplanan tutar
+        # gönderilenden farklı olabilir. Gerçekte giden tutar borsanın kaydındadır; karşı hesaptaki yatırma onunla eşleşir
+        # (yoksa iş "ulaşması bekleniyor"da kalır, pay masalara yazılmaz).
+        try:
+            a = float(rows[0].get("amt") or 0)
+            if a > 0:
+                job["amt"] = a
+        except (TypeError, ValueError):
+            pass
     if not job.get("link"):  # zincirin 2. adımı aynı para: günlük sınıra bir kez sayılır
         X["day_sum"] = round(X.get("day_sum", 0) + job["amt"], 2)
     return True
@@ -422,7 +438,8 @@ def _poll(C, job, X, N):
         if dest == "g":
             X["g_base"] = round(X.get("g_base", 0) + got, 2)
             job["stage"] = "done"
-            N.add("money", "OKX Global'e ulaştı", f"{got:.2f} USDT OKX Global'e geçti.", 4, ["globe_with_meridians"])
+            if job.get("src") != "split":  # otomatik bölüştürmede tek bildirim, masalara eklenince gider (_split_step)
+                N.add("money", "OKX Global'e ulaştı", f"{got:.2f} USDT OKX Global'e geçti.", 4, ["globe_with_meridians"])
         else:  # TR'ye geldi: TL'ye çevrilip "Nakit"e konur
             X["g_base"] = round(max(0.0, X.get("g_base", 0) - job["amt"]), 2)
             late = time.time() * 1000 - (job.get("sent_ts") or job.get("ts") or time.time() * 1000) > 3 * 3600_000
@@ -579,6 +596,8 @@ def _run_jobs(X, C, cfg, state, N, now):
             if not ex.ok:
                 raise RuntimeError(f"{NAMES[src]} anahtarı tanımlı değil")
             if job["stage"] == "new":
+                if job.get("hold"):
+                    continue  # bu turda açıldı: kayıt diske yazılmadan gönderilmez (bkz. _split_step)
                 if job["amt"] < 1:
                     raise RuntimeError("tutar çok küçük")
                 if not job.get("link") and X.get("day_sum", 0) + job["amt"] > float(cfg["daily_max"]):
@@ -586,11 +605,13 @@ def _run_jobs(X, C, cfg, state, N, now):
                     if now * 1000 - job["ts"] > 3 * 86400_000:
                         raise RuntimeError("3 gün içinde günlük sınır açılmadı")
                     continue
-                if src == "tr" and (cfg.get("use_bot") or job["src"] == "bot") and "bot_tl" not in job:
+                auto = job.get("src") == "split"  # otomatik bölüştürme: Spot botunun parasına hiçbir ayarda dokunulmaz
+                use_bot = not auto and bool(cfg.get("use_bot") or job["src"] == "bot")
+                if src == "tr" and use_bot and "bot_tl" not in job:
                     # Ayarlar → Aktarım → "Botun parasını kullan": boş para yetmezse eksik kısım Spot botunun nakdinden
                     # alınır; gönderilince botun bütçesi o kadar düşer (kâr/zarar sayılmaz)
                     job["bot_tl"] = round(max(0.0, job["amt"] * _rate() - max(0.0, _free_tr(ex, state))), 2)
-                if (src == "tr" and job["src"] != "bot" and not cfg.get("use_bot") and ex.funding("USDT", total=True) < job["amt"] - 0.01
+                if (src == "tr" and not auto and not use_bot and ex.funding("USDT", total=True) < job["amt"] - 0.01
                         and _free_tr(ex, state) < job["amt"] * _rate() * 0.97):
                     job["msg"] = "TR'de boşta yeterli para yok (botun parasına dokunulmaz); bekleniyor"
                     if now * 1000 - job["ts"] > 86400_000:
@@ -602,6 +623,21 @@ def _run_jobs(X, C, cfg, state, N, now):
                     continue
                 if done:
                     continue
+                if auto and ex.funding("USDT", total=True) < job["amt"] - 0.01:
+                    # Yalnız boştaki para gider. TL yatırmasında çevirme payı (%0,6 + 1 TL, _prepare ile aynı) da boştaki
+                    # paradan karşılanmalı; kur oynayıp sığmıyorsa tutar sığacak kadar (en çok %10) küçültülür, daha az
+                    # boş para varsa beklenir (yatırılan para başka yerde kullanılmış).
+                    free, r = _free_tr(ex, state), _rate()
+                    conv = bool((job.get("dep") or {}).get("tl"))
+                    if free < job["amt"] * r * (1.006 if conv else 1.0) + (1 if conv else 0):
+                        fit = math.floor(max(0.0, free - 1) / (r * 1.006) * 100) / 100
+                        if fit >= max(1.0, job["amt"] * 0.9):
+                            job["amt"] = fit
+                        else:
+                            job["msg"] = "TR'de boşta yeterli para yok (botun parasına dokunulmaz); bekleniyor"
+                            if now * 1000 - job["ts"] > 86400_000:
+                                raise RuntimeError("24 saat içinde boş para oluşmadı")
+                            continue
                 need = job["amt"] + (ex.chain()[1] if dest is None else 0)
                 if not _prepare(ex, src, need, job):
                     if now * 1000 - job["ts"] > (7 if job.get("locked") else 1) * 86400_000:
@@ -633,6 +669,207 @@ def _run_jobs(X, C, cfg, state, N, now):
             N.add("alerts", "Aktarım yapılamadı", f"{NAMES[src]} → {NAMES[dest]} {job['amt']} USDT: {job['msg']}", 5, ["warning"])
 
 
+# ---------- otomatik bölüştürme ----------
+# Karar (08.12): bankadan OKX TR'ye yatırılan yeni para kendiliğinden bölüştürülür: yarısı Futures, yarısı Global spot.
+#
+# Ne "yatırma" sayılır (yalnız bunlar tetikler):
+#   * money.py'nin onaylanmış "Para yatırıldı" kaydı (borsanın kendi kimliğiyle: dep:<depId> / bill:<billId>),
+#   * TL (banka) ya da zincirden gelen USDT (işlem kodu olan yatırma; ör. KASA'dan OKX TR'ye),
+#   * özellik açıldıktan (on_ts) sonra gelmiş olan.
+#   Tetiklemez: OKX iç transferi (botun Global → TR dönüşü dahil), botun g2tr işine eşleşen yatırma, satış geliri,
+#   hesaplar arası aktarma, bakiye farkından sezilen değişiklik, özellik açılmadan önceki yatırmalar.
+# Akış (yeni yol yok): tr2g işi (src "split") → _prepare TL'yi USDT'ye çevirir → OKX iç transferi → Global fon hesabı →
+#   iş "done" olunca tutarın yarısı fut, yarısı gs toplamına yazılır. Global spot payı fon hesabında ona ayrılır
+#   (gspot._budget: nakit ve başlangıç birlikte artar); Futures payını kendi eşitlemesi fon hesabından işlem hesabına
+#   geçirir (kaldirac_gercek._sync: funded ve gün başı birlikte artar). İkisinde de kâr/zarar değişmez.
+# Güvenlik:
+#   * Spot botunun parası alınmaz: iş yalnız boştaki parayla çalışır ("botun parasını kullan" açık olsa da).
+#   * Çift aktarım yok: işin kimliği yatırma kimliğinden türetilir, gönderimden önce borsaya bu kimlikle sorulur
+#     (_already); iş açıldığı turda gönderilmez (kayıt önce yazılır); yeniden deneme aynı kimlikle yapılır.
+#   * Günlük aktarım sınırı geçerlidir; SPLIT_MIN altı bekler; aynı anda tek bölüştürme işi yürür.
+#   * Hata: para OKX TR'de kalır; SPLIT_TRIES kez (saat arayla) denenir, sonra bırakılır (elle Kasalar › Aktar).
+# Bütçe (ayar dosyasını bot yazamaz): eklenen tutar kayıtta (fut / gs toplamı) durur.
+#   etkin bütçe = ayardaki bütçe + (toplam − ayardaki add_fold)        [Global spot'ta ayrıca − wd_off]
+#   * Kullanıcı Ayarlar'da bütçeyi elle değiştirirse yalnız "ayardaki" kısım değişir; eklenen korunur
+#     (ayar 30 → 40 ise etkin bütçe de 10 artar). Ayar ekranı etkin bütçeyi alanın altında gösterir.
+#   * Uygulama bütçeyi etkin bütçeden yeniden yazdığında (Kasalar'da Futures ↔ Global, Eşleştir) yazdığı tutar yeni
+#     toplamdır; o ana kadar eklenen toplamı add_fold olarak yanına yazar. Araya yeni yatırma girerse o yine eklenir.
+#   * Zarar sınırı (max_loss) bütçeyle aynı oranda büyür (gspot._with_add, kaldirac_gercek._with_add).
+#   * Masa zarar sınırında durmuşsa pay Global fon hesabında bekler; yeniden başlatma elle kalır.
+# Kayıt (state["xfer"]["split"], şifreli):
+#   on_ts   özelliğin açıldığı an (ms); bundan önceki yatırmalar tetiklemez
+#   ids     işlenmiş yatırma kimlikleri (aynı yatırma iki kez sayılmaz) · sigs: kaynaklar arası eş (tutar+zaman)
+#   pend    bekleyen yatırmalar [{key, ccy, amt, ts}] (küçük tutar birikir)
+#   job     süren aktarım işinin kimliği (aynı anda tek iş) · done: masalara eklenmiş iş kimlikleri
+#   fut/gs  masalara bugüne kadar eklenen toplam (USDT) · hist: son bölüştürmeler
+
+
+def _split(X):
+    sp = X.setdefault("split", {})
+    for k, v in (("fut", 0.0), ("gs", 0.0), ("pend", []), ("ids", []), ("sigs", []), ("done", []), ("hist", [])):
+        sp.setdefault(k, type(v)() if isinstance(v, list) else v)
+    return sp
+
+
+def split_add(state, S, desk):
+    """Otomatik bölüştürmeyle masaya eklenmiş, ayardaki bütçeye henüz katılmamış tutar (USDT). desk: "fut" | "gs".
+    Uygulama bütçeyi kendisi yeniden yazdığında (Kasalar'da aktarım, Eşleştir) yazdığı tutar etkin bütçedir; o ana
+    kadarki toplamı "add_fold" olarak yanına yazar, bot yalnız ondan sonra eklenenleri üstüne koyar."""
+    try:
+        sp = ((state.get("xfer") or {}).get("split")) or {}
+        total = float(sp.get(desk) or 0)
+        fold = float(((S.get("lev" if desk == "fut" else "gspot") or {}).get("add_fold")) or 0)
+        return round(max(0.0, total - max(0.0, fold)), 2)
+    except (TypeError, ValueError, AttributeError):
+        return 0.0
+
+
+def _fmt_tl(v):
+    return f"{v:,.0f}".replace(",", ".")
+
+
+def _split_id(items):
+    """İşin kimliği yatırma kimliklerinden türetilir: kayıt geri dönse de (oturum değişimi) aynı yatırma aynı kimlikle
+    istenir, borsa o kimliği daha önce gördüyse ikinci kez göndermez (_already)."""
+    return "as" + hashlib.sha1("|".join(sorted(str(i["key"]) for i in items)).encode()).hexdigest()[:28]
+
+
+def _split_take(sp, dep, X):
+    """Yatırma kaydı bölüştürmeyi tetikler mi? Yalnız dışarıdan gelen gerçek yeni yatırma: TL (banka) ya da zincirden
+    gelen USDT (ör. KASA). OKX iç transferi (botun Global → TR dönüşü dahil) asla tetiklemez."""
+    key, ccy = str(dep.get("key") or ""), dep.get("ccy")
+    try:
+        amt, ts = float(dep.get("amt") or 0), int(dep.get("ts") or 0)
+    except (TypeError, ValueError):
+        return False
+    if not key or key in sp["ids"] or amt <= 0:
+        return False
+    sp["ids"] = (sp["ids"] + [key])[-300:]
+    if ts < sp.get("on_ts", 0) or ccy not in ("TRY", "USDT"):
+        return False  # özellik açılmadan önceki yatırma / başka para birimi
+    if ccy == "USDT":
+        if not dep.get("ext"):
+            return False  # iç transfer ya da kaynağı bilinmeyen kayıt: botun kendi geri dönüşü olabilir
+        if dep.get("dep") and (dep["dep"] in X.get("used_dep", []) or any(j.get("depId") == dep["dep"] for j in X.get("jobs", []))):
+            return False
+        if any(j.get("dir") == "g2tr" and j.get("stage") in ("sent", "arriving", "done") and abs(float(j.get("amt") or 0) - amt) < 0.02
+               and ts >= (j.get("sent_ts") or j.get("ts") or 0) - 120_000 and ts - (j.get("sent_ts") or j.get("ts") or 0) < 6 * 3600_000
+               for j in X.get("jobs", [])):
+            return False  # botun Global → TR aktarımının TR'ye düşen kaydı
+    # Aynı yatırma iki kaynakta ayrı kimlikle görünebilir (yatırma listesi "dep:", hesap hareketi "bill:"): tutar ve
+    # zaman aynıysa ikincisi sayılmaz. Aynı kaynaktan gelen iki ayrı yatırma (kimlikleri farklı) ikisi de sayılır.
+    pre = key.split(":")[0]
+    if any(s[0] == ccy and abs(s[1] - amt) < 0.006 and abs(s[2] - ts) < 600_000 and s[3] != pre for s in sp["sigs"]):
+        return False
+    sp["sigs"] = (sp["sigs"] + [[ccy, amt, ts, pre]])[-60:]
+    return True
+
+
+def _split_step(X, state, cfg, C, N, now, busy):
+    """Yeni yatırmaları sıraya alır, sıradakini tr2g işi olarak açar, Global'e ulaşan işi iki masaya böler."""
+    sp = _split(X)
+    on = cfg.get("auto_split") == "split"
+    mem = state.get("money") or {}
+    deps = mem.pop("deps", None) or []
+    if on and not sp.get("on_ts"):
+        sp["on_ts"] = int(now * 1000)
+        _note(X, "Otomatik bölüştürme açık: bundan sonra OKX TR'ye yatırılan para yarı yarıya Futures ve Global spota gider")
+    elif not on and sp.get("on_ts"):
+        sp.pop("on_ts", None)
+        if sp["pend"]:
+            _note(X, "Otomatik bölüştürme kapatıldı: bekleyen yatırmalar OKX TR'de kaldı")
+        sp["pend"] = []
+    for d in deps:
+        if on and isinstance(d, dict) and _split_take(sp, d, X):
+            sp["pend"].append({"key": str(d["key"]), "ccy": d["ccy"], "amt": float(d["amt"]), "ts": int(d.get("ts") or 0)})
+            del sp["pend"][:-40]
+    # 1) süren iş
+    jid = sp.get("job")
+    job = next((j for j in X["jobs"] if j["id"] == jid), None) if jid else None
+    if jid and job is None:
+        sp["job"] = None  # iş listeden çıkmış (temizlik): para olduğu yerde, yeniden istenmez
+    elif job and not on and not busy and job["stage"] == "new" and not str(job.get("msg") or "").startswith(_UNSURE):
+        # Özellik kapatıldı, iş henüz gönderilmedi: gönderilmez (para OKX TR'de kalır). Gönderilmiş / sonucu belirsiz iş
+        # sürer: yoldaki para masalara yazılır.
+        job.update(stage="failed", msg="iptal edildi: otomatik bölüştürme kapatıldı")
+        sp["job"] = None
+        _note(X, "Otomatik bölüştürme kapatıldı: gönderilmemiş aktarım durduruldu, para OKX TR'de kaldı")
+    elif job and job["stage"] == "done" and jid not in sp["done"]:
+        got = float(job.get("got") or job["amt"])
+        fut = math.floor(got * 50) / 100
+        gs = round(got - fut, 2)
+        sp["fut"], sp["gs"] = round(sp["fut"] + fut, 2), round(sp["gs"] + gs, 2)
+        sp["done"] = (sp["done"] + [jid])[-100:]
+        sp["job"] = None
+        dep = job.get("dep") or {}
+        src = " + ".join(x for x in (f"{_fmt_tl(dep['tl'])} TL" if dep.get("tl") else "", f"{dep['usdt']:.2f} USDT" if dep.get("usdt") else "") if x) or f"{got:.2f} USDT"
+        text = f"{src} yatırıldı → Futures {fut:.2f} USDT, Global {gs:.2f} USDT"
+        sp["hist"] = (sp["hist"] + [{"ts": int(now * 1000), "tl": dep.get("tl", 0), "usdt": dep.get("usdt", 0), "fut": fut, "gs": gs}])[-10:]
+        job["msg"] = f"bölüştürüldü: Futures {fut:.2f} · Global spot {gs:.2f} USDT"
+        _note(X, "Bölüştürüldü: " + text)
+        N.add("money", "Yatırılan para bölüştürüldü", text + ". Masaların bütçesi o kadar arttı; kâr/zarar sayılmaz.", 4, ["moneybag"])
+    elif job and job["stage"] == "failed" and not busy:
+        n = int(job.get("tries") or 1)
+        if str(job.get("msg") or "").startswith("iptal edildi") or n >= SPLIT_TRIES or not on:
+            sp["job"] = None
+            _note(X, f"Bölüştürme yapılmadı ({'özellik kapalı' if not on and n < SPLIT_TRIES else 'iptal edildi' if n < SPLIT_TRIES else f'{n} denemede olmadı'}): para OKX TR'de kaldı")
+        elif now * 1000 - job.get("fail_ts", 0) >= 3600_000 and job.get("fail_ts"):
+            # yeniden deneme AYNI kimlikle: borsa bu kimliği gördüyse (istek aslında ulaşmışsa) ikinci kez göndermez
+            job.pop("fail_ts")
+            job.update(stage="new", ts=int(now * 1000), tries=n + 1, msg=f"yeniden deneniyor ({n + 1}/{SPLIT_TRIES})", hold=1)
+            job.pop("locked", None)
+        elif not job.get("fail_ts"):
+            job["fail_ts"] = int(now * 1000)
+    # 2) sıradaki yatırma(lar) için yeni iş
+    if not on or sp.get("job") or not sp["pend"] or not C["g"].ok:
+        return
+    r = float(X.get("usdtry") or 0)
+    if r <= 0:
+        try:
+            r = float(_rate())
+        except Exception:
+            return
+    if r <= 0:
+        return
+    val = lambda i: i["amt"] if i["ccy"] == "USDT" else i["amt"] / r
+    big = next((i for i in sp["pend"] if val(i) >= SPLIT_MIN), None)
+    batch = [big] if big else []
+    if not big:
+        # Küçükler geliş sırasıyla, toplam SPLIT_MIN'e ulaşana kadar alınır (hepsi değil): grup her zaman aynı
+        # yatırmalardan oluşur. Kayıt geri dönüp arada yeni küçük yatırma geldiyse de önceki grup aynı kimlikle istenir,
+        # borsa onu tanır (_already); "hepsi birlikte" yeni bir kimlik üretip aynı parayı ikinci kez isterdi.
+        acc = 0.0
+        for n_, i in enumerate(sp["pend"]):
+            acc += val(i)
+            if acc >= SPLIT_MIN:
+                batch = list(sp["pend"][:n_ + 1])
+                break
+    if not batch:
+        return  # küçük tutar: biriktikçe gider
+    tl = round(sum(i["amt"] for i in batch if i["ccy"] == "TRY"), 2)
+    usdt = round(sum(i["amt"] for i in batch if i["ccy"] == "USDT"), 2)
+    # TL kısmı _prepare'in çevirme payıyla (%0,6 + 1 TL) hesaplanır: iş, yatırılandan fazlasını isteyemez
+    amt = math.floor((usdt + max(0.0, tl - 1) / (r * 1.006)) * 100) / 100
+    cap = float(cfg["daily_max"])
+    if amt < 1:
+        return
+    keep = []
+    if amt > cap:  # günlük sınırdan büyük yatırma: sınır kadarı şimdi, kalanı sonraki iş (ertesi gün)
+        k = cap / amt
+        keep = [{"key": batch[0]["key"] + "+" + c[0], "ccy": c, "amt": round(v * (1 - k), 2), "ts": batch[0]["ts"]}
+                for c, v in (("TRY", tl), ("USDT", usdt)) if v * (1 - k) >= 0.01]
+        tl, usdt, amt = round(tl * k, 2), round(usdt * k, 2), math.floor(cap * 100) / 100
+    ids = {id(i) for i in batch}
+    jid = _split_id(batch)
+    sp["pend"] = [i for i in sp["pend"] if id(i) not in ids] + keep
+    if jid in sp["done"] or any(j["id"] == jid for j in X["jobs"]):
+        return  # bu yatırma(lar) zaten işlendi
+    X["jobs"].append({"id": jid, "dir": "tr2g", "amt": amt, "src": "split", "ts": int(now * 1000), "stage": "new", "msg": "sırada",
+                      "hold": 1, "tries": 1, "dep": {"tl": tl, "usdt": usdt, "keys": [i["key"] for i in batch][:10]}})
+    sp["job"] = jid
+    _note(X, f"Yatırma bölüştürülecek: OKX TR → OKX Global {amt:.2f} USDT ({' + '.join(x for x in (f'{_fmt_tl(tl)} TL' if tl else '', f'{usdt:.2f} USDT' if usdt else '') if x)})")
+
+
 def step(state, S, N):
     cfg = {**DEFAULT, **(S.get("xfer") or {})}
     cfg["daily_max"] = min(float(cfg.get("daily_max") or HARD_DAILY_MAX), HARD_DAILY_MAX)
@@ -643,6 +880,8 @@ def step(state, S, N):
     now = time.time()
     if X.get("day") != _day():
         X["day"], X["day_sum"] = _day(), 0
+    for j in X["jobs"]:
+        j.pop("hold", None)  # önceki turda açılan iş kayda yazıldı: artık gönderilebilir
     # yeni istekler
     for r in (S.get("xfer_req") or []):
         if not isinstance(r, dict):
@@ -699,11 +938,16 @@ def step(state, S, N):
     th = _JOBS.get("t")
     alive = bool(th and th.is_alive())  # önce bakılır: iş parçacığı bu arada biterse sonucu aşağıda birleşir, ikinci kez başlamaz
     _merge_jobs(X, N)
+    try:
+        _split_step(X, state, cfg, C, N, now, alive)
+    except Exception as e:
+        print("Otomatik bölüştürme hatası:", e)
     _track(X)
     _bot_withdrawn(X, state)
-    if now - X.get("tick", 0) >= 15 and not alive and any(j["stage"] not in ("done", "failed") for j in X["jobs"]):
+    if now - X.get("tick", 0) >= 15 and not alive and any(j["stage"] not in ("done", "failed") and not j.get("hold") for j in X["jobs"]):
         X["tick"] = now
         snap = copy.deepcopy(X)
+        snap["jobs"] = [j for j in snap["jobs"] if not j.get("hold")]  # bu turda açılan iş kayıt yazılmadan işlenmez
         _JOBS["base"] = {k: snap.get(k, 0) for k in ("day_sum", "g_base")}
         _JOBS["ids"] = {j["id"] for j in snap["jobs"]}
         _JOBS["t"] = threading.Thread(target=_jobs_thread, args=(snap, C, cfg, state, now), daemon=True)
@@ -790,4 +1034,15 @@ def public(state, S=None):
             "log": X.get("log", [])[:20], "free_tl": X.get("free_tl"), "g_val": X.get("g_val"), "g_fund": X.get("g_fund"), "kasa": X.get("kasa"),
             "tr_total": X.get("tr_total"), "usdtry": X.get("usdtry"), "g_uid": X.get("g_uid"), "tr_uid": X.get("tr_uid"), "g_base": X.get("g_base", 0),
             "day_sum": X.get("day_sum", 0), "daily_max": cfg["daily_max"], "sweep": {k: cfg[k] for k in ("sweep_on", "sweep_pct", "sweep_days")},
-            "sweep_at": int(X.get("sweep_at", 0) * 1000), "dust": X.get("dust")}
+            "sweep_at": int(X.get("sweep_at", 0) * 1000), "dust": X.get("dust"), "split": _split_public(X, state, S or {}, cfg)}
+
+
+def _split_public(X, state, S, cfg):
+    sp = X.get("split") or {}
+    pend = sp.get("pend") or []
+    return {"mode": "split" if cfg.get("auto_split") == "split" else "off", "min": SPLIT_MIN,
+            "fut": split_add(state, S, "fut"), "gs": split_add(state, S, "gs"),  # ayardaki bütçenin üstüne eklenen
+            "fut_total": float(sp.get("fut") or 0), "gs_total": float(sp.get("gs") or 0),  # bugüne kadarki toplam (add_fold için)
+            "pend_tl": round(sum(i["amt"] for i in pend if i.get("ccy") == "TRY"), 2),
+            "pend_usdt": round(sum(i["amt"] for i in pend if i.get("ccy") == "USDT"), 2),
+            "busy": bool(sp.get("job")), "last": (sp.get("hist") or [None])[-1]}

@@ -681,6 +681,21 @@ def request_sync():
     _Q.put(("sync",))
 
 
+def _with_add(cfg, add):
+    """Otomatik bölüştürmeyle eklenen tutar (transfer.split_add) bütçeye katılır: _sync farkı fon hesabından işlem
+    hesabına geçirir (funded ve gün başı aynı kadar artar; kâr/zarar sayılmaz). Zarar sınırı bütçeyle aynı oranda
+    büyür (bütçe ayarı 0 ise otomatik kuraldaki oran): para eklendikçe sınır oransal olarak küçülmez."""
+    if add > 0:
+        b0 = float(cfg["real_budget"] or 0)
+        cfg["real_budget"] = round(b0 + add, 2)
+        if b0 > 0:
+            cfg["max_loss"] = round(float(cfg["max_loss"]) * (b0 + add) / b0, 2)
+        elif cfg.get("auto", True) is not False:
+            from . import kaldirac
+            cfg["max_loss"] = round(max(float(cfg["max_loss"]), kaldirac.CORE_MAX_LOSS * add), 2)
+    return cfg
+
+
 def step(state, S, paper_cfg, N=None):
     cfg = {**paper_cfg, **DEFAULT, **{k: v for k, v in (S.get("lev") or {}).items() if k in DEFAULT}}
     L = state.get("lev") or {}
@@ -703,6 +718,7 @@ def step(state, S, paper_cfg, N=None):
             _note(R, "info", "Masa ayarlardan yeniden başlatıldı")
         finally:
             _LOCK.release()
+    _with_add(cfg, transfer.split_add(state, S, "fut"))
     cfg["_harvest"] = bool((S.get("xfer") or {}).get("wd_on"))  # Çekim izni kapalı: kâr masada kalır (bileşik)
     cfg["_held"] = list(L.get("positions") or {})
     cfg["_stops"] = {c: p.get("stop") for c, p in (L.get("positions") or {}).items()}

@@ -1731,7 +1731,17 @@ function assetsExtra(x, eq) {
     }
     return h + '</div>';
 }
-function gsBudget() { const f = S?.gspotr?.funded, b = +(((orig || S?.settings)?.gspot || {}).budget) || 0; return f != null && isFinite(+f) ? Math.min(b, Math.max(0, +f)) : b; }
+function gsBudget() { const f = S?.gspotr?.funded, g = ((orig || S?.settings)?.gspot || {}), b = (+g.budget || 0) + splitAdd('gs', g); return f != null && isFinite(+f) ? Math.min(b, Math.max(0, +f)) : b; }
+function splitAdd(d, st) {
+    const sp = S?.xfer?.split;
+    if (!sp)
+        return 0;
+    st = st || (orig || S?.settings)?.[d === 'fut' ? 'lev' : 'gspot'] || {};
+    return Math.max(0, Math.round(((+sp[d + '_total'] || 0) - Math.max(0, +st.add_fold || 0)) * 100) / 100);
+}
+function splitFold(st, d) { const t = +(S?.xfer?.split?.[d + '_total']) || 0; if (t > 0)
+    st.add_fold = t; }
+function futBudget(l) { l = l || (orig || S?.settings)?.lev || {}; return Math.round(((+l.real_budget || 0) + splitAdd('fut', l)) * 100) / 100; }
 function gFree() {
     const G = S?.gspotr, r = G?.recon;
     if (r?.free != null && Date.now() - (r.ts || 0) < 300000)
@@ -1795,6 +1805,7 @@ document.addEventListener('click', async (e) => {
         o.desk_cmd = [...(o.desk_cmd || []).filter((x) => Date.now() - (x.ts || 0) < 600000), req];
         if (free >= 1) {
             o.gspot = { ...(o.gspot || {}), budget: nb };
+            splitFold(o.gspot, 'gs');
         }
     }, 'Borsayla eşleştir: ' + desk + (free >= 1 ? ` · bütçe ${nb}` : ''));
     toast(ok ? (free >= 1 ? `Eşleştirildi: boştaki ${U(free, 2)} masaya eklendi, bütçe ${U(nb, 2)}. Bot birkaç saniyede uygular` : 'Eşleştirme isteği gönderildi; bot birkaç saniyede borsayla karşılaştırır') : 'İstek gönderilemedi, tekrar dene', ok ? '' : patchWhy());
@@ -1847,8 +1858,10 @@ async function syncAll() {
             c.budget = b;
             c.kasa = k;
         }
-        if (gf >= 1)
+        if (gf >= 1) {
             c.gspot = { ...(c.gspot || {}), budget: nb };
+            splitFold(c.gspot, 'gs');
+        }
     }, 'Tümünü eşleştir' + (b != null ? ` · bütçe ${b}` : '') + (gf >= 1 ? ` · Global ${nb}` : ''));
     if (ok) {
         if (b != null)
@@ -1906,7 +1919,7 @@ function xjSheet(j) {
     const link = j.txId ? `<a class="xtx" href="${sol ? 'https://solscan.io/tx/' : 'https://arbiscan.io/tx/'}${encodeURIComponent(j.txId)}" data-ext="1">${ic('i-link')}Zincirde gör · ${escH(String(j.txId).slice(0, 10))}…</a>` : '';
     const cap = (x) => x ? x.charAt(0).toLocaleUpperCase('tr-TR') + x.slice(1) : x;
     const steps = (j.steps || []).slice().reverse().map(([t, sg, m], i) => `<div class="xst${i === 0 ? ' cur' : ''}${sg === 'failed' ? ' bad' : sg === 'done' ? ' ok' : ''}"><time>${xjTime(t)}</time><i></i><div><b>${escH(cap(m) || (XST[sg] || [sg])[0])}</b>${sg !== 'req' ? `<small>${escH((XST[sg] || [sg])[0])}</small>` : ''}</div></div>`).join('');
-    return `<div class="xsh"><div class="xsum"><b>${nf(+j.amt || 0, 2)} USDT</b><span>${xjTime(j.ts)}${j.chain ? ' · ' + escH(j.chain) : ''}${j.fee ? ` · ücret ${nf(+j.fee, 2)}` : ''}${j.got ? ` · ulaşan ${nf(+j.got, 2)}` : ''}</span></div>
+    return `<div class="xsh"><div class="xsum"><b>${nf(+j.amt || 0, 2)} USDT</b><span>${xjTime(j.ts)}${j.chain ? ' · ' + escH(j.chain) : ''}${j.fee ? ` · ücret ${nf(+j.fee, 2)}` : ''}${j.got ? ` · ulaşan ${nf(+j.got, 2)}` : ''}${j.src === 'split' ? '<span> · otomatik bölüştürme</span>' : ''}</span></div>
     <div class="xbig${bad ? ' bad' : ''}">${XJ_STEPS.map((n, i) => `<div class="${i < k || j.stage === 'done' ? 'ok' : i === k ? (bad ? 'no' : 'on') : ''}"><i>${i < k || j.stage === 'done' ? ic('i-check') : i === k && bad ? ic('i-stop') : i + 1}</i><span>${n}</span></div>`).join('')}</div>
     ${link}<div class="xsteps">${steps || '<p class="hint">Adım kaydı yok (eski aktarım)</p>'}</div>
     <p class="hint">Borsalar arası aktarımda "Ulaştı", karşı borsanın yatırma kaydında para görülünce; KASA'ya aktarımda Arbitrum zincirinde onaylanınca işaretlenir.</p></div>`;
@@ -1953,7 +1966,7 @@ function renderXfer() {
     const jobs = (X?.jobs || []).slice(0, 4).map((j) => {
         const st = XST[j.stage] || [j.stage, 'i-info', 'w'];
         return `<div class="xr" data-xj="${escH(j.id)}" role="button"><span class="xs ${st[2]}">${ic(st[1])}</span><div class="xm"><b>${xjName(j)}<i>${U(+j.amt || 0, 2)}</i></b>
-      <small>${masaClock(j.ts)} · ${escH(st[0])}${j.stage !== 'done' && j.msg && j.msg !== 'sırada' ? ' · ' + ut(escH(j.msg)) : ''}</small>${xjBar(j)}</div>${j.stage === 'new' ? `<button class="xc" data-xc="${escH(j.id)}">İptal</button>` : ''}</div>`;
+      <small>${masaClock(j.ts)} · ${escH(st[0])}${j.stage !== 'done' && j.msg && j.msg !== 'sırada' ? ' · ' + ut(escH(j.msg)) : ''}${j.src === 'split' ? '<span> · otomatik bölüştürme</span>' : ''}</small>${xjBar(j)}</div>${j.stage === 'new' ? `<button class="xc" data-xc="${escH(j.id)}">İptal</button>` : ''}</div>`;
     }).join('');
     const wdOn = !!((orig || S?.settings)?.xfer?.wd_on);
     const grp = [['TR ↔ Global', 'g', ['tr2g', 'g2tr']], ['Global ↔ Futures', 'f', ['g2f', 'gs2f', 'f2g']], ['KASA\'dan yatır', 'k', ['k2g', 'k2tr']]];
@@ -1968,7 +1981,7 @@ function renderXfer() {
     <div class="card xf">${xKasalar(X)}</div>
     <h2 class="mh">${ic('i-refresh')}Aktar<span class="hsum">bugün ${U(X?.day_sum || 0, 0)} / ${nf(X?.daily_max || 10000, 0)}</span></h2>
     <div class="card xf xsend">${grp.filter(([, , ks]) => ks.some(k => XDIR[k])).map(([n, f, ks]) => `<div class="xg"><div class="xgh">${xEnd(f)}<span>${n}</span></div><div class="xt ${ks.filter(k => XDIR[k]).length > 2 ? 'x3' : 'x2'}">${ks.filter(k => XDIR[k]).map(tile).join('')}</div></div>`).join('')}
-      ${X?.free_tl != null ? `<p class="hint">OKX TR'de boşta ${tl(Math.max(0, X.free_tl), 0)}</p>` : ''}</div>
+      ${X?.free_tl != null ? `<p class="hint">OKX TR'de boşta ${tl(Math.max(0, X.free_tl), 0)}${X?.split?.mode === 'split' ? '<span> · yeni yatırılan para otomatik bölüştürülür (yarısı Futures, yarısı Global spot)</span>' : ''}</p>` : ''}</div>
     <h2 class="mh">${ic('i-out')}Çek<span class="hsum">${wdOn ? '<b class="up">izin açık</b>' : 'izin kapalı'}</span></h2>
     <div class="card xf xsend"><div class="xt x2">${['tr2k', 'g2k'].filter(k => XDIR[k]).map(tile).join('')}</div>
       <p class="hint">${wdOn ? 'Çekim, borsadan KASA soğuk cüzdanına gider (ağ ücreti var).' : 'Çekim kapalı. Açmak için Ayarlar › Kasalar › Aktarım ve KASA › <b>Çekim izni</b>. Kapalıyken bot da çekim isteğini reddeder.'}</p></div>
@@ -2199,7 +2212,7 @@ function openXfer(dir) {
 }
 function openFutBack() {
     const R = S?.levr, st = orig || S?.settings || {}, lv = st.lev || {}, open_ = (R?.positions || []).length > 0;
-    const max = open_ ? 0 : Math.floor(Math.max(0, Math.min(+R?.funded || 0, +R?.equity || 0)) * 100) / 100, cur = +lv.real_budget || 0;
+    const max = open_ ? 0 : Math.floor(Math.max(0, Math.min(+R?.funded || 0, +R?.equity || 0)) * 100) / 100, cur = futBudget(lv);
     const q = document.getElementById('qsh');
     q.dataset.n = '';
     qHead('i-globe', 'Vazgeç');
@@ -2231,7 +2244,8 @@ function openFutBack() {
         }
         const b = document.getElementById('fbGo');
         b.disabled = true;
-        const ok = await cloudPatch(o => { const l = o.lev = o.lev || {}; l.real_budget = Math.max(0, Math.round(((+l.real_budget || +R?.funded || 0) - amt) * 100) / 100); l.ret = Date.now(); }, `Futures'tan Global'e ${amt} USDT`);
+        const ok = await cloudPatch(o => { const l = o.lev = o.lev || {}, a = splitAdd('fut', l); l.real_budget = Math.max(0, Math.round((((+l.real_budget || 0) + a || +R?.funded || 0) - amt) * 100) / 100); if (a > 0)
+            splitFold(l, 'fut'); l.ret = Date.now(); }, `Futures'tan Global'e ${amt} USDT`);
         if (ok) {
             q.hidden = true;
             fastWatch();
@@ -2246,7 +2260,7 @@ function openFutBack() {
 }
 function openFutFund(dir) {
     const R = S?.levr, G = S?.gspotr, st = orig || S?.settings || {}, lv = st.lev || {};
-    const fromGs = dir === 'gs2f', max = Math.floor((fromGs ? Math.max(0, +G?.fund_res || 0) : Math.max(0, +gFree() || 0)) * 100) / 100, cur = +lv.real_budget || 0;
+    const fromGs = dir === 'gs2f', max = Math.floor((fromGs ? Math.max(0, +G?.fund_res || 0) : Math.max(0, +gFree() || 0)) * 100) / 100, cur = futBudget(lv);
     const q = document.getElementById('qsh');
     q.dataset.n = '';
     qHead('i-layers', 'Vazgeç');
@@ -2297,6 +2311,7 @@ function openFutFund(dir) {
                 if (fromGs) {
                     const g = o.gspot = o.gspot || {};
                     g.budget = Math.max(0, Math.round((gsBudget() - amt) * 100) / 100);
+                    splitFold(g, 'gs');
                 }
             }, `Futures'a ${amt} USDT (${fromGs ? 'Global spot\'tan' : 'boştaki paradan'})`);
             if (ok) {
@@ -3280,18 +3295,32 @@ const P = (o, k) => k.split('.').reduce((a, x) => a?.[x], o);
 const SETP = (o, k, v) => { const ks = k.split('.'); const last = ks.pop(); ks.reduce((a, x) => a[x], o)[last] = v; };
 const LEV_CORE = { brk_h: 20, trend_h: 200, trend_on: true, sl_atr: 6, tp_atr: 24, risk_pct: 2, max_pos: 6, daily_loss_pct: 10 };
 const LEV_AUTO_F = new Set(['lev.risk_pct', 'lev.max_pos', 'lev.brk_h', 'lev.trend_h', 'lev.daily_loss_pct', 'lev.sl_atr', 'lev.tp_atr']);
-function levEff(l) { l = l || {}; if (l.auto === false)
-    return l; return { ...l, ...LEV_CORE, max_loss: Math.round(Math.max(+l.max_loss || 0, .7 * (+l.real_budget || 0)) * 100) / 100 }; }
+function levEff(l) {
+    l = l || {};
+    const b = +l.real_budget || 0, a = splitAdd('fut', l), k = a > 0 && b > 0 ? (b + a) / b : 1, r = (v) => Math.round(v * 100) / 100;
+    if (l.auto === false)
+        return k > 1 ? { ...l, max_loss: r((+l.max_loss || 0) * k) } : l;
+    return { ...l, ...LEV_CORE, max_loss: r(b > 0 ? Math.max(+l.max_loss || 0, .7 * b) * k : Math.max(+l.max_loss || 0, .7 * a)) };
+}
 function rawSet(st) { if (!st)
     return null; const o = JSON.parse(JSON.stringify(st)); for (const k of ['lev', 'gspot'])
     if (o[k]?.raw) {
         Object.assign(o[k], o[k].raw);
         delete o[k].raw;
     } return o; }
-function levLoss(l) { const e = +levEff(l).max_loss || 0, b = +(l || {}).real_budget || 0, f = +S?.levr?.funded || 0; return f > 0 && f < b ? Math.round(e * f / b * 100) / 100 : e; }
+function levLoss(l) { const e = +levEff(l).max_loss || 0, b = futBudget(l || {}), f = +S?.levr?.funded || 0; return f > 0 && f < b ? Math.round(e * f / b * 100) / 100 : e; }
 const levLossT = (v) => U(v, v < 10 && v % 1 ? 2 : 0);
-function gsEff(g) { g = g || {}; if (g.auto === false)
-    return g; return { ...g, max_loss: Math.round(Math.max(+g.max_loss || 0, .3 * (+g.budget || 0)) * 100) / 100 }; }
+function gsEff(g) {
+    g = g || {};
+    const b = +g.budget || 0, a = splitAdd('gs', g), k = a > 0 && b > 0 ? (b + a) / b : 1, r = (v) => Math.round(v * 100) / 100;
+    if (g.auto === false)
+        return k > 1 ? { ...g, max_loss: r((+g.max_loss || 0) * k) } : g;
+    return { ...g, max_loss: r(b > 0 ? Math.max(+g.max_loss || 0, .3 * b) * k : Math.max(+g.max_loss || 0, .3 * a)) };
+}
+function budgetHint(d, base) {
+    const st = draft?.[d === 'fut' ? 'lev' : 'gspot'] || {}, a = splitAdd(d, st);
+    return a > 0 ? `Otomatik bölüştürmeyle +${U(a, 2)} eklendi; etkin bütçe ${U((+(d === 'fut' ? st.real_budget : st.budget) || 0) + a, 2)}` : base;
+}
 const MIN_ORDER = 10;
 const pctTL = (p) => tl((draft.budget || 0) * p / 100, 0);
 const sizeTL = (p) => { const v = (draft.budget || 0) * p / 100; return v < MIN_ORDER ? `${tl(v, 2)} (${MIN_ORDER} TL altı, alım yapılamaz)` : tl(v, 0); };
@@ -3425,8 +3454,8 @@ const SECTIONS = [
             ['target.amount', 'Hedef kâr', () => `Bu kârda her şey satılır, bot durur`, 'TL', 500, 100, 1e8, 0]
         ] },
     { t: 'Futures', i: 'i-layers', sw: [['lev.auto', 'Otomatik kurallar', 'Açık: bot 2,5 yıllık geçmiş testle seçilen kurallarla çalışır ve her şey kasaya oranlanır; para ekleyince ayar gerekmez. Kapalı: aşağıdaki değerler elle girilir']], f: [
-            ['lev.real_budget', 'Bütçe', 'Global fon hesabından futures\'a geçecek para', 'USDT', 5, 5, 10000, 0],
-            ['lev.max_loss', 'En fazla kayıp', () => { const l = draft.lev || {}, e = levEff(l), x = levLoss(l), f = +S?.levr?.funded || 0; return x < +e.max_loss ? `Şu an ${levLossT(x)}: masada ${U(f, 2)} var, sınır aynı oranla küçülür` : l.auto !== false && +e.max_loss > (+l.max_loss || 0) ? `Otomatik: şu an ${U(e.max_loss, 0)} (bütçeyle büyür)` : 'Toplam zarar buna ulaşınca masa tamamen durur'; }, 'USDT', 5, 1, 10000, 0],
+            ['lev.real_budget', 'Bütçe', () => budgetHint('fut', 'Global fon hesabından futures\'a geçecek para'), 'USDT', 5, 5, 10000, 0],
+            ['lev.max_loss', 'En fazla kayıp', () => { const l = draft.lev || {}, e = levEff(l), x = levLoss(l), f = +S?.levr?.funded || 0; return x < +e.max_loss ? `Şu an ${levLossT(x)}: masada ${U(f, 2)} var, sınır aynı oranla küçülür` : l.auto !== false && +e.max_loss > (+l.max_loss || 0) ? `Otomatik: şu an ${U(e.max_loss, 0)} (bütçeyle büyür)` : +e.max_loss > (+l.max_loss || 0) ? `Eklenen parayla şu an ${U(e.max_loss, 0)} (bütçeyle aynı oranda büyür)` : 'Toplam zarar buna ulaşınca masa tamamen durur'; }, 'USDT', 5, 1, 10000, 0],
             ['lev.real_lev', 'Kaldıraç', 'İzole marjin', 'x', 1, 1, 20, 0],
             ['lev.risk_pct', 'İşlem başına risk', 'Zarar durdurmaya kadar kaybedilecek; kasanın', '%', .5, .5, 5, 1],
             ['lev.max_pos', 'En fazla pozisyon', 'Aynı anda açık', 'adet', 1, 1, 10, 0],
@@ -3437,8 +3466,8 @@ const SECTIONS = [
             ['lev.tp_atr', 'Kâr al mesafesi', 'Saatlik oynaklığın (ATR) katı', 'kat', .5, 1, 40, 1]
         ] },
     { t: 'Global spot', i: 'i-globe', sw: [['gspot.instant', 'Anlık alım', 'Açık: fiyat değince hemen alır · kapalı: 15 dk mum kapanışını bekler. Satış her zaman anlık'], ['gspot.trail', 'Kârı izleyen stop', 'Kademe hedefin yarısına gelince stop alışa çekilir; hedefte hemen satılmaz, zirveden hedefin yarısı kadar dönünce satar'], ['gspot.auto', 'Zarar sınırı bütçeyle büyüsün', 'Açık: En fazla kayıp, bütçenin %30\'undan küçük kalmaz; para ekleyince elle artırmak gerekmez']], f: [
-            ['gspot.budget', 'Bütçe', 'Gerçek masanın kullanacağı en fazla para; alım anında Global fon hesabından işlem hesabına geçer', 'USDT', 10, 0, 100000, 0],
-            ['gspot.max_loss', 'En fazla kayıp', () => { const g = draft.gspot || {}, e = gsEff(g); return g.auto !== false && +e.max_loss > (+g.max_loss || 0) ? `Otomatik: şu an ${U(e.max_loss, 0)} (bütçeyle büyür)` : 'Toplam zarar buna ulaşınca yeni alım durur, elle yeniden başlatılır; eldeki coinler kurallarıyla satılır'; }, 'USDT', 5, 1, 100000, 0],
+            ['gspot.budget', 'Bütçe', () => budgetHint('gs', 'Gerçek masanın kullanacağı en fazla para; alım anında Global fon hesabından işlem hesabına geçer'), 'USDT', 10, 0, 100000, 0],
+            ['gspot.max_loss', 'En fazla kayıp', () => { const g = draft.gspot || {}, e = gsEff(g); return g.auto !== false && +e.max_loss > (+g.max_loss || 0) ? `Otomatik: şu an ${U(e.max_loss, 0)} (bütçeyle büyür)` : +e.max_loss > (+g.max_loss || 0) ? `Eklenen parayla şu an ${U(e.max_loss, 0)} (bütçeyle aynı oranda büyür)` : 'Toplam zarar buna ulaşınca yeni alım durur, elle yeniden başlatılır; eldeki coinler kurallarıyla satılır'; }, 'USDT', 5, 1, 100000, 0],
             ['gspot.lot_pct', '1. kademe', 'Bütçenin; en az 5 USDT olmalı', '%', 1, 1, 100, 0],
             ['gspot.lot2_pct', '2. kademe büyüklüğü', '1. kademenin', '%', 5, 10, 100, 0],
             ['gspot.lot3_pct', '3. ve sonraki kademeler', '1. kademenin', '%', 5, 10, 100, 0],
@@ -3454,7 +3483,7 @@ const SECTIONS = [
             ['gspot.vol_filter', 'Hacim süzgeci', 'Son mumun hacmi 24 saat ortalamasının bu katını aşarsa beklenir; 0 kapalı', 'kat', .5, 0, 50, 1],
             ['gspot.coins', 'İzlenen coin', 'Hacmi en yüksek USDT pariteleri', 'adet', 5, 5, 60, 0]
         ] },
-    { t: 'Aktarım ve KASA', i: 'i-vault', sw: [['xfer.wd_on', 'Çekim izni', 'Açık: borsalardan KASA\'ya çekim yapılabilir (Kasalar › Çek). Kapalı: çekim isteği bot tarafından da reddedilir; borsalar arası aktarım etkilenmez'], ['xfer.use_bot', 'Aktarımda botun parasını kullan', 'Açık: OKX TR\'de boş para yetmezse eksik kısım Spot botunun nakdinden gönderilir; botun bütçesi o kadar düşer (kâr/zarar sayılmaz). Kapalı: yalnız boştaki para gider']], f: [
+    { t: 'Aktarım ve KASA', i: 'i-vault', xk: ['xfer.auto_split'], sw: [['xfer.wd_on', 'Çekim izni', 'Açık: borsalardan KASA\'ya çekim yapılabilir (Kasalar › Çek). Kapalı: çekim isteği bot tarafından da reddedilir; borsalar arası aktarım etkilenmez'], ['xfer.use_bot', 'Aktarımda botun parasını kullan', 'Açık: OKX TR\'de boş para yetmezse eksik kısım Spot botunun nakdinden gönderilir; botun bütçesi o kadar düşer (kâr/zarar sayılmaz). Kapalı: yalnız boştaki para gider']], f: [
             ['xfer.daily_max', 'Günlük aktarım sınırı', 'Bir günde borsalardan en fazla gönderilecek', 'USDT', 500, 10, 10000, 0],
             ['xfer.sweep_pct', 'Kâr süpürme oranı', 'Futures kârının bu kadarı KASA\'ya gider; Çekim izni açıkken çalışır, 0 kapalı', '%', 5, 0, 100, 0],
             ['xfer.sweep_days', 'Süpürme aralığı', 'Bu kadar günde bir', 'gün', 1, 1, 90, 0],
@@ -3754,8 +3783,8 @@ const SUMS = {
     dip: () => `Düşüş ${pc(draft.dip.dip_pct)} · kâr ${pc(draft.dip.take_profit_pct)} · en çok ${draft.dip.max_hold_hours} saat`,
     trend: () => `İz süren stop ${pc(draft.trend.trailing_pct)}`,
     kural: () => { const k = draft.kural || {}; return `${(k.long_in || []).length} alış · ${(k.long_out || []).length} satış koşulu · zarar sınırı ${pc(draft.risk.stop_pct)}`; },
-    'Futures': () => { const l = levEff(draft.lev); return `${l.on === false ? 'Kapalı' : 'Açık'} · bütçe ${U(l.real_budget ?? 30, 0)} · ${l.real_lev ?? 3}x${l.auto !== false ? ' · otomatik' : ` · en fazla ${levLossT(levLoss(draft.lev))} kayıp`}${levSrc(l) === 'kural' ? ' · kendi kuralın' : ''}`; },
-    'Global spot': () => { const g = draft.gspot || {}; return g.on === false ? 'Kapalı' : `Açık · bütçe ${U(g.budget ?? 50, 0)} · kademe kârı ${pc(g.lot_tp_pct ?? 3.5)} · ${g.max_coins ?? 5} coin`; },
+    'Futures': () => { const l = levEff(draft.lev); return `${l.on === false ? 'Kapalı' : 'Açık'} · bütçe ${U(futBudget(l), 0)} · ${l.real_lev ?? 3}x${l.auto !== false ? ' · otomatik' : ` · en fazla ${levLossT(levLoss(draft.lev))} kayıp`}${levSrc(l) === 'kural' ? ' · kendi kuralın' : ''}`; },
+    'Global spot': () => { const g = draft.gspot || {}; return g.on === false ? 'Kapalı' : `Açık · bütçe ${U((+(g.budget ?? 50) || 0) + splitAdd('gs', g), 0)} · kademe kârı ${pc(g.lot_tp_pct ?? 3.5)} · ${g.max_coins ?? 5} coin`; },
     'Aktarım ve KASA': () => { const x = draft.xfer || {}; return `Günde en çok ${U(x.daily_max || 10000, 0)} · ${+x.sweep_pct > 0 && x.wd_on ? `kârın ${pc(x.sweep_pct)}'i ${x.sweep_days} günde bir KASA'ya` : +x.sweep_pct > 0 ? 'süpürme bekliyor' : 'kâr süpürme kapalı'}`; }
 };
 const SEC_C = { 'Global spot': 'teal', 'Futures': 'red', 'Kasa': 'teal', 'Kasadan ekleme': 'teal', 'Koruma': 'red', 'Kâr hedefi': 'green', 'Aktarım ve KASA': 'amber' };
@@ -3994,7 +4023,7 @@ const SEC_TAB = { 'Global spot': 'gspot', 'Kasa': 'spot', 'Kasadan ekleme': 'spo
 function openSettingsTab(t) { STAB = t; document.getElementById('openSet').click(); }
 function renderForm() {
     delete draft._bad;
-    const dirtyTab = (t) => (BAN_DESK[t] && secDirty(['ban'])) || (t === 'spot' && secDirty(['live', 'paused', 'quote', 'strategy', 'target', 'grid', 'dip', 'trend', 'kural'])) || (t === 'fut' && secDirty(['lev.kural', 'lev.kural_on'])) || (t === 'app' && secDirty(['notify'])) || SECTIONS.some(sec => SEC_TAB[sec.t] === t && secDirty([...sec.f.map(x => x[0]), ...(sec.sw || []).map(x => x[0])]));
+    const dirtyTab = (t) => (BAN_DESK[t] && secDirty(['ban'])) || (t === 'spot' && secDirty(['live', 'paused', 'quote', 'strategy', 'target', 'grid', 'dip', 'trend', 'kural'])) || (t === 'fut' && secDirty(['lev.kural', 'lev.kural_on'])) || (t === 'app' && secDirty(['notify'])) || SECTIONS.some(sec => SEC_TAB[sec.t] === t && secDirty([...sec.f.map(x => x[0]), ...(sec.xk || []), ...(sec.sw || []).map(x => x[0])]));
     for (const id of ['linkSec', 'connSec']) {
         const e = document.getElementById(id);
         if (e)
@@ -4029,7 +4058,8 @@ function renderForm() {
             OPEN.add(sec.t);
         }
         const tg = sec.t === 'Kâr hedefi', ff = tg && draft.target.mode === 'total' ? [TGT_TOTAL] : secFields(sec);
-        h += accOpen(sec.t, sec.t, sec.i, SEC_C[sec.t], SUMS[sec.t](), secDirty([...ff.map(x => x[0]), ...(tg ? ['target.on', 'target.mode'] : []), ...(sec.t === 'Futures' ? ['lev.kural', 'lev.kural_on'] : []), ...(sec.sw || []).map(x => x[0])])) + `<div class="card">`
+        h += accOpen(sec.t, sec.t, sec.i, SEC_C[sec.t], SUMS[sec.t](), secDirty([...ff.map(x => x[0]), ...(tg ? ['target.on', 'target.mode'] : []), ...(sec.t === 'Futures' ? ['lev.kural', 'lev.kural_on'] : []), ...(sec.xk || []), ...(sec.sw || []).map(x => x[0])])) + `<div class="card">`
+            + (sec.t === 'Aktarım ve KASA' ? splitExtra() : '')
             + (sec.sw || []).map(([k, a, b]) => `<div style="margin-bottom:8px">${swRow('sw_' + k.replace('.', '_'), !!P(draft, k), a, b)}</div>`).join('')
             + (sec.t === 'Futures' ? futExtra() + kuralLev() : '')
             + (sec.t === 'Koruma' ? spotExtra() : '')
@@ -4085,6 +4115,7 @@ function renderForm() {
         }
     });
     f.querySelectorAll('[data-g=quote] .tile').forEach(b => b.onclick = () => { draft.quote = b.dataset.t; renderForm(); });
+    f.querySelectorAll('[data-g=asplit] .tile').forEach(b => b.onclick = () => { SETP(draft, 'xfer.auto_split', b.dataset.t); renderForm(); });
     f.querySelectorAll('[data-g=strat] .tile').forEach(b => b.onclick = () => {
         draft.strategy = b.dataset.t;
         if (draft.strategy === 'kural') {
@@ -4325,6 +4356,14 @@ function spotExtra() {
     return `<div style="margin:4px 0 8px"><button class="btn xsync${set ? ' on' : ''}" type="button" id="spotReset">${ic('i-refresh')}${set ? 'Kaydedince yeniden başlar' : 'Acil freni kaldır, yeniden başlat'}</button>
     <p class="hint">Fren devrede: ${escH(String(L.halt_reason || ''))}. OKX TR'ye para yatırdıysan bütçeyi (Kasa) yatırdığın tutara göre gir, sonra buna dokunup kaydet. Bot bu bütçeyle temiz başlar.</p></div>`;
 }
+const SPLIT_OPTS = [['split', 'i-layers', 'Bölüştür', 'yarısı Futures · yarısı Global spot'], ['off', 'i-bank', 'OKX TR\'de kalsın', 'elle aktarırsın']];
+function splitExtra() {
+    const x = draft.xfer || {}, v = x.auto_split === 'off' ? 'off' : 'split', sp = S?.xfer?.split, l = sp?.last;
+    const pend = sp && (+sp.pend_tl > 0 || +sp.pend_usdt > 0) ? [+sp.pend_tl > 0 ? tl(+sp.pend_tl, 0) : '', +sp.pend_usdt > 0 ? U(+sp.pend_usdt, 2) : ''].filter(Boolean).join(' + ') : '';
+    return `<div class="field" style="border:0;padding-bottom:6px"><div class="lb"><b>Yeni yatırılan para</b><span class="h">Bankadan OKX TR'ye yatırdığın para</span></div></div>
+   <div class="tiles spl" data-g="asplit" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:8px">${SPLIT_OPTS.map(([k, i, n, sub]) => tile(v === k, k, i, n, sub)).join('')}</div>
+   <p class="hint" style="margin:0 2px 12px">${v === 'split' ? `Yatırma onaylanınca para OKX Global'e geçer; yarısı Futures, yarısı Global spot bütçesine eklenir (kâr/zarar sayılmaz). Spot botunun parasına dokunulmaz. ${nf(+sp?.min || 10, 0)} USDT altı bekler, biriktikçe gider.` : 'Yatırılan para OKX TR\'de boşta kalır; Kasalar › Aktar ile kendin gönderirsin.'}${pend ? ` <span>Bekleyen: ${pend}.</span>` : ''}${v === 'split' && l ? ` <span>Son: Futures +${U(+l.fut || 0, 2)} · Global spot +${U(+l.gs || 0, 2)}.</span>` : ''}</p>`;
+}
 function gspotExtra() {
     const g = draft.gspot || {};
     let h = '';
@@ -4444,7 +4483,7 @@ async function loadSettings() {
         delete orig.ban?.meme;
     }
     if (orig)
-        orig.xfer = { daily_max: 10000, sweep_on: true, sweep_pct: 50, sweep_days: 7, sweep_min: 10, ...(orig.xfer || {}) };
+        orig.xfer = { daily_max: 10000, sweep_on: true, sweep_pct: 50, sweep_days: 7, sweep_min: 10, auto_split: 'split', ...(orig.xfer || {}) };
     if (orig && orig.grid && orig.grid.trend_filter_pct == null)
         orig.grid.trend_filter_pct = 1;
     if (orig && orig.grid && orig.grid.instant == null)

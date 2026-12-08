@@ -13,7 +13,7 @@ Kullanıcı kararları (masalar, risk, tasarım) hafızada zaten var; burada tek
   - `engine.py` strateji + risk (Kademeli, Düşüşte al, Trend, Kendi kuralım) · `live.py` OKX TR gerçek spot · `gspot.py` Global spot (grid, borsada duran stop)
   - `gates.py` ortak alım kapıları (BTC piyasa, hacim, ücret, izleyen stop, günlük sayım) · `haber.py` haber yasağı / yalnız uyarı
   - `kaldirac.py` futures sinyal (otomatik çekirdek / elle / kendi kuralım) · `kaldirac_gercek.py` futures gerçek emir
-  - `transfer.py` TR ↔ Global ↔ KASA aktarımı · `money.py` yatırma/çekme izleme · `dust.py` küçük bakiye
+  - `transfer.py` TR ↔ Global ↔ KASA aktarımı + otomatik bölüştürme (yeni yatırma → yarı Futures, yarı Global spot; kurallar dosyadaki açıklamada) · `money.py` yatırma/çekme izleme · `dust.py` küçük bakiye
   - `okx.py` herkese açık piyasa · `vault.py` kayıt şifreleme · `notify.py` ntfy bildirimi · `report.py` özet · `backtest.py`
 - `tools/surum.py` sürüm yayınlama · `tools/en_src.py` → `docs/en.json` · `tools/kontrol.py` anahtar kontrolü (salt okur)
 - `.github/workflows/`: `bot.yml` (bot), `denetim.yml` (tsc + derleme güncel mi), `kontrol.yml`.

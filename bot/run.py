@@ -811,6 +811,8 @@ def signature(state, S):
     parts.append((state.get("okx") or {}).get("ok"))
     xf = state.get("xfer") or {}
     parts.append([(j.get("id"), j.get("stage"), j.get("msg")) for j in xf.get("jobs", [])] + [xf.get("free_tl"), xf.get("g_val")])
+    sp = xf.get("split") or {}  # otomatik bölüştürme: açılış anı, bekleyen yatırma ve eklenen tutar hemen buluta yazılsın
+    parts.append([sp.get("on_ts"), sp.get("fut"), sp.get("gs"), sp.get("job"), len(sp.get("pend") or [])])
     lv = state.get("lev") or {}
     parts.append([len(lv.get("trades", [])), sorted(lv.get("positions", {})), len(lv.get("log", [])),
                   [round(v.get("stop", 0), 8) for v in (lv.get("positions") or {}).values()]])

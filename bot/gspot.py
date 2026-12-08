@@ -1115,14 +1115,32 @@ def manual_buy(state, S, inst, amt=None, desk="gspotr"):
         _paper(G, acts, ts)
 
 
+def _with_add(c, S, add):
+    """Otomatik bölüştürmeyle eklenen tutar (transfer.split_add) bütçeye katılır; zarar sınırı bütçeyle aynı oranda
+    büyür (bütçe ayarı 0 ise otomatik kuraldaki oran). Böylece para eklendikçe sınır oransal olarak küçülmez."""
+    c["add"] = add
+    if add > 0:
+        if c["budget"] > 0:
+            c["max_loss"] = round(c["max_loss"] * (c["budget"] + add) / c["budget"], 2)
+        elif (S.get("gspot") or {}).get("auto", True) is not False:
+            from . import settings
+            c["max_loss"] = round(max(c["max_loss"], settings.GSPOT_MAX_LOSS * add), 2)
+    return c
+
+
 def step(state, S, N=None):
-    c = cfg_of(S)
+    from . import transfer
+    c = _with_add(cfg_of(S), S, transfer.split_add(state, S, "gs"))
     P = state.get("gspot")
     R = state.get("gspotr")
     PHYS["v"] = max(0.0, (R or {}).get("phys", 0.0))  # futures masası her eşitlemede bunu kendi bakiyesinden düşer
     PHYS["busy"] = bool((R or {}).get("pending"))
     # gerçek masa açıkken fon hesabında onun için ayrılan: boştaki nakdi − işlem hesabına geçirdiği
     FUNDRES["v"] = max(0.0, (R or {}).get("cash", 0.0) - PHYS["v"]) if (R and c["real"]) else 0.0
+    if R and c["real"] and c["add"] > 0:
+        # Otomatik bölüştürmeyle eklenip henüz nakde yazılmamış pay da ayrılır: bu tur aşağıda erken biterse (fiyatlar
+        # henüz okunmadı / masa kapalı) futures masası o parayı boşta sanıp kendi eksiğine çekmesin
+        FUNDRES["v"] += max(0.0, min(c["add"], c["budget"] + c["add"] - R.get("wd_off", 0.0) - R.get("funded", R["start"])))
     if not c["on"] and not (R and R["positions"]):
         return
     if not P or not P.get("scan"):
@@ -1186,6 +1204,10 @@ def step(state, S, N=None):
         R["watch"] = None
         PHYS["v"] = max(0.0, R.get("phys", 0.0))
         PHYS["busy"] = bool(R["pending"])  # sonuçlar kayda geçti, pay güncel: bekleyen emir yoksa bakiye yeniden güvenilir
+        if c["real"]:
+            # bütçe bu turda arttıysa (ör. otomatik bölüştürme) fon hesabındaki payı hemen ayrılır: aynı turda futures
+            # masası o parayı boşta sanıp kendi eksiğine çekmesin
+            FUNDRES["v"] = max(0.0, R["cash"] - PHYS["v"])
 
 
 def _budget(R, c, ts):
@@ -1194,7 +1216,7 @@ def _budget(R, c, ts):
     if R.get("budget_set") is not None and abs(c["budget"] - R["budget_set"]) > 0.005:
         R["wd_off"] = 0.0
     R["budget_set"] = c["budget"]
-    budget = max(0.0, c["budget"] - R.get("wd_off", 0.0))
+    budget = max(0.0, c["budget"] + c.get("add", 0.0) - R.get("wd_off", 0.0))  # add: otomatik bölüştürmeyle eklenen
     if c["real"] and abs(budget - R.get("funded", R["start"])) > 0.005:
         d = budget - R.get("funded", R["start"])  # bütçe değişti: fark nakde eklenir / nakitten düşülür
         # Masadan çıkmış para (eşleştirme başlangıcı zaten düşürdü; "funded" eski tutarda kalır) ikinci kez düşülmez:

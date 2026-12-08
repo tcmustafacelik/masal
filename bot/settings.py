@@ -22,11 +22,13 @@ DEFAULTS = {
     "sell": {"ts": 0, "insts": []},
     "clear": 0,  # zaman damgası yeniyse eski kayıtlar (akış, aktarım geçmişi, masa günlükleri, bildirimler) temizlenir
     "clear_all": 0,  # zaman damgası yeniyse (clear ile birlikte) işlem geçmişleri de silinir
-    "xfer": {"daily_max": 10000, "sweep_on": True, "sweep_pct": 50, "sweep_days": 7, "sweep_min": 10, "use_bot": False, "wd_on": False},  # para aktarımı ve kâr süpürme
+    "xfer": {"daily_max": 10000, "sweep_on": True, "sweep_pct": 50, "sweep_days": 7, "sweep_min": 10, "use_bot": False, "wd_on": False,
+             "auto_split": "split"},  # para aktarımı ve kâr süpürme · auto_split: "off" | "split" (OKX TR'ye yeni yatırma yarı yarıya Futures + Global spot)
     "dust": [],
     "gspot": {"on": True, "real": False, "auto": True, "trail": False, "bank": 100.0, "budget": 50.0, "max_loss": 15.0, "lot_pct": 10.0, "lot2_pct": 45.0,
               "lot3_pct": 77.0, "step_pct": 3.3, "step3_pct": 6.6, "lot_tp_pct": 3.5, "stop_pct": 10.0, "max_lots": 5,
-              "max_coins": 5, "use_pct": 85.0, "sma_hours": 72, "trend_filter_pct": 5.0, "vol_filter": 4.0, "coins": 30, "instant": True},  # Global spot masası ($)
+              "max_coins": 5, "use_pct": 85.0, "sma_hours": 72, "trend_filter_pct": 5.0, "vol_filter": 4.0, "coins": 30, "instant": True,
+              "add_fold": 0.0},  # Global spot masası ($) · add_fold: otomatik bölüştürmeyle eklenenlerden bütçe ayarına katılmış kısım (uygulama yazar)
     "ban": {"spot": [], "lev": [], "gspot": []},  # kara liste: masa başına yeni işlem açılmayacak coinler
     "haber_mode": "yasak",  # haber denetimi: "yasak" = kötü haberli coinde 24 saat yeni alım yok; "uyari" = alım engellenmez, yalnız uyarılır
     "buy": [],  # uygulamadan elle alım istekleri [{id, ts, inst, amt (TL)}]
@@ -36,7 +38,8 @@ DEFAULTS = {
     "convert": {"ts": 0},
     "target": {"on": False, "amount": 20000, "mode": "profit"},  # açıksa hedefe ulaşınca her şey satılır ve bot durur
     "lev": {"on": True, "bank": 100.0, "lev": 3, "risk_pct": 1.0, "max_pos": 3, "sl_atr": 6.0, "tp_atr": 24.0, "auto": True, "daily_loss_pct": 5, "fee_pct": 0.05, "slip_pct": 0.05, "coins": ["BTC", "ETH", "SOL", "XRP", "DOGE", "HYPE", "ZEC", "PEPE"], "brk_h": 20, "trend_h": 200, "trend_on": True, "real": False, "real_budget": 30.0, "real_lev": 3, "max_loss": 10.0, "real_reset": 0, "cross_ok": True, "ret": 0,
-            "kural_on": False, "kural": {"dir": "both", "long_in": [], "long_out": [], "short_in": [], "short_out": []}},  # futures masası (OKX Global); kural: kendi kuralım (kaldirac.kural_lev)
+            "kural_on": False, "kural": {"dir": "both", "long_in": [], "long_out": [], "short_in": [], "short_out": []},
+            "add_fold": 0.0},  # futures masası (OKX Global); kural: kendi kuralım (kaldirac.kural_lev)
     # sell: seçili coinleri elle sat (zaman damgası yeniyse listedekiler bir kez satılır) · convert: zaman damgası yeniyse
     # alım-satım hesabındaki boş TL'nin tamamı seçili pariteye çevrilir · target.mode: "profit" = toplam kâr bu tutara
     # ulaşınca; "total" = bottaki para + kasadaki yedek toplamı bu tutara ulaşınca
@@ -100,7 +103,7 @@ _GOOD = {}
 # Bozuk gelirse varsayılanı zararsız olan alanlar (görünüm, bildirim, tek seferlik istek listeleri)
 _SOFT = {"clear_all", "ban", "haber_mode", "lang", "theme", "accent", "notify", "dust", "buy", "desk_cmd", "xfer_cancel", "xfer_req", "sell", "convert", "clear", "liquidate", "kural"}
 # ("kural" bozuk gelirse bot durmaz: strateji "grid"e düşer, bkz. kural_rules · "haber_mode" bozuk gelirse temkinli olan "yasak" geçerlidir)
-_SOFT_PATHS = ("lev.kural", "lev.kural_on")  # Futures kendi kuralım: türü bozuk gelirse bot durmaz, kural kullanılmaz
+_SOFT_PATHS = ("lev.kural", "lev.kural_on", "xfer.auto_split", "lev.add_fold", "gspot.add_fold")  # Futures kendi kuralım: türü bozuk gelirse bot durmaz, kural kullanılmaz
 
 
 def _soft(path):
@@ -190,6 +193,8 @@ def load():
     else:
         _GOOD.pop("warn", None)
     _GOOD["d"] = data
+    if "xfer.auto_split" in bad or s["xfer"].get("auto_split") not in ("off", "split"):
+        s["xfer"]["auto_split"] = "off"  # bozuk / tanınmayan değer: para aktarımı başlatan özellik kapalı sayılır
     if s["strategy"] not in config.STRATEGIES:
         s["strategy"] = "grid"
     # Kendi kuralım seçiliyken kural şeması bozuk / eksikse (ya da türü yanlış gelip atlandıysa) bot çökmez,
