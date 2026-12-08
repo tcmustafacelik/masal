@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.115.1';
+const APP_VERSION = '1.116.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -1053,7 +1053,7 @@ const LPD = { mainv: 'spot', gspotv: 'gspot', futv: 'lev' };
 const LPN = { spot: 'Spot · OKX TR', gspot: 'Global spot', lev: 'Futures' };
 function lpRow(t) {
     const e = t;
-    if (!e?.closest || e.closest('button,a,input,.swb,.dbtn,.more,.mset'))
+    if (!e?.closest || e.closest('button,a,input,.swb,.more,.mset'))
         return null;
     const v = e.closest('#mainv,#gspotv,#futv');
     if (!v)
@@ -1400,10 +1400,6 @@ function renderGspot() {
     <p class="hint">Hacmi en yüksek ${gs.coins ?? 30} USDT paritesi izlenir. Fiyat son ${gs.sma_hours ?? 72} saatin ortalamasının %${nf(+(gs.step_pct ?? 3.3), 1)} altına inince 1. kademe alınır; her kademe alışının %${nf(tp, 1)} üstünde satılır. Çubuk dolu = hedefe yakın. Grafik ve elle alım için coine dokun.</p>${warm}</div>${deskMarket('g')}`;
 }
 const DESK_BUSY = {};
-function deskBtn(desk, sym, label) {
-    const k = desk + ':' + sym, busy = DESK_BUSY[k] && Date.now() - DESK_BUSY[k] < 60000;
-    return `<button class="dbtn${busy ? ' busy' : ''}" type="button" data-desk="${desk}" data-sym="${sym}" ${busy ? 'disabled' : ''}>${busy ? 'Gönderildi…' : label}</button>`;
-}
 document.addEventListener('click', async (e) => {
     const b = e.target.closest?.('[data-desk]');
     if (!b)
@@ -2096,9 +2092,6 @@ function openExt(url) {
 }
 document.addEventListener('click', e => { const a = e.target.closest?.('a[data-ext]'); if (!a)
     return; e.preventDefault(); openExt(a.href); });
-function uidBox(k = 'g') { const id = S?.xfer?.[k === 'g' ? 'g_uid' : 'tr_uid']; return id ? `<div class="xuid"><span>${k === 'g' ? 'OKX Global' : 'OKX TR'} UID<b>${escH(id)}</b></span><button type="button" data-cp="${escH(id)}">${ic('i-copy')}Kopyala</button></div>` : ''; }
-document.addEventListener('click', e => { const b = e.target.closest?.('[data-cp]'); if (!b)
-    return; navigator.clipboard?.writeText(b.dataset.cp).then(() => toast('UID kopyalandı'), () => toast('Kopyalanamadı')); });
 const OKX_TR_WD = 'https://tr.okx.com/balance/withdrawal/usdt';
 function xPending(dir) {
     const X = S?.xfer;
@@ -4137,7 +4130,9 @@ async function loadSettings() {
     if (orig && orig.grid && orig.grid.vol_filter == null)
         orig.grid.vol_filter = 2;
     if (orig)
-        orig.lev = { on: true, bank: 100, auto: true, lev: 3, risk_pct: 1, max_pos: 3, sl_atr: 6, tp_atr: 24, daily_loss_pct: 5, fee_pct: .05, slip_pct: .05, coins: ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'HYPE', 'ZEC', 'PEPE'], real: false, real_budget: 30, real_lev: 3, max_loss: 10, real_reset: 0, brk_h: 20, trend_h: 200, trend_on: true, fast: false, ...(orig.lev || {}) };
+        orig.lev = { on: true, bank: 100, auto: true, lev: 3, risk_pct: 1, max_pos: 3, sl_atr: 6, tp_atr: 24, daily_loss_pct: 5, fee_pct: .05, slip_pct: .05, coins: ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'HYPE', 'ZEC', 'PEPE'], real: false, real_budget: 30, real_lev: 3, max_loss: 10, real_reset: 0, brk_h: 20, trend_h: 200, trend_on: true, ...(orig.lev || {}) };
+    if (orig)
+        delete orig.lev.fast;
     if (orig) {
         delete orig.meme;
         delete orig.ban?.meme;

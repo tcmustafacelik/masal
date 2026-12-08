@@ -1,9 +1,9 @@
-"""Kesintisiz çalışma: bot GitHub'da yaklaşık 50 dakika boyunca ~5 saniyede bir tur atar.
+"""Kesintisiz çalışma: bot GitHub'da yaklaşık 50 dakika boyunca saniyede bir (STEP) tur atar.
 
 Her turda:
-  * uygulamadan kaydedilen son ayarları GitHub'dan çeker (ayar ~20 sn'de uygulanır),
+  * uygulamadan kaydedilen son ayarları GitHub'dan çeker (arka planda; ayar birkaç saniyede uygulanır),
   * botun normal turunu çalıştırır (borsadaki korumalar, para hareketleri, bildirimler, mumlar),
-  * önemli bir değişiklik olduysa ya da 60 sn geçtiyse kayıtları "data" dalına yazar.
+  * önemli bir değişiklik olduysa ya da 10 sn (HEARTBEAT) geçtiyse kayıtları "data" dalına yazar.
 Süre dolunca iş akışı bir sonraki oturumu kendisi başlatır.
 """
 import json
@@ -156,7 +156,7 @@ def push_data(wait=False):
             return False
         th.join()
     if not wait and time.time() - _PUSH["fail"] < 5:
-        return False  # az önce başarısız oldu: her turda (2 sn) değil, 5 sn arayla yeniden denenir
+        return False  # az önce başarısız oldu: her turda değil, 5 sn arayla yeniden denenir
     d = f"/tmp/masal-data-{time.time_ns()}"
     os.makedirs(d + "/docs")
     shutil.copytree("docs/data", d + "/docs/data", ignore=shutil.ignore_patterns("*.tmp"))

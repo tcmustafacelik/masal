@@ -5,9 +5,10 @@ Yöntem (62 günlük 1 saatlik veride denendi): 20 saatlik kanal kırılımı, 2
 (pencereler ayarlardan: brk_h, trend_h, trend_on).
   Gözcü   1 sa mumlar: fiyat son 20 saatin zirvesini kırarsa ve 200 sa ortalamanın üstündeyse UZUN;
           dibini kırarsa ve altındaysa KISA
-  Bekçi   aynı anda en fazla 3 pozisyon, izole marjin, en fazla 3x; günlük zarar sınırında masayı o gün kapatır
-  Ölçücü  her işlemde kasanın %1'i riske edilir (zarar durdurmaya kadar); teminat kasanın en fazla 1/3'ü
-  Çıkışçı zarar durdur 2 ATR, kâr al 4 ATR, kâra geçince iz süren stop; 20/50 ortalamalar ters dönerse çık
+  Bekçi   aynı anda en fazla max_pos pozisyon, izole marjin; günlük zarar sınırında masayı o gün kapatır
+  Ölçücü  her işlemde kasanın %risk_pct'i riske edilir (zarar durdurmaya kadar); teminat kasanın en fazla 1/3'ü
+  Çıkışçı zarar durdur sl_atr (6) ATR, kâr al tp_atr (24) ATR, kâra geçince iz süren stop; 20/50 ortalamalar
+          art arda 2 mum ters kalırsa çık
 Veri çekme arka planda yapılır; ana turu bekletmez. Herkese açık OKX verisi kullanılır, anahtar gerekmez.
 
 KANITLANMIŞ ÇEKİRDEK (CORE, "auto" açıkken ayarların üstüne yazılır): 12 coinin 2,5 yıllık (22.000 saat) verisi,
@@ -42,9 +43,6 @@ DEFAULT = {
     "brk_h": 20,          # kırılım kanalı (saat): fiyat son brk_h saatin zirvesini/dibini kırınca sinyal. Küçüldükçe daha sık işlem
     "trend_h": 200,       # eğilim süzgeci: bu kadar saatlik ortalamanın yönünde işlem (en fazla 280)
     "trend_on": True,     # False: eğilim süzgeci kapalı, yönü yalnız kırılım belirler (daha sık ve daha riskli)
-    "fast": False,        # KALDIRILDI (her zaman kapalı) — al-kaç: 15 dk mumlarla karar. Geçmiş testte (BTC −%42 ve +%35 dönemleri, ücret + kayma %0,1/yön
-                          # varsayımıyla) zararda (8 coin −56/100); 1 saatlik normal mod +40/100. Al-kaç 4 kat çok işlem
-                          # yaptığı için maliyete çok duyarlı; normal modun kârı da kayma %0,15'te sıfıra iner
 }
 # Kanıtlanmış çekirdek: "auto" açıkken bu değerler geçerlidir (settings.apply yazar). Hepsi kasaya oranlıdır;
 # kasa 6 USDT de olsa birkaç bin USDT de olsa aynı kurallar çalışır. Kaldıraç buraya girmez: kullanıcı seçer.
@@ -53,6 +51,8 @@ CORE = {"brk_h": 20, "trend_h": 200, "trend_on": True, "sl_atr": 6.0, "tp_atr": 
 CORE_MAX_LOSS = 0.70  # masayı tamamen durduran toplam zarar: bütçenin oranı (ölçülen en büyük düşüş ~%50; bütçeyle büyür)
 EVERY = 5        # fiyat kontrolü (sn)
 CANDLE_EVERY = 300  # mum yenileme (sn); karar kapanmış saatlik mumla verilir
+
+BAR, BAR_SEC = "1H", 3600  # karar mumu: 1 saat (15 dk'lık "al-kaç" modu geçmiş testte zararda olduğu için kaldırıldı)
 
 _SNAP = {"ts": 0, "px": {}, "c": {}, "err": "", "bar": ""}
 _LOCK = threading.Lock()
@@ -108,21 +108,14 @@ def _ema(a, n):
     return o
 
 
-def _tf(cfg):
-    """Mum süresi: (OKX bar adı, saniye, saatteki mum sayısı). Al-kaç modunda 15 dk."""
-    return ("15m", 900, 4) if cfg.get("fast") else ("1H", 3600, 1)
-
-
 def _windows(cfg):
-    """Ayarlardaki pencereler (saat) mum sayısına çevrilip güvenli aralığa çekilir: kırılım 2-200, eğilim 20-280 mum
-    (300 mumluk veri yeter). Al-kaç modunda 1 saat = 4 mum; 200 saatlik eğilim 280 mumla (70 sa) sınırlanır."""
-    per = _tf(cfg)[2]
-
+    """Ayarlardaki pencereler (saat = mum) güvenli aralığa çekilir: kırılım 2-200, eğilim 20-280 mum
+    (300 mumluk veri yeter)."""
     def num(k, lo, hi):
         try:
-            return int(max(lo, min(hi, float(cfg.get(k) or DEFAULT[k]) * per)))
+            return int(max(lo, min(hi, float(cfg.get(k) or DEFAULT[k]))))
         except (TypeError, ValueError):
-            return int(max(lo, min(hi, DEFAULT[k] * per)))
+            return int(max(lo, min(hi, DEFAULT[k])))
     return num("brk_h", 2, 200), num("trend_h", 20, 280), bool(cfg.get("trend_on", True))
 
 
@@ -173,7 +166,7 @@ def _close(L, c, px, ts, reason, cfg):
 
 
 def step(state, S):
-    cfg = {**DEFAULT, **(S.get("lev") or {}), "fast": False}  # al-kaç (15 dk) kaldırıldı: geçmiş testte zararda
+    cfg = {**DEFAULT, **(S.get("lev") or {})}
     if not cfg.get("on"):
         return
     L = state.get("lev")
@@ -183,7 +176,7 @@ def step(state, S):
     now = time.time()
     th = _TH["t"]
     if (th is None or not th.is_alive()) and now - _TH["last"] >= EVERY:
-        bar, sec, _ = _tf(cfg)
+        bar, sec = BAR, BAR_SEC
         hour0 = now - now % sec + 4  # mum kapanır kapanmaz (4 sn sonra) çekilir; karar beklemeden verilir
         need_c = (now - _TH["clast"] >= CANDLE_EVERY or not _SNAP["c"] or _SNAP.get("bar") != bar
                   or (now >= hour0 and _TH["clast"] < hour0))
@@ -195,7 +188,7 @@ def step(state, S):
         _TH["t"] = threading.Thread(target=_fetch, args=(want, need_c, bar), daemon=True)
         _TH["t"].start()
     with _LOCK:
-        snap = {"ts": _SNAP["ts"], "px": dict(_SNAP["px"]), "c": _SNAP["c"] if _SNAP.get("bar") == _tf(cfg)[0] else {}}
+        snap = {"ts": _SNAP["ts"], "px": dict(_SNAP["px"]), "c": _SNAP["c"] if _SNAP.get("bar") == BAR else {}}
     if not snap["ts"] or snap["ts"] == L.get("snap"):
         return
     L["snap"] = ts = snap["ts"]
@@ -216,7 +209,7 @@ def step(state, S):
             _close(L, c, x, ts, "iz süren stop" if p.get("trailed") else "zarar durdur", cfg)
         elif s * (x - p["tp"]) >= 0:
             _close(L, c, x, ts, "kâr al", cfg)
-        elif s * (x - p["entry"]) > (1.0 if cfg.get("fast") else 1.5) * p["atr"]:  # kâra geçti: stopu sl_atr arkaya çek
+        elif s * (x - p["entry"]) > 1.5 * p["atr"]:  # kâra geçti (1,5 ATR): stopu sl_atr arkaya çek
             ns = x - s * cfg["sl_atr"] * p["atr"]
             if s * (ns - p["stop"]) > 0:
                 p["stop"], p["trailed"] = ns, True
@@ -270,8 +263,7 @@ def step(state, S):
         if (side > 0) != (k["e20"] > k["e50"]):
             continue
         L["stats"]["signals"] += 1
-        per = _tf(cfg)[2]
-        hs = lambda n: f"{n / per:g} sa"
+        hs = lambda n: f"{n:g} sa"
         why = (f"{hs(brk)} zirvesi kırıldı ({k['hh']:.6g})" if side > 0 else f"{hs(brk)} dibi kırıldı ({k['ll']:.6g})")
         if trend_on:
             why += f", {hs(trend)} ort. {'üstünde' if side > 0 else 'altında'}"
@@ -326,7 +318,7 @@ def _enter(L, c, side, k, x, cfg, lev, ts, why):
 def manual_open(state, S, sym, side):
     """Uygulamadan elle açma: botun kurallarıyla (ATR'ye göre zarar durdur, kâr al, iz süren stop, eğilim dönünce kapat)
     açılır ve sonrasını bot yönetir. Günlük zarar sınırı ve pozisyon sayısı sınırı elle açmada da geçerlidir."""
-    cfg = {**DEFAULT, **(S.get("lev") or {}), "fast": False}  # al-kaç (15 dk) kaldırıldı: geçmiş testte zararda
+    cfg = {**DEFAULT, **(S.get("lev") or {})}
     L = state.get("lev")
     side = 1 if int(side or 0) > 0 else -1
     name = "UZUN" if side > 0 else "KISA"
@@ -334,7 +326,7 @@ def manual_open(state, S, sym, side):
     if not cfg.get("on") or not L:
         return
     with _LOCK:
-        rows = list((_SNAP["c"] or {}).get(sym) or []) if _SNAP.get("bar") == _tf(cfg)[0] else []
+        rows = list((_SNAP["c"] or {}).get(sym) or []) if _SNAP.get("bar") == BAR else []
         x = _SNAP["px"].get(sym)
     brk, trend, trend_on = _windows(cfg)
     bad = ("zaten açık" if sym in L["positions"] else "kara listede" if config.banned("lev", sym) else "izlenen coinler arasında değil" if sym not in (cfg.get("coins") or [])

@@ -88,11 +88,12 @@ def market_public():
 
 
 def vol_dry(vols, n=VOL_N):
-    """Son kapanmış mumun hacmi, ondan önceki n mumun ortalamasının altında mı. Veri yetmezse kapı açık."""
-    v = [float(x or 0) for x in (vols or [])]
-    if len(v) < n + 1:
+    """Son kapanmış mumun hacmi, ondan önceki n mumun ortalamasının altında mı. Veri yetmezse kapı açık.
+    Yalnız son n+1 değere bakılır (liste 300 mum olabilir; her turda her coin için baştan sona dönüştürülmez)."""
+    if not vols or len(vols) < n + 1:
         return False
-    avg = sum(v[-n - 1:-1]) / n
+    v = [float(x or 0) for x in vols[-n - 1:]]
+    avg = sum(v[:-1]) / n
     return avg > 0 and v[-1] < avg
 
 

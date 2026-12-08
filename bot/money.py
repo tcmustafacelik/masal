@@ -26,16 +26,23 @@ def _fmt(ccy, amt):
 def fetch_events(api):
     """Kaynaklardan gelen hareketleri tek biçime çevirir: (anahtar, tür, ccy, miktar, zaman)."""
     out = []
+    floor = {"yatirma": 0, "cekme": 0}  # yatırma/çekme listesi doluysa (20 kayıt) en eskisinin zamanı
     try:
-        for r in api._req("GET", "/api/v5/asset/deposit-history?limit=20"):
+        rows = api._req("GET", "/api/v5/asset/deposit-history?limit=20")
+        for r in rows:
             if str(r.get("state")) == "2":
                 out.append((f"dep:{r.get('depId')}", "yatirma", r.get("ccy"), _amt(r.get("amt")), int(r.get("ts") or 0)))
+        if len(rows) >= 20:
+            floor["yatirma"] = min(int(r.get("ts") or 0) for r in rows)
     except Exception as e:
         print("Yatırma geçmişi okunamadı:", e)
     try:
-        for r in api._req("GET", "/api/v5/asset/withdrawal-history?limit=20"):
+        rows = api._req("GET", "/api/v5/asset/withdrawal-history?limit=20")
+        for r in rows:
             if str(r.get("state")) == "2":
                 out.append((f"wd:{r.get('wdId')}", "cekme", r.get("ccy"), _amt(r.get("amt")), int(r.get("ts") or 0)))
+        if len(rows) >= 20:
+            floor["cekme"] = min(int(r.get("ts") or 0) for r in rows)
     except Exception as e:
         print("Çekme geçmişi okunamadı:", e)
     try:
@@ -47,6 +54,10 @@ def fetch_events(api):
             amt = abs(_amt(r.get("balChg")))
             # TL yatırma/çekme gibi diğer kaynakta görünmeyenler buradan yakalanır
             if kind in ("yatirma", "cekme") and (kind, r.get("ccy"), round(amt, 6)) in seen_dw:
+                continue
+            # Yatırma/çekme listesinin (son 20) gerisinde kalan hesap hareketi: eşi o listeden çıkmış olabilir, yukarıdaki
+            # karşılaştırma artık tutmaz. Zamanında bildirilmiştir; yeniden "para yatırıldı" diye bildirilmez.
+            if kind in floor and int(r.get("ts") or 0) < floor[kind]:
                 continue
             out.append((f"bill:{r.get('billId')}", kind, r.get("ccy"), amt, int(r.get("ts") or 0)))
     except Exception as e:
@@ -102,7 +113,6 @@ def scan(state, L, N, note, data=None):
     fresh = [e for e in events if e[0] not in seen]
     found = False
     for key, kind, ccy, amt, ts in fresh:
-        seen.add(key)
         # ilk çalıştırmada sadece son 6 saattekiler bildirilir; eskiler sessizce kaydedilir
         if not mem.get("init") and now - ts > 6 * 3600 * 1000:
             continue
@@ -128,5 +138,10 @@ def scan(state, L, N, note, data=None):
                   f"{label} hesabındaki TL {para(old)} → {para(cur)} TL oldu.", 3, ["bank"])
     mem["bal"] = {"fund": fund if fund is not None else prev.get("fund"),
                   "trade": trade if trade is not None else prev.get("trade"), "ts": now}
-    mem["seen"] = sorted(seen)[-300:]
+    # Görülenler: borsanın şu an döndürdüğü kayıtlar her zaman tutulur; artık dönmeyenlerden en son görülen 300'ü.
+    # (Eskiden alfabetik sıralanıp son 300'ü alınıyordu: yatırma/çekme kayıtları ~270'i geçince borsanın hâlâ
+    # döndürdüğü hesap hareketleri listeden düşüyor, aynı hareketler 30 sn'de bir yeniden bildiriliyordu.)
+    cur = list(dict.fromkeys(e[0] for e in events))
+    cs = set(cur)
+    mem["seen"] = [k for k in mem.get("seen", []) if k not in cs][-300:] + cur
     mem["init"] = True

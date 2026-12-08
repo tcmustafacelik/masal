@@ -23,10 +23,12 @@ def _key(pw, salt):
 _SEAL = {}  # oturum boyunca aynı tuz ve anahtar: PBKDF2 (150 bin tur) her kayıtta yeniden hesaplanmaz
 
 
-def seal(obj, pw=None, z=False):
-    """z: veri şifrelenmeden önce sıkıştırılır (zlib). Şifreli metin sıkışmadığı için uygulamanın indirdiği özet ~4 kat
-    küçülür. Yalnız uygulamanın okuduğu özet için kullanılır; botun kendi kaydı (state.json) eski biçimde kalır
-    (eski bot koduna dönülürse de okunabilsin)."""
+def seal(obj, pw=None, z=False, raw=None, level=6):
+    """z: veri şifrelenmeden önce sıkıştırılır (zlib). Şifreli metin sıkışmadığı için kutu ~4-5 kat küçülür ve
+    şifreleme de kısalır. Özet (uygulama 1.82+ okur) ve botun kendi kaydı (state.json) böyle yazılır; unseal iki
+    biçimi de okur (1.82'den beri), bu yüzden eski bot koduna dönülse de kayıt açılır.
+    raw: nesnenin önceden kodlanmış JSON metni (çağıran zaten kodladıysa ikinci kez kodlanmaz).
+    level: sıkıştırma düzeyi (her turda yazılan kayıt için 1: en hızlı, kazanç neredeyse aynı)."""
     pw = pw if pw is not None else password()
     if not pw:
         return obj
@@ -36,9 +38,11 @@ def seal(obj, pw=None, z=False):
         _SEAL[pw] = (salt, _key(pw, salt))
     salt, key = _SEAL[pw]
     iv = os.urandom(12)  # her kayıtta yeni IV (AES-GCM güvenliği için şart)
-    raw = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode()
+    if raw is None:
+        raw = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+    raw = raw.encode()
     if z:
-        raw = zlib.compress(raw, 6)
+        raw = zlib.compress(raw, level)
     ct = AESGCM(key).encrypt(iv, raw, None)
     b = lambda x: base64.b64encode(x).decode()
     box = {"enc": 1, "iter": ITER, "salt": b(salt), "iv": b(iv), "ct": b(ct)}

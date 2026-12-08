@@ -218,10 +218,8 @@ class Portfolio:
                 if not getattr(self, "quiet", False):
                     gates.note_block(self.s, inst, "bicak", f"hacim patlaması ×{v:.1f}", self.s["last_bar"].get(inst, 0))
                 return False
-        if extra and not c.get("filter_all"):
-            return True
-        if c.get("mkt_filter") and MARKET["down"]:
-            return False
+        if extra:
+            return True  # düşen bıçak süzgeci yalnız yeni coinde (ek kademede yalnız hacim patlamasına bakılır)
         cf = c.get("coin_filter")
         if cf:
             n, lag = 48 * config.BPH, 24 * config.BPH
@@ -230,8 +228,6 @@ class Portfolio:
                 if inst and not getattr(self, "quiet", False):
                     gates.note_block(self.s, inst, "bicak", "düşen bıçak (48 sa ortalama düşüyor)", self.s["last_bar"].get(inst, 0))
                 return False
-        if c.get("confirm") and len(closes) > 1 and closes[-1] <= closes[-2]:
-            return False
         return True
 
     def _lot(self, n):
@@ -319,18 +315,7 @@ def vol_ratio(inst):
     return v[-1] / avg if avg > 0 else None
 
 
-MARKET = {"down": False}  # piyasa geneli (BTC) sert düşüşte mi; run_bars her mumda günceller
-MARKET_REF = f"BTC-{config.QUOTE}"
-
-
-def _market_down(series, group, th):
-    """BTC son 48 saatin ortalamasının th oranından fazla altındaysa piyasa 'düşüşte' sayılır."""
-    for _, inst, idx in group:
-        if inst == MARKET_REF:
-            closes = [c for _, c in series[inst][max(0, idx - 299): idx + 1]]
-            m = sma(closes, 48 * config.BPH)
-            return bool(m and closes[-1] < m * (1 - th))
-    return MARKET["down"]
+MARKET_REF = f"BTC-{config.QUOTE}"  # piyasa anahtarının (gates) kendisine uygulanmadığı parite; settings.apply günceller
 
 
 def _dip_rank(series, inst, idx):
@@ -363,8 +348,6 @@ def run_bars(portfolios, events, series):
         while i < len(events) and events[i][0] == ts:
             group.append(events[i])
             i += 1
-        th = config.STRATEGIES["grid"].get("mkt_filter") or 0
-        MARKET["down"] = _market_down(series, group, th) if th else False
         for _, inst, idx in group:
             CUR[inst] = idx
         for p in portfolios:

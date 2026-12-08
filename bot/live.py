@@ -3,8 +3,8 @@
 Güvenlik ilkeleri:
 - Anahtarlar sadece GitHub Secrets'tan (ortam değişkeni) okunur, hiçbir dosyaya yazılmaz.
 - Anahtarın sadece Okuma + Al-Sat izni olmalı; para çekme izni OLMAMALI.
-- Bot, hesaptaki paranın tamamını değil, sadece belirlenen bütçeyi (MASAL_BUDGET) kullanır.
-- MASAL_LIVE=1 değilse hiçbir gerçek emir gönderilmez (deneme modu: emirler sadece kayda yazılır).
+- Bot, hesaptaki paranın tamamını değil, sadece ayarlardaki bütçeyi kullanır.
+- OKX anahtarları tanımlı değilse hiçbir gerçek emir gönderilmez (emirler sadece kayda yazılır, "[deneme]" olarak).
 """
 import base64
 import hashlib

@@ -704,7 +704,7 @@ def step(state, S, paper_cfg, N=None):
     if _W["t"] is None or not _W["t"].is_alive():
         _W["t"] = threading.Thread(target=_loop, daemon=True)
         _W["t"].start()
-    was = state.get("levr", {}).get("on")
+    was = (state.get("levr") or {}).get("on")
     if was and not cfg["real"] and R["pos"]:
         _Q.put(["kill"])
     for e in evs:

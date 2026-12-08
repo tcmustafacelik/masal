@@ -1,6 +1,8 @@
 """OKX TR herkese açık piyasa verisi. Anahtar gerektirmez."""
 import gzip
+import http.client
 import json
+import ssl
 import threading
 import time
 import urllib.parse
@@ -49,10 +51,74 @@ def _get(path, params=None, retries=3, timeout=15, throttle=True):
     raise RuntimeError(f"Veri alınamadı: {url} ({last})")
 
 
+_KA = {"c": None, "lock": threading.Lock(), "n": 0}  # kalıcı bağlantı (yalnız her turda okunan fiyat listesi için)
+_KA_RETRY = (http.client.RemoteDisconnected, http.client.CannotSendRequest, http.client.ResponseNotReady,
+             BrokenPipeError, ConnectionResetError, ConnectionAbortedError, ssl.SSLEOFError, ssl.SSLZeroReturnError)
+
+
+def _ka_close():
+    c, _KA["c"] = _KA["c"], None
+    if c is not None:
+        try:
+            c.close()
+        except Exception:
+            pass
+
+
+def _get_keepalive(path, params, timeout=5):
+    """Fiyat listesi her turda (saniyede bir) okunur. urllib her istekte yeni bağlantı kurar (TCP + TLS el sıkışması:
+    3 gidiş-dönüş); burada bağlantı açık tutulur, sonraki turlar tek gidiş-dönüşle okur.
+    Tek deneme kuralı korunur: yalnız "sunucu boştaki bağlantıyı kapatmış" durumunda (hata anında gelir, beklemez)
+    yeni bağlantıyla bir kez daha denenir; zaman aşımında yeniden denenmez. Vekil sunucu (proxy) tanımlıysa ya da
+    bağlantı başka bir iş parçacığında kullanılıyorsa None döner (çağıran eski yolu kullanır)."""
+    u = urllib.parse.urlsplit(config.BASE_URL)
+    if u.scheme != "https" or urllib.request.getproxies().get("https") or not _KA["lock"].acquire(False):
+        return None
+    url = path + "?" + urllib.parse.urlencode(params)
+    try:
+        for attempt in (0, 1):
+            fresh = _KA["c"] is None
+            if fresh:
+                _KA["c"] = http.client.HTTPSConnection(u.netloc, timeout=timeout)
+                _KA["n"] += 1
+            c = _KA["c"]
+            try:
+                c.request("GET", url, headers={"User-Agent": "masal/1.0", "Accept-Encoding": "gzip", "Connection": "keep-alive"})
+                r = c.getresponse()
+                raw = r.read()
+            except _KA_RETRY:
+                _ka_close()
+                if fresh or attempt:
+                    raise
+                continue  # boşta bekleyen bağlantı kapanmış: yenisiyle bir kez daha
+            except Exception:
+                _ka_close()
+                raise
+            if r.will_close:
+                _ka_close()
+            if r.status != 200:
+                _ka_close()
+                raise RuntimeError(f"HTTP {r.status}")
+            if r.getheader("Content-Encoding") == "gzip":
+                raw = gzip.decompress(raw)
+            body = json.loads(raw)
+            if body.get("code") != "0":
+                raise RuntimeError(f"OKX hata {body.get('code')}: {body.get('msg')}")
+            return body["data"]
+    except Exception as e:
+        raise RuntimeError(f"Veri alınamadı: {config.BASE_URL + url} ({e})")
+    finally:
+        _KA["lock"].release()
+
+
 def tickers(fast=False):
     """fast: her turda çağrılan anlık fiyat okuması. Tek deneme, kısa zaman aşımı; mum çekimlerinin hız sınırı
-    sırasını beklemez (fiyat listesinin sınırı ayrıdır). Olmazsa tur beklemez, bir sonraki turda yeniden okunur."""
+    sırasını beklemez (fiyat listesinin sınırı ayrıdır). Olmazsa tur beklemez, bir sonraki turda yeniden okunur.
+    Bağlantı turlar arasında açık tutulur (_get_keepalive)."""
     if fast:
+        rows = _get_keepalive("/api/v5/market/tickers", {"instType": "SPOT"}, timeout=5)
+        if rows is not None:
+            return rows
         return _get("/api/v5/market/tickers", {"instType": "SPOT"}, retries=1, timeout=5, throttle=False)
     return _get("/api/v5/market/tickers", {"instType": "SPOT"})
 

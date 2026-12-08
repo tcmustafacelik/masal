@@ -10,7 +10,7 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "summary.jso
 
 # Herkese açık özette gösterilmeyen ayarlar (para tutarları, cüzdan, kara liste, istekler): uygulama kilidi açınca
 # şifreli kutudaki tam ayarları kullanır
-BOT_VER = "1.115.1"
+BOT_VER = "1.116.0"
 _PRIVATE = {"budget", "kasa", "real_total", "target", "xfer", "ban", "fav", "notify", "sell", "buy", "convert", "liquidate",
             "xfer_req", "xfer_cancel", "dust", "desk_cmd", "test_req", "clear", "clear_all", "topup"}
 _PRIVATE_SUB = {"lev": ("real_budget", "max_loss", "real", "real_reset", "cross_ok", "ret"),
@@ -68,19 +68,6 @@ def tr(v):
     return f"{v:,.0f}".replace(",", ".")
 
 
-def describe(key, c):
-    pct = lambda v: f"%{v * 100:g}".replace(".", ",")
-    if key == "grid":
-        return (f"Her {pct(c['step'])} düşüşte küçük bir kademe daha alır (en fazla {c['max_lots']}), "
-                f"her kademeyi {pct(c['lot_tp'])} kârla ayrı satar."
-                + (f" Coin bir günde {pct(c['coin_filter'])}'den fazla geriliyorsa yeni alımı bekletir." if c.get("coin_filter") else ""))
-    if key == "dip":
-        return (f"Fiyat 20 saatlik ortalamanın {pct(c['dip_pct'])} altına inip aşırı satımdayken alır; "
-                f"{pct(c['take_profit'])} kârda ya da {c['max_hold_bars'] // config.BPH} saat dolunca satar.")
-    return (f"Kısa ortalama uzun ortalamayı yukarı kesip fiyat ana trendin üstündeyken girer; "
-            f"zirveden {pct(c['trailing'])} geri çekilince çıkar.")
-
-
 def _xfer(state, S):
     try:
         from . import transfer
@@ -114,11 +101,21 @@ def _levr(state):
         return None
 
 
+def equity_series(s):
+    """Uygulamadaki bakiye seyri: son 30 günün saatlik noktaları ve en güncel nokta.
+    Kayıt saatlik tutuluyorsa (eq_h, run.thin_equity) olduğu gibi; eski kayıtta (her mum bir nokta) dörtte biri."""
+    eq = s["equity"]
+    if not s.get("eq_h"):
+        return eq[-24 * 30 * config.BPH:][::config.BPH]
+    out = [p for p in eq if p[0] % 3_600_000 == 0][-24 * 30:]
+    if eq and (not out or out[-1][0] != eq[-1][0]):
+        out.append(eq[-1])
+    return out
+
+
 def build(state, S=None):
     strategies = {}
-    items = list(state["portfolios"].items())
-    if state.get("live"):
-        items.append(("live", state["live"]))
+    items = [("live", state["live"])] if state.get("live") else []  # yalnız gerçek hesap (sanal stratejiler kaldırıldı)
     for key, s in items:
         p = Portfolio(s)
         eq = p.equity() - s.get("pending_cut", 0.0)
@@ -155,11 +152,11 @@ def build(state, S=None):
         coin_list.sort(key=lambda x: -(x["realized"] + x["open_pnl"]))
         cfg = config.STRATEGIES[s["key"]]
         start = s.get("start_cash", config.START_CASH)
-        live = key == "live"
+        live = True
         strategies[key] = {
-            "name": "Gerçek hesap" if live else cfg["name"],
+            "name": "Gerçek hesap",
             "desc": (f"{cfg['name']} stratejisi gerçek OKX TR hesabında, {tr(start)} TL bütçeyle. "
-                     + ("Emirler gerçek." if s.get("armed") else "Şu an deneme modunda: emir gönderilmiyor.")) if live else describe(s["key"], p.cfg),
+                     + ("Emirler gerçek." if s.get("armed") else "OKX anahtarı tanımlı değil: emir gönderilmiyor.")),
             "live": live, "armed": bool(s.get("armed")), "start_cash": start, "log": s.get("log", [])[-20:][::-1],
             "paused": bool(s.get("paused")), "target_done": s.get("target_done"), "kasa": s.get("kasa"), "real_total": s.get("real_total"), "cash_gap": s.get("cash_gap"), "base": s.get("base"), "topups": s.get("topups", 0),
             "last_topup": s.get("last_topup"), "checkpoint": s.get("checkpoint"),
@@ -173,7 +170,7 @@ def build(state, S=None):
             "positions": sorted(positions, key=lambda x: -x["value"]),
             "coins": coin_list,
             "recent": s["trades"][-40:][::-1],
-            "equity_series": s["equity"][-24 * 30 * config.BPH:][::config.BPH],
+            "equity_series": equity_series(s),
             "halted": s["halted"], "halt_reason": s["halt_reason"], "blocked_today": s["blocked_today"],
             "watch": s.get("watch") if live else None,
             # emir günlüğü (9) ve Ajan nöbeti (7): engellenen alımlar, günlük sayım, lot çarpanı, bekleyen kilitler
@@ -187,7 +184,7 @@ def build(state, S=None):
         }
     out = {
         "updated": state.get("updated"), "created": state.get("created"),
-        "mode": "Sanal", "start_cash": config.START_CASH,
+        "start_cash": config.START_CASH,
         "risk": config.RISK, "fee": config.FEE_RATE, "slippage": config.SLIPPAGE,
         "universe": state.get("universe", []), "strategies": strategies, "settings": S, "okx": state.get("okx"), "perf": state.get("perf"), "bot_ver": BOT_VER, "lev": _lev(state), "xfer": _xfer(state, S), "levr": _levr(state),
         "gspot": _gs(state, "gspot"), "gspotr": _gs(state, "gspotr"), "haber": _haber(), "piyasa": _piyasa(),
@@ -200,17 +197,26 @@ def build(state, S=None):
         # Sıkıştırılıp şifrelenen tam kutu (uygulama 1.82+ bunu okur): şifreli veri sıkışmadığı için önce sıkıştırılır
         out["live_z"] = vault.seal({"strategy": lv, "okx": okx_, "xfer": xfer_, "levr": levr_, "gspotr": gsr_,
                                     "settings": S}, z=True)
-        out["settings"] = public_settings(S)  # tam ayarlar şifreli kutuda; açıkta yalnız deneme masalarının ihtiyacı
+        out["settings"] = public_settings(S)  # tam ayarlar şifreli kutuda; açıkta yalnız gizli olmayan alanlar
         # Eski biçimdeki yedek kutu (live_enc) artık yazılmıyor: uygulama 1.82'den beri sıkıştırılmış kutuyu okuyor; özet ~%30 küçüldü
         out["live_public"] = {"armed": lv["armed"], "paused": lv["paused"]}
         out["okx"] = None
     with open(OUT, "w", encoding="utf-8") as f:
-        json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
-    # Tüm işlem geçmişi ayrı dosyada (uygulama sadece "Tümünü gör" açılınca indirir)
-    hist = {"updated": state.get("updated"), "strategies": {}}
-    for key, s in items:
-        hist["strategies"][key] = s.get("trades", [])
-    if vault.password() and "live" in hist["strategies"]:
-        hist["live_enc"] = vault.seal(hist["strategies"].pop("live"))
-    with open(os.path.join(os.path.dirname(OUT), "trades.json"), "w", encoding="utf-8") as f:
-        json.dump(hist, f, ensure_ascii=False, separators=(",", ":"))
+        f.write(json.dumps(out, ensure_ascii=False, separators=(",", ":")))  # dumps: C kodlayıcı (json.dump ~3 kat yavaş)
+    # Tüm işlem geçmişi ayrı dosyada (uygulama sadece "Tümünü gör" açılınca indirir). Yalnız işlem listesi değişince
+    # yeniden yazılır (her turda aynı liste yeniden kodlanıp şifrelenmez); kutu özet gibi sıkıştırılıp şifrelenir.
+    trades = {key: s.get("trades", []) for key, s in items}
+    path = os.path.join(os.path.dirname(OUT), "trades.json")
+    # liste yalnız sona eklenir / baştan budanır / boşaltılır: uzunluk ve uç kayıtlar değişikliği gösterir
+    raw = [(k, len(t), t[0].get("ts") if t else 0, json.dumps(t[-1], sort_keys=True) if t else "") for k, t in trades.items()]
+    if _HIST.get("raw") == raw and _HIST.get("pw") == vault.password() and _HIST.get("path") == path and os.path.exists(path):
+        return
+    hist = {"updated": state.get("updated"), "strategies": trades}
+    if vault.password() and "live" in trades:
+        hist["live_enc"] = vault.seal(trades.pop("live"), z=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(json.dumps(hist, ensure_ascii=False, separators=(",", ":")))
+    _HIST.update(raw=raw, pw=vault.password(), path=path)
+
+
+_HIST = {}  # son yazılan işlem geçmişinin imzası: değişmediyse trades.json yeniden yazılmaz

@@ -12,7 +12,7 @@ from . import config
 PATH = os.path.join(os.path.dirname(__file__), "..", "docs", "ayarlar.json")
 
 DEFAULTS = {
-    "live": False,          # True: gerçek emir gönderilir
+    "live": False,          # eski anahtar: apply her zaman True yapar (deneme modu yok; masalar "on" ile açılıp kapanır)
     "lang": "",             # uygulama ve bildirim dili (bulutta; boşsa Türkçe ve cihaz seçimi geçerli)
     "theme": "",            # uygulama teması (bulutta; boşsa cihaz seçimi geçerli)
     "accent": "",           # vurgu rengi (kehribar, okyanus, zümrüt, ametist, grafit)
@@ -34,8 +34,10 @@ DEFAULTS = {
     "xfer_req": [],  # uygulamadan aktarım istekleri [{id, ts, dir, amt, src}]; her biri bir kez işlenir
     "convert": {"ts": 0},
     "target": {"on": False, "amount": 20000, "mode": "profit"},  # açıksa hedefe ulaşınca her şey satılır ve bot durur
-    "lev": {"on": True, "bank": 100.0, "lev": 3, "risk_pct": 1.0, "max_pos": 3, "sl_atr": 6.0, "tp_atr": 24.0, "auto": True, "daily_loss_pct": 5, "fee_pct": 0.05, "slip_pct": 0.05, "coins": ["BTC", "ETH", "SOL", "XRP", "DOGE", "HYPE", "ZEC", "PEPE"], "brk_h": 20, "trend_h": 200, "trend_on": True, "fast": False, "real": False, "real_budget": 30.0, "real_lev": 3, "max_loss": 10.0, "real_reset": 0, "cross_ok": True, "ret": 0},  # kaldıraç deneme masası (sanal para, en fazla 3x)
-    # mode: "profit" = toplam kâr bu tutara ulaşınca; "total" = bottaki para + kasadaki yedek toplamı bu tutara ulaşınca   # zaman damgası yeniyse alım-satım hesabındaki boş TL'nin tamamı seçili pariteye çevrilir  # seçili coinleri elle sat: zaman damgası yeniyse listedekiler bir kez satılır
+    "lev": {"on": True, "bank": 100.0, "lev": 3, "risk_pct": 1.0, "max_pos": 3, "sl_atr": 6.0, "tp_atr": 24.0, "auto": True, "daily_loss_pct": 5, "fee_pct": 0.05, "slip_pct": 0.05, "coins": ["BTC", "ETH", "SOL", "XRP", "DOGE", "HYPE", "ZEC", "PEPE"], "brk_h": 20, "trend_h": 200, "trend_on": True, "real": False, "real_budget": 30.0, "real_lev": 3, "max_loss": 10.0, "real_reset": 0, "cross_ok": True, "ret": 0},  # futures masası (OKX Global)
+    # sell: seçili coinleri elle sat (zaman damgası yeniyse listedekiler bir kez satılır) · convert: zaman damgası yeniyse
+    # alım-satım hesabındaki boş TL'nin tamamı seçili pariteye çevrilir · target.mode: "profit" = toplam kâr bu tutara
+    # ulaşınca; "total" = bottaki para + kasadaki yedek toplamı bu tutara ulaşınca
     "strategy": "grid",
     "quote": "USDT",        # yeni alımların paritesi: TRY, USDT ya da USDC
     "budget": 2000,         # bottaki başlangıç parası (TL)
@@ -74,13 +76,13 @@ def _coerce(d, v):
     return v
 
 
-def _merge(base, extra, bad=None, path=""):
-    out = copy.deepcopy(base)
+def _merge(base, extra, bad=None, path="", _own=False):
+    out = base if _own else copy.deepcopy(base)  # _own: iç içe çağrıda taban zaten bu çağrıya ait kopyadır
     for k, v in (extra or {}).items():
         if k not in out:
             continue
         if isinstance(v, dict) and isinstance(out[k], dict):
-            out[k] = _merge(out[k], v, bad, path + k + ".")
+            out[k] = _merge(out[k], v, bad, path + k + ".", True)
             continue
         c = _coerce(out[k], v)
         if c is _BAD:
@@ -93,7 +95,7 @@ def _merge(base, extra, bad=None, path=""):
 
 _GOOD = {}
 # Bozuk gelirse varsayılanı zararsız olan alanlar (görünüm, bildirim, tek seferlik istek listeleri)
-_SOFT = {"clear_all", "ban", "fav", "lang", "theme", "accent", "notify", "dust", "buy", "desk_cmd", "xfer_cancel", "xfer_req", "sell", "convert", "clear", "liquidate"}
+_SOFT = {"clear_all", "ban", "lang", "theme", "accent", "notify", "dust", "buy", "desk_cmd", "xfer_cancel", "xfer_req", "sell", "convert", "clear", "liquidate"}
 
 
 def _get(d, path):
@@ -211,15 +213,12 @@ def scale(s):
 
 def apply(s):
     """Yüzdeleri 10.000 TL tabanına çevirip config'e yazar; motor bunları bakiyeye göre ölçekler."""
-    s.pop("meme", None)  # memecoin masası kaldırıldı: eski ayarları yok sayılır
     # Deneme modu kaldırıldı: bütün masalar gerçek parayla çalışır (masa kapatmak için "on" kullanılır)
     s["live"] = True
     # ("Masa açık" anahtarı gerçek masayı açar/kapatır: kapalı futures pozisyonlarını kapatır, Global yeni alım yapmaz)
     for k in ("gspot", "lev"):
         if isinstance(s.get(k), dict):
             s[k]["real"] = s[k].get("on", True) is not False
-    if isinstance(s.get("ban"), dict):
-        s["ban"].pop("meme", None)
     scale(s)
     base = config.START_CASH
     if s.get("quote") not in config.QUOTES:

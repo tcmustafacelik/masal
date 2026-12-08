@@ -2,7 +2,8 @@
 
 BASE_URL = "https://tr.okx.com"
 
-# Sanal başlangıç bakiyesi (her strateji kendi kasasıyla yarışır)
+# Hesap tabanı: ayarlardaki yüzdeler bu tutara göre TL'ye çevrilir, motor bottaki paraya oranlar (settings.apply);
+# geçmiş testte her strateji bu bakiyeyle başlar
 START_CASH = 10_000.0
 
 # İşlem maliyeti: komisyon + kayma payı (tek yön). OKX TR alıcı komisyonu ~%0,22.
@@ -15,7 +16,6 @@ CASH = "TRY"
 QUOTE = "USDT"             # yeni alımların paritesi; uygulamadaki Ayarlar'dan seçilir
 QUOTES = ("TRY", "USDT", "USDC", "EUR")
 MIN_VOLUME_TRY = 100_000   # günlük en az bu kadar TL karşılığı hacim
-VIRTUAL = False  # sanal karşılaştırma stratejileri kapalı (uygulamada gizli; veri ve tur süresi küçülür)
 MAX_SYMBOLS = 60           # hacmi en yüksek 60 coin izlenir (kullanıcı seçimi)
 MAX_BUY_SPREAD = 0.005  # Bekçi: alım anında alış-satış farkı %0,5'ten büyükse alınmaz (kayma koruması)
 MAX_SPREAD = 0.008  # alış-satış farkı %0,8'den büyük (sığ) coinler alınmaz
@@ -72,23 +72,23 @@ CROSS_OK = True  # aynı coinde Global spot uzun + futures kısa serbest mi (set
 
 
 def banned(desk, *names):
-    b = BAN.get(desk) or ()
+    b = BAN.get(desk)
+    if not b:
+        return False  # liste boş (çoğu zaman): her coin için ad dönüştürmesi yapılmaz
     return any(n and ban_key(n) in b for n in names)
 
 
 def top_earners(trades, n=5):
     """Favoriler: kapanan işlemlerden en çok toplam kâr getiren coin/tokenler (yalnız toplamda kârda olanlar).
-    [{"sym", "mint"?, "pnl", "n" (işlem), "w" (kârlı işlem)}], kârı büyükten küçüğe."""
+    [{"sym", "pnl", "n" (işlem), "w" (kârlı işlem)}], kârı büyükten küçüğe."""
     agg = {}
     for t in trades or []:
         if t.get("pnl") is None or t.get("side") == "AL":
             continue
-        k = t.get("mint") or t.get("sym") or t.get("inst")
+        k = t.get("sym") or t.get("inst")
         if not k:
             continue
         a = agg.setdefault(k, {"sym": t.get("sym") or str(t.get("inst", "")).split("-")[0], "pnl": 0.0, "n": 0, "w": 0})
-        if t.get("mint"):
-            a["mint"] = t["mint"]
         a["pnl"] += float(t["pnl"] or 0)
         a["n"] += 1
         a["w"] += 1 if (t["pnl"] or 0) > 0 else 0

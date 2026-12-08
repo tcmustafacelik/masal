@@ -82,7 +82,7 @@ def main(days=30, custom=False):
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     tmp = OUT + ".tmp"  # yarım dosya okunmasın diye önce geçici dosyaya yazılır
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+        f.write(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
     os.replace(tmp, OUT)
     for k, r in results.items():
         print(f"{r['name']:<14} {r['pnl_pct']:>7}%  işlem {r['trades']:>3}  kazanma %{r['win_rate']}  "

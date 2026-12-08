@@ -230,7 +230,8 @@ def gate_why(G, c, snap, inst, rows):
     hb, why = haber.banned(inst)
     if hb:
         return "haber", why
-    return gates.check([x[1] for x in rows], [x[2] for x in rows], BPH,
+    # hacim kapısı yalnız son VOL_N+1 mumun hacmine bakar; kapanış listesi kapılarda kullanılmaz
+    return gates.check(None, [x[2] for x in rows[-gates.VOL_N - 1:]], BPH,
                        is_btc=inst == "BTC-USDT", tp=c["tp"], fee=FEE, slip=SLIP)
 
 

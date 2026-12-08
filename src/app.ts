@@ -1,4 +1,4 @@
-const APP_VERSION='1.115.1';
+const APP_VERSION='1.116.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -643,7 +643,7 @@ const banKey = (x: string) => {x = String(x || '').trim(); return x.replace(/[İ
 const LPD: Record<string,string>={mainv:'spot',gspotv:'gspot',futv:'lev'};
 const LPN: Record<string,string>={spot:'Spot · OKX TR',gspot:'Global spot',lev:'Futures'};
 function lpRow(t: EventTarget|null): [HTMLElement,string,string]|null{
-  const e=t as HTMLElement;if(!e?.closest||e.closest('button,a,input,.swb,.dbtn,.more,.mset'))return null;
+  const e=t as HTMLElement;if(!e?.closest||e.closest('button,a,input,.swb,.more,.mset'))return null;
   const v=e.closest('#mainv,#gspotv,#futv') as HTMLElement;if(!v)return null;
   const r=e.closest('[data-sb],[data-gb],[data-lo],.row') as HTMLElement;if(!r||r.closest('.swr.open'))return null;
   const raw=r.dataset.sb||r.dataset.gb||r.dataset.lo||r.querySelector<HTMLElement>('[data-coin]')?.dataset.coin||'';
@@ -847,10 +847,6 @@ function renderGspot(): string {
 }
 /** Futures pozisyonunu elle kapatma düğmesi: istek ayarlara yazılır, bot birkaç saniyede uygular */
 const DESK_BUSY: Record<string, number> = {};
-function deskBtn(desk: string, sym: string, label: string): string {
-  const k = desk + ':' + sym, busy = DESK_BUSY[k] && Date.now() - DESK_BUSY[k] < 60000;
-  return `<button class="dbtn${busy ? ' busy' : ''}" type="button" data-desk="${desk}" data-sym="${sym}" ${busy ? 'disabled' : ''}>${busy ? 'Gönderildi…' : label}</button>`;
-}
 document.addEventListener('click', async e => {
   const b = (e.target as HTMLElement).closest?.('[data-desk]') as HTMLButtonElement; if (!b) return;
   if (!token) { toast('Önce Ayarlar\'dan GitHub bağlantısını kur'); return; }
@@ -1290,8 +1286,6 @@ function openExt(url: string){
   if(!window.open(url,'_blank','noopener'))location.href=url}
 document.addEventListener('click',e=>{const a=(e.target as HTMLElement).closest?.('a[data-ext]') as HTMLAnchorElement;if(!a)return;e.preventDefault();openExt(a.href)});
 /** OKX TR'den iç transfer: alıcı OKX Global hesabının UID'si (bot okur) kopyalanabilir */
-function uidBox(k='g'): string {const id=(S as any)?.xfer?.[k==='g'?'g_uid':'tr_uid'];return id?`<div class="xuid"><span>${k==='g'?'OKX Global':'OKX TR'} UID<b>${escH(id)}</b></span><button type="button" data-cp="${escH(id)}">${ic('i-copy')}Kopyala</button></div>`:''}
-document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest?.('[data-cp]') as HTMLElement;if(!b)return;navigator.clipboard?.writeText(b.dataset.cp).then(()=>toast('UID kopyalandı'),()=>toast('Kopyalanamadı'))});
 const OKX_TR_WD='https://tr.okx.com/balance/withdrawal/usdt';
 /** Aynı yönde sonuçlanmamış bir aktarım varsa ikinci istek gönderilmez (üst üste basınca para iki kez gitmesin) */
 function xPending(dir: string): boolean {const X: any=(S as any)?.xfer;
@@ -2413,7 +2407,8 @@ async function loadSettings(){
   if(!orig){document.getElementById('setForm').innerHTML=`<div class="empty">${ic('i-info')}<div>Ayarlar yüklenemedi</div></div>`;return}
   if(orig&&orig.grid&&orig.grid.use_pct==null)orig.grid.use_pct=40;
   if(orig&&orig.grid&&(orig.grid as any).vol_filter==null)(orig.grid as any).vol_filter=2;
-  if(orig)(orig as any).lev={on:true,bank:100,auto:true,lev:3,risk_pct:1,max_pos:3,sl_atr:6,tp_atr:24,daily_loss_pct:5,fee_pct:.05,slip_pct:.05,coins:['BTC','ETH','SOL','XRP','DOGE','HYPE','ZEC','PEPE'],real:false,real_budget:30,real_lev:3,max_loss:10,real_reset:0,brk_h:20,trend_h:200,trend_on:true,fast:false,...((orig as any).lev||{})};
+  if(orig)(orig as any).lev={on:true,bank:100,auto:true,lev:3,risk_pct:1,max_pos:3,sl_atr:6,tp_atr:24,daily_loss_pct:5,fee_pct:.05,slip_pct:.05,coins:['BTC','ETH','SOL','XRP','DOGE','HYPE','ZEC','PEPE'],real:false,real_budget:30,real_lev:3,max_loss:10,real_reset:0,brk_h:20,trend_h:200,trend_on:true,...((orig as any).lev||{})};
+  if(orig)delete (orig as any).lev.fast; // al-kaç modu kaldırıldı: eski anahtar bir sonraki kayıtta silinir
   if(orig){delete (orig as any).meme;delete (orig as any).ban?.meme} // memecoin masası kaldırıldı: eski ayarları bir sonraki kayıtta silinir
   if(orig)(orig as any).xfer={daily_max:10000,sweep_on:true,sweep_pct:50,sweep_days:7,sweep_min:10,...((orig as any).xfer||{})};
   if(orig&&orig.grid&&orig.grid.trend_filter_pct==null)orig.grid.trend_filter_pct=1;

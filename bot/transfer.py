@@ -1,8 +1,9 @@
 """Para aktarımı (alıcı adı ve adresi OKX_ALICI / OKX_ALICI_ADRES gizli ayarlarından): OKX TR ↔ OKX Global ↔ KASA (soğuk cüzdan), USDT, Arbitrum One ağı.
 
 Güvenlik:
-  * Para yalnızca aşağıdaki üç adrese gidebilir. Adresler kodda sabittir; uygulamadan ya da ayardan değiştirilemez.
-  * Borsa adresleri her gönderimden önce karşı borsanın API'sinden tekrar okunur; tutmazsa gönderim yapılmaz.
+  * Para yalnızca kendi hesaplarına gidebilir: KASA adresi kodda sabittir (uygulamadan ya da ayardan değiştirilemez);
+    borsalar arası gönderim OKX iç transferidir, alıcı hesap numarası (UID) her gönderimde karşı hesabın kendi
+    anahtarıyla okunur, okunamazsa ya da gönderenle aynıysa gönderim yapılmaz.
   * Günlük toplam gönderim sınırı vardır (ayarlardan, varsayılan 1.000 $).
   * Soğuk cüzdanın anahtarı sistemde yoktur; bot oraya sadece gönderebilir, oradan bir şey çekemez.
 Akış (uygulamadaki istekler `xfer_req` listesinde gelir; her biri bir kez işlenir):
@@ -124,9 +125,6 @@ class Ex:
             if "arbitrum" in c["chain"].lower() and c.get("canWd"):
                 return c["chain"], float(c.get("fee") or c.get("minFee") or 0), float(c.get("minWd") or 0)
         raise RuntimeError("Arbitrum One ağında USDT çekimi şu an kapalı")
-
-    def dep_addr(self):
-        return {x["addr"].lower() for x in self.req("GET", "/api/v5/asset/deposit-address?ccy=USDT") if "arbitrum" in x["chain"].lower()}
 
     def market(self, inst, side, sz, quote=False, cl=None):
         body = {"instId": inst, "tdMode": "cash", "side": side, "ordType": "market", "sz": sz}

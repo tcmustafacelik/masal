@@ -1,10 +1,17 @@
 {
-  "version": "1.115.1",
+  "version": "1.116.0",
   "date": "2026-12-08",
   "notes": [
-    "Temizlik: kaldırılmış al-kaç modundan ve kullanılmayan parametrelerden kalan kod silindi; işlem geçmişi ve kayıtlar sıfırlandı"
+    "Hız ve temizlik (Fable): kayıt 8 kat küçük, tur daha hızlı, fiyat okuması açık bağlantıyla; para bildirimi tekrarı ve KASA adresi kopyalama bildirimi düzeltildi; İngilizce eksik çeviriler eklendi; kaldırılmış özelliklerden kalan kod silindi"
   ],
   "history": [
+    {
+      "version": "1.116.0",
+      "date": "2026-12-08",
+      "notes": [
+        "Hız ve temizlik (Fable): kayıt 8 kat küçük, tur daha hızlı, fiyat okuması açık bağlantıyla; para bildirimi tekrarı ve KASA adresi kopyalama bildirimi düzeltildi; İngilizce eksik çeviriler eklendi; kaldırılmış özelliklerden kalan kod silindi"
+      ]
+    },
     {
       "version": "1.115.1",
       "date": "2026-12-08",
@@ -101,13 +108,6 @@
       "date": "2026-12-07",
       "notes": [
         "Ajan masasına günlük sayım kartı (dünkü kademe, stop, ücret, net ve lot durumu); emir günlüğü dışa aktarımı Spot'un bütün işlem geçmişini içeriyor"
-      ]
-    },
-    {
-      "version": "1.110.0",
-      "date": "2026-12-07",
-      "notes": [
-        "Yeni güvenlik kuralları: rejim ve BTC kapısı, kuru hacim, birlikte düşen coin, ücret kontrolü, haber yasağı (hack/delist/çekim durdu 24 sa), eşitleme sapması; kârı izleyen stop; günlük sayım ve yarım lot; elle alım kilidi; strateji değişince satış yok; Spot acil freni Ayarlar'dan kaldırma; Futures kaldıraç seçici (1-20×); Kasalar'da Aktar ve Çek ayrı (çekim izni); Ajan nöbeti ve emir günlüğü (dışa aktarım)"
       ]
     }
   ]

@@ -1,6 +1,6 @@
-"""Bot turu: saatte bir (ve ayarlar kaydedilince) GitHub Actions tarafından çağrılır.
+"""Botun tek turu: kesintisiz döngü (bot.loop) saniyede bir çağırır.
 
-Kullanım:  python -m bot.run
+Kayıt her turda diskten okunur, tur sonunda yazılır. Elle tek tur:  python -m bot.run
 """
 import json
 import os
@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from . import config, gates, haber, okx, report, settings, vault
 from .live import tr_err, spot_snapshot, fiyat
 from .notify import Notifier
-from .engine import Portfolio, new_state, run_bars, watch, step_for
+from .engine import new_state, run_bars, watch, step_for
 
 STATE_FILE = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "state.json")
 
@@ -25,8 +25,7 @@ SEALED = ("live", "okx", "xfer", "levr", "gspotr", "money")  # herkese açık de
 
 def load_state():
     if not os.path.exists(STATE_FILE):
-        return {"created": int(time.time() * 1000),
-                "portfolios": {k: new_state(k) for k in config.STRATEGIES} if config.VIRTUAL else {}}
+        return {"created": int(time.time() * 1000)}
     with open(STATE_FILE, encoding="utf-8") as f:
         state = json.load(f)
     for k in SEALED:
@@ -40,15 +39,24 @@ def load_state():
     return state
 
 
+_SEALED = {}  # alan -> (ham JSON, şifre, kutu): bu turda değişmeyen alan yeniden sıkıştırılıp şifrelenmez
+
+
 def save_state(state):
     os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
     out = dict(state)
+    pw = vault.password()
     for k in SEALED:
-        if out.get(k) is not None:
-            out[k] = vault.seal(out[k])
+        if out.get(k) is not None and pw:
+            raw = json.dumps(out[k], ensure_ascii=False, separators=(",", ":"))
+            c = _SEALED.get(k)
+            if not (c and c[0] == raw and c[1] == pw):
+                # sıkıştırılıp şifrelenir: kayıt ~5 kat küçülür (disk, "data" dalına gönderim), şifreleme de kısalır
+                c = _SEALED[k] = (raw, pw, vault.seal(None, pw, z=True, raw=raw, level=1))
+            out[k] = c[2]
     tmp = STATE_FILE + ".tmp"  # yarım yazılmış dosya kalmasın: önce geçici dosya, sonra tek adımda yer değiştir
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+        f.write(json.dumps(out, ensure_ascii=False, separators=(",", ":")))  # dumps: C kodlayıcı (json.dump ~3 kat yavaş)
     os.replace(tmp, STATE_FILE)
 
 
@@ -80,6 +88,22 @@ def sync_cash(state, L):
             L["cash_gap"] = round(L.get("cash_gap", 0.0) + over, 2)
             note(L, f"Nakit borsayla eşitlendi: kayıtta {tr(over)} TL fazla görünüyordu (borsada {tr(real)} TL boş)")
     L["real_total"] = o.get("total_tl")
+
+
+EQ_KEEP = 4  # bakiye seyrinde tam çözünürlükte (her mum) tutulan son nokta sayısı
+
+
+def thin_equity(L):
+    """Bakiye seyri uygulamada saatlik gösterilir (30 gün). Eskiden her 15 dk'lık mum için bir nokta saklanıyor
+    (3000 nokta ≈ kaydın üçte ikisi), özet yazılırken dörtte biri alınıyordu. Artık saat başı olmayan eski noktalar
+    saklanmaz: kayıt her tur daha hızlı okunup yazılır, grafik aynı kalır. Son EQ_KEEP nokta olduğu gibi durur
+    (motor son noktayı yerinde günceller)."""
+    eq = L.get("equity") or []
+    if len(eq) > EQ_KEEP:
+        head = [p for p in eq[:-EQ_KEEP] if p[0] % 3_600_000 == 0][-24 * 31:]
+        if len(head) != len(eq) - EQ_KEEP:
+            L["equity"] = head + eq[-EQ_KEEP:]
+    L["eq_h"] = True  # özet (report) noktaları saatlik bilir, yeniden seyreltmez
 
 
 def setup_live(state, S):
@@ -769,10 +793,10 @@ def signature(state, S):
     tail = lambda d: ((d.get("log") or [None])[-1], (d.get("trades") or [{}])[-1].get("ts"))  # listeler sınıra ulaşınca uzunluk değişmez
     for k in ("lev", "levr", "gspot", "gspotr"):
         parts.append(tail(state.get(k) or {}))
-    for s in list(state["portfolios"].values()) + [state.get("live") or {}]:
-        parts.append(tail(s))
-        parts.append([len(s.get("trades", [])), sorted(s.get("positions", {})), len(s.get("log", [])),
-                      s.get("halted"), s.get("armed"), s.get("paused"), round(s.get("cash", 0), 2)])
+    s = state.get("live") or {}
+    parts.append(tail(s))
+    parts.append([len(s.get("trades", [])), sorted(s.get("positions", {})), len(s.get("log", [])),
+                  s.get("halted"), s.get("armed"), s.get("paused"), round(s.get("cash", 0), 2)])
     parts.append(len((state.get("money") or {}).get("seen", [])))
     parts.append((state.get("okx") or {}).get("ok"))
     xf = state.get("xfer") or {}
@@ -792,9 +816,7 @@ def main():
     S = settings.load()
     N = Notifier(S)
     state = load_state()
-    for k in ("meme", "memer"):  # memecoin masası sistemden kaldırıldı: eski kayıtları da kalmasın
-        state.pop(k, None)
-    (state.get("locked") or {}).pop("memer", None)
+    state.pop("portfolios", None)  # sanal karşılaştırma stratejileri kaldırıldı (kayıtta boş alan olarak duruyordu)
     # deneme modu kaldırıldı: o dönemin sanal işlem ve günlük kayıtları silinir (gerçek işlemler kalır)
     lv = state.get("live")
     if lv and not lv.get("demo_purged"):
@@ -827,10 +849,6 @@ def _turn(state, S, N, t_start):
         N.add("alerts", "Eski gerçek hesap kaydı açılamadı",
               "OKX şifresi değişmiş görünüyor. Bot gerçek hesabı sıfırdan başlattı; hesapta coin kaldıysa OKX'ten kontrol et. "
               "Anahtarı yenilerken aynı şifreyi kullan.", 5, ["warning"])
-    if not config.VIRTUAL:
-        state["portfolios"] = {}  # sadece gerçek hesap çalışır (sanal stratejiler kayıt ve süre harcamasın)
-    ports = [Portfolio(s) for s in state["portfolios"].values()]
-
     from .live import LivePortfolio
     L = setup_live(state, S)
     live = LivePortfolio(L, L["armed"])
@@ -850,37 +868,19 @@ def _turn(state, S, N, t_start):
     held = {i.split("-")[0]: i for i in L["positions"]}
     blocked = L.get("blocked", {})  # borsanın bu hesapta işleme izin vermediği coinler
     insts = {u for u in _universe() if held.get(u.split("-")[0], u) == u and u not in blocked}
-    live_insts = insts | set(L["positions"])  # gerçek hesap sadece güncel listedeki ve kendi elindeki coinlere bakar
-    for p in ports + [live]:  # elde tutulan coinler listeden düşse bile takip edilir
-        insts |= set(p.s["positions"])
+    insts |= set(L["positions"])  # elde tutulan coinler listeden düşse bile takip edilir
 
-    series, events = {}, []
-    for inst, bars in _series(insts).items():
-        series[inst] = bars
-        last_seen = max((p.s["last_bar"].get(inst, 0) for p in ports), default=0)
-        if not last_seen and bars:  # listeye yeni giren coin: geçmiş mumlar sadece göstergeyi ısıtır, geçmişte işlem yapılmaz
-            events.append((bars[-1][0], inst, len(bars) - 1))
-            continue
-        events += [(ts, inst, idx) for idx, (ts, _) in enumerate(bars) if ts > last_seen]
-
-    # İlk çalıştırmada geçmiş mumlar sadece göstergeleri ısıtır; yalnızca en son mum işlenir
-    if ports and not any(p.s["last_bar"] for p in ports):
-        latest = {}
-        for ts, inst, idx in events:
-            latest[inst] = max(latest.get(inst, (0, 0)), (ts, idx))
-        events = [(ts, inst, idx) for inst, (ts, idx) in latest.items()]
-
-    # Gerçek hesap kendi kaldığı yerden devam eder; yeni kurulduysa sadece son mumdan başlar
+    # Gerçek hesap kendi kaldığı yerden devam eder; listeye yeni giren coinde geçmiş mumlar yalnız göstergeyi ısıtır
+    # (geçmişte işlem yapılmaz), sadece son mumdan başlanır
+    live_series = series = _series(insts)
     live_events = []
-    live_series = {i: b for i, b in series.items() if i in live_insts}  # sanal stratejilerin eski TL coinleri hariç
     for inst, bars in live_series.items():
         seen = live.s["last_bar"].get(inst)
         if seen is None:
             live_events.append((bars[-1][0], inst, len(bars) - 1)) if bars else None
-        else:
+        elif bars and bars[-1][0] > seen:  # yeni mum yoksa (çoğu tur) 300 mumluk dizi taranmaz
             live_events += [(ts, inst, i) for i, (ts, _) in enumerate(bars) if ts > seen]
 
-    run_bars(ports, events, series)
     try:  # 2: haber yasağı (arka planda, 10 dk'da bir); yasaklar kayıtta durur, oturum değişince kaybolmaz
         from . import gspot as _gs
         if not getattr(haber, "_LOADED", False):
@@ -915,6 +915,7 @@ def _turn(state, S, N, t_start):
     except Exception as e:
         print("Piyasa bildirimi:", e)
     run_bars([live], live_events, live_series)
+    thin_equity(L)
     liquidate(live, S)
     sell_selected(live, S)
     try:
@@ -1043,10 +1044,9 @@ def _turn(state, S, N, t_start):
     except Exception as e:  # özet yazılamasa da işlemler kayıtlı kalır, bildirimler gider
         print("Özet yazılamadı:", e)
     N.flush()
-    if events:
-        if _CACHE.get("logbar") != _bar_no():  # her 5 sn'de değil, sadece yeni 15 dk'lık mumda yazılsın
-            _CACHE["logbar"] = _bar_no()
-            print(f"Yeni mum: {len(series)} coin takipte.")
+    if any(series.values()) and _CACHE.get("logbar") != _bar_no():  # her turda değil, yeni 15 dk'lık mumda bir kez
+        _CACHE["logbar"] = _bar_no()
+        print(f"Yeni mum: {len(series)} coin takipte.")
     return signature(state, S)
 
 

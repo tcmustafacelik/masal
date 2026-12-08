@@ -1,9 +1,1 @@
-# 1795449400
-# r
-# r2
-# r3
-# r4
-# r5
-# r6
-# r7
-# r12
+"""Masal botu. Giriş: python -m bot.loop (kesintisiz döngü); tek tur: python -m bot.run."""
