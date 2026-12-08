@@ -1151,17 +1151,7 @@ def step(state, S, N=None):
                 # sorgunun yanıtı gelmedi (ör. bot o sırada yeniden başladı): emir doğrulanmadan kayıt bırakılmaz,
                 # yeniden sorulur (borsa "emir yok" ya da "doldu" diyene kadar bu coinde yeni emir verilmez)
                 p.pop("asked", None)
-        # aktarımda masanın parasından gönderilen kısım bütçeden düşülür; bütçe ayarı değişince sıfırlanır
-        if R.get("budget_set") is not None and abs(c["budget"] - R["budget_set"]) > 0.005:
-            R["wd_off"] = 0.0
-        R["budget_set"] = c["budget"]
-        budget = max(0.0, c["budget"] - R.get("wd_off", 0.0))
-        if c["real"] and abs(budget - R.get("funded", R["start"])) > 0.005:
-            d = budget - R.get("funded", R["start"])  # bütçe değişti: fark nakde eklenir / nakitten düşülür
-            R["cash"] = round(R["cash"] + d, 6)
-            R["start"] = round(R["start"] + d, 2)
-            R["funded"] = budget
-            _note(R, "info", f"Bütçe ${budget:.2f} oldu", ts)
+        _budget(R, c, ts)
         eq = _equity(R, snap["bid"])
         if c["reset"] and c["reset"] != R.get("reset", 0):
             # 8: elle yeniden başlatma (Ayarlar › Global spot): o ana kadarki kayıp sayılmaz, sınır yeniden başlar
@@ -1185,6 +1175,26 @@ def step(state, S, N=None):
         R["watch"] = None
         PHYS["v"] = max(0.0, R.get("phys", 0.0))
         PHYS["busy"] = bool(R["pending"])  # sonuçlar kayda geçti, pay güncel: bekleyen emir yoksa bakiye yeniden güvenilir
+
+
+def _budget(R, c, ts):
+    """Bütçe ayarı masaya yansır: fark nakde eklenir / nakitten düşülür (kâr/zarar değişmez)."""
+    # aktarımda masanın parasından gönderilen kısım bütçeden düşülür; bütçe ayarı değişince sıfırlanır
+    if R.get("budget_set") is not None and abs(c["budget"] - R["budget_set"]) > 0.005:
+        R["wd_off"] = 0.0
+    R["budget_set"] = c["budget"]
+    budget = max(0.0, c["budget"] - R.get("wd_off", 0.0))
+    if c["real"] and abs(budget - R.get("funded", R["start"])) > 0.005:
+        d = budget - R.get("funded", R["start"])  # bütçe değişti: fark nakde eklenir / nakitten düşülür
+        # Masadan çıkmış para (eşleştirme başlangıcı zaten düşürdü; "funded" eski tutarda kalır) ikinci kez düşülmez:
+        # en fazla masadaki nakit + coinlere yatırılan kadar azalır. Yoksa boş masada bütçeyi düşürmek nakdi eksiye
+        # çeker, masa bütçe yeniden yükseltilene kadar alım yapamaz.
+        have = max(0.0, R["cash"]) + sum(l["cost"] for p in R["positions"].values() for l in p["lots"])
+        d = max(d, -have)
+        R["cash"] = round(R["cash"] + d, 6)
+        R["start"] = round(R["start"] + d, 2)
+        R["funded"] = budget
+        _note(R, "info", f"Bütçe ${budget:.2f} oldu", ts)
 
 
 def watch(G, c, snap, avoid=()):

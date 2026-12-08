@@ -86,6 +86,8 @@ def sync_cash(state, L):
             L.pop("over_ts", None)
             L["cash"] = round(real, 2)
             L["cash_gap"] = round(L.get("cash_gap", 0.0) + over, 2)
+            if L.get("day"):  # eksik para "Bugün" zararı sayılmasın
+                L["day"]["start_equity"] = round(L["day"].get("start_equity", 0) - over, 2)
             note(L, f"Nakit borsayla eşitlendi: kayıtta {tr(over)} TL fazla görünüyordu (borsada {tr(real)} TL boş)")
     L["real_total"] = o.get("total_tl")
 
@@ -152,7 +154,8 @@ def setup_live(state, S):
                 f"({config.STRATEGIES[key]['name']})")
         state["live"] = L
     elif budget != L.get("base", budget):  # bütçe değiştirildiyse aktif paraya yansıt
-        L["cash"] += L.pop("cash_gap", 0.0)  # eşitlemede düşülen fark: yeni bütçe gerçek bakiyeye göre girildi
+        gap = L.pop("cash_gap", 0.0)
+        L["cash"] += gap  # eşitlemede düşülen fark: yeni bütçe gerçek bakiyeye göre girildi
         diff = budget - L["base"]
         take = diff
         if diff < 0 and L["cash"] + diff < 0:
@@ -164,7 +167,7 @@ def setup_live(state, S):
         L["base"], L["cash"], L["start_cash"] = budget, L["cash"] + take, L["start_cash"] + diff
         L["checkpoint"] = L.get("checkpoint", budget) + diff
         if L.get("day"):  # "Bugün" kâr/zararı para eklenip çıkarılınca bozulmasın
-            L["day"]["start_equity"] = L["day"].get("start_equity", 0) + diff
+            L["day"]["start_equity"] = L["day"].get("start_equity", 0) + diff + gap
         note(L, f"Bottaki başlangıç parası {tr(budget)} TL yapıldı")
     T = S.get("target") or {}
     if L.get("target_done") and (not T.get("on") or L["target_done"] != f"{float(T.get('amount') or 0):.0f}{T.get('mode') or ''}"):
@@ -177,6 +180,13 @@ def setup_live(state, S):
     L["kasa"], L["armed"] = float(S["kasa"]), armed
     L["budget_set"] = raw_budget
     sync_cash(state, L)
+    gap = float(L.get("cash_gap") or 0.0)
+    if (L["halted"] and gap > 0 and not L["positions"]
+            and L["cash"] + gap >= L["start_cash"] * (1 - float(S["risk"]["kill_pct"]) / 100)):
+        # Fren, masadan çıkan para zarar sanıldığı için düşmüştü (işlemlerin sonucu sınırın içinde): kendiliğinden kalkar.
+        # Masada para yoksa bot zaten alım yapmaz; uygulama "para yok" der.
+        L["halted"], L["halt_reason"] = False, ""
+        note(L, "Acil fren kalktı: bakiye düşüşü zarar değil, masadan çıkan paraydı")
     if not L.get("eq_v2"):  # eski grafik noktaları başlangıç parası bilgisi olmadan tutuluyordu; temiz başla
         L["equity"], L["eq_v2"] = [], True
     L["scale"] = L["start_cash"] / config.START_CASH
@@ -435,7 +445,7 @@ def daily_summary(L, p, N):
     L["daily_sent"] = today
     eq = p.equity()
     day_pnl = eq - L["day"]["start_equity"]
-    tot = eq - L["start_cash"]
+    tot = eq + float(L.get("cash_gap") or 0.0) - L["start_cash"]  # masadan çıkan para zarar sayılmaz
     start_ms = int(datetime.strptime(today, "%Y-%m-%d").replace(tzinfo=now.tzinfo).timestamp() * 1000)
     n_tr = sum(1 for t in L["trades"] if t["ts"] >= start_ms)
     sg = lambda v: ("+" if v >= 0 else "−") + tr(abs(v))

@@ -5,6 +5,43 @@ import json
 import os
 
 EN = {
+    # ---- 1.117: masadan çıkan para zarar sayılmaz, boş masa "para yok", futures sınırı gerçek paraya göre
+    "Açık · bütçe {0} {1} · {2}x · otomatik": "On · budget {0} {1} · {2}x · automatic",
+    "Kapalı · bütçe {0} {1} · {2}x · otomatik": "Off · budget {0} {1} · {2}x · automatic",
+    "Açık · bütçe {0} {1} · {2}x · en fazla {3} {4} kayıp": "On · budget {0} {1} · {2}x · max loss {3} {4}",
+    "Kapalı · bütçe {0} {1} · {2}x · en fazla {3} {4} kayıp": "Off · budget {0} {1} · {2}x · max loss {3} {4}",
+    "para yok": "no money", "Para yok": "No money", "geçmiş sonuç": "past result",
+    "Masada para yok": "No money on the desk", "Masada para yok.": "No money on the desk.",
+    "{0} {1} alım-satım hesabında bota ait para yok; para gelene kadar alım yapılmaz. Para yatırınca Özet › Tümünü eşleştir ile bütçe güncellenir.": "The bot has no money in the {0} {1} trading account; it does not buy until money arrives. After depositing, Overview › Match all updates the budget.",
+    "{0}/{1} coin · {2} kapanan işlem · başlangıç {3} {4} · bütçenin {5} {6}'si borsada yok": "{0}/{1} coins · {2} closed trades · start {3} {4} · {5} {6} of the budget is not on the exchange",
+    "{0} coin · sınır {1}, yeni coin alınmaz · {2} kapanan işlem · başlangıç {3} {4} · bütçenin {5} {6}'si borsada yok": "{0} coins · limit {1}, no new coins · {2} closed trades · start {3} {4} · {5} {6} of the budget is not on the exchange",
+    "{0} kapanan işlem · başlangıç {1} {2} · bütçenin {3} {4}'si borsada yok": "{0} closed trades · start {1} {2} · {3} {4} of the budget is not on the exchange",
+    "masa boş · bütçe ayarı {0} {1}": "desk empty · budget setting {0} {1}",
+    "Kasalar'dan Global'e {0} gönder, sonra aşağıdaki Eşleştir'e dokun: boştaki para masaya eklenir.": "Send {0} to Global from Vaults, then tap Match below: the idle money joins the desk.",
+    "Bütçe, masanın kullanabileceği en fazla paradır. Masada şu an {0} {1} var; masadan çıkan para (aktarım / çekim) bütçe ayarından düşülmez. Para gönderince Global › Eşleştir yeterli.": "The budget is the most the desk may use. The desk holds {0} {1} now; money that left the desk (transfer / withdrawal) is not deducted from the budget setting. After sending money, Global › Match is enough.",
+    "Düşen piyasada {0}, yükselende {1} açar; rejime göre ayar değiştirmek gerekmez. Masayı durduran kayıp, bütçenin {2}'inden küçük kalmaz; masada şu an {3} {4} olduğu için aynı oranla küçüldü.": "Opens {0} in a falling market and {1} in a rising one; no setting changes needed per regime. The loss that stops the desk never falls below {2} of the budget; it shrank by the same ratio because the desk holds {3} {4} now.",
+    "Şu an {0} {1}: masada {2} {3} var, sınır aynı oranla küçülür": "Currently {0} {1}: the desk holds {2} {3}, the limit shrinks by the same ratio",
+    "Günde en çok {0} {1} · süpürme bekliyor": "At most {0} {1} per day · sweep is waiting",
+    "{0} {1} hesabında gerçek emir": "Real orders on the {0} {1} account",
+    "Acil fren kalktı: bakiye düşüşü zarar değil, masadan çıkan paraydı": "Emergency brake lifted: the balance drop was money leaving the desk, not a loss",
+    # gerçek Global / Futures masası ekranlarında eksik kalanlar
+    "Masada gerçek para": "Real money on the desk", "Alım adayları": "Buy candidates", "Aday": "Candidate", "Elle al": "Buy manually",
+    "{0} Global'de gerçek": "Real on {0} Global", "{0}/{1} coin borsada": "{0}/{1} coins on the exchange",
+    "işlem {0} · fon {1} {2} · {3} dk önce": "trading {0} · funding {1} {2} · {3} min ago",
+    "işlem {0} · fon {1} {2} · az önce": "trading {0} · funding {1} {2} · just now",
+    "Henüz işlem yok; fiyat alım hedefine inince alır": "No trades yet; it buys when the price reaches the buy target",
+    "{0} coin · {1} aday": "{0} coins · {1} candidates", "{0} coin · {1} dk": "{0} coins · {1} min",
+    "{0} Global spot · canlı": "{0} Global spot · live", "{0} Global spot · fırsatta alır, kârda satar": "{0} Global spot · buys dips, sells in profit",
+    "Hacmi en yüksek {0} {1} paritesi izlenir. Fiyat son {2} saatin ortalamasının {3} altına inince {4} kademe alınır; her kademe alışının {5} üstünde satılır. Çubuk dolu = hedefe yakın. Grafik ve elle alım için coine dokun.": "The {0} highest-volume {1} pairs are watched. When the price falls {3} below its {2}-hour average, step {4} is bought; each step sells {5} above its buy. Full bar = close to target. Tap a coin for the chart and manual buy.",
+    "{0} sa önce açıldı · teminat {1} {2}": "opened {0} h ago · margin {1} {2}", "{0} dk önce açıldı · teminat {1} {2}": "opened {0} min ago · margin {1} {2}",
+    "{0} sa önce · zarar durdur": "{0} h ago · stop loss", "{0} işlem · {1} kârlı": "{0} trades · {1} profitable", "kapandı · {0} {1}": "closed · {0} {1}",
+    "{0}× kaldıraçta fiyat yaklaşık {1} ters giderse pozisyon tasfiye olur. Bot, zarar durdurması tasfiyeye çok yakın olan işlemi açmaz.": "At {0}× leverage the position is liquidated if the price moves about {1} against it. The bot does not open a trade whose stop loss is too close to liquidation.",
+    "· Bot çalışıyor · son tur {0} dk önce": "· Bot running · last round {0} min ago",
+    "{0} {1}: Bağlantı çalışıyor · boşta {2} {3}": "{0} {1}: Connection works · idle {2} {3}",
+    "Bakiye {0} {1} altına indi. Bot yeni işlem açmıyor. Kaldırmak için: Ayarlar › Spot › Koruma ›": "Balance fell below {0} {1}. The bot opens no new trades. To lift it: Settings › Spot › Protection ›",
+    "Bakiye {0} {1} altına indi. Yeni işlem açılmıyor.": "Balance fell below {0} {1}. No new trades are opened.",
+    "Fren devrede: Bakiye {0} {1} altına indi. {2} {3}'ye para yatırdıysan bütçeyi (Kasa) yatırdığın tutara göre gir, sonra buna dokunup kaydet. Bot bu bütçeyle temiz başlar.": "Brake is on: balance fell below {0} {1}. If you deposited to {2} {3}, enter the budget (Treasury) to match your deposit, then tap this and save. The bot starts clean with that budget.",
+    "Global alıcı": "Global recipient", "Spot acil fren": "Spot emergency brake", "durdu": "stopped", "Acil freni kaldır": "Lift emergency brake", ", sonra Kaydet.": ", then Save.",
     # ---- otomatik kurallar, ölçek, eksik kalan ayar yazıları
     "Link": "Link",
     "Global": "Global",
@@ -16,10 +53,6 @@ EN = {
     "pozisyonlar kapanır": "positions close",
     "Tümünü kapat": "Close all",
     "{0} pozisyon kapanır": "{0} positions close",
-    "Açık · bütçe {0} {1} · en fazla {2} {3} kayıp · {4}x · otomatik": "On · budget {0} {1} · max loss {2} {3} · {4}x · automatic",
-    "Açık · bütçe {0} {1} · en fazla {2} {3} kayıp · {4}x": "On · budget {0} {1} · max loss {2} {3} · {4}x",
-    "Kapalı · bütçe {0} {1} · en fazla {2} {3} kayıp · {4}x · otomatik": "Off · budget {0} {1} · max loss {2} {3} · {4}x · automatic",
-    "Kapalı · bütçe {0} {1} · en fazla {2} {3} kayıp · {4}x": "Off · budget {0} {1} · max loss {2} {3} · {4}x",
     "Otomatik kurallar": "Automatic rules",
     "Açık: bot {0} yıllık geçmiş testle seçilen kurallarla çalışır ve her şey kasaya oranlanır; para ekleyince ayar gerekmez. Kapalı: aşağıdaki değerler elle girilir": "On: the bot uses rules chosen from a {0}-year backtest and everything scales with the balance; no retuning when you add money. Off: the values below are entered by hand",
     "Geçmiş testle seçilen kurallar": "Rules chosen by backtest",
@@ -74,7 +107,7 @@ EN = {
     "Zarar sınırı bütçeyle birlikte ölçeklenir.": "The loss limit scales with the budget.",
     "Bot parayı Global fon hesabından futures işlem hesabına geçirir. Zarar sınırı bütçeyle birlikte ölçeklenir.": "The bot moves the money from the Global funding account to the futures trading account. The loss limit scales with the budget.",
     # ---- genel / üst çubuk
-    "Günlük sayım": "Daily count", "gün bitince": "at day end", "İlk sayım bu gece yarısı yapılır.": "The first count runs at midnight.", "LOT YARI": "HALF LOT", "LOT TAM": "FULL LOT",
+    "Günlük sayım": "Daily count","İlk sayım bu gece yarısı yapılır.": "The first count runs at midnight.", "LOT YARI": "HALF LOT", "LOT TAM": "FULL LOT",
     "Ajan nöbeti": "Agent watch", "Test ve gerçek": "Test vs. live", "Sonuçlar": "Results", "Dünün sayımı": "Yesterday's count", "tutarlar USDT": "amounts in USDT", "Piyasa": "Market", "yalnız durdurur, al demez": "only blocks, never says buy", "Rejim": "Regime", "Merdiven": "Ladder", "Bıçak": "Knife", "Haber": "News", "Fren": "Brake", "Kilit": "Lock",
     "kapı kapalı": "gate closed", "sakin": "calm", "al demez": "won't buy", "devrede": "active", "yasak var": "ban active", "eşitleme bekler": "awaiting sync", "yarım lot": "half lot", "kademede": "in ladder",
     "Emir günlüğü": "Order log", "Dışa aktar": "Export", "Henüz kayıt yok": "No records yet", "Aktar": "Transfer", "Çek": "Withdraw", "izin açık": "allowed", "izin kapalı": "not allowed",
@@ -97,7 +130,7 @@ EN = {
     "Toplam": "Total", "Bugün": "Today", "Boşta nakit": "Idle cash", "Coinlerde": "In coins", "Kazanma": "Win rate",
     "Coinlere ayrılan sınır": "Coin allocation limit",
     "{0}/{1} coin · {2} kapanan işlem · başlangıç {3} {4}": "{0}/{1} coins · {2} closed trades · start {3} {4}",
-    "{0} kapanan işlem · başlangıç {1} {2} (sanal para)": "{0} closed trades · start {1} {2} (virtual money)",
+
     "{0} kapanan işlem · başlangıç {1} {2}": "{0} closed trades · start {1} {2}",
     "{0} {1} / {2} {3}": "{0} {1} / {2} {3}",
     # ---- bot şimdi ne yapıyor
@@ -113,7 +146,6 @@ EN = {
         "You paused it in Settings. Take-profit / stop-loss protection on your coins continues.",
     "Durdu": "Stopped", "Durdu: acil fren devrede": "Stopped: emergency brake on",
     "Acil fren devrede.": "Emergency brake on.",
-    
     "Bugünlük durdu": "Stopped for today",
     "Günlük zarar sınırına ulaşıldı; yarın yeniden alım yapar. Satışlar sürüyor.":
         "Daily loss limit reached; buys again tomorrow. Sells continue.",
@@ -151,7 +183,6 @@ EN = {
     "{0} satış · {1} {2} alındı": "{0} sells · {1} {2} bought", "{0} alım · {1} {2} alındı": "{0} buys · {1} {2} bought",
     "kapandı": "closed", "elde": "held", "açıkta {0}": "open {0}",
     # işlem satırı nedenleri
-   
     "{0} · {1} kademe · {2}": "{0} · step {1} · {2}", "{0} · {1} kademe · anlık · {2}": "{0} · step {1} · instant · {2}",
     "{0} {1} · {2} kademe · {3}": "{0} {1} · step {2} · {3}", "{0} {1} · {2} kademe · anlık · {3}": "{0} {1} · step {2} · instant · {3}",
     "{0} · Kâr hedefi · {1}": "{0} · Take profit · {1}", "{0} {1} · Kâr hedefi · {2}": "{0} {1} · Take profit · {2}",
@@ -177,7 +208,6 @@ EN = {
     "{0} {1}: Anahtar tanımlı değil": "{0} {1}: No API key set",
     "{0} {1}: Bağlı": "{0} {1}: Connected",
     "Ayrıntılar": "Details",
-   
     "Koruma kuralları": "Protection rules", "Botun uyduğu sınırlar": "Limits the bot follows",
     "Zarar kes {0} · acil fren {1} {2}": "Stop loss {0} · emergency brake {1} {2}",
     "Zarar kes {0} · acil fren {1} {2} · günlük sınır {3} {4}": "Stop loss {0} · emergency brake {1} {2} · daily limit {3} {4}",
@@ -206,7 +236,7 @@ EN = {
     "İşlem geçmişi": "Trade history", "İşlem geçmişi · Gerçek hesap": "Trade history · Real account",
     "{0} işlem": "{0} trades", "{0} alım ": "{0} buys", "{0} satış": "{0} sells", "işlem": "trades", "alım": "buys", "satış": "sells",
     "{0} kâr/zarar": "{0} profit/loss", "Coin": "Coin", "Tümü": "All", "İşlemler": "Trades", "Satış": "Sell",
-    "Henüz işlem yok": "No trades yet", "Bu filtrede işlem yok": "No trades for this filter",
+    "Henüz işlem yok": "No trades yet",
     # ---- açıklama sayfaları
     "Bot nasıl alıp satar?": "How does the bot buy and sell?",
     "Bot": "The bot", "fiyatlara bakar; fiyat alım seviyesine değdiği an alır. Alım seviyesi son kapanan {0} dakikalık mumlara göre hesaplanır.":
@@ -275,7 +305,7 @@ EN = {
     "{0} {1} · fiyat {2} · Hedef tuttu: hepsini sat": "{0} {1} · price {2} · Target reached: sell all",
     "Bot durdu": "Bot stopped", "Bot yeniden çalışıyor": "Bot running again",
     "Bot {0} dakika sessiz kaldıktan sonra yeniden başladı.": "The bot restarted after {0} minutes of silence.",
-    "{0} dakikadır ses yok": "No signal for {0} minutes",
+
     "Alım yapılamadı": "Buy failed", "Satış hatası": "Sell error", "Alım hatası": "Buy error",
     "{0} listeden çıkarıldı": "{0} removed from the list",
     "{0}: {1}": "{0}: {1}",
@@ -298,10 +328,10 @@ EN = {
     "GitHub bağlantısı": "GitHub connection",
     "Ayarları kaydedebilmek için bir kereye mahsus GitHub erişim anahtarı gir. Anahtar sadece bu telefonda saklanır.":
         "Enter a GitHub access token once to be able to save settings. The token is stored only on this phone.",
-    "Bağlan": "Connect", "Bağlanıyor…": "Connecting…", "Bağlı": "Connected", "Bağlantıyı kes": "Disconnect",
+    "Bağlan": "Connect", "Bağlanıyor…": "Connecting…", "Bağlı": "Connected",
     "GitHub'da": "On GitHub", "Çalışma": "Running",
     "Botu durdur": "Pause the bot", 
-    "Hepsini sat ve dur": "Sell all and stop", "Gerçek hesaptaki tüm coinleri hemen satar, botu durdurur": "Sells all coins in the real account now and stops the bot",
+"Gerçek hesaptaki tüm coinleri hemen satar, botu durdurur": "Sells all coins in the real account now and stops the bot",
     "Hepsini sat": "Sell all", "Emin misin? Tekrar dokun": "Sure? Tap again",
     "Bot kesintisiz çalışır: yaklaşık {0} saniyede bir piyasayı, borsadaki korumaları ve para hareketlerini kontrol eder. Uygulama kapalı olsa da çalışır.":
         "The bot runs nonstop: about every {0} seconds it checks the market, exchange protections and money movements. It runs even when the app is closed.",
@@ -328,7 +358,7 @@ EN = {
     "Test bildirimi gönderildi": "Test notification sent",
     "{0} {1} botta · kasa {2} {3}": "{0} {1} in bot · treasury {2} {3}",
     "Bottaki başlangıç parası": "Bot starting money", "Bot kasadan bu kadarla işlem yapar": "The bot trades with this much from the treasury",
-    "Hesaptaki toplam para; bot bunu asla aşmaz": "Total money in the account; the bot never exceeds it",
+
     "{0} {1} · {2} kârda · {3} gün arayla": "{0} {1} · at {2} profit · every {3} days",
     "Ekleme tutarı": "Top-up amount", 
     "Kâr hedefi": "Profit target", "Son eklemeden beri bu kadar kâr olunca": "When profit since the last top-up reaches this",
@@ -377,10 +407,10 @@ EN = {
     "iPhone (Safari):": "iPhone (Safari):", "Paylaş →": "Share →", "Ana Ekrana Ekle": "Add to Home Screen",
     "Bilgisayar (Chrome/Edge):": "Computer (Chrome/Edge):", "adres çubuğundaki": "the", "Yükle": "Install", "simgesi": "icon in the address bar",
     "Masal ana ekranında uygulama olarak yüklü": "Masal is installed as an app on your home screen",
-    "Tema": "Theme", "Bu cihazda, anında uygulanır": "On this device, applied instantly", "Koyu": "Dark", "Otomatik": "Auto",
+    "Tema": "Theme","Koyu": "Dark", "Otomatik": "Auto",
     "Dil": "Language", "Denetle": "Check", "Güncelle": "Update", "Yeni sürüm hazır: {0}": "New version ready: {0}",
     "Kaydedilmemiş değişiklik var": "There are unsaved changes", "Kaydedilmedi": "Not saved", "Kaydedince ne olacak": "What happens when you save",
-    "Kaydedildi": "Saved", "Kaydediliyor…": "Saving…", "Dil kaydedildi": "Language saved",
+    "Kaydedildi": "Saved", "Kaydediliyor…": "Saving…",
     "Yeni alımlar": "New buys", "paritesinden yapılır; eldeki coinler kendi paritesinde satılır": "pair; held coins are sold in their own pair",
     "Yenilerken aynı şifre": "Same passphrase when renewing",
     "Anahtar sadece bu telefonda saklanır.": "The key is stored only on this phone.",
@@ -413,7 +443,7 @@ EN = {
     "Aynı anda tutulan coin": "Coins held at once", "Bu kârda her şey satılır, bot durur": "Everything is sold at this profit, the bot stops",
     "Bot + kasa bu tutara ulaşınca her şey satılır": "Everything is sold when bot + treasury reach this",
     "Alım fiyatı bu ortalamaya göre": "Buy price is based on this average", "Bu kadar düşünce yeni kademe": "New step after this drop",
-    "{0} kademeden sonra bu kadar düşüş": "Drop needed after step {0}", "{0} kademeye göre; {1} {2}": "Relative to step {0}; {1} {2}",
+    "{0} kademeden sonra bu kadar düşüş": "Drop needed after step {0}",
     "Coinlere en fazla; şu an {0} {1}": "Max into coins; now {0} {1}", "Günde bu kadar düşen beklenir; {0} kapalı": "Coins falling this much in a day wait; {0} off",
     "Ortalamanın altında hepsi satılır": "All sold this far below the average", "Ortalamanın bu kadar altında alır": "Buys this far below the average",
     "Hedefte her şey satılır, bot durur": "At the target everything is sold, the bot stops", "Fiyat değince hemen alır": "Buys the moment the price touches",
@@ -422,14 +452,14 @@ EN = {
     "Kaydedildi. Bot birkaç saniye içinde yeni ayarlarla çalışır.": "Saved. The bot runs with the new settings within seconds.",
     "Saat {0}": "At {0}", "Özet saati": "Summary time", "Günlük özet bu saatte gelir": "The daily summary arrives at this hour",
     "Bulut eşitleme": "Cloud sync", "Eşitlendi": "Synced", "Bağlantı yok, son veri gösteriliyor": "No connection, showing last data",
-    "Son eşitleme": "Last sync", "Botun son kaydı": "Bot's last save", "Otomatik yedek": "Auto backup",
+    "Son eşitleme": "Last sync", "Botun son kaydı": "Bot's last save",
     "Bot her işlemde ve en geç {0} saniyede bir bütün kayıtları buluta ({1}) yedekler. Uygulama buluta sürekli bakar, değişiklik olunca hemen yeniler; fiyatlar {2} saniyede bir borsadan canlı gelir. Ayarlar":
         "The bot backs up all records to the cloud ({1}) on every action and at least every {0} seconds. The app watches the cloud constantly and refreshes on any change; prices come live from the exchange every {2} seconds. Settings are written to the cloud when you tap",
     "Otomatik eşitleme": "Auto sync", "Her zaman açık · {0} sn": "Always on · {0} s", "Botun tur süresi": "Bot cycle time", "{0} sn": "{0} s",
     "'e basınca buluta yazılır.": ".", "Şimdi eşitle": "Sync now", "Eşitlenemedi, bağlantını kontrol et": "Couldn't sync, check your connection",
     "Bulut": "Cloud", "Bulut: eşitlendi": "Cloud: synced", "Bulut: bağlantı yok": "Cloud: no connection",
     "Varlık özeti": "Asset summary", "Yatırdığın": "Invested", "Şu an hepsi": "Total now", "Fark": "Difference",
-    "Botta nakit": "Cash in bot", "Kasada yedek": "Reserve", "Kasa dahil hedef": "Target incl. treasury",
+"Kasada yedek": "Reserve", "Kasa dahil hedef": "Target incl. treasury",
     "Hedefe {0} {1} kaldı · {2}": "{0} {1} to target · {2}",
     "Şartta · coin sınırı dolu": "Condition met · coin limit full", "Şartta · acil fren": "Condition met · emergency brake",
     "Şartta · beklemede": "Condition met · paused", "Şartta · bugünlük durdu": "Condition met · stopped for today",
@@ -452,8 +482,8 @@ EN = {
     "Bugün durduruldu: günlük zarar sınırı.": "Stopped today: daily loss limit.",
     "Çıkmak için geri tuşuna tekrar bas": "Press back again to exit",
     "Para aktarımı": "Transfers", "USDT · Arbitrum": "USDT · Arbitrum", "TR'de boşta {0}": "Free on TR {0}", "Global'de {0}": "On Global {0}",
-    "Bugün gönderilen {0}": "Sent today {0}", "OKX TR → Global": "OKX TR → Global", "Global → OKX TR": "Global → OKX TR", "OKX TR → KASA": "OKX TR → VAULT", "Global → KASA": "Global → VAULT",
-    "TL/USDT gönderilir": "TL/USDT is sent", "TL'ye çevrilir": "converted to TL", "soğuk cüzdana": "to cold wallet",
+"OKX TR → Global": "OKX TR → Global", "Global → OKX TR": "Global → OKX TR", "OKX TR → KASA": "OKX TR → VAULT", "Global → KASA": "Global → VAULT",
+"TL'ye çevrilir": "converted to TL", "soğuk cüzdana": "to cold wallet",
     "Boştaki paradan": "From free money", "Bottan al": "Take from bot", "Gönder": "Send", "Gönderiliyor…": "Sending…",
     "sırada": "queued", "yolda": "on the way", "ulaşıyor": "arriving", "tamam": "done", "olmadı": "failed",
     "OKX TR'de gerçek toplam {0}": "Real total on OKX TR {0}", "Nakit (fon hesabı) {0}": "Cash (funding) {0}",
@@ -465,9 +495,9 @@ EN = {
     "İptal": "Cancel",
     "Para gönder": "Send money", "Kaynak": "Source", "Tutar": "Amount", "Boştaki para": "Free money", "Ücret": "Fee", "Süre": "Time", "Günlük sınır": "Daily limit",
     "Bütçe": "Budget", "Bu tutar kadar düşer": "Lowered by this amount", "Varınca": "On arrival", "TL'ye çevrilip Nakit'e konur": "Converted to TL into Cash",
-    "Adres": "Address", "Ücretsiz": "Free", "Birkaç dakika": "A few minutes", "Birkaç saniye – birkaç dakika": "Seconds to minutes", "Bota yeni para": "New money for the bot",
+    "Adres": "Address", "Ücretsiz": "Free", "Birkaç dakika": "A few minutes", "Birkaç saniye – birkaç dakika": "Seconds to minutes",
     "Soğuk cüzdana": "To cold wallet", "Sırada": "Queued", "Yolda": "On the way", "Ulaşıyor": "Arriving", "Tamam": "Done", "Olmadı": "Failed", "botta nakit {0}": "bot cash {0}",
-    "Ücretsiz (yedek yol ~0,003 $)": "Free (fallback ~$0.003)",
+
     "Aktarım ve KASA": "Transfers and vault", "Günlük aktarım sınırı": "Daily transfer limit", "Kâr süpürme oranı": "Profit sweep ratio", "Süpürme aralığı": "Sweep interval", "En az süpürme kârı": "Minimum sweep profit",
     "Hesaplar ve anahtarlar": "Accounts and keys", "Borsalar · API anahtarları": "Exchanges · API keys", "GitHub · bot ve gizli ayarlar": "GitHub · bot and secrets", "Gizli ayarlar": "Secrets", "Canlı kayıtlar": "Live logs", "Uygulama bağlantısı": "App connection",
     "En yüksek": "High", "En düşük": "Low", "Hacim": "Volume", "Botta": "In bot", "Ortalama alış": "Avg buy", "Bu coinden toplam": "Total from this coin", "Canlı · 5 sn'de bir · OKX TR": "Live · every 5 s · OKX TR", "Veri alınamadı, tekrar dene": "Couldn't load data, try again",
@@ -479,17 +509,17 @@ EN = {
     "Masa": "Desk", "Kâr/zarar": "Profit/loss", "Kalan risk": "Risk left", "Gerçek parayla işlem": "Trade with real money",
     "Bütçe": "Budget", "En fazla kayıp": "Max loss", "Kaldıraç": "Leverage", "İşlem başına risk": "Risk per trade",
     "Günlük zarar sınırı": "Daily loss limit", "Zarar durdur mesafesi": "Stop-loss distance", "Kâr al mesafesi": "Take-profit distance",
-    "Yeniden başlat": "Restart", "En uzun tutma": "Max hold",
+    "Yeniden başlat": "Restart",
     "Cüzdan": "Wallet", 
     "Küçük bakiyeleri çevir": "Convert small balances", "tek dokunuş": "one tap", "Yenilikler": "What's new",
-    "Seçilenleri çevir": "Convert selected", "Tümünü seç": "Select all", "Hiçbiri": "None", "Uygulama": "App",
+"Tümünü seç": "Select all", "Hiçbiri": "None", "Uygulama": "App",
     "Toplam varlık": "Total assets",
     "kâr/zarar": "profit/loss",
-    "Spot kâr/zarar": "Spot P/L",
+
     "kapalı": "off",
     "İzlenen coinler": "Watched coins",
     "sinyale uzaklık · saatlik": "distance to signal · hourly",
-    "Son kararlar": "Recent decisions",
+
     "Tarama": "Scan",
     "Gönderildi…": "Sent…",
     "Renk": "Color",
@@ -504,7 +534,6 @@ EN = {
     "Ağ": "Network",
     "Önce": "First",
     "Spot": "Spot",
-    
     "BİLGİ": "INFO",
     "artık yok": "nothing left",
     "Hepsi birlikte": "All together",
@@ -525,9 +554,9 @@ EN = {
     "fon hesabında {0} {1}": "{0} {1} in funding",
     "{0}'da komisyon için": "Fee balance in {0}",
     "{0}'de boşta": "Idle in {0}",
-    "Bugün gönderilen": "Sent today",
+
     "{0} coin · ${1}": "{0} coins · ${1}",
-    "{0} alınıp gönderilir": "{0} is bought and sent",
+
     "Trust Wallet'tan": "From Trust Wallet",
     "açık": "open",
     "{0} sinyal · {1} giriş": "{0} signals · {1} entries",
@@ -536,11 +565,10 @@ EN = {
     "Nasıl": "How",
     "{0} {1} · küçük bakiyeler": "{0} {1} · small balances",
     "{0} coini {1}'ye çevir · ${2}": "Convert {0} coins to {1} · ${2}",
-    "~{0} $ ağ ücreti + alım-satım ücreti": "~{0} $ network fee + trading fee",
+
     "Trust Wallet'ta üstte {0} seçili olsun": "{0} must be selected at the top in Trust Wallet",
-    "Gerçek açık · bütçe ${0} · en fazla ${1} kayıp · {2}x": "Live on · budget ${0} · max loss ${1} · {2}x",
-    "Gerçek kapalı · bütçe ${0} · en fazla ${1} kayıp · {2}x": "Live off · budget ${0} · max loss ${1} · {2}x",
-    "bütün hesaplar": "all accounts",
+
+
     "toplam kâr/zarar": "total P/L",
     "Spot · OKX TR": "Spot · OKX TR",
     "Futures · Global": "Futures · Global",
@@ -585,27 +613,26 @@ EN = {
     "Aynı anda açık": "Open at once",
     "Aşılırsa pozisyonlar kapanır, o gün işlem yok": "If exceeded, positions close and no trades that day",
     "Saatlik oynaklığın ({0}) katı": "Multiple of hourly volatility ({0})",
-    "Bunu aşan alım reddedilir": "Buys above this are rejected",
+
     "Kasanın": "Of the wallet",
     "Kâr al": "Take profit",
-    "Bu kârda satılır": "Sold at this profit",
+
     "Zarar durdur": "Stop loss",
-    "Bu zararda satılır": "Sold at this loss",
+
     "Bu kâra ulaşınca devreye girer": "Starts once this profit is reached",
-    "Zirveden bu kadar düşünce satılır": "Sold when it falls this far from the peak",
+
     "Bu süre dolunca satılır": "Sold when this time is up",
     "Bir günde borsalardan en fazla gönderilecek": "Max sent from exchanges in one day",
     "Bu kadar günde bir": "Once every this many days", "Borsada stop ${0}": "Exchange stop ${0}", "Yeniden başlat": "Restart", "Toplam zarar buna ulaşınca yeni alım durur, elle yeniden başlatılır; eldeki coinler kurallarıyla satılır": "When total loss reaches this, new buys stop until restarted manually; held coins are sold by their rules", "Kaydedince yeniden başlar": "Restarts when saved", "Futures kârının bu kadarı KASA'ya gider; Çekim izni açıkken çalışır, 0 kapalı": "This share of futures profit goes to the vault; works while withdrawal permission is on, 0 off", "Kâr bundan azsa gönderilmez": "Not sent if profit is below this",
     "Kâr bundan azsa gönderilmez": "Not sent if profit is below this",
-    "Gerçek kapalı · kasanın {0}'u · kâr {1} · zarar {2}": "Live off · {0} of wallet · profit {1} · loss {2}",
+
     "Satış isteği · {0} sn": "Sell request · {0} s",
-    "Kâr alda satılan kısım": "Share sold at take profit",
+
     "Kalanı iz süren stopla yükselişte tutulur; 100 = hepsi satılır": "The rest rides with a trailing stop; 100 = sell all",
     "Bu kâra ulaşınca satış başlar": "Selling starts at this profit",
     "KALAN": "PARTIAL",
-    "Gerçek açık · kasanın {0}'u · kâr {1} ({2}'i) · zarar {3}": "Live on · {0} of wallet · profit {1} ({2} of it) · loss {3}",
-    "Gerçek kapalı · kasanın {0}'u · kâr {1} ({2}'i) · zarar {3}": "Live off · {0} of wallet · profit {1} ({2} of it) · loss {3}",
-    "Gerçek açık · kasanın {0}'u · kâr {1} · zarar {2}": "Live on · {0} of wallet · profit {1} · loss {2}",
+
+
     "Pozisyon": "Positions",
     "Tutarları göster": "Show amounts",
     "Tutarları gizle": "Hide amounts",
@@ -652,11 +679,11 @@ EN = {
     "Test çalışıyor…": "Test running…",
     "Son {0} günün {1} dakikalık fiyatlarıyla deneniyor; {2}–{3} dakika sürer. Bot bu sırada çalışmaya devam eder.": "Testing with the {1}-minute prices of the last {0} days; takes {2}–{3} minutes. The bot keeps running meanwhile.",
     "Ayarlara git": "Go to settings", "{0} ile {1} arasında olmalı": "Must be between {0} and {1}",
-    "Kaydedince bot {0} {1} hesabında": "After saving, the bot starts placing", 
+
     "{0} kademe · hepsi dolarsa {1} {2}": "{0} steps · {1} {2} if all fill", "{0} kademenin; {1} {2}": "of step {0}; {1} {2}", "{0} kademenin; her biri {1} {2}": "of step {0}; {1} {2} each",
     "Fiyat düştükçe sırayla alır; her kademe kendi fiyatından {0} yükselince ayrı satılır. Fiyat alış ortalamasının {1} altına (ortalamadan {2}) inerse hepsi satılır.": "Buys step by step as the price falls; each step is sold on its own once it rises {0} from its price. If price drops {1} below the average entry ({2} from the average), everything is sold.",
     "{0} kademeden itibaren zarar sınırına önce ulaşılır; bu kademeler hiç alınmaz.": "From step {0} on, the stop-loss is reached first; those steps are never bought.",
-    "Günde en çok ${0} · kârın {1}'i {2} günde bir {3}'ya": "Max ${0} a day · {1} of profit to {3} every {2} days", "Günde en çok ${0} · kâr süpürme kapalı": "Max ${0} a day · profit sweep off", "Günde en çok ${0} · kâr süpürme Çekim izni bekliyor": "Max ${0} a day · profit sweep waits for withdrawal permission",
+    "Günde en çok ${0} · kârın {1}'i {2} günde bir {3}'ya": "Max ${0} a day · {1} of profit to {3} every {2} days", "Günde en çok ${0} · kâr süpürme kapalı": "Max ${0} a day · profit sweep off",
     "Kırılım süresi": "Breakout window", "Fiyat son bu kadar saatin zirvesini/dibini kırınca işlem açılır; kısa = daha sık işlem": "A trade opens when price breaks the high/low of this many hours; shorter = more trades",
     "Eğilim ortalaması": "Trend average", "İşlem bu ortalamanın yönünde açılır": "Trades open in the direction of this average",
     "Eğilim filtresi": "Trend filter", "Kapalıysa yalnız kırılım yönü karar verir (daha çok işlem, daha riskli)": "When off, only the breakout direction decides (more trades, riskier)",
@@ -668,7 +695,6 @@ EN = {
     "{0} cüzdanı tanımlı değil; gerçek mod çalışmaz.": "No {0} wallet is set; real mode will not run.", "{0} cüzdanı": "{0} wallet",
     ". Yalnız bu cüzdandaki parayla işlem yapılır; {0}'ya dokunulmaz.": ". Only the money in this wallet is traded; {0} is never touched.",
     "· bağlı. Yalnız bu cüzdandaki parayla işlem yapılır; {0}'ya dokunulmaz.": "· connected. Only the money in this wallet is traded; {0} is never touched.",
-    
     "En fazla kayıp bütçeden büyük; bütçeden fazlası zaten kaybedilemez.": "Max loss is larger than the budget; more than the budget cannot be lost anyway.",
     "Botun elindeki coinler ve nakit listede yoktur; dokunulmaz. Borsanın en az çevirme tutarının altındaki çok küçük artıklar çevrilemeyebilir; sonuç aşağıda yazar.": "The bot's coins and cash are not in the list and are never touched. Tiny leftovers below the exchange's minimum convert amount may not convert; the result is shown below.",
     "{0} · küçük bakiyeler": "{0} · small balances", "{0} Global · küçük bakiyeler": "{0} Global · small balances", "{0} {1} · küçük bakiyeler": "{0} {1} · small balances",
@@ -684,11 +710,9 @@ EN = {
     "{0} {1}: bağlı · boşta {2} {3} + {4} {5} ({6})": "{0} {1}: connected · idle {2} {3} + {4} {5} ({6})", "{0}Ymj…EKwN (sabit)": "{0}Ymj…EKwN (fixed)", "{0}x{1}…{2}db{3} (sabit)": "{0}x{1}…{2}db{3} (fixed)",
     "alım hazır": "ready to buy",
     "Masayı aç": "Turn desk on",
-    "Masayı kapat": "Turn desk off",
-    
+
     "En az alıcı": "Min buyers",
-    "Son 5 dk'da en az bu kadar alıcı": "At least this many buyers in the last 5 min",
-    "Tepe sınırı": "Peak limit",
+
     "Satılıyor": "Selling",
     "Özet": "Overview",
     "hepsi": "all",
@@ -700,7 +724,7 @@ EN = {
     "açıldı": "opened",
     "Özeti görmek için Spot sekmesinden kilidi aç": "Unlock from the Spot tab to see the overview",
     "Açık pozisyonlar": "Open positions",
-    "İşlem kaydı": "Trade log",
+
     "gerçek masa": "live desk",
     "gerçek mod kapalı": "live mode off",
     "dakikada bir güncellenir": "updated every minute",
@@ -710,7 +734,7 @@ EN = {
     "KASA'dan": "From KASA",
     "OKX TR'de boşta {0} TL": "Idle on OKX TR {0} TL",
     "Aktarımlar": "Transfers",
-    "son işler": "recent jobs",
+
     "Küçük bakiyeler": "Small balances",
     "tek dokunuşla çevir": "convert in one tap",
     "son olaylar": "recent events",
@@ -739,7 +763,7 @@ EN = {
     "Bot yönetir: {0} kârda satar, zarar durdur korur": "The bot manages it: sells at {0} profit, stop-loss protects",
     "Coinlere ayrılan sınır dolu; bu alım sınırı aşar": "The coin allocation limit is full; this buy exceeds it",
     "Kâr al (bu kademe)": "Take profit (this step)", "Zarar durdur (hepsi)": "Stop-loss (all)",
-    "Fiyat şimdiden değişirse": "If the price changes from now", "Fiyat değişirse": "If the price changes",
+    "Fiyat şimdiden değişirse": "If the price changes from now",
     "kâr": "profit", "zarar": "loss", "kâr da zarar da yok": "no profit, no loss",
     "Ne kazanırım, ne kaybederim": "What I gain, what I lose",
     "yükselişe": "on a rise", "düşüşe": "on a fall", "aşağı": "down",
@@ -756,14 +780,13 @@ EN = {
         "Tap a coin to open by hand. Full bar = close to a signal. A {1} opens when the price breaks the last {0} hours' high, a {2} when it breaks the low (in the direction of the {3}-hour average).",
     "{0} pozisyon · {1} coin izleniyor": "{0} positions · watching {1} coins", 
     "{0} coin · bugün {1} {2}": "{0} coins · today {1} {2}",
-    "Uygulamadan": "From the app", "Soğuk cüzdan": "Cold wallet", "Global ile": "Via Global", "{0} olarak": "As {0}", "{0} olur": "Becomes {0}",
+    "Uygulamadan": "From the app", "Soğuk cüzdan": "Cold wallet","{0} olarak": "As {0}", "{0} olur": "Becomes {0}",
     "{0} Global": "{0} Global", "{0} Global → {1}": "{0} Global → {1}", "{0} Global → {1} {2}": "{0} Global → {1} {2}", "{0} {1} → {2} Global": "{0} {1} → {2} Global",
     "Global ${0} · {1} ${2}": "Global ${0} · {1} ${2}", "Arbitrum One · {0}": "Arbitrum One · {0}", "Masal · sürüm": "Masal · version",
     "{0} {1}'de boşta {2} {3}": "{2} {3} idle on {0} {1}",
     "{0} Global'de {1} olur, {2} {3}'de {4}'ye çevrilip Nakit'e konur": "{0} becomes {1} on Global, then is converted to {4} on {2} {3} and placed in Cash",
     ". Tutar ve adres hazır gelir. Para önce": ". The amount and address come prefilled. The money first goes to",
-    "'e gider; ulaşınca bot kendiliğinden {0} alıp": "; once it arrives the bot buys {0} by itself and sends it to",
-    "'ye gönderir ({0} saat bekler).": " (waits up to {0} hours).",
+
     "Kaydet ve Trust Wallet'ı aç": "Save and open Trust Wallet",
     "{0} dk önce · Futures": "{0} min ago · Futures", "{0} sa önce · Futures": "{0} h ago · Futures",
     "{0} gün önce · Futures": "{0} d ago · Futures", 
@@ -785,9 +808,8 @@ EN = {
     "giriş ${0} · hacim {1}x · alıcı {2}/{3} · {4} dk %{5} · {6} sa %{7}": "entry ${0} · volume {1}x · buyers {2}/{3} · {4} min {5}% · {6} h {7}%",
     "etki {0} · hacim {1}x": "impact {0} · volume {1}x", "zarar kes %{0}": "stop-loss {0}%", "süre doldu ({0} sa)": "time is up ({0} h)",
     "iz süren stop (zirveden {0} geri)": "trailing stop ({0} back from the peak)",
-    "kâr al {0} · {1}'i satıldı, kalanı iz süren stopla tutuluyor": "take-profit {0} · {1} sold, the rest is held with a trailing stop",
-    ": çok yeni ({0} dk)": ": too new ({0} min)",
-    "cüzdanı bağlandı ({0} kelime); başlangıç değeri ${1}": "wallet connected ({0} words); starting value ${1}",
+
+
     "İstek: {0} → {1} Global {2} {3}": "Request: {0} → {1} Global {2} {3}", "Global'e ulaştı: {0} {1}": "Arrived at Global: {0} {1}",
     "iptal edildi; {0} {1} alım-satım hesabına geri kondu": "cancelled; {0} {1} put back into the trading account",
     # botun yeni bildirimleri
@@ -796,7 +818,7 @@ EN = {
         "{0}: the buy order was sent but the exchange's reply was not received. The bot will confirm the order with the exchange and record it; the order is not placed twice.",
     "{0}: satış emri gönderildi ama borsanın yanıtı alınamadı. Bot emri borsadan kendisi doğrulayıp kayda geçirecek; emir iki kez verilmez.":
         "{0}: the sell order was sent but the exchange's reply was not received. The bot will confirm the order with the exchange and record it; the order is not placed twice.",
-    "Uygulamanın yeni sürümü var: listelerin tamamı için uygulamayı güncelle": "A new app version is available: update the app to see the full lists",
+
     "{0} üstünde": "{0} above the bot's buy target", 
     "yukarı": "up", "deneme masası": "test desk", "elle": "manual",
     "yatırdığının {0}'i kâr": "{0} profit on what you put in", "yatırdığının {0}'i zarar": "{0} loss on what you put in",
@@ -807,7 +829,7 @@ EN = {
     "{0} {1} · fiyat {2} · {3} kademe · elle alım": "{0} {1} · price {2} · step {3} · manual buy",
     "{0} {1} · fiyat {2} · {3} kademe": "{0} {1} · price {2} · step {3}",
     "{0} {1} · fiyat {2} · Zarar sınırı": "{0} {1} · price {2} · Loss limit", "{0} {1} · fiyat {2} · Elle: hepsini sat": "{0} {1} · price {2} · Manual: sell all",
-    "{0} {1} · fiyat {2} · Acil fren": "{0} {1} · price {2} · Emergency brake", "{0} {1} · fiyat {2} · Strateji değişti": "{0} {1} · price {2} · Strategy changed",
+    "{0} {1} · fiyat {2} · Acil fren": "{0} {1} · price {2} · Emergency brake",
     "{0} {1} · fiyat {2} · Hedef tuttu: hepsini sat": "{0} {1} · price {2} · Target reached: sell all",
     "Borsada kâr alındı: {0} ({1} {2})": "Profit taken on the exchange: {0} ({1} {2})", "Borsada zarar durduruldu: {0} ({1} {2})": "Stopped out on the exchange: {0} ({1} {2})",
     "Kayıt düzeltildi: {0}": "Record corrected: {0}",
@@ -827,7 +849,7 @@ EN = {
     "Para yatırıldı: {0} {1}": "Deposit: {0} {1}", "Para çekildi: {0} {1}": "Withdrawal: {0} {1}",
     "{0}'ya gönderildi": "Sent to {0}", "{0} Global'e ulaştı": "Arrived at {0} Global", "{0} {1} {2} Global'e geçti.": "{0} {1} moved to {2} Global.",
     "{0} {1}'ye ulaştı": "Arrived at {0} {1}", "{0} {1} soğuk cüzdana gönderildi (Arbitrum).": "{0} {1} sent to the cold wallet (Arbitrum).",
-    "Aktarım yapılamadı": "Transfer failed", "Aktarım başarısız": "Transfer failed", "Aktarım iptal edildi": "Transfer cancelled",
+    "Aktarım yapılamadı": "Transfer failed","Aktarım iptal edildi": "Transfer cancelled",
     "Acil fren devrede": "Emergency brake on", "Para bota hazırlandı": "Money made ready for the bot",
     "Bakiye {0} {1} altına indi. Gerçek hesaptaki her şey satıldı, bot durdu.": "Balance fell below {0} {1}. Everything in the real account was sold, the bot stopped.",
     # ---- 1.115 teması ve yeni ekranlar: İngilizcede Türkçe kalan yazılar (tarama: tüm ekranlar, 4 veri kümesi)
@@ -852,7 +874,7 @@ EN = {
     "Global spot'tan": "From Global spot",
     "Global {0} {1} · {2} {3} {4}": "Global {0} {1} · {2} {3} {4}",
     "Grafiği görmek için coine dokun.": "Tap a coin to see its chart.",
-    "Günde en çok {0} {1} · kâr süpürme Çekim izni bekliyor": "At most {0} {1} per day · profit sweep is waiting for Withdrawal permission",
+
     "Liste boş. Eklediğin coinde Spot, Global ve Futures yeni işlem açmaz.": "The list is empty. Spot, Global and Futures open no new trades in coins you add.",
     "Ort. tutma": "Avg. hold",
     "Ort. bekleme": "Avg. wait",
@@ -881,7 +903,7 @@ EN = {
     "{0} duyurularında hack, delist ya da çekim durması yok": "No hack, delisting or withdrawal halt in {0} announcements",
     "{0} sn'de bir güncellenir": "updates every {0} s",
     "{0} verisi yok ya da eski; gelene kadar temkinli: yeni kademe yok": "No {0} data or it is stale; cautious until it arrives: no new steps",
-    "{0} {1} hesabında gerçek emir · saniyede bir kontrol": "Real orders on the {0} {1} account · checked every second",
+
     "{0} · Global · Futures": "{0} · Global · Futures",
     "{0}/{1} masa": "{0}/{1} desks",
     "Çekim kapalı. Açmak için Ayarlar › Kasalar › Aktarım ve {0} ›": "Withdrawals are off. To turn on: Settings › Balances › Transfers and {0} ›",
@@ -955,13 +977,11 @@ EN = {
     "Şu an açık pozisyon yok": "No open positions right now",
 }
 
-
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with open(os.path.join(root, "docs", "en.json"), "w", encoding="utf-8") as f:
         json.dump(EN, f, ensure_ascii=False, separators=(",", ":"))
     print(len(EN), "çeviri")
-
 
 if __name__ == "__main__":
     main()

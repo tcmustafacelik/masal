@@ -342,13 +342,14 @@ def _sync(D, R, cfg):
     loss = R.get("realized", 0.0) + sum(p.get("upl", 0) for p in R["pos"].values())  # yalnız işlemlerden gelen sonuç
     floor, limit = _loss_floor(R, cfg, loss)
     R["loss_left"] = round(max(0.0, loss - floor), 2)  # uygulama: masayı durduran kayba kalan tutar
+    R["loss_max"] = round(limit, 2)                     # uygulama: masayı durduran kayıp (masadaki gerçek paraya göre)
     if R["dead"].startswith("toplam zarar") and not R["pos"] and loss > floor and _false_stop(R, loss):
         # durma, hesaptan para çıkışı zarar sanıldığı için olmuştu (işlemlerin sonucu sınırın içinde):
         # başlangıç, borsadaki tutara göre yeniden kurulur ve masa açılır
         R["dead"], R["funded"] = "", round(max(0.0, total - loss), 4)
         _note(R, "info", "Masa yeniden açıldı: durma, hesaptan para çıkışı zarar sanıldığı için olmuştu")
     if not R["dead"] and ((R["funded"] > 0 and total - R["funded"] <= floor) or loss <= floor):
-        R["dead"] = (f"toplam zarar {cfg['max_loss']:g} $ sınırına ulaştı" if floor == -abs(cfg["max_loss"])
+        R["dead"] = (f"toplam zarar {round(limit, 2):g} $ sınırına ulaştı" if floor == -limit
                      else f"toplam zarar sınırına ulaştı (kâr zirvesinden {limit:.2f} $ geri verildi)")
         R.pop("dead_at", None)
         if loss <= floor:
@@ -439,6 +440,11 @@ def _loss_floor(R, cfg, loss):
     Geçmiş test (bileşik, 54 koşu: 3/5/10x, 13 coin kümesi, 6 başlangıç): zirveden %70 yalnız 2 koşuda tetiklendi,
     %60 10, %50 37 koşuda (olağan düşüşlerde durdurur); başlangıçtan %70 hiç tetiklenmedi (kâr sonrası korumuyor)."""
     ml = abs(cfg["max_loss"])
+    # Sınır ayardaki bütçeye göre girilir/ölçeklenir; masaya bütçeden az para geçtiyse (fon hesabında o kadar yoktu)
+    # aynı oranla küçülür. Yoksa 5 USDT'lik masada 28 USDT'lik sınır hiç tetiklenmez (masa hiç durmaz).
+    want = float(cfg.get("real_budget") or 0)
+    if 0 < R["funded"] < want:
+        ml = ml * R["funded"] / want
     if cfg.get("_harvest", True) or cfg.get("auto", True) is False:
         return -ml, ml
     from . import kaldirac
@@ -763,10 +769,10 @@ def public(state):
     wins = [t for t in done if t["pnl"] > 0]
     upl = sum(p.get("upl", 0) for p in R["pos"].values())
     return {"on": R.get("on"), "equity": round(R["eq"], 2), "funded": R["funded"], "harvest": R["harvest"], "lev_cur": R.get("lev_cur"),
-            "pnl": round(R.get("realized", 0.0) + upl, 2), "upl": round(upl, 2), "loss_left": R.get("loss_left"),
+            "pnl": round(R.get("realized", 0.0) + upl, 2), "upl": round(upl, 2), "loss_left": R.get("loss_left"), "loss_max": R.get("loss_max"),
             "halt": R["halt"], "dead": R["dead"], "err": R["err"], "sync": R.get("sync"),
             "positions": [{"sym": c, "side": "UZUN" if p["side"] > 0 else "KISA", "ts": p["ts"], "entry": p["entry"],
-                           "now": p["now"], "stop": p["stop"], "tp": p["tp"], "liq": p["liq"], "margin": round(p["margin"], 2),
-                           "pnl": round(p.get("upl", 0), 2), "why": p["why"], "lev": p.get("lev"), "trailed": bool(p.get("trailed"))} for c, p in R["pos"].items()],
+                           "now": p["now"], "stop": p["stop"], "tp": p["tp"], "liq": p["liq"], "margin": round(p["margin"], 4),
+                           "pnl": round(p.get("upl", 0), 4), "why": p["why"], "lev": p.get("lev"), "trailed": bool(p.get("trailed"))} for c, p in R["pos"].items()],
             "trades": done[-40:][::-1], "log": R["log"][-40:][::-1], "equity_series": R["equity"][-200:], "fav": config.top_earners(done),
             "closed": len(done), "win_rate": round(len(wins) / len(done) * 100) if done else None, "coins": _coins(done)}

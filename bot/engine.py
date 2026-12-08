@@ -132,7 +132,10 @@ class Portfolio:
 
     def end_bar(self, ts):
         eq = self.equity()
-        if not self.s["halted"] and eq < self.risk["kill_switch"]:
+        # Borsada olmayan para (aktarıldı / çekildi / bütçe borsadakinden yüksek girildi: run.sync_cash "cash_gap")
+        # zarar değildir: acil fren yalnız işlemlerden gelen kayba bakar, boş masa frene düşmez
+        gap = max(0.0, float(self.s.get("cash_gap") or 0.0))
+        if not self.s["halted"] and eq + gap < self.risk["kill_switch"]:
             for inst in list(self.s["positions"]):
                 px = self.s["last_prices"].get(inst) or self.s["positions"][inst]["lots"][-1]["entry"]  # fiyatı henüz gelmemiş coin acil freni düşürmesin
                 self._sell_lots(ts, inst, px, list(self.s["positions"][inst]["lots"]), "Acil fren")
@@ -144,10 +147,11 @@ class Portfolio:
         realized = sum(t.get("pnl", 0) for t in self.s["trades"][-200:]
                        if t["side"] == "SAT" and datetime.fromtimestamp(t["ts"] / 1000, TZ).strftime("%Y-%m-%d") == day)
         self.s["blocked_today"] = realized <= -self.risk["daily_loss_limit"]
+        base = round(max(0.0, self.s.get("start_cash", eq) - gap), 2)  # grafikte başlangıç = masadaki para
         if not self.s["equity"] or self.s["equity"][-1][0] != ts:
-            self.s["equity"].append([ts, round(eq, 2), round(self.s.get("start_cash", eq), 2)])
+            self.s["equity"].append([ts, round(eq, 2), base])
         else:
-            self.s["equity"][-1][1:] = [round(eq, 2), round(self.s.get("start_cash", eq), 2)]
+            self.s["equity"][-1][1:] = [round(eq, 2), base]
         self.s["equity"] = self.s["equity"][-3000:]
         if len(self.s["trades"]) > 500:  # silinen eski işlemler coin özetinde saklanır
             arch = self.s.setdefault("coin_arch", {})
