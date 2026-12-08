@@ -378,7 +378,9 @@ def _enter(L, c, side, k, x, cfg, lev, ts, why):
     """Pozisyon açar (sinyalle ya da elle): risk, stop ve kâr al aynı kurallarla hesaplanır; olay gerçek masaya gider."""
     name = "UZUN" if side > 0 else "KISA"
     entry = x * (1 + side * cfg["slip_pct"] / 100)
-    dist = cfg["sl_atr"] * k["atr"]
+    dist = cfg["sl_atr"] * (k.get("atr") or 0)
+    if not dist > 0 or not entry > 0:  # oynaklık (ATR) sıfır / eksik: stop mesafesi hesaplanamaz, işlem açılmaz
+        return
     # Sinyal motoru: büyüklük yalnız kayıt içindir; gerçek tutarı gerçek masa kendi hesabına göre belirler.
     # (Eskiden sanal kasanın boş teminatı yetmeyince sinyal engelleniyor, gerçek hesapta para olsa da işlem açılmıyordu.)
     qty = min(L["bank"] * cfg["risk_pct"] / 100 / dist, L["bank"] / max(3, int(cfg.get("max_pos") or 3)) * lev / entry)
