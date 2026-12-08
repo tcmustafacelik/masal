@@ -38,6 +38,95 @@ def rsi(xs, n=14):
 WARMUP = 60 * config.BPH  # 60 saatlik veri birikmeden işlem yapılmaz
 
 
+# ---------- kendi kuralım (kural yapıcı) ----------
+KURAL_IND = {"ema": ema, "sma": sma, "rsi": rsi}
+KURAL_OPS = ("cross_up", "cross_down", "gt", "lt")
+KURAL_MAX_N = 200   # motor her mumda son 300 kapanışı görür (run_bars); pencere bunun içinde kalmalı
+KURAL_MAX_COND = 8  # bir listede en fazla koşul
+
+
+def _num(v):
+    """Sonlu gerçek sayı mı (bool sayılmaz)."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) != float("inf")
+
+
+def _side_temiz(side, num_ok):
+    """Koşulun bir yanını denetler; temiz kopyasını ya da None döner."""
+    if not isinstance(side, dict):
+        return None
+    if "num" in side:
+        return {"num": float(side["num"])} if num_ok and "ind" not in side and _num(side["num"]) else None
+    ind = side.get("ind")
+    if ind == "price":
+        return {"ind": "price"}
+    n = side.get("n")
+    if ind in KURAL_IND and isinstance(n, int) and not isinstance(n, bool) and 2 <= n <= KURAL_MAX_N:
+        return {"ind": ind, "n": n}
+    return None
+
+
+def kural_temiz(rules):
+    """Kural şemasını denetler: geçerliyse temiz kopyasını, bozuk ya da eksikse None döner (hata fırlatmaz).
+    İki liste de dolu olmalı: boş giriş hiç almaz, boş çıkış pozisyonu yalnız zarar sınırına bırakırdı."""
+    if not isinstance(rules, dict):
+        return None
+    out = {}
+    for key in ("long_in", "long_out"):
+        conds = rules.get(key)
+        if not isinstance(conds, list) or not 1 <= len(conds) <= KURAL_MAX_COND:
+            return None
+        out[key] = []
+        for c in conds:
+            if not isinstance(c, dict) or c.get("op") not in KURAL_OPS:
+                return None
+            a, b = _side_temiz(c.get("a"), False), _side_temiz(c.get("b"), True)  # sol yan sabit sayı olamaz
+            if not a or not b:
+                return None
+            out[key].append({"a": a, "op": c["op"], "b": b})
+    return out
+
+
+def _cond_val(closes, side):
+    """Koşulun bir yanının değeri: sabit sayı, fiyat ya da gösterge. Veri yetmiyorsa / şema bozuksa None."""
+    try:
+        if "num" in side:
+            return float(side["num"])
+        if side["ind"] == "price":
+            return closes[-1] if closes else None
+        return KURAL_IND[side["ind"]](closes, side["n"])
+    except (KeyError, TypeError, ValueError, IndexError, ZeroDivisionError):
+        return None
+
+
+def _cond_ok(closes, cond):
+    """Tek koşul sağlanıyor mu. gt/lt bu mumdaki değerleri karşılaştırır; cross_up/cross_down için bir önceki mumda
+    (closes[:-1]) ters yanda, bu mumda geçmiş olmalı (_trend'deki pf, ps gibi). Değer yoksa sağlanmamış sayılır."""
+    try:
+        op = cond["op"]
+        a, b = _cond_val(closes, cond["a"]), _cond_val(closes, cond["b"])
+        if a is None or b is None:
+            return False
+        if op == "gt":
+            return a > b
+        if op == "lt":
+            return a < b
+        pa, pb = _cond_val(closes[:-1], cond["a"]), _cond_val(closes[:-1], cond["b"])
+        if pa is None or pb is None:
+            return False
+        if op == "cross_up":
+            return pa <= pb and a > b
+        if op == "cross_down":
+            return pa >= pb and a < b
+    except (KeyError, TypeError):
+        pass
+    return False
+
+
+def _conds_ok(closes, conds):
+    """Listedeki koşulların hepsi (VE) sağlanıyor mu. Boş ya da bozuk liste hiçbir zaman sağlanmaz."""
+    return bool(conds) and isinstance(conds, list) and all(_cond_ok(closes, c) for c in conds)
+
+
 def new_state(key, cash=None, scale=None):
     cash = cash or config.START_CASH
     return {
@@ -207,6 +296,19 @@ class Portfolio:
         b = ema(closes, c["base"])
         if self._can_open() and pf <= ps and f > s and price > b:
             self._buy(ts, inst, price, self.risk["trade_size"], "Yükseliş kesişimi")
+
+    def _kural(self, ts, inst, closes, price, pos):
+        """Kendi kuralım: giriş ve çıkış koşulları ayarlardan gelir (config.STRATEGIES["kural"]["rules"])."""
+        rules = self.cfg.get("rules") or {}
+        if pos:
+            entry = pos["lots"][0]["entry"]
+            if price <= entry * (1 - self.risk["stop_loss"]):
+                self._sell_lots(ts, inst, price, list(pos["lots"]), "Zarar sınırı")
+            elif _conds_ok(closes, rules.get("long_out")):
+                self._sell_lots(ts, inst, price, list(pos["lots"]), "Kural çıkışı")
+            return
+        if self._can_open() and _conds_ok(closes, rules.get("long_in")):
+            self._buy(ts, inst, price, self.risk["trade_size"], "Kural girişi")
 
     def _entry_ok(self, closes, price, extra=False, inst=None):
         """Düşüş filtresi: düşen bıçağı tutmamak için yeni alımı erteler (ayarlardan açılır)."""

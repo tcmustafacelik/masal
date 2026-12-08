@@ -48,6 +48,7 @@ DEFAULTS = {
     "grid": {"step_pct": 3, "lot_pct": 4, "lot_tp_pct": 4, "max_lots": 3, "max_coins": 3, "stop_pct": 7, "use_pct": 40, "trend_filter_pct": 1, "instant": True, "step3_pct": 4, "lot2_pct": 100, "lot3_pct": 100, "sma_hours": 20, "vol_filter": 2, "pos_tp_pct": 0, "trail": True},
     "dip": {"dip_pct": 3, "rsi_max": 35, "take_profit_pct": 4, "max_hold_hours": 48},
     "trend": {"trailing_pct": 4},
+    "kural": {"long_in": [], "long_out": []},  # kendi kuralım (şema: config.STRATEGIES["kural"]); boş liste = varsayılan örnek
     "notify": {"enabled": False, "topic": "", "trades": True, "alerts": True, "daily": True, "money": True, "daily_hour": 21, "cleared": 0},
 }
 
@@ -96,7 +97,8 @@ def _merge(base, extra, bad=None, path="", _own=False):
 
 _GOOD = {}
 # Bozuk gelirse varsayılanı zararsız olan alanlar (görünüm, bildirim, tek seferlik istek listeleri)
-_SOFT = {"clear_all", "ban", "lang", "theme", "accent", "notify", "dust", "buy", "desk_cmd", "xfer_cancel", "xfer_req", "sell", "convert", "clear", "liquidate"}
+_SOFT = {"clear_all", "ban", "lang", "theme", "accent", "notify", "dust", "buy", "desk_cmd", "xfer_cancel", "xfer_req", "sell", "convert", "clear", "liquidate", "kural"}
+# ("kural" bozuk gelirse bot durmaz: strateji "grid"e düşer, bkz. kural_rules)
 
 
 def _get(d, path):
@@ -118,6 +120,15 @@ def _deep(base, over):
     for k, v in over.items():
         out[k] = _deep(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
     return out
+
+
+def kural_rules(k):
+    """Ayarlardaki "kural" bölümünü config varsayılanıyla birleştirir: boş bırakılan liste varsayılan örnekten gelir.
+    Sonuç geçerliyse temiz şema, bozuk ya da eksikse None döner (hata fırlatmaz)."""
+    from . import engine
+    k = k if isinstance(k, dict) else {}
+    merged = {key: k.get(key) or copy.deepcopy(config.KURAL_VARSAYILAN[key]) for key in ("long_in", "long_out")}
+    return engine.kural_temiz(merged)
 
 
 def peek(key):
@@ -171,6 +182,15 @@ def load():
     _GOOD["d"] = data
     if s["strategy"] not in config.STRATEGIES:
         s["strategy"] = "grid"
+    # Kendi kuralım seçiliyken kural şeması bozuk / eksikse (ya da türü yanlış gelip atlandıysa) bot çökmez,
+    # varsayılan örnekle de işlem açmaz: strateji "grid"e düşer
+    if s["strategy"] == "kural" and (any(p.split(".")[0] == "kural" for p in bad) or kural_rules(s.get("kural")) is None):
+        if not _GOOD.get("warn_kural"):  # _warn tek metin tutar; ayrı anahtar, iki uyarı her turda sırayla yazılmasın
+            _GOOD["warn_kural"] = True
+            print("Kendi kuralım şeması kullanılamıyor; strateji Kademeli olarak çalışıyor")
+        s["strategy"] = "grid"
+    else:
+        _GOOD.pop("warn_kural", None)
     apply(s)
     _GOOD["s"] = copy.deepcopy(s)
     return s
@@ -257,3 +277,5 @@ def apply(s):
     config.STRATEGIES["dip"].update(dip_pct=d["dip_pct"] / 100, rsi_max=d["rsi_max"],
                                     take_profit=d["take_profit_pct"] / 100, max_hold_bars=int(d["max_hold_hours"]) * config.BPH)
     config.STRATEGIES["trend"].update(trailing=t["trailing_pct"] / 100)
+    # Kendi kuralım: geçerli şema motora yazılır; bozuksa varsayılan örnek kalır (load zaten "grid"e düşürür)
+    config.STRATEGIES["kural"]["rules"] = kural_rules(s.get("kural")) or copy.deepcopy(config.KURAL_VARSAYILAN)

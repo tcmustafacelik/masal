@@ -51,7 +51,28 @@ STRATEGIES = {
         "step": 0.02, "lot": 400.0, "max_lots": 3, "lot_tp": 0.025, "max_coins": 3, "max_use": 0.4,
         "stop": 0.07,  # ortalama maliyetin %7 altında tüm kademeler satılır
     },
+    # Kendi kuralım (görsel kural yapıcı): giriş/çıkış koşullarını kullanıcı kurar. Şema:
+    #   rules = {"long_in": [koşul, ...], "long_out": [koşul, ...]}; aynı listedeki koşullar VE ile bağlanır.
+    #   koşul = {"a": {"ind": "ema", "n": 9}, "op": "cross_up", "b": {"ind": "ema", "n": 21}}
+    #   ind: ema | sma | rsi | price (price'ta n yok) · op: cross_up | cross_down | gt | lt
+    #   b bir gösterge ({"ind", "n"}) ya da sabit sayı ({"num": 50}) olabilir. n MUM sayısıdır (BPH ile çarpılmaz).
+    # Zarar sınırı ortak risk ayarından (RISK["stop_loss"]) gelir. Denetim: engine.kural_temiz.
+    "kural": {
+        "name": "Kendi kuralım",
+        "rules": {
+            "long_in": [
+                {"a": {"ind": "ema", "n": 9}, "op": "cross_up", "b": {"ind": "ema", "n": 21}},
+                {"a": {"ind": "rsi", "n": 14}, "op": "gt", "b": {"num": 50}},
+            ],
+            "long_out": [
+                {"a": {"ind": "ema", "n": 9}, "op": "cross_down", "b": {"ind": "ema", "n": 21}},
+            ],
+        },
+    },
 }
+
+import copy as _copy
+KURAL_VARSAYILAN = _copy.deepcopy(STRATEGIES["kural"]["rules"])  # ayar boş / bozuk gelirse dönülen örnek (settings.kural_rules)
 
 TZ_OFFSET_HOURS = 3  # Türkiye saati
 
