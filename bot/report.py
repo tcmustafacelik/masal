@@ -10,7 +10,7 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "summary.jso
 
 # Herkese açık özette gösterilmeyen ayarlar (para tutarları, cüzdan, kara liste, istekler): uygulama kilidi açınca
 # şifreli kutudaki tam ayarları kullanır
-BOT_VER = "1.122.0"
+BOT_VER = "1.122.1"
 _PRIVATE = {"budget", "kasa", "real_total", "target", "xfer", "ban", "fav", "notify", "sell", "buy", "convert", "liquidate",
             "xfer_req", "xfer_cancel", "dust", "desk_cmd", "test_req", "clear", "clear_all", "topup"}
 _PRIVATE_SUB = {"lev": ("real_budget", "max_loss", "real", "real_reset", "cross_ok", "ret", "add_fold"),
@@ -199,7 +199,8 @@ def build(state, S=None):
                                     "settings": S}, z=True)
         out["settings"] = public_settings(S)  # tam ayarlar şifreli kutuda; açıkta yalnız gizli olmayan alanlar
         # Eski biçimdeki yedek kutu (live_enc) artık yazılmıyor: uygulama 1.82'den beri sıkıştırılmış kutuyu okuyor; özet ~%30 küçüldü
-        out["live_public"] = {"armed": lv["armed"], "paused": lv["paused"]}
+        from .transfer import ADDR_SRC  # adres değil, yalnız nereden okunduğu ("gizli" / "kod")
+        out["live_public"] = {"armed": lv["armed"], "paused": lv["paused"], "addr": ADDR_SRC}
         out["okx"] = None
     with open(OUT, "w", encoding="utf-8") as f:
         f.write(json.dumps(out, ensure_ascii=False, separators=(",", ":")))  # dumps: C kodlayıcı (json.dump ~3 kat yavaş)
