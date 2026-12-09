@@ -21,14 +21,24 @@ import hmac
 import json
 import math
 import os
+import re
 import threading
 import time
 import urllib.request
 from datetime import datetime, timezone, timedelta
 
-KASA = "0x011354d853f6FE89D5780E912bDC5cE697607db7"   # Trust Wallet "KASA" (Arbitrum)
-G_DEP = "0x74877903737257289dc07e7baf1f4b078c2a82a3"  # OKX Global USDT yatırma adresi (Arbitrum One)
-TR_DEP = "0x1e194face9b26c78f75d854d741cf6547730b705"  # OKX TR USDT yatırma adresi (Arbitrum One)
+def _addr(name, old):
+    """Cüzdan adresleri GitHub gizli ayarından okunur (depo herkese açık; adres koddan görünmesin).
+    Gizli ayar eklenene kadar eski sabit adres kullanılır; ayardan ya da uygulamadan değiştirilemez."""
+    v = (os.environ.get(name) or "").strip()
+    return v if re.fullmatch(r"0x[0-9a-fA-F]{40}", v) else old
+
+
+KASA = _addr("MASAL_KASA", "0x011354d853f6FE89D5780E912bDC5cE697607db7")      # Trust Wallet "KASA" (Arbitrum)
+G_DEP = _addr("MASAL_G_DEP", "0x74877903737257289dc07e7baf1f4b078c2a82a3")    # OKX Global USDT yatırma adresi (Arbitrum One)
+TR_DEP = _addr("MASAL_TR_DEP", "0x1e194face9b26c78f75d854d741cf6547730b705")  # OKX TR USDT yatırma adresi (Arbitrum One)
+ADDR_SRC = "gizli" if all(re.fullmatch(r"0x[0-9a-fA-F]{40}", (os.environ.get(n) or "").strip())
+                          for n in ("MASAL_KASA", "MASAL_G_DEP", "MASAL_TR_DEP")) else "kod"
 ROUTES = {  # yön: (kaynak, hedef adres, hedef borsa ya da None)
     "tr2g": ("tr", G_DEP, "g"), "g2tr": ("g", TR_DEP, "tr"), "tr2k": ("tr", KASA, None), "g2k": ("g", KASA, None)}
 NAMES = {"tr": "OKX TR", "g": "OKX Global", None: "KASA"}
@@ -1034,7 +1044,8 @@ def public(state, S=None):
             "log": X.get("log", [])[:20], "free_tl": X.get("free_tl"), "g_val": X.get("g_val"), "g_fund": X.get("g_fund"), "kasa": X.get("kasa"),
             "tr_total": X.get("tr_total"), "usdtry": X.get("usdtry"), "g_uid": X.get("g_uid"), "tr_uid": X.get("tr_uid"), "g_base": X.get("g_base", 0),
             "day_sum": X.get("day_sum", 0), "daily_max": cfg["daily_max"], "sweep": {k: cfg[k] for k in ("sweep_on", "sweep_pct", "sweep_days")},
-            "sweep_at": int(X.get("sweep_at", 0) * 1000), "dust": X.get("dust"), "split": _split_public(X, state, S or {}, cfg)}
+            "sweep_at": int(X.get("sweep_at", 0) * 1000), "dust": X.get("dust"), "split": _split_public(X, state, S or {}, cfg),
+            "dep": {"g": G_DEP, "tr": TR_DEP}, "addr_src": ADDR_SRC}  # şifreli kayıtta: KASA'dan gönderim sayfası adresi buradan alır
 
 
 def _split_public(X, state, S, cfg):

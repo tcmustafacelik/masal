@@ -47,6 +47,9 @@ jobs:
           OKXG_API_PASSPHRASE: ${{ secrets.OKXG_API_PASSPHRASE }}
           OKX_ALICI: ${{ secrets.OKX_ALICI }}
           OKX_ALICI_ADRES: ${{ secrets.OKX_ALICI_ADRES }}
+          MASAL_KASA: ${{ secrets.MASAL_KASA }}
+          MASAL_G_DEP: ${{ secrets.MASAL_G_DEP }}
+          MASAL_TR_DEP: ${{ secrets.MASAL_TR_DEP }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PYTHONUNBUFFERED: "1"
         run: python -m bot.loop

@@ -1100,6 +1100,7 @@ EN = {
     "{0} {1} · {2}$ (teminata göre %{3}) · kural çıkışı": "{0} {1} · {2}$ ({3}% of margin) · rule exit",
     "kendi kuralın: uzun giriş koşulları sağlandı": "your own rule: long entry conditions met", "kendi kuralın: kısa giriş koşulları sağlandı": "your own rule: short entry conditions met",
     "kendi kuralın okunamadı; yeni işlem açılmıyor (Ayarlar › Futures)": "your own rule could not be read; no new trades are opened (Settings › Futures)",
+    "Adres henüz gelmedi; şifreyle hesabı açıp birkaç saniye sonra tekrar dene": "Address not received yet; unlock the account with your password and try again in a few seconds",
 }
 
 def main():

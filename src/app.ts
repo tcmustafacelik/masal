@@ -1,4 +1,4 @@
-const APP_VERSION='1.121.0';
+const APP_VERSION='1.122.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -1279,9 +1279,10 @@ function xKasalar(X: any): string {
     ${all!=null?`<div class="xb"><span>Hepsi birlikte <b>${U(all,2)}</b>${r?` · <b>${tl(all*r,0)}</b>`:''}</span>${X?.kasa?`<span>KASA'da komisyon için <b>${nf(X.kasa.eth||0,4)} ETH</b></span>`:''}</div>`:''}`;
 }
 /** KASA'nın anahtarı sistemde yok: gönderimi Trust Wallet'ta sen onaylarsın. Bu sayfa tutarı ve adresi hazırlar. */
-const KDEST: Record<string,[string,string]>={k2g:['OKX Global','0x74877903737257289dc07e7baf1f4b078c2a82a3'],k2tr:['OKX TR','0x1e194face9b26c78f75d854d741cf6547730b705']};
+// Adresler kodda değil: bot gizli ayardan okur, şifreli kayıtla gelir (depo herkese açık)
+const KDEST: Record<string,[string,string]>={k2g:['OKX Global','g'],k2tr:['OKX TR','tr']};
 function openKasaSend(dir: string){
-  const X: any=(S as any)?.xfer||{},[nm,addr]=KDEST[dir],q=document.getElementById('qsh'),have=+(X.kasa?.usd||0),eth=+(X.kasa?.eth||0),sh=addr.slice(0,6)+'…'+addr.slice(-4);
+  const X: any=(S as any)?.xfer||{},[nm,dk]=KDEST[dir],addr=String(X.dep?.[dk]||'');if(!/^0x[0-9a-fA-F]{40}$/.test(addr)){toast('Adres henüz gelmedi; şifreyle hesabı açıp birkaç saniye sonra tekrar dene');return}const q=document.getElementById('qsh'),have=+(X.kasa?.usd||0),eth=+(X.kasa?.eth||0),sh=addr.slice(0,6)+'…'+addr.slice(-4);
   q.dataset.n='';qHead('i-vault','Kapat');document.getElementById('qTitle').textContent=`KASA → ${nm}`;
   const draw=()=>{const a=(document.getElementById('kAmt') as HTMLInputElement)?.value||(have?String(Math.floor(have*100)/100):'');
     const link=`trust://send?asset=c10042221_t0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9&address=${addr}${+a?`&amount=${+a}`:''}`;
