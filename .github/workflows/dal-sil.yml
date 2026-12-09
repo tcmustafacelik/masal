@@ -1,0 +1,11 @@
+name: Eski dalları sil (tek seferlik)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sil:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - run: git push origin --delete fable-tur4 feat/kural-yapici
