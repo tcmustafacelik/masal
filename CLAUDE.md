@@ -16,7 +16,8 @@ Kullanıcı kararları (masalar, risk, tasarım) hafızada zaten var; burada tek
   - `transfer.py` TR ↔ Global ↔ KASA aktarımı + otomatik bölüştürme (yeni yatırma → yarı Futures, yarı Global spot; kurallar dosyadaki açıklamada) · `money.py` yatırma/çekme izleme · `dust.py` küçük bakiye
   - `okx.py` herkese açık piyasa · `vault.py` kayıt şifreleme · `notify.py` ntfy bildirimi · `report.py` özet · `backtest.py`
 - `tools/surum.py` sürüm yayınlama · `tools/en_src.py` → `docs/en.json` · `tools/kontrol.py` anahtar kontrolü (salt okur)
-- `.github/workflows/`: `bot.yml` (bot), `denetim.yml` (tsc + derleme güncel mi), `kontrol.yml`.
+- `.github/workflows/`: `bot.yml` (bot), `denetim.yml` (tsc + derleme güncel mi), `kontrol.yml`, `strix.yml` (elle; OPENROUTER_API_KEY ile Strix taraması, rapor `tools/strix_pub.pem` ile şifreli dosya, günlüğe yazmaz).
+- Gizli ayarlar (adresler): `MASAL_KASA`, `MASAL_G_DEP`, `MASAL_TR_DEP` — yoksa `transfer.py` eski sabit adresi kullanır (`addr_src` "kod").
 
 ## Kurallar
 - Gerçek para: emir/aktarım kodunda değişiklik küçük ve test edilmiş olmalı; çekim/aktarım mantığını sormadan genişletme.
