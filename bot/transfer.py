@@ -27,18 +27,17 @@ import time
 import urllib.request
 from datetime import datetime, timezone, timedelta
 
-def _addr(name, old):
-    """Cüzdan adresleri GitHub gizli ayarından okunur (depo herkese açık; adres koddan görünmesin).
-    Gizli ayar eklenene kadar eski sabit adres kullanılır; ayardan ya da uygulamadan değiştirilemez."""
+def _addr(name):
+    """Cüzdan adresleri yalnız GitHub gizli ayarından okunur (depo herkese açık; adres kodda yok).
+    Ayardan ya da uygulamadan değiştirilemez. Gizli ayar yoksa ya da bozuksa boş kalır: KASA'ya gönderim yapılmaz."""
     v = (os.environ.get(name) or "").strip()
-    return v if re.fullmatch(r"0x[0-9a-fA-F]{40}", v) else old
+    return v if re.fullmatch(r"0x[0-9a-fA-F]{40}", v) else ""
 
 
-KASA = _addr("MASAL_KASA", "0x011354d853f6FE89D5780E912bDC5cE697607db7")      # Trust Wallet "KASA" (Arbitrum)
-G_DEP = _addr("MASAL_G_DEP", "0x74877903737257289dc07e7baf1f4b078c2a82a3")    # OKX Global USDT yatırma adresi (Arbitrum One)
-TR_DEP = _addr("MASAL_TR_DEP", "0x1e194face9b26c78f75d854d741cf6547730b705")  # OKX TR USDT yatırma adresi (Arbitrum One)
-ADDR_SRC = "gizli" if all(re.fullmatch(r"0x[0-9a-fA-F]{40}", (os.environ.get(n) or "").strip())
-                          for n in ("MASAL_KASA", "MASAL_G_DEP", "MASAL_TR_DEP")) else "kod"
+KASA = _addr("MASAL_KASA")      # Trust Wallet "KASA" (Arbitrum)
+G_DEP = _addr("MASAL_G_DEP")    # OKX Global USDT yatırma adresi (Arbitrum One)
+TR_DEP = _addr("MASAL_TR_DEP")  # OKX TR USDT yatırma adresi (Arbitrum One)
+ADDR_SRC = "gizli" if KASA and G_DEP and TR_DEP else "eksik"
 ROUTES = {  # yön: (kaynak, hedef adres, hedef borsa ya da None)
     "tr2g": ("tr", G_DEP, "g"), "g2tr": ("g", TR_DEP, "tr"), "tr2k": ("tr", KASA, None), "g2k": ("g", KASA, None)}
 NAMES = {"tr": "OKX TR", "g": "OKX Global", None: "KASA"}
@@ -174,6 +173,8 @@ def _rpc(method, params):
 
 def kasa_balance():
     """Soğuk cüzdandaki USDT ve ETH (Arbitrum). Sadece okunur; cüzdanın anahtarı sistemde yoktur."""
+    if not KASA:
+        raise RuntimeError("MASAL_KASA gizli ayarı yok")
     data = "0x70a08231" + KASA[2:].lower().rjust(64, "0")
     usdt = int(_rpc("eth_call", [{"to": USDT_ARB, "data": data}, "latest"]), 16) / 1e6
     eth = int(_rpc("eth_getBalance", [KASA, "latest"]), 16) / 1e18
@@ -312,6 +313,8 @@ def _send(ex, side, addr, dest, amt, job, X):
         if len(ad) >= 3 and all(ad[:3]):
             info.update(rcvrCountry="Turkey", rcvrCountrySubDivision=ad[0], rcvrTownName=ad[1], rcvrStreetName=ad[2])
     else:
+        if not re.fullmatch(r"0x[0-9a-fA-F]{40}", addr or ""):
+            raise RuntimeError("KASA adresi yok (GitHub gizli ayarı MASAL_KASA); güvenlik için gönderilmedi")
         chain, fee, min_wd = ex.chain()
         if amt < min_wd:
             raise RuntimeError(f"en az {min_wd} USDT gönderilebilir")

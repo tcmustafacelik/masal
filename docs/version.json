@@ -1,10 +1,17 @@
 {
-  "version": "1.122.1",
+  "version": "1.122.2",
   "date": "2026-12-09",
   "notes": [
-    "Botun adresleri gizli ayardan okuduğu özetten görünür"
+    "Cüzdan adresleri koddan tamamen silindi; yalnız GitHub gizli ayarından okunur"
   ],
   "history": [
+    {
+      "version": "1.122.2",
+      "date": "2026-12-09",
+      "notes": [
+        "Cüzdan adresleri koddan tamamen silindi; yalnız GitHub gizli ayarından okunur"
+      ]
+    },
     {
       "version": "1.122.1",
       "date": "2026-12-09",
@@ -101,13 +108,6 @@
       "date": "2026-12-07",
       "notes": [
         "Borsa stopu satınca Futures o parayı 'hesaptan çıktı' saymıyor; fiyat stopa inince eşleştirme 1 dk'da bir; yeniden başlatmada sayılmayan kayıp fiyat toparlandıkça azalır; sahipsiz stop iptali borsadan doğrulanıyor"
-      ]
-    },
-    {
-      "version": "1.114.0",
-      "date": "2026-12-07",
-      "notes": [
-        "Global spotta borsada duran stop: bot kapalıyken de coin korunur, tetiklenirse satış kayda geçer; Global'in toplam zarar durması artık kendiliğinden kalkmaz, Ayarlar › Global spot › Yeniden başlat ile açılır"
       ]
     }
   ]
