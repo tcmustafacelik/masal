@@ -35,7 +35,8 @@ jobs:
         with:
           python-version: "3.15"
       - name: Gerekli paket
-        run: pip install --quiet --only-binary=:all: "cryptography==51.0.1"  # sürüm sabit: anahtarların durduğu işte paket kendiliğinden değişmesin
+        # sürüm sabit: anahtarların durduğu işte paket kendiliğinden değişmesin
+        run: pip install --quiet --only-binary=all cryptography==51.0.1
       - name: Bot (kesintisiz)
         env:
           OKX_API_KEY: ${{ secrets.OKX_API_KEY }}
