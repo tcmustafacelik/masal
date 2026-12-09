@@ -334,5 +334,23 @@ def main():
     print(f"Oturum bitti: {n} tur.")
 
 
+class _Mask:
+    """Depo herkese açık, GitHub Actions günlüğü de herkese açık: ekrana yazılan tutarlar (USDT, TL, coin miktarı) gizlenir.
+    Ayrıntı uygulamada şifreli kayıtta durur; günlükte yalnız ne olduğu görünür."""
+    import re as _re
+    NUM = _re.compile(r"[+\-−]?[$€₺]\s?\d[\d.,]*|[+\-−]?\d[\d.,]*\s?(?:[$€₺]|(?:USDT|USDC|USD|TL|TRY|EUR|[A-Z]{2,10})\b)")
+
+    def __init__(self, out):
+        self.out = out
+
+    def write(self, s):
+        return self.out.write(self.NUM.sub(lambda m: "•••" + ("" if m.group(0)[-1].isdigit() else " " + m.group(0).split()[-1].lstrip("0123456789.,+-−$€₺")), s))
+
+    def __getattr__(self, k):
+        return getattr(self.out, k)
+
+
 if __name__ == "__main__":
+    import sys
+    sys.stdout, sys.stderr = _Mask(sys.stdout), _Mask(sys.stderr)
     main()

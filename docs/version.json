@@ -1,10 +1,17 @@
 {
-  "version": "1.120.0",
+  "version": "1.121.0",
   "date": "2026-12-09",
   "notes": [
-    "Defter denetimi: masaların kâr/zararı yalnız işlemlerden hesaplanıyor; aktarılan para zarar sayılmıyor. Spot'taki sahte −%100 ve acil fren kendiliğinden kalkar, Global'deki eski −21,93 USDT düzelir; boş masa 'para yok' gösterir"
+    "Güvenlik: herkese açık iş günlüğünde tutarlar gizlenir, uygulamaya içerik güvenlik politikası, paket sürümü sabit"
   ],
   "history": [
+    {
+      "version": "1.121.0",
+      "date": "2026-12-09",
+      "notes": [
+        "Güvenlik: herkese açık iş günlüğünde tutarlar gizlenir, uygulamaya içerik güvenlik politikası, paket sürümü sabit"
+      ]
+    },
     {
       "version": "1.120.0",
       "date": "2026-12-09",
@@ -101,13 +108,6 @@
       "date": "2026-12-07",
       "notes": [
         "Fable denetimi: Global'de sonucu bilinmeyen emir artık kimliğiyle sorgulanıyor (çift alım yok); Futures, Global'in alımını zarar sanmıyor; Spot'ta başarısız satış her saniye denenmiyor ve bildirim seli yok; eşitleme kilidi kalıcı olmuyor; kaldıraç değişimi her zaman borsaya gidiyor; 'Bu ayarlarla test et' çalışıyor; tur başına fiyat listesi bir kez iniyor"
-      ]
-    },
-    {
-      "version": "1.112.2",
-      "date": "2026-12-07",
-      "notes": [
-        "Basılı tutunca kutucuğun arkasında beliren yeşil 'Al' kutusu düzeltildi (yalnız sola kaydırınca görünür); Futures hızlı kazanç ayarı: 10× kaldıraç, işlem başı risk %3, en fazla kayıp bütçe kadar"
       ]
     }
   ]

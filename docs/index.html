@@ -2,6 +2,8 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
+<!-- Güvenlik: uygulama yalnız kendi dosyalarını ve bilinen adresleri (GitHub, OKX, ntfy) kullanır; araya kod sızsa da GitHub anahtarı başka yere gönderilemez -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://static.okx.com; font-src 'self' data:; connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://ntfy.sh https://www.okx.com https://tr.okx.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F1F0EA">
 <script>(function(){var m;try{m=localStorage.getItem('masal-tema')}catch(e){}m=m||'auto';var d=m==='dark'||(m==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';})()</script>
@@ -1348,6 +1350,6 @@ span.kx{border-color:transparent}.kx svg{width:15px;height:15px}
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script src="app.js?v=1.120.0"></script>
+<script src="app.js?v=1.121.0"></script>
 </body>
 </html>

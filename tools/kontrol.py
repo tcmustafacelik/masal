@@ -38,19 +38,19 @@ def check(name, base, pre):
             rows = d[0].get("details", []) if p.endswith("account/balance") else d
             n = [x["ccy"] for x in rows if float(x.get("bal") or x.get("eq") or 0) > 0]
             usdt = sum(float(x.get("availBal") or 0) for x in rows if x["ccy"] == "USDT")
-            if lbl == "Fon hesabı":
-                print("  fon ayrıntı:", [x for x in rows if x["ccy"] == "USDT"])
-            print(f"{lbl}: okunuyor · {len(n)} varlık var · boş USDT {usdt:.2f}")
+            # Günlük herkese açık: tutar yazılmaz, yalnız okunabildiği ve para olup olmadığı
+            print(f"{lbl}: okunuyor · {len(n)} varlık var · boş USDT {'var' if usdt > 0 else 'yok'}")
         except Exception as e:
             print(f"{lbl}: HATA {e}")
     for pth in ("/api/v5/account/max-withdrawal?ccy=USDT", "/api/v5/asset/non-tradable-assets?ccy=USDT"):
         try:
-            print("  ", pth.split("?")[0].split("/")[-1], req(base, key, sec, pas, pth)[:2])
+            r = req(base, key, sec, pas, pth)[:2]
+            print("  ", pth.split("?")[0].split("/")[-1], "okunuyor ·", len(r), "kayıt")
         except Exception as e:
             print("  ", pth.split("?")[0].split("/")[-1], "HATA", e)
     try:
         cs = req(base, key, sec, pas, "/api/v5/asset/currencies?ccy=USDT")
-        print("   kota:", {k: cs[0].get(k) for k in ("wdQuota", "usedWdQuota", "usedWdQuotaUnit")} if cs else None)
+        print("   kota:", "okunuyor" if cs else "yok")
     except Exception as e:
         print("   kota HATA", e)
     try:
@@ -71,7 +71,7 @@ def moves(name, base, pre):
     for p, lbl in (("/api/v5/asset/withdrawal-history?limit=3", "Son çekimler"), ("/api/v5/asset/deposit-history?ccy=USDT&limit=3", "Son yatırmalar")):
         try:
             rows = req(base, key, sec, pas, p)
-            print(f"{name} {lbl}:", "; ".join(f"{x.get('amt')} {x.get('ccy')} · {x.get('chain')} · durum {x.get('state')} · {time.strftime('%d.%m %H:%M', time.gmtime(int(x.get('ts'))/1000+3*3600))}" for x in rows) or "yok")
+            print(f"{name} {lbl}:", "; ".join(f"{x.get('ccy')} · {x.get('chain')} · durum {x.get('state')} · {time.strftime('%d.%m %H:%M', time.gmtime(int(x.get('ts'))/1000+3*3600))}" for x in rows) or "yok")
         except Exception as e:
             print(f"{name} {lbl}: HATA {e}")
 
@@ -95,7 +95,7 @@ def dust_check():
             print(f"{k} küçük bakiye: {len(lst)} coin")
             try:
                 r = ex.req("GET", "/api/v5/trade/easy-convert-currency-list")
-                print("  kolay çevir listesi:", str(r)[:200])
+                print("  kolay çevir listesi:", "okunuyor")
             except Exception as err:
                 print("  kolay çevir:", str(err)[:160])
             for c, a, u in lst[:3]:
