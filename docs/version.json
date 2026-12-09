@@ -1,10 +1,17 @@
 {
-  "version": "1.122.2",
+  "version": "1.122.3",
   "date": "2026-12-09",
   "notes": [
-    "Cüzdan adresleri koddan tamamen silindi; yalnız GitHub gizli ayarından okunur"
+    "Kod artıkları temizlendi, geçmiş silindi"
   ],
   "history": [
+    {
+      "version": "1.122.3",
+      "date": "2026-12-09",
+      "notes": [
+        "Kod artıkları temizlendi, geçmiş silindi"
+      ]
+    },
     {
       "version": "1.122.2",
       "date": "2026-12-09",
@@ -101,13 +108,6 @@
       "date": "2026-12-07",
       "notes": [
         "Haber yasakları kayıtta duruyor (oturum değişince 10 dk boşa düşmüyor); 'Bot durdu' bildirimi borsadaki zarar durdur emirlerini doğru anlatıyor"
-      ]
-    },
-    {
-      "version": "1.114.1",
-      "date": "2026-12-07",
-      "notes": [
-        "Borsa stopu satınca Futures o parayı 'hesaptan çıktı' saymıyor; fiyat stopa inince eşleştirme 1 dk'da bir; yeniden başlatmada sayılmayan kayıp fiyat toparlandıkça azalır; sahipsiz stop iptali borsadan doğrulanıyor"
       ]
     }
   ]

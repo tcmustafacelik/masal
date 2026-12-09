@@ -102,9 +102,8 @@ def fee_ok(tp, fee, slip):
     return tp > 2 * fee + 2 * slip
 
 
-def check(closes, vols, bph=None, is_btc=False, tp=None, fee=0.001, slip=0.0005):
-    """Yeni kademe için kapıları sırayla dener; ilk kapalı kapının (anahtar, sebep) çiftini, hepsi açıksa None döndürür.
-    (bph kullanılmıyor; konumsal çağrılar bozulmasın diye imzada duruyor.)"""
+def check(closes, vols, *, is_btc=False, tp=None, fee=0.001, slip=0.0005):
+    """Yeni kademe için kapıları sırayla dener; ilk kapalı kapının (anahtar, sebep) çiftini, hepsi açıksa None döndürür."""
     if tp is not None and not fee_ok(tp, fee, slip):
         return "ucret", "kâr hedefi ücreti karşılamıyor"
     if not is_btc:

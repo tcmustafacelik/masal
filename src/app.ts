@@ -1,4 +1,4 @@
-const APP_VERSION='1.122.2';
+const APP_VERSION='1.122.3';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -1181,7 +1181,7 @@ const XJ_STEPS=['İstek','Gönderim','Onay','Ulaştı'];
 function xjName(j: any): string {return XDIR[j.dir]?xName(j.dir):escH(j.dir)}
 function xjIdx(j: any): number {const m=String(j.msg||'');return j.stage==='done'?3:j.stage==='arriving'||(j.stage==='sent'&&/onay|gönderildi|zincir/i.test(m))?2:j.stage==='sent'?1:0}
 function xjBar(j: any): string {const k=xjIdx(j),bad=j.stage==='failed';
-  return `<span class="xpg${bad?' bad':''}">${XJ_STEPS.map((n,i)=>`<i class="${i<k||j.stage==='done'?'ok':i===k?(bad?'no':'on'):''}"></i>`).join('')}</span>`}
+  return `<span class="xpg${bad?' bad':''}">${XJ_STEPS.map((_n,i)=>`<i class="${i<k||j.stage==='done'?'ok':i===k?(bad?'no':'on'):''}"></i>`).join('')}</span>`}
 /** Bugünse saat, değilse gün ve saat */
 function xjTime(t: number): string {const d=new Date(t),n=new Date();return d.toDateString()===n.toDateString()?masaClock(t):d.toLocaleDateString(LANG==='en'?'en-GB':'tr-TR',{day:'numeric',month:'short'})+' '+masaClock(t)}
 function xjSheet(j: any): string {const k=xjIdx(j),bad=j.stage==='failed',sol=/m/.test(String(j.dir).slice(0,3))||j.sol;

@@ -384,7 +384,7 @@ class Portfolio:
             g = ("haber", why) if hb else None
         if not g:
             tp = None if (c.get("pos_tp") or 0) > 0 else c.get("lot_tp")
-            g = gates.check(closes, okx.VOL.get(inst), config.BPH, is_btc=inst == MARKET_REF,
+            g = gates.check(closes, okx.VOL.get(inst), is_btc=inst == MARKET_REF,
                             tp=tp, fee=config.FEE_RATE, slip=config.SLIPPAGE)
         return g
 

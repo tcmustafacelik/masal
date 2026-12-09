@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.122.2';
+const APP_VERSION = '1.122.3';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -1919,7 +1919,7 @@ function xjName(j) { return XDIR[j.dir] ? xName(j.dir) : escH(j.dir); }
 function xjIdx(j) { const m = String(j.msg || ''); return j.stage === 'done' ? 3 : j.stage === 'arriving' || (j.stage === 'sent' && /onay|gönderildi|zincir/i.test(m)) ? 2 : j.stage === 'sent' ? 1 : 0; }
 function xjBar(j) {
     const k = xjIdx(j), bad = j.stage === 'failed';
-    return `<span class="xpg${bad ? ' bad' : ''}">${XJ_STEPS.map((n, i) => `<i class="${i < k || j.stage === 'done' ? 'ok' : i === k ? (bad ? 'no' : 'on') : ''}"></i>`).join('')}</span>`;
+    return `<span class="xpg${bad ? ' bad' : ''}">${XJ_STEPS.map((_n, i) => `<i class="${i < k || j.stage === 'done' ? 'ok' : i === k ? (bad ? 'no' : 'on') : ''}"></i>`).join('')}</span>`;
 }
 function xjTime(t) { const d = new Date(t), n = new Date(); return d.toDateString() === n.toDateString() ? masaClock(t) : d.toLocaleDateString(LANG === 'en' ? 'en-GB' : 'tr-TR', { day: 'numeric', month: 'short' }) + ' ' + masaClock(t); }
 function xjSheet(j) {
