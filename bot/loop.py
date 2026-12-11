@@ -114,6 +114,31 @@ def recovery_note():
         n.flush()
 
 
+def version_note():
+    """Yeni bot sürümünün ilk açılışında telefona bir deneme bildirimi gider (bildirim kanalı uçtan uca sınanır).
+    Günlüğe yalnız durum yazılır (kanal adı yazılmaz)."""
+    from . import report
+    if read_json("docs/data/summary.json").get("bot_ver") in (None, report.BOT_VER):
+        return
+    n = notifier()
+    print(f"Bildirim ayarı: {'açık' if n.on else 'KAPALI'} · kanal {'var' if n.topic else 'YOK'} · "
+          + " ".join(f"{k}={'açık' if v else 'kapalı'}" for k, v in n.cats.items()))
+    if not (n.on and n.topic):
+        return
+    m = {"topic": n.topic, "title": "Masal bildirim denemesi", "priority": 4, "tags": ["white_check_mark"],
+         "message": f"Bot {report.BOT_VER} sürümüne geçti. Bu mesaj telefonuna geldiyse alım, satım ve para "
+                    "bildirimleri de gelir. Global spot alım-satımları artık bildiriliyor."}
+    try:
+        import json as _j
+        import urllib.request
+        with urllib.request.urlopen(urllib.request.Request(
+                "https://ntfy.sh/", data=_j.dumps(m).encode(), method="POST",
+                headers={"Content-Type": "application/json", "User-Agent": "masal/1.0"}), timeout=15) as r:
+            print("Deneme bildirimi ntfy'a ulaştı: HTTP", r.status)
+    except Exception as e:
+        print("Deneme bildirimi gönderilemedi:", e)
+
+
 _PUSH = {"t": None, "ok": True, "fail": 0.0}
 
 
@@ -246,6 +271,10 @@ def main():
         recovery_note()
     except Exception as e:
         print("Yeniden başlama notu gönderilemedi:", e)
+    try:
+        version_note()
+    except Exception as e:
+        print("Deneme bildirimi hazırlanamadı:", e)
     weekly_backtest()
     while time.time() - start < DURATION:
         t0 = time.time()

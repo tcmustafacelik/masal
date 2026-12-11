@@ -1,10 +1,19 @@
 {
-  "version": "1.122.3",
-  "date": "2026-12-09",
+  "version": "1.123.0",
+  "date": "2026-12-11",
   "notes": [
-    "Kod artıkları temizlendi, geçmiş silindi"
+    "Global spot alım-satımları artık telefona bildiriliyor",
+    "Yeni sürümde bildirim kanalı deneme mesajıyla sınanıyor"
   ],
   "history": [
+    {
+      "version": "1.123.0",
+      "date": "2026-12-11",
+      "notes": [
+        "Global spot alım-satımları artık telefona bildiriliyor",
+        "Yeni sürümde bildirim kanalı deneme mesajıyla sınanıyor"
+      ]
+    },
     {
       "version": "1.122.3",
       "date": "2026-12-09",
@@ -101,13 +110,6 @@
       "date": "2026-12-08",
       "notes": [
         "Yeni nesil tema (zümrüt başlık bandı, eşit menü karoları, tek standart bölüm başlıkları); Futures geçmiş testle seçilen otomatik kurallar (zarar durdur 6 ATR, risk %2, kasaya oranlı); Çekim izni kapalıyken Futures kârı masada kalıp büyür; küçük kasada en küçük emre uyum"
-      ]
-    },
-    {
-      "version": "1.114.2",
-      "date": "2026-12-07",
-      "notes": [
-        "Haber yasakları kayıtta duruyor (oturum değişince 10 dk boşa düşmüyor); 'Bot durdu' bildirimi borsadaki zarar durdur emirlerini doğru anlatıyor"
       ]
     }
   ]

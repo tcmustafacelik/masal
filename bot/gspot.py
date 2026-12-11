@@ -199,6 +199,8 @@ def new_state(cash):
 def _note(G, kind, text, ts=None):
     G["log"].append([ts or int(time.time() * 1000), kind, text])
     G["log"] = G["log"][-80:]
+    if kind in ("buy", "exit") and not G.get("scan"):
+        G.setdefault("out", []).append([kind, text])  # telefona alım/satım bildirimi (step'te gönderilir)
 
 
 def _sma(xs, n):
@@ -1239,12 +1241,22 @@ def step(state, S, N=None):
         _guard_sync(R, c, ts)
         _mark(R, snap, ts)
         R["watch"] = None
+        _tell(R, N)
         PHYS["v"] = max(0.0, R.get("phys", 0.0))
         PHYS["busy"] = bool(R["pending"])  # sonuçlar kayda geçti, pay güncel: bekleyen emir yoksa bakiye yeniden güvenilir
         if c["real"]:
             # bütçe bu turda arttıysa (ör. otomatik bölüştürme) fon hesabındaki payı hemen ayrılır: aynı turda futures
             # masası o parayı boşta sanıp kendi eksiğine çekmesin
             FUNDRES["v"] = max(0.0, R["cash"] - PHYS["v"])
+
+
+def _tell(R, N):
+    """Gerçek masanın alım/satımları telefona bildirilir (borsa stopunun sattıkları dahil)."""
+    for kind, text in R.pop("out", [])[-10:]:
+        if N:
+            loss = kind == "exit" and "· -" in text
+            N.add("trades", "Global spot · " + ("Al" if kind == "buy" else "Sat"), text, 4,
+                  ["shopping_cart"] if kind == "buy" else ["chart_with_downwards_trend"] if loss else ["moneybag"])
 
 
 def _budget(R, c, ts):

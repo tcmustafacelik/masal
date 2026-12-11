@@ -887,7 +887,7 @@ EN = {
     "{0}: emrin sonucu borsadan doğrulanamadı (bağlantı)": "{0}: the order result could not be confirmed with the exchange (connection)",
     "{0}-{1}: borsaya bağlanılamadı. Bot her kontrolde yeniden dener.": "{0}-{1}: could not connect to the exchange. The bot retries on every check.",
     "{0}-{1}: borsaya bağlanılamadı": "{0}-{1}: could not connect to the exchange", "{0}-{1}: hesapta yeterli bakiye yok": "{0}-{1}: not enough balance in the account",
-    "Futures · Aç": "Futures · Open", "Futures · Kapat": "Futures · Close", 
+    "Futures · Aç": "Futures · Open", "Global spot · Al": "Global spot · Buy", "Global spot · Sat": "Global spot · Sell", "Masal bildirim denemesi": "Masal notification test", "Futures · Kapat": "Futures · Close", 
     "AÇ {0} {1} {2}x · {3} sözleşme · teminat ${4} · borsada zarar durdur {5} / kâr al {6}": "OPEN {0} {1} {2}x · {3} contracts · margin ${4} · stop-loss {5} / take-profit {6} on the exchange",
     "{0} {1} · {2}$ (teminata göre %{3}) · eğilim döndü": "{0} {1} · {2}$ ({3}% of margin) · trend turned",
     "{0} {1} · {2}$ (teminata göre %{3}) · borsadaki zarar durdur / kâr al": "{0} {1} · {2}$ ({3}% of margin) · stop-loss / take-profit on the exchange",
