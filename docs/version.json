@@ -1,0 +1,114 @@
+{
+  "version": "1.162.0",
+  "date": "2026-12-15",
+  "notes": [
+    "Güvenlik: commit mesajlarında tutar/yön yok; Simya sinyal kaydı ve Global aday listesi şifreli"
+  ],
+  "history": [
+    {
+      "version": "1.162.0",
+      "date": "2026-12-15",
+      "notes": [
+        "Güvenlik: commit mesajlarında tutar/yön yok; Simya sinyal kaydı ve Global aday listesi şifreli"
+      ]
+    },
+    {
+      "version": "1.161.2",
+      "date": "2026-12-15",
+      "notes": [
+        "Misafir özeti sadeleşti: kısa bilgi kutusu, sekme kutuları tek tip"
+      ]
+    },
+    {
+      "version": "1.161.1",
+      "date": "2026-12-15",
+      "notes": [
+        "Misafir özeti: canlı bölüm (BTC ve ortalaması, tarama sayaçları), bölümler arası nefes payı"
+      ]
+    },
+    {
+      "version": "1.161.0",
+      "date": "2026-12-15",
+      "notes": [
+        "Denetim: gerçek para düzeltmeleri, misafir görünümü salt okunur, ölü kod temizliği"
+      ]
+    },
+    {
+      "version": "1.160.2",
+      "date": "2026-12-15",
+      "notes": [
+        "Kutucuklar tek standartta: eşit genişlik, sabit yükseklik; uzun yazı tam satır, kesilmez"
+      ]
+    },
+    {
+      "version": "1.160.0",
+      "date": "2026-12-15",
+      "notes": [
+        "Hisse kendi kırılımıyla (48 sa) işlem açar; haftalık hisse testi sağlamlığını sınar, bozulursa ortak kurala döner"
+      ]
+    },
+    {
+      "version": "1.159.0",
+      "date": "2026-12-15",
+      "notes": [
+        "Spot yenileyici: TL ve USDT çiftlerini haftada bir 180 günle ayrı sınar; sağlam ayar varsa açar, yoksa yeni alıma kapalı tutar"
+      ]
+    },
+    {
+      "version": "1.158.1",
+      "date": "2026-12-15",
+      "notes": [
+        "Canlı akış derli toplu: saat ve küçük rozet solda, ayrıntılar renkli çipler, gün ayıracı, tekrarlar tek satır; Simya işlemleri düzenlendi"
+      ]
+    },
+    {
+      "version": "1.158.0",
+      "date": "2026-12-15",
+      "notes": [
+        "Futures'tan doğrudan OKX TR'ye ya da KASA'ya gönderim; Futures bütçesi kendiliğinden düşer"
+      ]
+    },
+    {
+      "version": "1.157.0",
+      "date": "2026-12-15",
+      "notes": [
+        "Simya: kademeli kâr alma, Bekçi tuzak kontrolleri, Elle al / Ekle, yeni token satırı"
+      ]
+    },
+    {
+      "version": "1.156.1",
+      "date": "2026-12-15",
+      "notes": [
+        "Üst sekmelerde uzun tutarlar kısaltılır (12,3B · 1,2M); kutular taşmaz"
+      ]
+    },
+    {
+      "version": "1.156.0",
+      "date": "2026-12-15",
+      "notes": [
+        "Simya payı (%10, açılır kapanır), Simya bekçisi, bildirimlerde USDT"
+      ]
+    },
+    {
+      "version": "1.155.0",
+      "date": "2026-12-15",
+      "notes": [
+        "Kurallar menüsü: her masanın kuralı, elle test (uygula / uygulama), kalıcı geçmiş, tarihli ve adlı yedekler; kural bildirimleri ayrı"
+      ]
+    },
+    {
+      "version": "1.154.0",
+      "date": "2026-12-15",
+      "notes": [
+        "Yenileyiciler haftalık (masa %10 eridiyse günde bir acil test); Futures'ta Hisse kısayolu kaldırıldı"
+      ]
+    },
+    {
+      "version": "1.153.0",
+      "date": "2026-12-15",
+      "notes": [
+        "Global yenileyici: Global'i yalnız testi geçen ayarla açar; şu an kapalı tutuyor"
+      ]
+    }
+  ]
+}

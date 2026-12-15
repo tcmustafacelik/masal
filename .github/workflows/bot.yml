@@ -1,0 +1,93 @@
+name: Masal bot
+
+# Bot kesintisiz çalışır: her oturum ~50 dk sürer, ~5 sn'de bir tur atar ve bitince
+# bir sonraki oturumu kendisi başlatır. Zamanlayıcı sadece yedek tetikleyicidir (zincir koparsa yeniden başlatır).
+# Ayar kaydı oturum başlatmaz: çalışan bot ayarları her turda zaten okur (boşuna bekleyen/iptal oturum birikmesin).
+on:
+  schedule:
+    - cron: "*/5 * * * *"  # yedek: zincir koparsa en geç ~5 dk içinde yeniden başlar
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: masal-bot
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 58
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (sabit sürüm)
+        with:
+          ref: main
+      - name: Son kayıtları al
+        # Kayıtlar sadece "data" dalında; alınamazsa bot eski/boş kayıtla başlamaz, oturum bir dakika sonra yeniden denenir
+        run: |
+          for i in 1 2 3; do git fetch -q --depth 1 origin data && break; sleep 5; done
+          git checkout FETCH_HEAD -- docs/data
+          git reset -q docs/data
+          test -s docs/data/state.json
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7 (sabit sürüm)
+        with:
+          python-version: "3.15"
+      - name: Gerekli paket
+        # sürüm sabit: anahtarların durduğu işte paket kendiliğinden değişmesin
+        run: pip install --quiet cryptography==51.0.1
+      - name: Bot (kesintisiz)
+        env:
+          OKX_API_KEY: ${{ secrets.OKX_API_KEY }}
+          OKX_API_SECRET: ${{ secrets.OKX_API_SECRET }}
+          OKX_API_PASSPHRASE: ${{ secrets.OKX_API_PASSPHRASE }}
+          OKXG_API_KEY: ${{ secrets.OKXG_API_KEY }}
+          OKXG_API_SECRET: ${{ secrets.OKXG_API_SECRET }}
+          OKXG_API_PASSPHRASE: ${{ secrets.OKXG_API_PASSPHRASE }}
+          OKX_ALICI: ${{ secrets.OKX_ALICI }}
+          OKX_ALICI_ADRES: ${{ secrets.OKX_ALICI_ADRES }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          MEME_SOL_SEED: ${{ secrets.MEME_SOL_SEED }}
+          MEME_SOL_KEY: ${{ secrets.MEME_SOL_KEY }}
+          MEME_SOL_RPC: ${{ secrets.MEME_SOL_RPC }}
+          JUP_API_KEY: ${{ secrets.JUP_API_KEY }}
+          MASAL_KASA: ${{ secrets.MASAL_KASA }}
+          MASAL_G_DEP: ${{ secrets.MASAL_G_DEP }}
+          MASAL_TR_DEP: ${{ secrets.MASAL_TR_DEP }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PYTHONUNBUFFERED: "1"
+        run: python -m bot.loop
+      - name: Sonraki oturumu başlat
+        if: success() || failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ job.status }}" != "success" ]; then sleep 60; fi
+          # GitHub bazen "Server Error" döner: başarılı olana kadar (en çok ~5 dk) yeniden denenir; zincir kopmasın
+          # İstek kabul edilse de GitHub oturumu bazen "startup_failure" ile hiç başlatmaz (zamanlayıcı da çoğu zaman
+          # çalışmaz): yeni oturumun gerçekten sıraya girdiği doğrulanır, başlamadıysa yeniden istenir
+          API="https://api.github.com/repos/${{ github.repository }}/actions/workflows/bot.yml"
+          H=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json")
+          for round in 1 2 3; do
+            since=$(date -u -d '-20 seconds' +%Y-%m-%dT%H:%M:%SZ)
+            sent=0
+            for i in 1 2 3 4 5 6 7 8 9 10; do
+              if curl -sSf -X POST "${H[@]}" "$API/dispatches" -d '{"ref":"main"}'; then echo "Sonraki oturum istendi"; sent=1; break; fi
+              echo "Deneme $i başarısız; yeniden deneniyor"; sleep $((i * 6))
+            done
+            [ "$sent" = 1 ] || exit 1
+            for w in 1 2 3 4 5 6 7 8; do
+              sleep 15
+              r=$(curl -sS "${H[@]}" "$API/runs?event=workflow_dispatch&created=>=$since&per_page=5" \
+                | jq -r --arg me "${{ github.run_id }}" '[.workflow_runs[]|select((.id|tostring)!=$me)][0]|"\(.status) \(.conclusion)"' 2>/dev/null)
+              echo "Yeni oturum: $r"
+              case "$r" in
+                *startup_failure*) break ;;
+                queued*|pending*|waiting*|requested*|in_progress*) exit 0 ;;
+                completed*) exit 0 ;;
+              esac
+            done
+            echo "Yeni oturum başlamadı; yeniden isteniyor ($round)"
+          done
+          exit 1

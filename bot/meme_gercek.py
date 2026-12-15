@@ -1,0 +1,897 @@
+"""Simya masası (GERÇEK): sinyal motorunun (meme.py ajanları) al/sat kararlarını Simya sıcak cüzdanında gerçek parayla uygular.
+
+Bütçe: cüzdandaki SOL ve tokenlerin değeri (sabit değil; eşitlemeyle okunur). Para kullanıcının elle aktarımıyla
+(Global → Simya) ya da açıksa Simya payıyla (dışarıdan gelen yatırmanın yüzdesi; transfer._mpay_step, aynı g2m yolu)
+gelir, KASA'ya elle gider. Kâr masada kalır: girişler boş SOL'un yüzdesi olduğu için kasa büyüdükçe büyür.
+Aktarımlar kâr/zarar sayılmaz (başlangıç değeri düzeltilir).
+
+Cüzdan: Trust Wallet'ta ayrı açılan Simya cüzdanı. Anahtar GitHub gizli ayarından gelir (MEME_SOL_SEED: 12 kelime
+ya da MEME_SOL_KEY: özel anahtar); hiçbir yere yazılmaz, kaydedilmez. Kelimelerden üretilen adres ayarlardaki
+meme.wallet adresiyle birebir tutmazsa masa HİÇBİR işlem yapmaz (yanlışlıkla KASA'nın kelimeleri girilse bile).
+
+Alım-satım Jupiter Ultra üzerinden (SOL ↔ token). Kurallar:
+  - Her girişte cüzdandaki boş SOL'un %size_pct'i; ücretler için en az 0.02 SOL hep bırakılır
+  - Fiyat etkisi %max_slip'i aşan alım reddedilir (sebebiyle kaydedilir); satışta çıkış önceliklidir
+  - Toplam zarar freni isteğe bağlı: max_loss $ > 0 ise o kadar zararda masa durur (açık tokenler satılır); 0 kapalı
+  - Deneme masası bir tokeni satınca gerçek masa da satar; satılamayan token her turda yeniden denenir
+  - Kademeli kâr alma (meme.ladder_of): kısmi satış olayları elde kalanın oranıyla gelir; her biri bir kez uygulanır,
+    yarım kalan (tp_due) birleştirilip yeniden denenir. "sold" = ilk tutarın satılan yüzdesi (yedek kâr al çift satmasın)
+  - Elle alım / ekleme: olaydaki tutar (USDT karşılığı SOL; en çok boş SOL − 0,02), aynı fiyat etkisi sınırı; istek
+    kimliği bir kez işlenir (R["mdone"]). Bekçi kontrolleri olay üretilmeden önce meme._manual_apply'da yapılır
+  - Simya bekçisi (_guard): son gerçek satışların toplamı cüzdana göre eşiği aşan zarardaysa giriş payı geçici yarıya
+    iner, sonraki satışlar toparlanınca geri gelir (ayar değişmez; etkin değer botta)
+"""
+import base64
+import hashlib
+import hmac
+import copy
+import json
+import os
+import queue
+import threading
+import time
+import unicodedata
+import urllib.error
+import urllib.request
+
+from cryptography.hazmat.primitives import serialization
+
+from . import config
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+RPC = os.environ.get("MEME_SOL_RPC") or "https://api.mainnet-beta.solana.com"  # isteğe bağlı özel RPC (gizli ayar)
+# Jupiter Swap V2 (Ultra'nın yerine; aynı /order + /execute). Anahtarsız erişim yavaş (≈0,5 istek/sn) ama yeter;
+# JUP_API_KEY gizli ayarı varsa gönderilir. Eski lite-api yalnız yedek.
+JUPS = ("https://api.jup.ag/swap/v2", "https://lite-api.jup.ag/ultra/v1")
+JUP_PRICE = ("https://api.jup.ag/price/v3", "https://lite-api.jup.ag/price/v3")
+SOL = "So11111111111111111111111111111111111111112"
+TOKEN_PROGS = ("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb")
+RESERVE = 0.02  # SOL; işlem ücreti ve token hesabı kirası için hep kalır
+TP_RETRY = 20_000  # ms: başarısız kısmi satış en erken bu kadar sonra yeniden denenir
+DEFAULT = {"real": False, "wallet": "", "max_loss": 0.0, "max_slip": 3.0, "real_reset": 0}
+TITLE = "Simya"
+SYNC = 10
+_A = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+_Q = queue.Queue()
+_LOCK = threading.Lock()
+_W = {"t": None, "R": None, "cfg": {}, "key": None}
+
+# Simya bekçisi: masanın geçmiş testi yapılamıyor (tokenler yeni, geçmiş verisi yok); koruma canlı sonuca bakar.
+# Küçültme: son GUARD_N gerçek satışın toplamı, o satışlardan önceki cüzdan değerinin eşiğinden fazla ekside ise giriş
+#   payı GUARD_CUT katına (yarıya) iner. Eşik ayara oranlıdır: GUARD_STOPS tane karşılıksız zarar kes kadar
+#   (varsayılan ayarda 5 × %15 giriş × %15 zarar kes = cüzdanın %11,25'i). Olağan bir kötü seride (10 işlemde 6-7 zarar,
+#   3-4 kâr) toplam bunun altında kalır; eşiği aşmak, kazançların zararları hiç karşılamadığı bir dönem demektir.
+#   Sınırlar %8–%25: çok küçük ayarda tek işlemle tetiklenmesin, çok büyük ayarda da koruma geç kalmasın.
+# Geri alma: küçültmeden SONRA en az GUARD_OK_N satış olmuş ve bunların son GUARD_OK_N tanesinin toplamı artıdaysa.
+# Histerezis: iki yönde de yalnız son durum değişikliğinden sonraki satışlar sayılır (aynı kötü seri ikinci kez
+#   tetiklemez, eski zararlar geri almayı geciktirmez) → bir açılıp kapanma en az GUARD_MIN + GUARD_OK_N satış sürer.
+GUARD_N, GUARD_MIN, GUARD_OK_N, GUARD_CUT, GUARD_STOPS = 10, 3, 5, 0.5, 5
+GUARD_PCT = (8.0, 25.0)
+
+
+def guard_limit(cfg):
+    """Küçültme eşiği: cüzdan değerinin yüzdesi."""
+    try:
+        v = GUARD_STOPS * float(cfg.get("size_pct") or 0) * float(cfg.get("sl_pct") or 0) / 100
+    except (TypeError, ValueError):
+        v = 0.0
+    return round(min(GUARD_PCT[1], max(GUARD_PCT[0], v)), 2)
+
+
+def size_pct(R, cfg):
+    """Etkin giriş payı (%): ayardaki pay, bekçi küçülttüyse onun GUARD_CUT katı. Ayar değişmez."""
+    return float(cfg["size_pct"]) * (GUARD_CUT if (R.get("guard") or {}).get("on") else 1.0)
+
+
+def _guard(R, cfg, now=None):
+    """Bekçinin kararı (yalnız kayıt; emir vermez). Durum değiştiyse "cut" / "back", değişmediyse None döner."""
+    g = R.get("guard")
+    if not isinstance(g, dict):
+        g = R["guard"] = {"on": False, "since": 0}
+    now = int(now or time.time() * 1000)
+    lim = g["lim"] = guard_limit(cfg)
+    sells = [t for t in R.get("trades") or [] if t.get("side") == "SAT" and t.get("real") and (t.get("ts") or 0) > (g.get("since") or 0)]
+    if not g.get("on"):
+        last = sells[-GUARD_N:]
+        tot = sum(float(t.get("pnl") or 0) for t in last)
+        base = float(R.get("value") or 0) - tot  # bu satışlardan önceki cüzdan değeri (yaklaşık)
+        if len(last) >= GUARD_MIN and tot < 0 and base > 0 and -tot / base * 100 >= lim:
+            g.update(on=True, since=last[-1]["ts"], ts=now, n=len(last), loss=round(-tot / base * 100, 1))
+            return "cut"
+    elif len(sells) >= GUARD_OK_N and sum(float(t.get("pnl") or 0) for t in sells[-GUARD_OK_N:]) > 0:
+        g.update(on=False, since=sells[-1]["ts"], ts=now, n=GUARD_OK_N)
+        return "back"
+    return None
+
+
+def _g(v):
+    return f"{float(v):g}".replace(".", ",")
+
+
+def _guard_tell(state, R, cfg, ev, N):
+    """Durum değişikliği: masa günlüğü, Kurallar geçmişi (yalnız yüzde; para yok) ve "rules" bildirimi."""
+    g, full = R["guard"], float(cfg["size_pct"])
+    half = full * GUARD_CUT
+    if ev == "cut":
+        why = (f"Son {g['n']} satışın toplamı cüzdanın {config.pct_s(-g['loss'], 1)} kadarı (eşik −%{_g(g['lim'])}). "
+               f"Sonraki {GUARD_OK_N} satışın toplamı artıya dönünce pay eski haline gelir.")
+        title, old, new = "Simya bekçisi payı küçülttü", full, half
+        _note(R, "risk", f"Simya bekçisi: giriş payı %{_g(full)} → %{_g(half)} (geçici). {why}")
+    else:
+        why = f"Küçültmeden sonraki son {GUARD_OK_N} satışın toplamı artıda."
+        title, old, new = "Simya bekçisi payı geri aldı", half, full
+        _note(R, "info", f"Simya bekçisi: giriş payı %{_g(half)} → %{_g(full)} (eski haline döndü). {why}")
+    try:
+        from . import kurallar
+        kurallar.log(state, "smy", ev, {"size": round(old, 2)}, {"size": round(new, 2)}, why=why)
+    except Exception as e:
+        print("Simya bekçisi: geçmişe yazılamadı:", e)
+    if N:
+        N.add("rules", title, f"Giriş payı %{_g(old)} → %{_g(new)} · {why} Ayarın değişmedi.", 4 if ev == "cut" else 3,
+              ["shield" if ev == "cut" else "white_check_mark"])
+
+
+def b58e(b):
+    n = int.from_bytes(b, "big")
+    s = ""
+    while n:
+        n, r = divmod(n, 58)
+        s = _A[r] + s
+    return "1" * (len(b) - len(b.lstrip(b"\0"))) + s
+
+
+def b58d(s):
+    n = 0
+    for c in s:
+        n = n * 58 + _A.index(c)
+    b = n.to_bytes((n.bit_length() + 7) // 8, "big")
+    return b"\0" * (len(s) - len(s.lstrip("1"))) + b
+
+
+def _pub(k):
+    return Ed25519PrivateKey.from_private_bytes(k).public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+
+
+def _slip10(seed, path):
+    i = hmac.new(b"ed25519 seed", seed, hashlib.sha512).digest()
+    k, c = i[:32], i[32:]
+    for x in path:
+        i = hmac.new(c, b"\0" + k + (x | 0x80000000).to_bytes(4, "big"), hashlib.sha512).digest()
+        k, c = i[:32], i[32:]
+    return k
+
+
+def load_key(want):
+    """Gizli ayardan anahtarı bulur; adres `want` ile tutmazsa None. (anahtar, adres, açıklama) döner."""
+    raw = (os.environ.get("MEME_SOL_KEY") or "").strip()
+    words = " ".join((os.environ.get("MEME_SOL_SEED") or "").lower().split())
+    cands = []
+    if raw:
+        try:
+            b = bytes(json.loads(raw)) if raw.startswith("[") else bytes.fromhex(raw) if len(raw) in (64, 128) else b58d(raw)
+            cands.append((b[:32], "özel anahtar"))
+        except Exception:
+            pass
+    if words:
+        seed = hashlib.pbkdf2_hmac("sha512", unicodedata.normalize("NFKD", words).encode(), b"mnemonic", 2048)
+        for p in ((44, 501, 0, 0), (44, 501, 0), (44, 501)):
+            cands.append((_slip10(seed, p), "12 kelime m/" + "'/".join(map(str, p)) + "'"))
+    if not cands:
+        return None, "", "gizli ayar yok (MEME_SOL_SEED)"
+    for k, how in cands:
+        a = b58e(_pub(k))
+        if want and a == want:
+            return k, a, how
+    if not want:
+        return None, "", "cüzdan bağlanmadı: uygulamada adresi onayla"
+    return None, "", "cüzdan adresi tutmadı; işlem yapılmaz (girilen kelimeler Simya cüzdanının mı?)"
+
+
+_CAND = {}
+
+
+def candidates():
+    """Gizli ayardaki anahtardan türetilebilen adresler (yalnız herkese açık adres; anahtar dışarı çıkmaz):
+    uygulama bunları gösterir, kullanıcı kendi Simya adresini seçip onaylar (meme.wallet)."""
+    out = []
+    raw = (os.environ.get("MEME_SOL_KEY") or "").strip()
+    words = " ".join((os.environ.get("MEME_SOL_SEED") or "").lower().split())
+    # Gizli ayar oturum boyunca değişmez; adresler bir kez türetilir. Özet her turda status() ile buraya gelir: 2048 turluk
+    # anahtar türetme (~1,2 ms) her turda yinelenmesin. Bellekte yalnız herkese açık adresler ve girdinin özeti durur.
+    sig = hashlib.sha256((raw + "\0" + words).encode()).digest()
+    if _CAND.get("sig") == sig:
+        return list(_CAND["out"])
+    try:
+        if raw:
+            b = bytes(json.loads(raw)) if raw.startswith("[") else bytes.fromhex(raw) if len(raw) in (64, 128) else b58d(raw)
+            out.append(b58e(_pub(b[:32])))
+    except Exception:
+        pass
+    if words:
+        seed = hashlib.pbkdf2_hmac("sha512", unicodedata.normalize("NFKD", words).encode(), b"mnemonic", 2048)
+        for p in ((44, 501, 0, 0), (44, 501, 0), (44, 501)):
+            out.append(b58e(_pub(_slip10(seed, p))))
+    _CAND["sig"], _CAND["out"] = sig, list(dict.fromkeys(out))
+    return list(_CAND["out"])
+
+
+def _hdr(url):
+    h = {"User-Agent": "masal/1.0", "Accept": "application/json"}
+    k = os.environ.get("JUP_API_KEY")
+    if k and "api.jup.ag" in url:
+        h["x-api-key"] = k
+    return h
+
+
+def _post(url, body):
+    r = urllib.request.Request(url, data=json.dumps(body).encode(), headers={**_hdr(url), "Content-Type": "application/json"})
+    with urllib.request.urlopen(r, timeout=20) as f:
+        return json.load(f)
+
+
+def _get(url):
+    r = urllib.request.Request(url, headers=_hdr(url))
+    with urllib.request.urlopen(r, timeout=20) as f:
+        return json.load(f)
+
+
+_JUP = {"i": 0}  # çalışan Jupiter adresi (biri kapanırsa öbürü)
+
+
+_JLAST = {"t": 0.0}
+
+
+def _jup(path, body=None):
+    err = None
+    w = 2.0 - (time.time() - _JLAST["t"])  # anahtarsız erişim ≈0,5 istek/sn: art arda istekte 429 alınmasın
+    if w > 0 and not os.environ.get("JUP_API_KEY"):
+        time.sleep(w)
+    _JLAST["t"] = time.time()
+    for n in range(len(JUPS)):
+        base = JUPS[(_JUP["i"] + n) % len(JUPS)]
+        try:
+            r = _post(base + path, body) if body is not None else _get(base + path)
+            _JUP["i"] = (_JUP["i"] + n) % len(JUPS)
+            return r
+        except urllib.error.HTTPError as e:
+            if e.code in (404, 410, 401, 403) and n + 1 < len(JUPS) and body is None:
+                err = e
+                continue  # adres kapanmış / anahtar istiyor: yedek adres denenir (yalnız emir alma; gönderim tekrarlanmaz)
+            raise
+        except (urllib.error.URLError, TimeoutError) as e:
+            if n + 1 < len(JUPS) and body is None:
+                err = e
+                continue  # adres ağdan kalkmış: yedek denenir
+            raise
+    raise err
+
+
+def _rpc(method, params):
+    d = _post(RPC, {"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
+    if "error" in d:
+        raise RuntimeError(f"RPC {method}: {d['error'].get('message')}")
+    return d["result"]
+
+
+def _cu16(b, i):
+    n = s = 0
+    while True:
+        x = b[i]
+        i += 1
+        n |= (x & 0x7F) << s
+        s += 7
+        if not x & 0x80:
+            return n, i
+
+
+def sign_tx(tx_b64, key):
+    """Jupiter'in verdiği imzasız işlemi Simya anahtarıyla imzalar (yalnız kendi imza yerine yazar)."""
+    tx = bytearray(base64.b64decode(tx_b64))
+    nsig, i = _cu16(tx, 0)
+    msg = bytes(tx[i + 64 * nsig:])
+    j = 1 if msg[0] & 0x80 else 0  # v0 iletisi sürüm baytıyla başlar
+    j += 3  # başlık
+    nkeys, j = _cu16(msg, j)
+    keys = [msg[j + 32 * x: j + 32 * x + 32] for x in range(nkeys)]
+    me = _pub(key)
+    if me not in keys[:nsig]:
+        raise RuntimeError("işlem bu cüzdan için değil; imzalanmadı")
+    pos = keys.index(me)
+    tx[i + 64 * pos: i + 64 * pos + 64] = Ed25519PrivateKey.from_private_bytes(key).sign(msg)
+    return base64.b64encode(bytes(tx)).decode()
+
+
+def _swap(key, addr, inp, out, amount):
+    o = _jup(f"/order?inputMint={inp}&outputMint={out}&amount={int(amount)}&taker={addr}")
+    if not o.get("transaction"):
+        raise RuntimeError(o.get("errorMessage") or o.get("error") or "Jupiter işlem vermedi")
+    return o
+
+
+def _execute(key, o):
+    body = {"signedTransaction": sign_tx(o["transaction"], key), "requestId": o["requestId"]}
+    for i in range(3):
+        try:
+            r = _post(JUPS[_JUP["i"]] + "/execute", body)  # emri veren adrese (requestId o adrese ait)
+            break
+        except Exception:
+            # Yanıt gelmedi: işlem zincire gitmiş olabilir. Aynı imzalı işlem yeniden sorulur (aynı imza zincirde iki kez
+            # gerçekleşemez); böylece alınan/satılan token "olmadı" sanılıp kayıtsız kalmaz.
+            if i == 2:
+                raise
+            time.sleep(2)
+    if r.get("status") != "Success":
+        raise RuntimeError(f"işlem başarısız: {r.get('error') or r.get('code') or r}"[:160])
+    return r
+
+
+def _holdings(addr):
+    out = {}
+    for prog in TOKEN_PROGS:
+        for a in _rpc("getTokenAccountsByOwner", [addr, {"programId": prog}, {"encoding": "jsonParsed", "commitment": "confirmed"}])["value"]:
+            info = a["account"]["data"]["parsed"]["info"]
+            t = info["tokenAmount"]
+            if int(t["amount"]) > 0:
+                out[info["mint"]] = {"raw": int(t["amount"]), "dec": int(t["decimals"]), "ui": float(t["uiAmount"] or 0)}
+    return out
+
+
+def _cu16e(n):
+    out = b""
+    while True:
+        b = n & 0x7F
+        n >>= 7
+        out += bytes([b | (0x80 if n else 0)])
+        if not n:
+            return out
+
+
+def close_empty(key, addr):
+    """Boşalan token hesaplarını kapatır; her birinin kirası (~0.002 SOL) cüzdana geri döner."""
+    me = _pub(key)
+    got = 0
+    for prog in TOKEN_PROGS:
+        accs = [a["pubkey"] for a in _rpc("getTokenAccountsByOwner", [addr, {"programId": prog}, {"encoding": "jsonParsed", "commitment": "confirmed"}])["value"]
+                if int(a["account"]["data"]["parsed"]["info"]["tokenAmount"]["amount"]) == 0]
+        for i in range(0, len(accs), 8):
+            part = accs[i:i + 8]
+            keys = [me] + [b58d(a) for a in part] + [b58d(prog)]
+            bh = b58d(_rpc("getLatestBlockhash", [{"commitment": "finalized"}])["value"]["blockhash"])
+            pi = len(keys) - 1
+            ins = b"".join(bytes([pi]) + _cu16e(3) + bytes([j + 1, 0, 0]) + _cu16e(1) + bytes([9]) for j in range(len(part)))
+            msg = bytes([1, 0, 1]) + _cu16e(len(keys)) + b"".join(keys) + bh + _cu16e(len(part)) + ins
+            tx = _cu16e(1) + Ed25519PrivateKey.from_private_bytes(key).sign(msg) + msg
+            try:
+                _rpc("sendTransaction", [base64.b64encode(tx).decode(), {"encoding": "base64"}])
+                got += len(part)
+            except Exception as e:
+                print("Token hesabı kapatılamadı:", str(e)[:120])
+    return got
+
+
+def _sol(addr):
+    return _rpc("getBalance", [addr, {"commitment": "confirmed"}])["value"] / 1e9
+
+
+def _solpx():
+    d = _get("https://www.okx.com/api/v5/market/ticker?instId=SOL-USDT")
+    return float(d["data"][0]["last"])
+
+
+def _jup_prices(mints):
+    """DexScreener'da olmayan tokenler için yedek fiyat (Jupiter)."""
+    if not mints:
+        return {}
+    try:
+        for base in JUP_PRICE:
+            try:
+                d = _get(base + "?ids=" + ",".join(mints))
+                return {m: float(v.get("usdPrice") or 0) for m, v in (d or {}).items() if v}
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return {}
+
+
+def _new(cfg):
+    return {"addr": "", "how": "", "sol": 0.0, "solpx": 0.0, "value": 0.0, "start": 0.0, "pos": {}, "trades": [], "log": [],
+            "equity": [], "dead": "", "err": "", "sync": 0, "reset": cfg.get("real_reset", 0), "on": False}
+
+
+def _note(R, kind, text):
+    # Actions günlüğü herkese açık: token adı + saniye, zincirde Simya cüzdanını ele verebilir; yalnız olayın türü yazılır
+    print("[" + __name__.split(".")[-1] + "]", {"buy": "alım", "exit": "satış", "risk": "engel/uyarı"}.get(kind, "bilgi"))
+    R["log"].append([int(time.time() * 1000), kind, text])
+    if kind in ("buy", "exit") or text.startswith(("MASA DURDU", "Günlük zarar")):
+        R.setdefault("out", []).append([kind, text])  # telefona bildirim (ana turda gönderilir)
+    R["log"] = R["log"][-80:]
+
+
+def _value(R, prices):
+    v = R["sol"] * R["solpx"]
+    for m, p in R["pos"].items():
+        px = prices.get(m) or p.get("px") or 0
+        p["px"] = px
+        p["val"] = round(p["ui"] * px, 4) if p.get("ui") and px else round(p.get("cost", 0), 4)
+        v += p["val"]
+    return v
+
+
+def _sell(key, R, m, reason, cfg, frac=1.0):
+    p = R["pos"][m]
+    frac = 1.0 if not frac or frac >= 0.999 else max(0.01, float(frac))
+    try:
+        h = _holdings(R["addr"]).get(m)
+    except Exception:
+        h = {"raw": p["raw"]} if p.get("raw") else None
+    if not h:
+        if time.time() * 1000 - p["ts"] < 120000 or p.get("raw"):
+            raise RuntimeError("token cüzdanda henüz görünmüyor; yeniden denenecek")
+        del R["pos"][m]
+        _note(R, "info", f"{p['sym']} cüzdanda yok; kayıttan çıkarıldı")
+        return
+    if frac < 1 and p.get("val") and p["val"] * (1 - frac) < 1:
+        frac = 1.0  # kalan 1 $'ın altında kalacaksa hepsi satılır (küçük artık satılamaz)
+    amt = int(h["raw"]) if frac >= 1 else int(int(h["raw"]) * frac)
+    if amt <= 0:
+        return
+    o = _swap(key, R["addr"], m, SOL, amt)
+    r = _execute(key, o)
+    got = int(r.get("outputAmountResult") or o.get("outAmount") or 0) / 1e9
+    usd = got * R["solpx"]
+    cost = p["cost"] * frac
+    pnl = usd - cost
+    R["trades"].append({"ts": int(time.time() * 1000), "sym": p["sym"], "mint": m, "side": "SAT", "usd": round(usd, 2),
+                        "pnl": round(pnl, 2), "pct": round(pnl / cost * 100, 1) if cost else 0, "reason": reason,
+                        "sig": r.get("signature"), "real": True})
+    R["trades"] = R["trades"][-300:]
+    if frac < 1:  # kademeli kâr al: kalan token tutulmaya devam eder
+        p["cost"] -= cost
+        p["sol_in"] = p.get("sol_in", 0) * (1 - frac)
+        p["raw"] = int(h["raw"]) - amt
+        p["sold"] = round(_sold(p) + (100 - _sold(p)) * frac, 2)  # "part"tan önce: eski kayıt varsayımı karışmasın
+        p["part"] = True
+        p["ui"] = p.get("ui", 0) * (1 - frac)
+        p["val"] = p.get("val", 0) * (1 - frac)
+        _note(R, "exit", f"GERÇEK SAT %{frac * 100:.0f} {p['sym']} {got:.4f} SOL ({config.usdt(usd)}) · {config.usdt(pnl, True)} · {reason}")
+        return
+    try:
+        time.sleep(2)
+        close_empty(key, R["addr"])  # boşalan token hesabının kirası geri alınır
+    except Exception:
+        pass
+    _note(R, "exit", f"GERÇEK SAT {p['sym']} {got:.4f} SOL ({config.usdt(usd)}) · {config.usdt(pnl, True)} · {reason}")
+    del R["pos"][m]
+
+
+def _sold(p):
+    """Pozisyonun satılan kısmı (ilk tutarın %'si). Eski kayıt (yalnız "part"): bilinmiyor, yarısı sayılır."""
+    try:
+        v = float(p.get("sold"))
+    except (TypeError, ValueError):
+        return 50.0 if p.get("part") else 0.0
+    return max(0.0, min(100.0, v))
+
+
+def _buy(key, R, ev, cfg):
+    _, m, sym, why = ev[:4]
+    opt = ev[4] if len(ev) > 4 and isinstance(ev[4], dict) else {}
+    man = "usd" in opt  # uygulamadan elle alım / ekleme: tutar olayda
+    add = man and m in R["pos"]
+    if man:
+        rid = str(opt.get("id") or "")
+        if not rid or rid in (R.get("mdone") or []):
+            return  # kimliksiz ya da daha önce işlenmiş istek: ikinci kez alınmaz
+        R["mdone"] = ((R.get("mdone") or []) + [rid])[-60:]
+    bad = ("masa durdu" if R["dead"] else "zaten var" if m in R["pos"] and not man else None)
+    free = R["sol"] - RESERVE
+    if man:
+        try:
+            usd = float(opt.get("usd"))
+        except (TypeError, ValueError):
+            usd = 0.0
+        if not (1 <= usd <= 1_000_000) or not R["solpx"] > 0:
+            _note(R, "risk", f"GERÇEK ENGEL {sym}: elle alım tutarı okunamadı")
+            return
+        amt = min(usd / R["solpx"], max(0.0, free))  # en çok boş SOL − ücret payı
+    else:
+        amt = free * size_pct(R, cfg) / 100  # bekçi küçülttüyse yarım pay
+    if not bad and amt * R["solpx"] < 1:
+        bad = f"boş SOL yetersiz ({max(0, free):.3f} SOL)"
+    if not bad and not add and len(R["pos"]) >= cfg["max_pos"]:
+        bad = f"en fazla {cfg['max_pos']} token"
+    if bad:
+        _note(R, "risk", f"GERÇEK ENGEL {sym}: {bad}")
+        return
+    o = _swap(key, R["addr"], SOL, m, amt * 1e9)
+    if o.get("priceImpact") is not None:
+        imp = abs(float(o["priceImpact"]))  # Ultra/V2: yüzde
+    elif o.get("priceImpactPct") is not None:
+        imp = abs(float(o["priceImpactPct"])) * 100  # eski: oran
+    elif o.get("inUsdValue") and o.get("outUsdValue"):
+        imp = max(0.0, (1 - float(o["outUsdValue"]) / float(o["inUsdValue"])) * 100)
+    else:
+        _note(R, "risk", f"GERÇEK ENGEL {sym}: fiyat etkisi okunamadı; alım yapılmadı")
+        return
+    if imp > cfg["max_slip"]:
+        _note(R, "risk", f"GERÇEK ENGEL {sym}: fiyat etkisi %{imp:.1f}, sınır %{cfg['max_slip']:g}")
+        return
+    r = _execute(key, o)
+    raw = int(r.get("outputAmountResult") or o.get("outAmount") or 0)
+    if add:
+        # ekleme: maliyet ve miktar eklenir; kademeler yeni ortalamaya göre baştan (sinyal kaydıyla aynı)
+        p = R["pos"][m]
+        old = int(p.get("raw") or 0)
+        p["sol_in"] = p.get("sol_in", 0) + amt
+        p["cost"] = p.get("cost", 0) + amt * R["solpx"]
+        p["raw"] = old + raw
+        if old and p.get("ui"):
+            p["ui"] = p["ui"] * (old + raw) / old  # sonraki eşitleme cüzdandan okur
+        p["sold"] = 0
+        for k in ("part", "be", "tp_due", "tp_due_ts"):
+            p.pop(k, None)
+        p["adds"] = int(p.get("adds") or 0) + 1
+    else:
+        R["pos"][m] = {"sym": sym, "ts": int(time.time() * 1000), "sol_in": amt, "cost": amt * R["solpx"], "raw": raw,
+                       "ui": 0.0, "px": 0.0, "val": 0.0, "why": why, **({"man": True} if man else {})}
+    R["sol"] -= amt
+    _note(R, "buy", f"GERÇEK AL {sym} {amt:.4f} SOL ({config.usdt(amt * R['solpx'])}) · etki %{imp:.1f} · {why}")
+
+
+def _sync(R, cfg, prices, held_paper, key):
+    try:
+        R["solpx"] = _solpx()
+    except Exception:
+        if not R.get("solpx"):
+            raise  # SOL fiyatı hiç okunamadıysa değer hesaplanamaz; okunmuşsa son fiyatla devam (satışlar beklemesin)
+    R["sol"] = _sol(R["addr"])
+    h = _holdings(R["addr"])
+    for m, p in list(R["pos"].items()):
+        if m in h:
+            # bekleyen kısmi satış varsa onun yarısı kadar eksilme de "gerçekleşmiş" sayılır (küçük kademe ikinci kez satılmasın)
+            lim = 1 - min(0.2, float(p["tp_due"])) / 2 if p.get("tp_due") else 0.9
+            if p.get("raw") and h[m]["raw"] < p["raw"] * lim and h[m]["raw"] > 0:
+                # cüzdanda beklenenden az token: kısmi satış borsada gerçekleşmiş (kayda geçmeden yeniden başladı ya da yanıt gelmedi)
+                k = h[m]["raw"] / p["raw"]
+                p["cost"] *= k
+                p["sol_in"] = p.get("sol_in", 0) * k
+                p["sold"] = round(_sold(p) + (100 - _sold(p)) * (1 - k), 2)
+                p["part"] = True
+                p.pop("tp_due", None)
+                p.pop("tp_due_ts", None)
+            if not p.get("raw") or h[m]["raw"] <= p["raw"]:  # gecikmeli RPC eski (büyük) bakiye verirse kayıt geri gitmesin
+                p["ui"], p["raw"] = h[m]["ui"], h[m]["raw"]
+            p.pop("gone", None)
+        elif p.get("ui") and p.get("gone", 0) < 1:
+            p["gone"] = p.get("gone", 0) + 1  # tek boş okuma (RPC aksaması) pozisyonu silmez; ikincisinde silinir
+        elif p.get("ui") or time.time() * 1000 - p["ts"] > 600000:
+            _note(R, "info", f"{p['sym']} artık cüzdanda yok; kayıttan çıkarıldı")
+            del R["pos"][m]  # görülmüştü ve artık yok ya da 10 dk'dır hiç görünmedi
+    for m in held_paper:  # cüzdanda olup kayıtta olmayan (ör. yanıt gelmeden yeniden başladı): sahiplen
+        if m in h and m not in R["pos"] and cfg.get("real"):
+            px = prices.get(m, 0)
+            R["pos"][m] = {"sym": m[:4] + "…", "ts": int(time.time() * 1000), "sol_in": 0, "cost": h[m]["ui"] * px,
+                           "raw": h[m]["raw"], "ui": h[m]["ui"], "px": px, "val": 0.0, "why": "cüzdanda bulundu"}
+            _note(R, "info", f"{m[:6]}… tokeni cüzdanda bulundu; masa yönetimine alındı")
+    for m, p in list(R["pos"].items()):  # deneme masası çalışmasa bile en uzun tutma süresi aşılırsa satılır
+        if (time.time() * 1000 - p["ts"] > cfg.get("max_hold_h", 4) * 3600_000 + 600_000 and not p.get("part")
+                and not (p.get("val") and p.get("cost") and p["val"] > p["cost"] * (1 + cfg.get("trail_from", 30) / 100))):
+            # yedek süre sınırı yalnız yükselmeyen tokende (ay torbası ve kârdaki token süresiz tutulur)
+            p["closing"] = "süre doldu (yedek)"
+            held_paper = set(held_paper) - {m}
+    miss = [m for m in R["pos"] if not prices.get(m)]
+    if miss:
+        prices = {**prices, **_jup_prices(miss)}
+    v = _value(R, prices)
+    # yedek çıkış: deneme masası ya da DexScreener çalışmasa da zarar kes / kâr al kendi fiyatıyla uygulanır
+    for m, p in list(R["pos"].items()):
+        if p.get("ui") and p.get("val") and p.get("cost") and time.time() * 1000 - p["ts"] > 60000:
+            g = (p["val"] / p["cost"] - 1) * 100
+            try:
+                from . import meme
+                lad = meme.ladder_of(cfg)
+                tp_part = meme.tp_part_of(cfg)
+            except Exception:
+                lad, tp_part = {"on": False, "be": 15.0}, 50.0
+            if lad["on"] and g >= lad["be"] + 5:
+                p["be"] = True  # yedek başa baş stopu: sinyal masasının eşiğinden 5 puan geç kurulur, 5 puan aşağıda çalışır
+            if g <= -(cfg.get("sl_pct", 15) + 5):
+                p["closing"] = f"zarar kes (yedek, %{g:+.0f})"
+                held_paper = set(held_paper) - {m}
+            elif lad["on"] and p.get("be") and g <= -5:
+                p["closing"] = f"başa baş stopu (yedek, %{g:+.0f})"
+                held_paper = set(held_paper) - {m}
+            elif g >= cfg.get("tp_pct", 100) + 20 and _sold(p) < tp_part - 0.01 and not p.get("tp_due"):
+                # yedek kâr al da kademeli: satılan toplam tp_part'a tamamlanır (kademelerle satılmışsa ikinci kez satılmaz),
+                # kalan ay torbası tutulur (tavan yok)
+                p["tp_due"] = max(0.01, min(1.0, (tp_part - _sold(p)) / (100 - _sold(p))))
+    R["value"] = round(v, 2)
+    if not R["start"] and v > 0:
+        R["start"], R["start_ts"] = round(v, 2), int(time.time() * 1000)
+        _note(R, "info", f"Simya cüzdanı bağlandı; başlangıç değeri {v:.2f} USDT")  # anahtarın türetme yolu ekrana yazılmaz
+    for m, p in list(R["pos"].items()):  # yarım kalan kısmi kâr al (her kademe için; başarılı olunca bir daha denenmez)
+        # başarısız emirden hemen sonra denenmez: işlem zincire gitmiş ama bakiye henüz güncellenmemiş olabilir (çift satış olmasın)
+        if p.get("tp_due") and not p.get("closing") and time.time() * 1000 - (p.get("tp_due_ts") or 0) >= TP_RETRY:
+            try:
+                _sell(key, R, m, "kâr al (yeniden deneme)", cfg, p["tp_due"])
+                if m in R["pos"]:
+                    p.pop("tp_due", None)
+                    p.pop("tp_due_ts", None)
+            except Exception as e:
+                p["tp_due_ts"] = int(time.time() * 1000)
+                R["err"] = f"{p['sym']} kısmi satış: {e}"[:160]
+    # deneme masasının tutmadığı ama gerçekte kalan token: satış yeniden denenir
+    for m in list(R["pos"]):
+        if (m not in held_paper or R["pos"][m].get("closing")) and time.time() * 1000 - R["pos"][m]["ts"] > 60000:
+            try:
+                _sell(key, R, m, R["pos"][m].get("closing") or "deneme masası sattı", cfg)
+            except Exception as e:
+                R["err"] = f"{R['pos'].get(m, {}).get('sym', m[:4])} satılamadı: {e}"[:160]
+    if R["start"] and not R["dead"] and float(cfg.get("max_loss") or 0) > 0 and v - R["start"] <= -abs(cfg["max_loss"]):
+        R["dead"] = f"toplam zarar {cfg['max_loss']:g} USDT sınırına ulaştı"
+        _note(R, "risk", f"MASA DURDU: {R['dead']}. Açık tokenler satılıyor")
+        for m in list(R["pos"]):
+            try:
+                _sell(key, R, m, "toplam zarar sınırı", cfg)
+            except Exception as e:
+                R["err"] = str(e)[:160]
+    if not R["equity"] or time.time() * 1000 - R["equity"][-1][0] >= 15 * 60000:
+        R["equity"].append([int(time.time() * 1000), round(R["value"], 2)])
+        R["equity"] = R["equity"][-700:]
+
+
+def _dust(key, R, only=None):
+    """Masanın tutmadığı token artıklarını SOL'a satar (çok küçükse Jupiter yol bulamaz; atlanır)."""
+    n = 0
+    for m, h in _holdings(R["addr"]).items():
+        if m in R["pos"] or m == SOL or (only is not None and m not in only):
+            continue
+        try:
+            _execute(key, _swap(key, R["addr"], m, SOL, h["raw"]))
+            n += 1
+        except Exception as e:
+            _note(R, "info", f"Artık {m[:4]}… satılamadı: {str(e)[:60]}")
+    try:
+        time.sleep(2)
+        k = close_empty(key, R["addr"])
+    except Exception:
+        k = 0
+    t = f"Küçük token artıkları: {n} tanesi SOL'a çevrildi" + (f"; {k} boş hesap kapatılıp kirası geri alındı" if k else "")
+    _note(R, "info", t)
+    R.setdefault("out", []).append(["dust", t])
+
+
+def _loop():
+    last = 0.0
+    while True:
+        try:
+            ev = _Q.get(timeout=1)
+        except queue.Empty:
+            ev = None
+        R, cfg, key = _W["R"], _W["cfg"], _W["key"]
+        if R is None or not key:
+            continue  # cüzdan bağlı değil / adres değişti: kuyruktaki iş yapılmaz
+        try:
+            from . import meme
+            with meme._LOCK:
+                prices = {m: float(p.get("priceUsd") or 0) for m, p in (meme._SNAP.get("pairs") or {}).items()}
+            held = set(cfg.get("_held") or [])
+            with _LOCK:
+                _apply_adj(R)
+                if ev and ev[0] == "buy" and cfg.get("real"):
+                    if time.time() - last > 5:
+                        _sync(R, cfg, prices, held | {ev[1]}, key)
+                        last = time.time()
+                    _buy(key, R, ev, cfg)
+                elif ev and ev[0] == "sell" and ev[1] in R["pos"]:
+                    f, due = (ev[3] if len(ev) > 3 else 1.0), R["pos"][ev[1]].get("tp_due")
+                    if f < 1 and due:  # önceki kademe yarım kalmış: ikisi tek satışta (elde kalanın birleşik oranı)
+                        f = 1 - (1 - min(1.0, float(due))) * (1 - f)
+                        ev = [ev[0], ev[1], ev[2], f]
+                    _sell(key, R, ev[1], ev[2], cfg, f)
+                    if ev[1] in R["pos"]:
+                        R["pos"][ev[1]].pop("tp_due", None)
+                        R["pos"][ev[1]].pop("tp_due_ts", None)
+                elif ev and ev[0] == "dust":
+                    _dust(key, R, set(ev[1]) if len(ev) > 1 else None)
+                elif ev and ev[0] == "kill":
+                    for m in list(R["pos"]):  # önce hepsi işaretlenir: biri satılamazsa kalanlar da eşitlemede yeniden denenir
+                        R["pos"][m]["closing"] = "masa kapatıldı"
+                    for m in list(R["pos"]):
+                        try:
+                            _sell(key, R, m, "masa kapatıldı", cfg)
+                        except Exception as e:
+                            R["err"] = f"{R['pos'].get(m, {}).get('sym', m[:4])} satılamadı: {e}"[:160]
+                if time.time() - last >= SYNC or (ev and ev[0] == "sync"):
+                    _sync(R, cfg, prices, held, key)
+                    last = time.time()
+                    R["sync"] = int(time.time() * 1000)
+                    R["err"] = ""
+        except Exception as e:
+            with _LOCK:
+                R["err"] = str(e)[:160]
+                if ev and ev[0] == "buy":
+                    _note(R, "risk", f"GERÇEK {ev[2]} alınamadı: {str(e)[:100]}")
+                elif ev and ev[0] == "sell" and ev[1] in R["pos"] and len(ev) > 3 and ev[3] < 1:
+                    R["pos"][ev[1]]["tp_due"] = ev[3]  # kısmi kâr al yeniden denenir (hepsi satılmaz)
+                    R["pos"][ev[1]]["tp_due_ts"] = int(time.time() * 1000)
+                    _note(R, "risk", f"GERÇEK {R['pos'][ev[1]]['sym']} kısmi satış yapılamadı, yeniden denenecek: {str(e)[:100]}")
+                elif ev and ev[0] == "sell" and ev[1] in R["pos"]:
+                    R["pos"][ev[1]]["closing"] = ev[2]  # bir sonraki eşitlemede yeniden denenir
+                    _note(R, "risk", f"GERÇEK {R['pos'][ev[1]]['sym']} satılamadı, yeniden denenecek: {str(e)[:100]}")
+
+
+def step(state, S, paper_cfg, N=None):
+    sm = S.get("meme") or {}
+    cfg = {**paper_cfg, **DEFAULT, **{k: v for k, v in sm.items() if k in DEFAULT}}
+    M = state.get("meme") or {}
+    evs = M.pop("ev", [])
+    if not (os.environ.get("MEME_SOL_SEED") or os.environ.get("MEME_SOL_KEY")):
+        return
+    if not cfg["wallet"]:
+        # cüzdan henüz onaylanmadı: anahtardan türetilen adresler yayınlanır (uygulama "Bu adres Simya cüzdanım" der)
+        state["memer"] = {**(state.get("memer") or _new(cfg)), "on": False, "addr": "", "addrs": candidates(),
+                          "err": "cüzdan bağlanmadı: uygulamada adresi onayla"}
+        _W["R"] = None
+        return
+    if _W["R"] is None:
+        _W["R"] = copy.deepcopy(state.get("memer")) or _new(cfg)
+        if (state.get("locked") or {}).get("memer") and not state.get("memer"):
+            _W["R"]["dead"] = "kayıt açılamadı (şifre değişmiş olabilir); ayarlardan yeniden başlat"
+        k, a, how = load_key(cfg["wallet"])
+        _W["key"] = k
+        R = _W["R"]
+        R["addr"], R["how"] = (a, how) if k else ("", "")
+        if not k:
+            R["err"] = how
+        print("Simya cüzdanı:", f"eşleşti ({how})" if k else how)
+    R = _W["R"]
+    if _W["key"] and R.get("addr") != cfg["wallet"]:
+        # ayardaki adres çalışırken değişti: anahtar bırakılır, hiçbir işlem yapılmaz (yeniden eşleşme yeni oturumda)
+        _W["key"], R["addr"], R["err"] = None, "", "cüzdan adresi değişti; işlem yapılmaz"
+    if not _W["key"]:
+        state["memer"] = {**R, "on": False}
+        return
+    if cfg.get("real_reset", 0) != R.get("reset", 0) and _LOCK.acquire(False):
+        (state.get("locked") or {}).pop("memer", None)
+        try:
+            R["reset"], R["dead"], R["start"] = cfg.get("real_reset", 0), "", R["value"]
+            R["guard"] = {"on": False, "since": int(time.time() * 1000)}  # bekçi de temiz başlar (eski satışlar sayılmaz)
+            _note(R, "info", "Masa ayarlardan yeniden başlatıldı")
+        finally:
+            _LOCK.release()
+    cfg["_held"] = list(M.get("positions") or {})
+    _W["cfg"] = cfg
+    if _W["t"] is None or not _W["t"].is_alive():
+        _W["t"] = threading.Thread(target=_loop, daemon=True)
+        _W["t"].start()
+    if R.get("on") and not cfg["real"] and R["pos"]:
+        _Q.put(["kill"])
+    for e in evs:
+        if cfg["real"] or e[0] == "sell":
+            _Q.put(e)
+    if not _LOCK.acquire(False):
+        return  # işçi borsayla konuşuyor: bu tur bir önceki kayıt geçerli
+    try:
+        R["on"] = bool(cfg["real"])
+        try:
+            ev = _guard(R, cfg)
+            if ev:
+                _guard_tell(state, R, cfg, ev, N)
+        except Exception as e:
+            print("Simya bekçisi hatası:", e)
+        for kind, text in R.pop("out", []):
+            if N:
+                t = text.replace("GERÇEK ", "")
+                N.add("money" if kind == "dust" else "trades" if kind != "risk" else "alerts",
+                      f"{TITLE} · küçük bakiyeler" if kind == "dust" else f"{TITLE} · {t.split(' ')[0].capitalize()}", t, 4,
+                      ["chart_with_upwards_trend" if kind == "buy" else "moneybag" if "+" in t else "warning"])
+        state["memer"] = json.loads(json.dumps(R))
+    finally:
+        _LOCK.release()
+
+
+def trim_log(trades=False):
+    """Eski kayıtları temizle: günlük son 5 satırına iner; trades=True ise işlem geçmişi de silinir (bakiye ve kâr/zarar korunur)."""
+    if _LOCK.acquire(timeout=1):
+        try:
+            if _W["R"]:
+                del _W["R"]["log"][:-5]
+                if trades:
+                    _W["R"]["trades"] = []
+        finally:
+            _LOCK.release()
+
+
+_ADJ = []
+
+
+def _apply_adj(R):
+    """Aktarımla gelen/çıkan para (aktarım iş parçacığından): masanın kâr-zararı sayılmasın. Başlangıç değeri paranın
+    gönderilmesinden SONRA kurulduysa (ilk yatırma: cüzdan boşken SOL düştü, değer onunla ölçüldü) gelen para zaten
+    içindedir; ikinci kez eklenmez."""
+    while _ADJ:
+        x = _ADJ.pop(0)
+        a, since = x if isinstance(x, tuple) else (x, None)
+        if not R.get("start"):
+            continue
+        if a > 0 and since and R.get("start_ts", 0) >= since:
+            continue
+        R["start"] = round(max(0.0, R["start"] + a), 2)
+
+
+def quiesce(timeout=20):
+    """Yeniden başlamadan önce: sıradaki emirler bitsin, işçi yeni emir başlatmasın; son kayıt döner."""
+    t = time.time()
+    while not _Q.empty() and time.time() - t < timeout:
+        time.sleep(0.2)
+    if _W["R"] is None:
+        return None
+    if not _LOCK.acquire(timeout=timeout):  # işçi meşgul: yarım kayıt yazılmaz, son tur kaydı geçerli
+        return None
+    _W["held"] = True  # bırakılmaz: süreç birazdan yeniden başlıyor (başlamazsa resume())
+    R = _W["R"]
+    _apply_adj(R)  # bekleyen taban düzeltmeleri kayda geçsin (yeniden başlayınca zarar/kâr sanılmasın)
+    return json.loads(json.dumps(R))
+
+
+def resume():
+    """Yeniden başlama olmadıysa masa çalışmaya devam etsin."""
+    if _W.pop("held", None):
+        _LOCK.release()
+
+
+def public(state):
+    R = state.get("memer")
+    if not R:
+        return None
+    sells = [t for t in R["trades"] if t["side"] == "SAT"]
+    wins = [t for t in sells if t["pnl"] > 0]
+    return {"on": R.get("on"), "addr": R.get("addr"), "addrs": R.get("addrs") or [], "sol": round(R["sol"], 4), "solpx": R["solpx"], "value": R["value"],
+            "start": R["start"], "pnl": round(R["value"] - R["start"], 2) if R["start"] else 0, "dead": R["dead"], "err": R["err"],
+            "sync": R.get("sync"), "positions": [{"mint": m, "sym": p["sym"], "ts": p["ts"], "cost": round(p["cost"], 2),
+                                                  "val": p.get("val", 0), "why": p["why"], "part": bool(p.get("part")),
+                                                  "sold": round(_sold(p), 1), "man": bool(p.get("man"))} for m, p in R["pos"].items()],
+            "trades": R["trades"][-40:][::-1], "log": R["log"][-40:][::-1], "equity_series": R["equity"][-200:], "fav": config.top_earners(R["trades"]),
+            "sells": len(sells), "win_rate": round(len(wins) / len(sells) * 100) if sells else None, "coins": _coins(R["trades"]),
+            "guard": guard_public(state)}
+
+
+def guard_public(state):
+    """Simya bekçisinin durumu (yalnız yüzde ve sayı; para yok): Kurallar özeti ve Simya ekranı okur."""
+    g = (state.get("memer") or {}).get("guard")
+    if not isinstance(g, dict):
+        return None
+    return {"on": bool(g.get("on")), "t": int((g.get("ts") or 0) / 1000), "lim": g.get("lim"), "cut": GUARD_CUT, "n": GUARD_N, "ok_n": GUARD_OK_N,
+            "loss": g.get("loss") if g.get("on") else None}
+
+
+def _coins(trades):
+    """Token bazında kâr/zarar (Spot'taki bölüm): satış sayısı, kârlı olan, toplam gerçekleşen."""
+    agg = {}
+    for t in trades:
+        if t.get("side") != "SAT":
+            continue
+        a = agg.setdefault(t.get("mint") or t["sym"], {"inst": t["sym"], "mint": t.get("mint"), "sells": 0, "w": 0, "realized": 0.0})
+        a["sells"] += 1
+        a["w"] += 1 if (t.get("pnl") or 0) > 0 else 0
+        a["realized"] = round(a["realized"] + (t.get("pnl") or 0), 2)
+    return list(agg.values())
+
+
+def status():
+    """Açık özete giden tek kelimelik durum (adres, bakiye yok): gizli ayar var mı, cüzdan onaylandı mı, tuttu mu."""
+    if not (os.environ.get("MEME_SOL_SEED") or os.environ.get("MEME_SOL_KEY")):
+        return "anahtar yok"
+    if not candidates():
+        return "anahtar bozuk"
+    if _W.get("key"):
+        return "bağlı"
+    R = _W.get("R") or {}
+    return "tutmadı" if "tutmadı" in str(R.get("err") or "") or "değişti" in str(R.get("err") or "") else "onay bekliyor"
+
+
+def request_sync():
+    """Uygulamadan "Eşleştir": Simya cüzdanı hemen yeniden okunur (SOL, tokenler, değer)."""
+    _Q.put(("sync",))
