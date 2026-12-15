@@ -100,6 +100,7 @@ function mmAgents() {
             ln('Taranan', `${nf(+st0.scanned || 0, 0)} token`) + ln('Son tarama', M.updated ? ago(+M.updated) : '—') + (M.err ? ln('Veri', '<span class="dn">gecikmeli</span>') : '')],
         ['mguard', 'i-shield', 'Bekçi', 'Halı çekme riski, likidite, yaş ve piyasa değerini süzer', st(on, 'SÜZÜYOR', 'KAPALI'),
             ln('Engellenen', `${nf(+st0.blocked || 0, 0)}`) + ln('En az likidite', nf((+v.min_liq || 0) / 1000, 0) + 'k USDT') +
+                (M.golge ? ln('Deneme 15k / 10k', `${nf(+M.golge.e15?.n || 0, 0)} / ${nf(+M.golge.e10?.n || 0, 0)} token`) : '') +
                 ln('Son engel', lastBlock ? escH(String(lastBlock[2]).replace(/^(GERÇEK )?ENGEL /, '').split(':')[0]) : (ag.guard?.sym ? mmSym(ag.guard.sym) : '—'))],
         ['mpump', 'i-bolt', 'Pump avcısı', 'Hacim patlaması ve alıcı baskısında erken biner', st(on, 'AV BEKLİYOR', 'KAPALI'),
             ln('Hacim', '≥ 2× ortalama') + ln('Alıcı/satıcı', `≥ ${nf(+v.min_ratio || 1.3, 1)}×`) +

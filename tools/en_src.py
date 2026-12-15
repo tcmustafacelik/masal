@@ -1562,6 +1562,8 @@ for _k, _v in {
     "Geri yükle: kuralları bot uygular ve geçmişe yazar; ayarlar taslağa yüklenir, Kaydet'e basınca geçerli olur.": "Restore: the bot applies the rules and logs it; settings load into the draft and take effect when you press Save.",
     "Geri yükle: kuralları bot uygular ve geçmişe yazar.": "Restore: the bot applies the rules and logs it.",
     "Yedekler şifreli. Görmek için önce gerçek hesabın kilidini aç.": "Backups are encrypted. Unlock the real account first to see them.",
+    # 1.166.0 Simya deneme sayacı
+    "Deneme 15k / 10k": "Trial 15k / 10k",
     # 1.164.0 güvenlik
     "Ayar dosyası şifresiz geldi; içindeki ayarlar yok sayıldı": "The settings file arrived unencrypted; its settings were ignored",
     "Ayarlar şifreli. Görmek ve değiştirmek için önce gerçek hesabın kilidini aç (veri şifren).": "Settings are encrypted. Unlock the real account first to see and change them (your data password).",

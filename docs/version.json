@@ -1,10 +1,17 @@
 {
-  "version": "1.165.0",
+  "version": "1.166.0",
   "date": "2026-12-15",
   "notes": [
-    "Futures: borsada karşılığı olmayan sinyal kayıtları kendiliğinden bırakılır; aynı yön ve pozisyon hakkı sınırları doğru sayılır"
+    "Simya: deneme sayacı (alım yok): 10.000–25.000 $ likiditede yalnız likidite yüzünden elenen tokenler öteki kurallardan geçerse kaydedilir; 1 ve 6 saat sonraki fiyatı yazılır"
   ],
   "history": [
+    {
+      "version": "1.166.0",
+      "date": "2026-12-15",
+      "notes": [
+        "Simya: deneme sayacı (alım yok): 10.000–25.000 $ likiditede yalnız likidite yüzünden elenen tokenler öteki kurallardan geçerse kaydedilir; 1 ve 6 saat sonraki fiyatı yazılır"
+      ]
+    },
     {
       "version": "1.165.0",
       "date": "2026-12-15",
@@ -101,13 +108,6 @@
       "date": "2026-12-15",
       "notes": [
         "Üst sekmelerde uzun tutarlar kısaltılır (12,3B · 1,2M); kutular taşmaz"
-      ]
-    },
-    {
-      "version": "1.156.0",
-      "date": "2026-12-15",
-      "notes": [
-        "Simya payı (%10, açılır kapanır), Simya bekçisi, bildirimlerde USDT"
       ]
     }
   ]

@@ -425,6 +425,86 @@ def _metrics(p):
             "m5": round(_num(ch.get("m5")) or 0, 1), "h1": round(_num(ch.get("h1")) or 0, 1)}
 
 
+# Deneme sayacı (1.166.0, kullanıcı kararı): likidite sınırını düşürmeden önce ölçmek için. Sinyal veren ama yalnız
+# likidite (GOLGE_MIN – min_liq arası) yüzünden elenen token öteki bütün Bekçi kurallarından geçerse kaydedilir; 1 ve
+# 6 saat sonraki fiyatı ve havuzu yazılır. Alım yapılmaz, para kullanılmaz, gerçek masaya olay gitmez.
+GOLGE_MIN = 10_000
+GOLGE_MARKS = ((1, 3600_000), (6, 6 * 3600_000))
+GOLGE_KEEP = 400
+
+
+def _golge_add(M, m, p, rug, cfg, ts, sym, sig):
+    liq = (p.get("liquidity") or {}).get("usd") or 0
+    G = M.setdefault("golge", {"since": ts, "rows": {}, "seen": 0, "red": {}})
+    if m in G["rows"] or not GOLGE_MIN <= liq < cfg["min_liq"]:
+        return
+    G["seen"] += 1  # sinyal verdi ve yalnız likidite yüzünden elendi
+    bad = _risk(m, p, rug, {**cfg, "min_liq": GOLGE_MIN}, ts)
+    if bad:
+        k = bad.split(" (")[0].split(":")[0][:40]
+        G["red"][k] = G["red"].get(k, 0) + 1
+        return
+    px = float(p.get("priceUsd") or 0)
+    if px <= 0:
+        return
+    G["rows"][m] = {"sym": sym, "ts": ts, "liq": round(liq), "px": px, "why": sig}
+    if len(G["rows"]) > GOLGE_KEEP:
+        for k in sorted(G["rows"], key=lambda k: G["rows"][k]["ts"])[:len(G["rows"]) - GOLGE_KEEP]:
+            del G["rows"][k]
+
+
+def _golge_due(M, ts):
+    """Fiyatı yazılmayı bekleyen deneme kayıtları (en çok 30): veri çekiminde izlenen tokenlere eklenir."""
+    G = M.get("golge") or {}
+    out = []
+    for m, r in (G.get("rows") or {}).items():
+        for h, ms in GOLGE_MARKS:
+            if f"p{h}" not in r and ts - r["ts"] < ms + 2 * 3600_000:
+                out.append(m)
+                break
+    return out[:30]
+
+
+def _golge_mark(M, pairs, ts):
+    G = M.get("golge") or {}
+    for m, r in (G.get("rows") or {}).items():
+        p = pairs.get(m)
+        if not p:
+            continue
+        px = float(p.get("priceUsd") or 0)
+        liq = (p.get("liquidity") or {}).get("usd") or 0
+        if px > 0:
+            r["lo"] = min(r.get("lo", px), px)
+            r["hi"] = max(r.get("hi", px), px)
+        for h, ms in GOLGE_MARKS:
+            if f"p{h}" not in r and ts - r["ts"] >= ms:
+                r[f"p{h}"] = round((px / r["px"] - 1) * 100, 1) if px > 0 else -100.0
+                r[f"l{h}"] = round(liq)
+
+
+def golge_public(M):
+    """Deneme sayacının özeti (token adı ve adresi yok: herkese açık özete yalnız sayılar gider).
+    e15: likidite 15.000 $ ve üstü (sınır 15.000 olsaydı girilecekler), e10: 10.000 $ ve üstü (sınır 10.000 olsaydı)."""
+    G = (M or {}).get("golge")
+    if not G:
+        return None
+
+    def agg(rows):
+        o = {"n": len(rows)}
+        for h, _ in GOLGE_MARKS:
+            v = [r[f"p{h}"] for r in rows if f"p{h}" in r]
+            o[f"n{h}"] = len(v)
+            o[f"avg{h}"] = round(sum(v) / len(v), 1) if v else None
+            o[f"win{h}"] = sum(1 for x in v if x > 0)
+        o["rug"] = sum(1 for r in rows if (r.get("lo") and r["lo"] < r["px"] * 0.1)
+                       or any(r.get(f"l{h}") is not None and r[f"l{h}"] < r["liq"] * 0.2 for h, _ in GOLGE_MARKS))
+        o["peak"] = round(sum((r.get("hi", r["px"]) / r["px"] - 1) * 100 for r in rows) / len(rows), 1) if rows else None
+        return o
+    rows = list(G["rows"].values())
+    return {"since": G["since"], "seen": G["seen"], "red": G["red"],
+            "e15": agg([r for r in rows if r["liq"] >= 15_000]), "e10": agg(rows)}
+
+
 MAN_WAIT = 90_000  # ms: elle alım isteğinin verisi bu sürede gelmezse istek düşer (alım yapılmaz)
 MAN_RESERVE = 0.02  # SOL (meme_gercek.RESERVE ile aynı): elle alımda da ücret payı kalır
 # Elle alım tutarı (gerçek para) yalnız bellekte durur: sinyal kaydı (state["meme"]) şifresiz yayınlanır, oraya gerçek
@@ -544,7 +624,8 @@ def step(state, S):
     th = _THREAD["t"]
     if (th is None or not th.is_alive()) and now - _THREAD["last"] >= EVERY:
         _THREAD["last"] = now
-        _THREAD["t"] = threading.Thread(target=_fetch, args=(list(M["positions"]), [dict(r) for r in M.get("mreq") or []]), daemon=True)
+        held = list(M["positions"]) + [m for m in _golge_due(M, now * 1000) if m not in M["positions"]]
+        _THREAD["t"] = threading.Thread(target=_fetch, args=(held, [dict(r) for r in M.get("mreq") or []]), daemon=True)
         _THREAD["t"].start()
     with _LOCK:
         snap = dict(_SNAP)
@@ -654,6 +735,11 @@ def step(state, S):
         M["seen"][m] = ts
         ag["pump"] = {"last": ts, "sym": sym, "why": sig}
         bad = _risk(m, p, rug.get(m), cfg, ts)
+        if bad and bad.startswith("likidite düşük"):
+            try:
+                _golge_add(M, m, p, rug.get(m), cfg, ts, sym, sig)  # deneme sayacı: yalnız kayıt, alım yok
+            except Exception as e:
+                print("Deneme sayacı yazılamadı:", e)
         if bad:
             M["stats"]["blocked"] += 1
             ag["guard"] = {"last": ts, "sym": sym, "why": bad}
@@ -678,6 +764,11 @@ def step(state, S):
         M["trades"].append({"ts": ts, "sym": sym, "mint": m, "side": "AL", "usd": round(size, 2), "reason": sig})
         _note(M, ts, "buy", f"AL {sym} {size:.2f} USDT · {sig}")
         M.setdefault("ev", []).append(["buy", m, sym, sig])
+
+    try:
+        _golge_mark(M, pairs, ts)
+    except Exception as e:
+        print("Deneme sayacı güncellenemedi:", e)
 
     # temizlik ve kasa seyri
     M["seen"] = {k: v for k, v in M["seen"].items() if ts - v < 6 * 3600_000}
@@ -728,4 +819,4 @@ def public(state, S=None):
             "mreq": [{"q": str(r.get("q"))[:44], "ts": r.get("ts")} for r in M.get("mreq") or []],
             "trades": M["trades"][-40:][::-1], "log": M["log"][-40:][::-1], "equity_series": M["equity"][-200:], "fav": config.top_earners(M["trades"]),
             "sells": len(sells), "win_rate": round(len(wins) / len(sells) * 100) if sells else None,
-            "updated": M.get("snap"), "err": _SNAP.get("err") or "", "agents": M.get("agents") or {}}
+            "updated": M.get("snap"), "err": _SNAP.get("err") or "", "agents": M.get("agents") or {}, "golge": golge_public(M)}
