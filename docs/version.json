@@ -1,10 +1,17 @@
 {
-  "version": "1.166.0",
+  "version": "1.167.0",
   "date": "2026-12-15",
   "notes": [
-    "Simya: deneme sayacı (alım yok): 10.000–25.000 $ likiditede yalnız likidite yüzünden elenen tokenler öteki kurallardan geçerse kaydedilir; 1 ve 6 saat sonraki fiyatı yazılır"
+    "Simya likidite sınırı 15.000 USDT; 2 gün sonra deneme sonuçlarına göre bot kendisi ayarlar (10.000–25.000)"
   ],
   "history": [
+    {
+      "version": "1.167.0",
+      "date": "2026-12-15",
+      "notes": [
+        "Simya likidite sınırı 15.000 USDT; 2 gün sonra deneme sonuçlarına göre bot kendisi ayarlar (10.000–25.000)"
+      ]
+    },
     {
       "version": "1.166.0",
       "date": "2026-12-15",
@@ -101,13 +108,6 @@
       "date": "2026-12-15",
       "notes": [
         "Simya: kademeli kâr alma, Bekçi tuzak kontrolleri, Elle al / Ekle, yeni token satırı"
-      ]
-    },
-    {
-      "version": "1.156.1",
-      "date": "2026-12-15",
-      "notes": [
-        "Üst sekmelerde uzun tutarlar kısaltılır (12,3B · 1,2M); kutular taşmaz"
       ]
     }
   ]

@@ -35,7 +35,8 @@ DEFAULT = {
     "bank": 100.0,       # sinyal kaydının sanal kasası (USD; yalnız karar kaydı için)
     "size_pct": 15,      # her girişte boş paranın yüzdesi (kâr masada kalır: kasa büyüdükçe girişler büyür)
     "max_pos": 10,       # aynı anda en fazla token (agresif: çok pump'a aynı anda girer)
-    "min_liq": 10000,    # en az likidite (USD)
+    "min_liq": 10000,    # en az likidite (USD); liq_auto açıkken bot kendisi seçer (bkz. liq_now)
+    "liq_auto": True,    # likidite sınırını deneme sayacına göre bot ayarlar (LIQ_LO – LIQ_HI arası)
     "max_fdv": 20_000_000,
     "min_age_min": 5,    # en az bu kadar dakikalık havuz (ilk dakikaların tuzaklarından kaçın)
     "max_age_h": 168,
@@ -425,10 +426,11 @@ def _metrics(p):
             "m5": round(_num(ch.get("m5")) or 0, 1), "h1": round(_num(ch.get("h1")) or 0, 1)}
 
 
-# Deneme sayacı (1.166.0, kullanıcı kararı): likidite sınırını düşürmeden önce ölçmek için. Sinyal veren ama yalnız
-# likidite (GOLGE_MIN – min_liq arası) yüzünden elenen token öteki bütün Bekçi kurallarından geçerse kaydedilir; 1 ve
-# 6 saat sonraki fiyatı ve havuzu yazılır. Alım yapılmaz, para kullanılmaz, gerçek masaya olay gitmez.
+# Deneme sayacı (1.166.0, kullanıcı kararı): likidite sınırını ölçmek için. Sinyal veren ve likidite dışındaki bütün
+# Bekçi kurallarından geçen, havuzu GOLGE_MIN – GOLGE_MAX arası her token kaydedilir (o anki sınırın altında kalıp
+# elenen de, üstünde kalıp alınan da: "in"); 1 ve 6 saat sonraki fiyatı ve havuzu yazılır. Sayaç alım yapmaz.
 GOLGE_MIN = 10_000
+GOLGE_MAX = 25_000
 GOLGE_MARKS = ((1, 3600_000), (6, 6 * 3600_000))
 GOLGE_KEEP = 400
 
@@ -436,9 +438,9 @@ GOLGE_KEEP = 400
 def _golge_add(M, m, p, rug, cfg, ts, sym, sig):
     liq = (p.get("liquidity") or {}).get("usd") or 0
     G = M.setdefault("golge", {"since": ts, "rows": {}, "seen": 0, "red": {}})
-    if m in G["rows"] or not GOLGE_MIN <= liq < cfg["min_liq"]:
+    if m in G["rows"] or not GOLGE_MIN <= liq < GOLGE_MAX:
         return
-    G["seen"] += 1  # sinyal verdi ve yalnız likidite yüzünden elendi
+    G["seen"] += 1  # sinyal verdi, havuzu deneme bandında
     bad = _risk(m, p, rug, {**cfg, "min_liq": GOLGE_MIN}, ts)
     if bad:
         k = bad.split(" (")[0].split(":")[0][:40]
@@ -447,7 +449,7 @@ def _golge_add(M, m, p, rug, cfg, ts, sym, sig):
     px = float(p.get("priceUsd") or 0)
     if px <= 0:
         return
-    G["rows"][m] = {"sym": sym, "ts": ts, "liq": round(liq), "px": px, "why": sig}
+    G["rows"][m] = {"sym": sym, "ts": ts, "liq": round(liq), "px": px, "why": sig, "in": liq >= cfg["min_liq"]}
     if len(G["rows"]) > GOLGE_KEEP:
         for k in sorted(G["rows"], key=lambda k: G["rows"][k]["ts"])[:len(G["rows"]) - GOLGE_KEEP]:
             del G["rows"][k]
@@ -503,6 +505,97 @@ def golge_public(M):
     rows = list(G["rows"].values())
     return {"since": G["since"], "seen": G["seen"], "red": G["red"],
             "e15": agg([r for r in rows if r["liq"] >= 15_000]), "e10": agg(rows)}
+
+
+# Otomatik likidite sınırı (kullanıcı kararı, 1.167.0): sınır 15.000 USDT ile başlar; 2 gün sonra ve sonra her gün
+# deneme sayacına bakılır. Son 7 günün 6 saatlik sonucu yazılmış kayıtları 5.000'lik bantlara (10–15k, 15–20k, 20–25k)
+# ayrılır; bantta en az LIQ_N kayıt yoksa o bant hakkında karar verilmez (az veriyle sınır düşmez).
+#  · Kötü: sınırın üstündeki (alınan) bantlardan biri kötüyse (orta değer %LIQ_BAD ve altı ya da halı oranı %LIQ_RUG ve
+#    üstü) sınır hemen 25.000'e döner.
+#  · İyi: sınırın hemen altındaki bant iyiyse (orta değer artı, halı oranı %LIQ_OK ve altı) sınır bir adım (5.000) iner;
+#    10.000'in altına hiç inmez.
+#  · Zayıf: en alttaki alınan bandın orta değeri artı değilse sınır bir adım çıkar.
+# Öteki Bekçi kuralları değişmez. liq_auto kapalıysa uygulamadaki min_liq aynen kullanılır.
+LIQ_LO, LIQ_HI, LIQ_START, LIQ_STEP = 10_000, 25_000, 15_000, 5_000
+LIQ_FIRST, LIQ_EVERY, LIQ_BACK = 2 * 86400_000, 86400_000, 7 * 86400_000
+LIQ_N, LIQ_BAD, LIQ_RUG, LIQ_OK = 8, -10.0, 0.35, 0.25
+
+
+def _liq_clamp(v):
+    try:
+        v = int(round(float(v) / LIQ_STEP) * LIQ_STEP)
+    except (TypeError, ValueError):
+        v = LIQ_START
+    return max(LIQ_LO, min(LIQ_HI, v))
+
+
+def liq_now(M, cfg, ts):
+    """Geçerli likidite sınırı (USDT). Otomatikte durum M["liq"]'te tutulur, ilk kez 15.000 ile başlar."""
+    if cfg.get("liq_auto") is False:
+        return int(cfg.get("min_liq") or DEFAULT["min_liq"])
+    L = M.get("liq")
+    if not isinstance(L, dict) or not isinstance(L.get("val"), (int, float)) or not isinstance(L.get("next"), (int, float)):
+        L = M["liq"] = {"val": LIQ_START, "since": ts, "next": ts + LIQ_FIRST, "hist": []}
+    L["val"] = _liq_clamp(L["val"])
+    return L["val"]
+
+
+def _liq_band(rows):
+    v = sorted(r["p6"] for r in rows)
+    n = len(v)
+    if not n:
+        return {"n": 0}
+    med = v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2
+    rug = sum(1 for r in rows if r["p6"] <= -90 or (r.get("lo") and r["lo"] < r["px"] * 0.1)
+              or (r.get("l6") is not None and r["l6"] < r["liq"] * 0.2)) / n
+    return {"n": n, "med": round(med, 1), "rug": round(rug, 2)}
+
+
+def _liq_tune(M, ts):
+    """Zamanı gelince sınırı deneme sonuçlarına göre ayarlar (yukarıdaki kural). Hata verirse sınır olduğu gibi kalır."""
+    L = M.get("liq")
+    if not isinstance(L, dict) or ts < (L.get("next") or 0):
+        return
+    try:
+        old = _liq_clamp(L.get("val"))
+        rows = [r for r in ((M.get("golge") or {}).get("rows") or {}).values()
+                if isinstance(r, dict) and isinstance(r.get("p6"), (int, float)) and (r.get("px") or 0) > 0
+                and isinstance(r.get("liq"), (int, float)) and ts - (r.get("ts") or 0) <= LIQ_BACK]
+        band = {lo: _liq_band([r for r in rows if lo <= r["liq"] < lo + LIQ_STEP]) for lo in range(LIQ_LO, LIQ_HI, LIQ_STEP)}
+        ok = lambda b: b["n"] >= LIQ_N
+        new, why = old, ""
+        bad = [lo for lo, b in band.items() if lo >= old and ok(b) and (b["med"] <= LIQ_BAD or b["rug"] >= LIQ_RUG)]
+        below = band.get(old - LIQ_STEP)
+        low_in = band.get(old)
+        if bad:
+            b = band[bad[0]]
+            new, why = LIQ_HI, f"{bad[0] // 1000}k bandı kötü: orta %{b['med']:+.0f}, halı %{b['rug'] * 100:.0f}, {b['n']} token"
+        elif below and ok(below) and below["med"] > 0 and below["rug"] <= LIQ_OK:
+            new, why = old - LIQ_STEP, f"{(old - LIQ_STEP) // 1000}k bandı iyi: orta %{below['med']:+.0f}, halı %{below['rug'] * 100:.0f}, {below['n']} token"
+        elif low_in and ok(low_in) and low_in["med"] <= 0:
+            new, why = min(LIQ_HI, old + LIQ_STEP), f"{old // 1000}k bandı zayıf: orta %{low_in['med']:+.0f}, {low_in['n']} token"
+        else:
+            why = "veri az ya da sonuç kararsız" if not any(ok(b) for b in band.values()) else "sonuçlar sınırı değiştirmiyor"
+        new = _liq_clamp(new)
+        L["val"], L["next"] = new, ts + LIQ_EVERY
+        L["hist"] = ((L.get("hist") or []) + [[ts, old, new, why]])[-20:]
+        if new != old:
+            _note(M, ts, "risk", f"Likidite sınırı {old:,} → {new:,} USDT ({why})".replace(",", ".", 2))
+    except Exception as e:
+        L["next"] = ts + LIQ_EVERY
+        print("Likidite sınırı ayarlanamadı:", e)
+
+
+def liq_public(M, S=None):
+    """Uygulamadaki satır için: geçerli sınır, otomatik mi, sonraki bakış ve son kararlar (yalnız sayılar ve sebep)."""
+    sm = (S or {}).get("meme") if isinstance(S, dict) else None
+    auto = not (isinstance(sm, dict) and sm.get("liq_auto") is False)
+    L = (M or {}).get("liq")
+    if not auto:
+        return {"val": int((sm or {}).get("min_liq") or DEFAULT["min_liq"]), "auto": False}
+    if not isinstance(L, dict):
+        return None
+    return {"val": L.get("val"), "auto": True, "next": L.get("next"), "hist": (L.get("hist") or [])[-5:]}
 
 
 MAN_WAIT = 90_000  # ms: elle alım isteğinin verisi bu sürede gelmezse istek düşer (alım yapılmaz)
@@ -621,6 +714,9 @@ def step(state, S):
     if not M:
         M = state["meme"] = new_state(cfg)
     now = time.time()
+    if cfg.get("liq_auto") is not False:
+        _liq_tune(M, int(now * 1000))
+    cfg = {**cfg, "min_liq": liq_now(M, cfg, int(now * 1000))}  # geçerli sınır (otomatik ya da uygulamadaki)
     th = _THREAD["t"]
     if (th is None or not th.is_alive()) and now - _THREAD["last"] >= EVERY:
         _THREAD["last"] = now
@@ -735,11 +831,10 @@ def step(state, S):
         M["seen"][m] = ts
         ag["pump"] = {"last": ts, "sym": sym, "why": sig}
         bad = _risk(m, p, rug.get(m), cfg, ts)
-        if bad and bad.startswith("likidite düşük"):
-            try:
-                _golge_add(M, m, p, rug.get(m), cfg, ts, sym, sig)  # deneme sayacı: yalnız kayıt, alım yok
-            except Exception as e:
-                print("Deneme sayacı yazılamadı:", e)
+        try:
+            _golge_add(M, m, p, rug.get(m), cfg, ts, sym, sig)  # deneme sayacı: yalnız kayıt, alım yok
+        except Exception as e:
+            print("Deneme sayacı yazılamadı:", e)
         if bad:
             M["stats"]["blocked"] += 1
             ag["guard"] = {"last": ts, "sym": sym, "why": bad}
@@ -819,4 +914,5 @@ def public(state, S=None):
             "mreq": [{"q": str(r.get("q"))[:44], "ts": r.get("ts")} for r in M.get("mreq") or []],
             "trades": M["trades"][-40:][::-1], "log": M["log"][-40:][::-1], "equity_series": M["equity"][-200:], "fav": config.top_earners(M["trades"]),
             "sells": len(sells), "win_rate": round(len(wins) / len(sells) * 100) if sells else None,
-            "updated": M.get("snap"), "err": _SNAP.get("err") or "", "agents": M.get("agents") or {}, "golge": golge_public(M)}
+            "updated": M.get("snap"), "err": _SNAP.get("err") or "", "agents": M.get("agents") or {}, "golge": golge_public(M),
+            "liq": liq_public(M, S)}

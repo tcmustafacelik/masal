@@ -39,7 +39,7 @@ DEFAULTS = {
     "kural_req": [],  # Kurallar menüsü istekleri (bot.kurallar): elle test, öneriyi uygula / reddet, yedek al / geri dön / sil
     # Simya masası (Solana, Simya cüzdanı): otomatik bölüştürmeden pay almaz; bütçe cüzdandaki tutardır, kâr masada kalır.
     # on: sinyal motoru (ajanlar) · real: gerçek alım-satım (uygulamadaki masa anahtarı) · max_loss 0 = toplam zarar freni kapalı
-    "meme": {"on": True, "real": False, "wallet": "", "size_pct": 15, "max_pos": 10, "min_liq": 10000, "max_fdv": 20000000,
+    "meme": {"on": True, "real": False, "wallet": "", "size_pct": 15, "max_pos": 10, "min_liq": 10000, "liq_auto": True, "max_fdv": 20000000,
              "min_age_min": 5, "max_age_h": 168, "tp_pct": 100, "tp_part": 50, "trail_from": 30, "trail_pct": 18, "sl_pct": 15,
              "max_hold_h": 6, "max_m5": 20, "min_ratio": 1.2, "min_buys": 6, "max_h1": 0, "max_slip": 3.0, "max_loss": 0.0,
              "real_reset": 0,

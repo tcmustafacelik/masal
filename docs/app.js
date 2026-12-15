@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.166.0';
+const APP_VERSION = '1.167.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -4358,7 +4358,7 @@ const SECTIONS = [
             ['meme.sl_pct', 'Zarar kes', 'Alışın bu kadar altında satar', '%', 1, 1, 90, 0],
             ['meme.max_hold_h', 'En uzun tutma', 'Sonra satılır', 'saat', 1, 1, 72, 0],
             ['meme.max_m5', 'Tepeden alma sınırı', 'Son 5 dk\'da bundan çok yükselmişse girmez', '%', 1, 1, 200, 0],
-            ['meme.min_liq', 'En az likidite', 'Havuzda en az', 'USDT', 1000, 1000, 1e7, 0],
+            ['meme.min_liq', 'En az likidite', () => draft.meme?.liq_auto === false ? 'Havuzda en az' : 'Otomatik: bot 10k–25k arasında deneme sonuçlarına göre seçer', 'USDT', 1000, 1000, 1e7, 0],
             ['meme.max_slip', 'Fiyat etkisi sınırı', 'Alımda bundan büyük fiyat etkisi varsa almaz', '%', .5, .5, 20, 1],
             ['meme.max_loss', 'Toplam zarar freni', () => +(draft.meme?.max_loss) > 0 ? 'Bu kadar zararda masa durur, tokenler satılır' : 'Kapalı (0): para gözden çıkarıldı; masa hiç durmaz', 'USDT', 5, 0, 1e6, 0]
         ] },

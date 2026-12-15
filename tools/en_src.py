@@ -1564,6 +1564,9 @@ for _k, _v in {
     "Yedekler şifreli. Görmek için önce gerçek hesabın kilidini aç.": "Backups are encrypted. Unlock the real account first to see them.",
     # 1.166.0 Simya deneme sayacı
     "Deneme 15k / 10k": "Trial 15k / 10k",
+    " · otomatik": " · auto",
+    "{0}k USDT · otomatik": "{0}k USDT · auto",
+    "Otomatik: bot 10k–25k arasında deneme sonuçlarına göre seçer": "Auto: the bot picks 10k–25k from the trial results",
     # 1.164.0 güvenlik
     "Ayar dosyası şifresiz geldi; içindeki ayarlar yok sayıldı": "The settings file arrived unencrypted; its settings were ignored",
     "Ayarlar şifreli. Görmek ve değiştirmek için önce gerçek hesabın kilidini aç (veri şifren).": "Settings are encrypted. Unlock the real account first to see and change them (your data password).",
