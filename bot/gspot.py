@@ -144,6 +144,8 @@ def _fetch(held, n_coins):
                 list(pool.map(one, need))
             with _LOCK:
                 for i, rows in out.items():
+                    if not rows:
+                        continue  # boş yanıt eldeki mumları silmesin
                     old = [x for x in (_SNAP["c"].get(i) or []) if x[0] < (rows[0][0] if rows else 0)]
                     _SNAP["c"][i] = (old + rows)[-400:]
                 for i in list(_SNAP["c"]):

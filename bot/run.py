@@ -1201,7 +1201,8 @@ def _turn(state, S, N, t_start):
     prev = state.get("okx") or {}
     # Hesap kontrolü (6 istek) dakikada bir yeter; araya giren turlar önceki sonucu kullanır
     # ilk turda beklenir; sonra arka planda yenilenir (6 istek ana turu bekletmez), sonuç bir sonraki turda kullanılır
-    due = not prev or time.time() * 1000 - (prev.get("ts") or 0) > 60_000 or not prev.get("ok")
+    age = time.time() * 1000 - (prev.get("ts") or 0)
+    due = not prev or age > 60_000 or (not prev.get("ok") and age > 10_000)  # başarısızsa 10 sn sonra (her turda değil)
     fresh = _OKXT.pop("out", None)
     if not prev:
         fresh = check_okx()

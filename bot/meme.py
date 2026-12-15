@@ -77,6 +77,7 @@ _SNAP = {"ts": 0, "pairs": {}, "cands": [], "rug": {}, "err": "", "man": {}}
 _LOCK = threading.Lock()
 _THREAD = {"t": None, "last": 0.0}
 _RUG_CACHE = {}  # mint -> (ts, rapor)
+_RUG_FAIL = {}  # mint -> son başarısız deneme (sn): yavaş / yanıtsız rapor her turda yeniden istenip öteki adayları bekletmesin
 
 
 def _get(url, timeout=8, limit=0):
@@ -195,6 +196,7 @@ def _man_fetch(req, pairs, rug, now):
 def _fetch(held, man=()):
     """Arka plan: aday tokenler + tutulanların güncel havuz verisi + yeni adayların RugCheck raporu
     (+ uygulamadan gelen elle alım isteklerinin verisi)."""
+    _SNAP["err"] = ""  # eski hata yazısı başarılı turdan sonra kalmasın; bu turdaki hata yeniden yazılır
     try:
         mints = []
         for path in ("/token-boosts/latest/v1", "/token-boosts/top/v1", "/token-profiles/latest/v1"):
@@ -211,10 +213,10 @@ def _fetch(held, man=()):
             try:
                 for p in _get(f"{DS}/tokens/v1/solana/{','.join(chunk)}") or []:
                     m = (p.get("baseToken") or {}).get("address")
-                    if not m or p.get("quoteToken", {}).get("symbol") not in ("SOL", "USDC", "USDT"):
+                    if not m or (p.get("quoteToken") or {}).get("symbol") not in ("SOL", "USDC", "USDT"):
                         continue
                     best = pairs.get(m)
-                    if not best or (p.get("liquidity") or {}).get("usd", 0) > (best.get("liquidity") or {}).get("usd", 0):
+                    if not best or ((p.get("liquidity") or {}).get("usd") or 0) > ((best.get("liquidity") or {}).get("usd") or 0):
                         pairs[m] = p  # token başına en likit havuz
             except Exception as e:
                 _SNAP["err"] = f"tokens: {e}"
@@ -226,18 +228,26 @@ def _fetch(held, man=()):
             if c and now - c[0] < (3600 if _rug_full(c[1]) else 300):
                 rug[m] = c[1]
                 continue
-            if len([1 for v in _RUG_CACHE.values() if now - v[0] < 60]) > 20:
-                continue  # dakikada en fazla ~20 yeni rapor (RugCheck'e yüklenmeyelim)
+            if (((pairs.get(m) or {}).get("liquidity") or {}).get("usd") or 0) < GOLGE_MIN:
+                continue  # havuzu yok ya da likiditesi en düşük sınırın altında: Bekçi zaten geçirmez, rapor indirilmez
+            if now - _RUG_FAIL.get(m, 0) < 300:
+                continue  # az önce yanıt vermedi: 5 dk sonra yeniden denenir
+            if len([1 for v in _RUG_CACHE.values() if now - v[0] < 60]) + len([1 for v in _RUG_FAIL.values() if now - v < 60]) > 20:
+                continue  # dakikada en fazla ~20 yeni rapor isteği (başarısızlar da sayılır; RugCheck'e yüklenmeyelim)
             if time.time() - t0 > 3:
                 break  # fiyat görüntüsü RugCheck yüzünden eskimesin (stoplar taze fiyatla çalışsın); kalanı sonraki turda
             try:
                 r = _rug_get(m, now)
                 if r:
                     rug[m] = r
+                else:
+                    _RUG_FAIL[m] = time.time()
             except Exception:
-                pass
+                _RUG_FAIL[m] = time.time()
         for k in [k for k, v in _RUG_CACHE.items() if now - v[0] > 7200]:
             del _RUG_CACHE[k]
+        for k in [k for k, v in _RUG_FAIL.items() if now - v > 600]:
+            del _RUG_FAIL[k]
         done = {str(r.get("id")): _man_fetch(r, pairs, rug, now) for r in list(man)[:5]}
         with _LOCK:
             _SNAP.update(ts=int(now * 1000), pairs=pairs, cands=mints, rug=rug, man=done)
@@ -440,6 +450,12 @@ def _golge_add(M, m, p, rug, cfg, ts, sym, sig):
     G = M.setdefault("golge", {"since": ts, "rows": {}, "seen": 0, "red": {}})
     if m in G["rows"] or not GOLGE_MIN <= liq < GOLGE_MAX:
         return
+    gs = G.setdefault("gs", {})  # aynı token 15 dk içinde bir kez sayılır (masa doluyken her turda sayılmasın)
+    if ts - gs.get(m, 0) < 15 * 60000:
+        return
+    gs[m] = ts
+    if len(gs) > 300:
+        G["gs"] = {k: v for k, v in gs.items() if ts - v < 6 * 3600_000}
     G["seen"] += 1  # sinyal verdi, havuzu deneme bandında
     bad = _risk(m, p, rug, {**cfg, "min_liq": GOLGE_MIN}, ts)
     if bad:
@@ -811,7 +827,20 @@ def step(state, S):
 
     # Gözcü + Bekçi + Ölçücü: yeni girişler
     for m in snap["cands"]:
-        if m in M["positions"] or len(M["positions"]) >= cfg["max_pos"]:
+        if m in M["positions"]:
+            continue
+        if len(M["positions"]) >= cfg["max_pos"]:
+            # masa dolu: alım yok, ama deneme sayacı sinyal veren tokenleri yine yazar (sınır ayarı yalnız boş
+            # zamanlara bakmasın); kayıt, istatistik ve 15 dk'lık bakış süresi değişmez
+            p = pairs.get(m)
+            if p and not config.banned("meme", _sym((p.get("baseToken") or {}).get("symbol"), m), m):
+                sig = _signal(p, cfg.get("max_m5", 8), float(cfg.get("min_ratio") or 1.2), int(cfg.get("min_buys") or 5),
+                              float(cfg.get("max_h1") or 0))
+                if sig:
+                    try:
+                        _golge_add(M, m, p, rug.get(m), cfg, ts, _sym((p.get("baseToken") or {}).get("symbol"), m), sig)
+                    except Exception as e:
+                        print("Deneme sayacı yazılamadı:", e)
             continue
         if ts - M["seen"].get(m, 0) < 15 * 60000:
             continue  # aynı tokene 15 dk içinde tekrar bakılmaz (karar tekrarlanmasın)

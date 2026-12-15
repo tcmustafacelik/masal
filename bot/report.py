@@ -10,7 +10,7 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "summary.jso
 
 # Herkese açık özette gösterilmeyen ayarlar (para tutarları, cüzdan, kara liste, istekler): uygulama kilidi açınca
 # şifreli kutudaki tam ayarları kullanır
-BOT_VER = "1.167.0"
+BOT_VER = "1.168.0"
 _PRIVATE = {"budget", "kasa", "real_total", "target", "xfer", "ban", "fav", "notify", "sell", "buy", "convert", "liquidate",
             "xfer_req", "xfer_cancel", "dust", "desk_cmd", "kural_req", "test_req", "clear", "clear_all", "topup"}
 _PRIVATE_SUB = {"lev": ("real_budget", "max_loss", "real", "real_reset", "cross_ok", "ret", "add_fold"),
@@ -284,7 +284,7 @@ def build(state, S=None):
             out["gspot"] = {"warm": gs_.get("warm"), "uni": gs_.get("uni")}
         # Sıkıştırılıp şifrelenen tam kutu (uygulama 1.82+ bunu okur): şifreli veri sıkışmadığı için önce sıkıştırılır
         out["live_z"] = vault.seal({"strategy": lv, "okx": okx_, "xfer": xfer_, "levr": levr_, "gspotr": gsr_, "memer": memr_, "meme": mm_, "gspot": gs_,
-                                    "settings": _no_viop_secret(S)}, z=True)
+                                    "settings": _no_viop_secret(S)}, z=True, level=1)  # her turda yazılır: en hızlı sıkıştırma
         out["settings"] = public_settings(S)  # tam ayarlar şifreli kutuda; açıkta yalnız gizli olmayan alanlar
         # Eski biçimdeki yedek kutu (live_enc) artık yazılmıyor: uygulama 1.82'den beri sıkıştırılmış kutuyu okuyor; özet ~%30 küçüldü
         from .transfer import ADDR_SRC  # adres değil, yalnız nereden okunduğu ("gizli" / "kod")

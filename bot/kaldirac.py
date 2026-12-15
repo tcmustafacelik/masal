@@ -102,6 +102,8 @@ def _fetch(coins, candles, bar="1H"):
                     errs.append(f"{c}: {e}")
             with ThreadPoolExecutor(6) as pool:
                 list(pool.map(one, coins))
+        if candles and errs:
+            _TH["clast"] = time.time() - CANDLE_EVERY + 30  # bir coinin mumu alınamadı: 5 dk değil 30 sn sonra yeniden denenir
         with _LOCK:
             _SNAP["err"] = errs[0] if errs else ""
             if out:
@@ -111,6 +113,8 @@ def _fetch(coins, candles, bar="1H"):
             _SNAP["ts"] = int(time.time() * 1000)
     except Exception as e:
         _SNAP["err"] = str(e)
+        if candles:
+            _TH["clast"] = time.time() - CANDLE_EVERY + 30  # fiyat listesi alınamadı: mum kararı 5 dk gecikmesin
 
 
 def _ema(a, n):

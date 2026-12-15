@@ -1,10 +1,17 @@
 {
-  "version": "1.167.0",
+  "version": "1.168.0",
   "date": "2026-12-15",
   "notes": [
-    "Simya likidite sınırı 15.000 USDT; 2 gün sonra deneme sonuçlarına göre bot kendisi ayarlar (10.000–25.000)"
+    "Bakım: veri çekme hataları, hız sınırına uyum, Simya sayacı masa doluyken de yazar"
   ],
   "history": [
+    {
+      "version": "1.168.0",
+      "date": "2026-12-15",
+      "notes": [
+        "Bakım: veri çekme hataları, hız sınırına uyum, Simya sayacı masa doluyken de yazar"
+      ]
+    },
     {
       "version": "1.167.0",
       "date": "2026-12-15",
@@ -101,13 +108,6 @@
       "date": "2026-12-15",
       "notes": [
         "Futures'tan doğrudan OKX TR'ye ya da KASA'ya gönderim; Futures bütçesi kendiliğinden düşer"
-      ]
-    },
-    {
-      "version": "1.157.0",
-      "date": "2026-12-15",
-      "notes": [
-        "Simya: kademeli kâr alma, Bekçi tuzak kontrolleri, Elle al / Ekle, yeni token satırı"
       ]
     }
   ]

@@ -940,8 +940,8 @@ def _loop():
                         w["close"] = w.get("close") or "masa kapatıldı"
                     _close_all(D, R, "masa kapatıldı")
                 if time.time() - last >= SYNC or (ev and ev[0] in ("close", "kill", "sync")):
+                    last = time.time()  # eşitleme hata verse de bir sonraki deneme SYNC kadar sonra (her saniye değil)
                     _sync(D, R, cfg)
-                    last = time.time()
                     R["sync"] = int(time.time() * 1000)
                 R["err"] = "" if not R["err"].startswith(tuple(cfg.get("coins", []))) else R["err"]
         except Exception as e:

@@ -2,6 +2,7 @@
 import gzip
 import http.client
 import json
+import random
 import ssl
 import threading
 import time
@@ -15,7 +16,7 @@ BAR_MS = config.BAR_MIN * 60_000  # mum süresi
 
 _GATE = threading.Lock()
 _LAST = [0.0]
-MIN_GAP = 0.055  # istekler arası en az ~55 ms (~18 istek/sn): OKX mum sınırının (40 istek/2 sn) altında
+MIN_GAP = 0.07  # istekler arası en az 70 ms (~14 istek/sn): OKX mum sınırının (40 istek/2 sn) rahatça altında
 
 
 def _throttle():
@@ -46,6 +47,10 @@ def _get(path, params=None, retries=3, timeout=15, throttle=True):
             return body["data"]
         except Exception as e:  # ağ hatasında kısa bekleyip tekrar dene
             last = e
+            if getattr(e, "code", None) == 429 or "50011" in str(e):
+                # hız sınırı: yalnız bu istek değil, bütün istekler 2-2,5 sn bekler (öteki işçiler aynı pencereye yüklenmesin)
+                with _GATE:
+                    _LAST[0] = max(_LAST[0], time.monotonic()) + 2 + random.random() / 2
             if attempt + 1 < retries:  # son denemeden sonra boşuna beklenmez
                 time.sleep(1.5 * (attempt + 1))
     raise RuntimeError(f"Veri alınamadı: {url} ({last})")
@@ -132,7 +137,13 @@ _PAIRS = {"USDT-TRY": _RATE, "USDC-USDT": _USDC, "USDT-EUR": _EUR}
 def _pair(inst, box):
     """Kur (1 dk önbellek). Her turda okunan fiyat listesi kurları da tazeler (note_rates); ayrı istek çoğu zaman gerekmez."""
     if box["v"] is None or time.time() - box["t"] > 60:
-        v = float(_get("/api/v5/market/ticker", {"instId": inst}, retries=2, timeout=6)[0]["last"])
+        if time.time() - box.get("fail", 0) < 60:
+            raise RuntimeError(f"Kur okunamadı: {inst} (1 dk sonra yeniden denenecek)")  # her turda 1,5 sn bekletmesin
+        try:
+            v = float(_get("/api/v5/market/ticker", {"instId": inst}, retries=2, timeout=6)[0]["last"])
+        except Exception:
+            box["fail"] = time.time()
+            raise
         box["v"], box["t"] = v, time.time()
     return box["v"]
 

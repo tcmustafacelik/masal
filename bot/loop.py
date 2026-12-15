@@ -141,7 +141,8 @@ def refresh_settings():
                     _FETCH["ayar"] = ""
             rev = _FETCH["rev"]
         _FETCH["t"] = None
-    if _FETCH["t"] is None:
+    if _FETCH["t"] is None and time.time() - _FETCH.get("at", 0) >= 3:  # en çok 3 sn'de bir (ayar yine birkaç sn'de gelir)
+        _FETCH["at"] = time.time()
         _FETCH["t"] = threading.Thread(target=_fetch_main, daemon=True)
         _FETCH["t"].start()
     return rev, sha
@@ -163,6 +164,8 @@ def custom_backtest():
     from . import settings
     req = (settings._GOOD.get("d") or {}).get("test_req")
     req = req if isinstance(req, dict) else {}
+    if not req.get("ts"):
+        return False  # istek yok: test dosyası her turda okunmaz
     bt = read_json("docs/data/backtest.json")
     done = ((bt.get("custom") or {}).get("ts"), (bt.get("lev") or {}).get("ts"))  # Spot isteği / Futures kural testi
     if req.get("ts") and req.get("ts") not in done and req.get("ts") != getattr(custom_backtest, "started", None):
