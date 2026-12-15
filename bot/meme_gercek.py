@@ -568,11 +568,15 @@ def _buy(key, R, ev, cfg):
         for k in ("part", "be", "tp_due", "tp_due_ts"):
             p.pop(k, None)
         p["adds"] = int(p.get("adds") or 0) + 1
+        p["buy_ts"] = int(time.time() * 1000)
     else:
         R["pos"][m] = {"sym": sym, "ts": int(time.time() * 1000), "sol_in": amt, "cost": amt * R["solpx"], "raw": raw,
-                       "ui": 0.0, "px": 0.0, "val": 0.0, "why": why, **({"man": True} if man else {})}
+                       "ui": 0.0, "px": 0.0, "val": 0.0, "why": why, "buy_ts": int(time.time() * 1000), **({"man": True} if man else {})}
     R["sol"] -= amt
     _note(R, "buy", f"GERÇEK AL {sym} {amt:.4f} SOL ({config.usdt(amt * R['solpx'])}) · etki %{imp:.1f} · {why}")
+
+
+BUY_SETTLE = 600_000  # ms: alım / eklemeden sonra cüzdan okuması bu süre kısmi satış sayılmaz
 
 
 def _sync(R, cfg, prices, held_paper, key):
@@ -584,7 +588,13 @@ def _sync(R, cfg, prices, held_paper, key):
     R["sol"] = _sol(R["addr"])
     h = _holdings(R["addr"])
     for m, p in list(R["pos"].items()):
-        if m in h:
+        if m in h and (time.time() * 1000 - (p.get("buy_ts") or 0) < BUY_SETTLE and not p.get("tp_due")
+                       and not p.get("sell_try")):
+            # alım / eklemeden hemen sonra: cüzdan okuması gecikebilir (eski bakiye) ya da gelen token tekliften az olabilir
+            # (ücretli token). Bu sürede eksik okuma kısmi satış sayılmaz; miktar cüzdandan (iki yöne de) alınır, maliyet aynı kalır
+            p["ui"], p["raw"] = h[m]["ui"], h[m]["raw"]
+            p.pop("gone", None)
+        elif m in h:
             # bekleyen kısmi satış varsa onun yarısı kadar eksilme de "gerçekleşmiş" sayılır (küçük kademe ikinci kez satılmasın)
             lim = 1 - min(0.2, float(p["tp_due"])) / 2 if p.get("tp_due") else 0.9
             if p.get("raw") and h[m]["raw"] < p["raw"] * lim and h[m]["raw"] > 0:
@@ -774,6 +784,9 @@ def step(state, S, paper_cfg, N=None):
         return
     if _W["R"] is None:
         _W["R"] = copy.deepcopy(state.get("memer")) or _new(cfg)
+        for e in _W["R"].pop("evq", None) or []:
+            if isinstance(e, list) and e:
+                _Q.put(e)  # önceki oturumdan kalan satış işleri
         if (state.get("locked") or {}).get("memer") and not state.get("memer"):
             _W["R"]["dead"] = "kayıt açılamadı (şifre değişmiş olabilir); ayarlardan yeniden başlat"
         k, a, how = load_key(cfg["wallet"])
@@ -870,11 +883,24 @@ def quiesce(timeout=20):
     _W["held"] = True  # bırakılmaz: süreç birazdan yeniden başlıyor (başlamazsa resume())
     R = _W["R"]
     _apply_adj(R)  # bekleyen taban düzeltmeleri kayda geçsin (yeniden başlayınca zarar/kâr sanılmasın)
-    return json.loads(json.dumps(R))
+    evq = []
+    while True:  # sırada kalan işler kayıtla birlikte saklanır (kademe satışı yeniden başlamada kaybolmasın)
+        try:
+            evq.append(_Q.get_nowait())
+        except queue.Empty:
+            break
+    _W["evq"] = evq
+    out = json.loads(json.dumps(R))
+    keep = [list(e) for e in evq if e and e[0] in ("sell", "kill", "sync")]  # eski alım isteği yeniden başlamada tekrarlanmaz
+    if keep:
+        out["evq"] = keep
+    return out
 
 
 def resume():
     """Yeniden başlama olmadıysa masa çalışmaya devam etsin."""
+    for e in _W.pop("evq", None) or []:
+        _Q.put(e)  # yeniden başlanmadı: kuyruktan alınan işler geri konur
     if _W.pop("held", None):
         _LOCK.release()
 

@@ -1,10 +1,17 @@
 {
-  "version": "1.168.0",
+  "version": "1.169.0",
   "date": "2026-12-15",
   "notes": [
-    "Bakım: veri çekme hataları, hız sınırına uyum, Simya sayacı masa doluyken de yazar"
+    "Gerçek masa düzeltmeleri: Simya ekleme sonrası okuma, yeniden başlamada satış kuyruğu, Futures emir durumu ve aktarım reddi, Spot stop yeniden denemesi"
   ],
   "history": [
+    {
+      "version": "1.169.0",
+      "date": "2026-12-15",
+      "notes": [
+        "Gerçek masa düzeltmeleri: Simya ekleme sonrası okuma, yeniden başlamada satış kuyruğu, Futures emir durumu ve aktarım reddi, Spot stop yeniden denemesi"
+      ]
+    },
     {
       "version": "1.168.0",
       "date": "2026-12-15",
@@ -101,13 +108,6 @@
       "date": "2026-12-15",
       "notes": [
         "Canlı akış derli toplu: saat ve küçük rozet solda, ayrıntılar renkli çipler, gün ayıracı, tekrarlar tek satır; Simya işlemleri düzenlendi"
-      ]
-    },
-    {
-      "version": "1.158.0",
-      "date": "2026-12-15",
-      "notes": [
-        "Futures'tan doğrudan OKX TR'ye ya da KASA'ya gönderim; Futures bütçesi kendiliğinden düşer"
       ]
     }
   ]

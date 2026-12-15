@@ -139,11 +139,17 @@ class _Desk:
             body["clOrdId"] = cl  # kendi emir kimliğimiz: yanıt kaybolursa emir (ve pozisyonu) bu kimlikle bulunur
         d = self.ex.req("POST", "/api/v5/trade/order", body)
         oid = d[0]["ordId"]
-        for _ in range(5):
-            time.sleep(0.6)
-            o = self.ex.req("GET", f"/api/v5/trade/order?instId={inst}&ordId={oid}")[0]
-            if o["state"] == "filled":
-                return float(o["avgPx"]), float(o["accFillSz"])
+        o = {"state": "?"}
+        try:
+            for _ in range(5):
+                time.sleep(0.6)
+                o = self.ex.req("GET", f"/api/v5/trade/order?instId={inst}&ordId={oid}")[0]
+                if o["state"] == "filled":
+                    return float(o["avgPx"]), float(o["accFillSz"])
+        except Exception as e:
+            # emir borsaya ulaştı (kimliği var): durumu okunamadı diye reddedilmiş sayılmaz (ör. borsa emri henüz
+            # listelemedi: 51603); sonucu kendi kimliğiyle izlenir, dolmuşsa masaya alınır
+            raise OSError(f"{c} emir durumu okunamadı: {e}")
         raise OSError(f"{c} emri dolmadı ({o['state']})")  # emir borsada: sonucu kimliğiyle izlenir (reddedilmiş sayılmaz)
 
     def find(self, c, cl):
@@ -432,70 +438,88 @@ def _sync(D, R, cfg):
     # tamamlanınca kayıt kalıcı kalıyor, hesaptan para çıkışı algılaması (not R.get("fund_try")) bir daha çalışmıyordu)
     # Para ulaşmışsa bütçe ayarı o arada değişmiş ya da masa durmuş olsa da kayda geçer (yoksa gelen para kâr sanılırdı).
     ft = R.pop("fund_try", None)
-    if ft and eq >= ft["eq"] + ft["amt"] * 0.9:
-        # Önceki bütçe aktarımının yanıtı ağda kaybolmuştu ama para işlem hesabına ulaşmış: ikinci kez gönderilmez
-        R["funded"] = round(ft["base"] + ft["amt"], 4)
-        _note(R, "info", f"{config.usdt(ft['amt'])} fon hesabından işlem hesabına geçmiş (doğrulandı; gerçek masa bütçesi {config.usdt(R['funded'])})")
-        if R["day_eq"]:
-            R["day_eq"] += ft["amt"]
-    elif cfg.get("real") and not R["dead"] and R["funded"] < want:
-        from . import gspot
-        # Global spot'a ayrılan para ve Simya payı birikimi (transfer.MRES) futures bütçesine alınmaz
-        free = max(0.0, D.ex.funding("USDT") - gspot.FUNDRES["v"] - transfer.MRES["v"])
-        base = eq if R["funded"] <= 0 else R["funded"]
-        amt = min(max(0.0, want - base), free)
-        if R["funded"] <= 0 and amt < 1 and base >= 1:
-            R["funded"] = round(min(base, want), 4)
-        if amt >= 1:
-            R["funded"] = base
-            R["fund_try"] = {"eq": eq, "amt": amt, "base": base}  # yanıt kaybolursa: bir sonraki eşitlemede bakiyeden doğrulanır
-            try:
-                D.ex.move("USDT", amt, transfer.FUNDING, transfer.TRADING)
-            except RuntimeError:
-                R.pop("fund_try", None)  # borsa açıkça reddetti: para gitmedi
-                raise
-            R.pop("fund_try", None)
-            R["funded"] = round(R["funded"] + amt, 4)
-            _note(R, "info", f"{config.usdt(amt)} fon hesabından işlem hesabına geçti (gerçek masa bütçesi {config.usdt(R['funded'])})")
-            R["eq"], R["avail"] = round(eq + amt, 4), round(avail + amt, 4)
-            if R["day_eq"]:
-                R["day_eq"] += amt
-    elif (cfg.get("ret") and cfg["ret"] != R.get("ret") and not R["pos"] and not R.get("opening")
-          and R["funded"] > want + 0.5):
-        # 6: Futures → Global aktarımı: bütçe düşürüldü, fazlası (yalnız masanın kendi parası) fon hesabına döner
-        R["ret"] = cfg["ret"]
-        amt = math.floor(min(R["funded"] - want, max(0.0, eq - want), avail) * 100) / 100
-        if amt >= 0.5:
-            D.ex.move("USDT", amt, transfer.TRADING, transfer.FUNDING)
-            R["funded"] = round(R["funded"] - amt, 4)
-            R["eq"], R["avail"] = round(eq - amt, 4), round(avail - amt, 4)
-            R["day_eq"] = max(0.0, R["day_eq"] - amt)
-            _note(R, "info", f"{config.usdt(amt)} futures'tan Global fon hesabına geçti (bütçe {config.usdt(R['funded'])})")
+    if time.time() < R.get("move_wait", 0):
+        # borsa az önce bir aktarımı reddetti: aktarım 5 dk denenmez (her eşitlemede yeniden istenmesin); doğrulama kayıtları korunur
+        if ft:
+            R["fund_try"] = ft
+        if ht:
+            R["harv_try"] = ht
+    else:
+        try:
+            if ft and eq >= ft["eq"] + ft["amt"] * 0.9:
+                # Önceki bütçe aktarımının yanıtı ağda kaybolmuştu ama para işlem hesabına ulaşmış: ikinci kez gönderilmez
+                R["funded"] = round(ft["base"] + ft["amt"], 4)
+                _note(R, "info", f"{config.usdt(ft['amt'])} fon hesabından işlem hesabına geçmiş (doğrulandı; gerçek masa bütçesi {config.usdt(R['funded'])})")
+                if R["day_eq"]:
+                    R["day_eq"] += ft["amt"]
+            elif cfg.get("real") and not R["dead"] and R["funded"] < want:
+                from . import gspot
+                # Global spot'a ayrılan para ve Simya payı birikimi (transfer.MRES) futures bütçesine alınmaz
+                free = max(0.0, D.ex.funding("USDT") - gspot.FUNDRES["v"] - transfer.MRES["v"])
+                base = eq if R["funded"] <= 0 else R["funded"]
+                amt = min(max(0.0, want - base), free)
+                if R["funded"] <= 0 and amt < 1 and base >= 1:
+                    R["funded"] = round(min(base, want), 4)
+                if amt >= 1:
+                    R["funded"] = base
+                    R["fund_try"] = {"eq": eq, "amt": amt, "base": base}  # yanıt kaybolursa: bir sonraki eşitlemede bakiyeden doğrulanır
+                    try:
+                        D.ex.move("USDT", amt, transfer.FUNDING, transfer.TRADING)
+                    except RuntimeError:
+                        R.pop("fund_try", None)  # borsa açıkça reddetti: para gitmedi
+                        raise
+                    R.pop("fund_try", None)
+                    R["funded"] = round(R["funded"] + amt, 4)
+                    _note(R, "info", f"{config.usdt(amt)} fon hesabından işlem hesabına geçti (gerçek masa bütçesi {config.usdt(R['funded'])})")
+                    R["eq"], R["avail"] = round(eq + amt, 4), round(avail + amt, 4)
+                    if R["day_eq"]:
+                        R["day_eq"] += amt
+            elif (cfg.get("ret") and cfg["ret"] != R.get("ret") and not R["pos"] and not R.get("opening")
+                  and R["funded"] > want + 0.5):
+                # 6: Futures → Global aktarımı: bütçe düşürüldü, fazlası (yalnız masanın kendi parası) fon hesabına döner
+                R["ret"] = cfg["ret"]
+                amt = math.floor(min(R["funded"] - want, max(0.0, eq - want), avail) * 100) / 100
+                if amt >= 0.5:
+                    D.ex.move("USDT", amt, transfer.TRADING, transfer.FUNDING)
+                    R["funded"] = round(R["funded"] - amt, 4)
+                    R["eq"], R["avail"] = round(eq - amt, 4), round(avail - amt, 4)
+                    R["day_eq"] = max(0.0, R["day_eq"] - amt)
+                    _note(R, "info", f"{config.usdt(amt)} futures'tan Global fon hesabına geçti (bütçe {config.usdt(R['funded'])})")
+                else:
+                    _note(R, "info", "Futures'tan geri alınacak boş para yok (pozisyon ya da zarar)")
+            elif ht and eq <= ht["eq"] - ht["amt"] * 0.9:
+                # Önceki kâr aktarımının yanıtı kaybolmuştu ama para fona geçmiş: kâr sayılır (zarar sanılıp masa durmasın)
+                amt = ht["amt"]
+                R["harvest"] = round(R["harvest"] + amt, 4)
+                _note(R, "info", f"Kâr {amt:.2f} USDT fon hesabına alınmış (doğrulandı; KASA süpürmesine dahil olur)")
+                R["day_eq"] = max(0.0, R["day_eq"] - amt)
+            elif cfg.get("_harvest", True) and not R["pos"] and R.get("realized", 0) - R["harvest"] - R.get("taken", 0.0) >= 1 and eq > want + 1:
+                # Kâr fona yalnız KASA'ya süpürme açıkken (Çekim izni) alınır. Kapalıyken kâr masada kalır: sonraki işlemlerin
+                # risk ve teminat hesabı büyüyen kasaya göre yapılır (bileşik büyüme). İzin sonradan açılırsa birikmiş kâr
+                # (pozisyon yokken) buradan fona alınır; başlangıç (funded) ikisinde de değişmez.
+                amt = math.floor(min(eq - want, R.get("realized", 0) - R["harvest"] - R.get("taken", 0.0)) * 100) / 100  # yalnız gerçekleşen kâr
+                if amt >= 1 and avail >= amt:
+                    R["harv_try"] = {"eq": eq, "amt": amt, "ts": time.time()}
+                    try:
+                        D.ex.move("USDT", amt, transfer.TRADING, transfer.FUNDING)
+                    except RuntimeError:
+                        R.pop("harv_try", None)
+                        raise
+                    R.pop("harv_try", None)
+                    R["harvest"] = round(R["harvest"] + amt, 4)
+                    _note(R, "info", f"Kâr {amt:.2f} USDT fon hesabına alındı (KASA süpürmesine dahil olur)")
+                    R["eq"] = round(eq - amt, 4)
+                    R["day_eq"] = max(0.0, R["day_eq"] - amt)
+        except RuntimeError as e:
+            # borsa aktarımı açıkça reddetti (para gitmedi): eşitlemenin geri kalanı (kasa seyri, eşitleme zamanı,
+            # hayalet kayıt temizliği) yarıda kalmasın; 5 dk sonra yeniden denenir
+            R["move_wait"] = time.time() + 300
+            msg = str(e)[:120]
+            if msg != R.get("move_err"):
+                R["move_err"] = msg
+                _note(R, "risk", f"Para aktarımı borsada reddedildi: {msg}; 5 dk sonra yeniden denenecek")
         else:
-            _note(R, "info", "Futures'tan geri alınacak boş para yok (pozisyon ya da zarar)")
-    elif ht and eq <= ht["eq"] - ht["amt"] * 0.9:
-        # Önceki kâr aktarımının yanıtı kaybolmuştu ama para fona geçmiş: kâr sayılır (zarar sanılıp masa durmasın)
-        amt = ht["amt"]
-        R["harvest"] = round(R["harvest"] + amt, 4)
-        _note(R, "info", f"Kâr {amt:.2f} USDT fon hesabına alınmış (doğrulandı; KASA süpürmesine dahil olur)")
-        R["day_eq"] = max(0.0, R["day_eq"] - amt)
-    elif cfg.get("_harvest", True) and not R["pos"] and R.get("realized", 0) - R["harvest"] - R.get("taken", 0.0) >= 1 and eq > want + 1:
-        # Kâr fona yalnız KASA'ya süpürme açıkken (Çekim izni) alınır. Kapalıyken kâr masada kalır: sonraki işlemlerin
-        # risk ve teminat hesabı büyüyen kasaya göre yapılır (bileşik büyüme). İzin sonradan açılırsa birikmiş kâr
-        # (pozisyon yokken) buradan fona alınır; başlangıç (funded) ikisinde de değişmez.
-        amt = math.floor(min(eq - want, R.get("realized", 0) - R["harvest"] - R.get("taken", 0.0)) * 100) / 100  # yalnız gerçekleşen kâr
-        if amt >= 1 and avail >= amt:
-            R["harv_try"] = {"eq": eq, "amt": amt, "ts": time.time()}
-            try:
-                D.ex.move("USDT", amt, transfer.TRADING, transfer.FUNDING)
-            except RuntimeError:
-                R.pop("harv_try", None)
-                raise
-            R.pop("harv_try", None)
-            R["harvest"] = round(R["harvest"] + amt, 4)
-            _note(R, "info", f"Kâr {amt:.2f} USDT fon hesabına alındı (KASA süpürmesine dahil olur)")
-            R["eq"] = round(eq - amt, 4)
-            R["day_eq"] = max(0.0, R["day_eq"] - amt)
+            R.pop("move_err", None)
     if not R["equity"] or time.time() * 1000 - R["equity"][-1][0] >= 15 * 60000:
         R["equity"].append([int(time.time() * 1000), round(R["eq"] + R["harvest"], 2)])
         R["equity"] = R["equity"][-700:]

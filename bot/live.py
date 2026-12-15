@@ -550,18 +550,25 @@ class LivePortfolio(Portfolio):
         return None, entry * (1 - r["stop_loss"])
 
     def _protect(self, ts, inst, lot):
+        if time.time() < (lot.get("prot_next") or 0):
+            return  # son deneme reddedildi: 10 sn dolmadan yeniden istenmez (her yarım saniyede borsaya gidilmesin)
         try:
             eq_ = lot.get("entry_q") or lot["entry"]  # borsa emri paritenin kendi fiyatıyla kurulur
             tp, sl = self._targets(eq_)
             lot["algo"] = self.api.protect(inst, lot["qty"], tp, sl)
             k = lot["entry"] / eq_ if eq_ else 1  # gösterim için TL karşılığı
             lot["tp"], lot["sl"] = (tp * k if tp else None), (sl * k if sl else None)
+            lot.pop("prot_next", None)
+            lot.pop("prot_err", None)
             if lot["algo"]:
                 self._note(ts, f"Borsa koruması kuruldu: {inst.split('-')[0]} · "
                                + (f"kâr al {fiyat(lot['tp'])} TL · " if tp else "") + f"zarar durdur {fiyat(lot['sl'])} TL")
         except Exception as e:
             lot["algo"] = None
-            self._note(ts, f"HATA borsa koruması {inst}: {tr_err(e)}")
+            lot["prot_next"] = time.time() + 10
+            if lot.get("prot_err") != tr_err(e):  # aynı hata her denemede günlüğe yazılmaz (eski kayıtlar silinmesin)
+                lot["prot_err"] = tr_err(e)
+                self._note(ts, f"HATA borsa koruması {inst}: {tr_err(e)}")
             if self._once_per_day("err_protect"):  # her 5 sn'de bildirim yağmasın
                 self._emit("alerts", "Borsa koruması kurulamadı", f"{inst}: {tr_err(e)}. Bot her kontrolde yeniden dener.",
                            4, ["warning"])
