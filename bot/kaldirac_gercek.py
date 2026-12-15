@@ -43,6 +43,8 @@ def lev_of(cfg, R):
 TITLE = "Futures"
 SYNC = 10
 CL = "mslf"  # masanın açma emirlerinin kimlik öneki (clOrdId): emir ve ondan doğan pozisyon bu önekle tanınır
+GHOST_MS = 10 * 60_000  # ms: çekirdekte olup gerçek masada bu süre sonra hâlâ olmayan pozisyon bırakılır (_release)
+_GHOST = {}  # coin -> çekirdekte olup gerçek masada olmadığının ilk görüldüğü an (ms)
 OPEN_WAIT = 20_000  # ms: yanıtı kaybolan açma emri borsada bu süre bulunamazsa "ulaşmamış" sayılır
 ADD_MAX_LEV = 20  # elle eklemede en yüksek kaldıraç (5x üstü uygulamada uyarıyla, kullanıcının elle kararı; botun açtığı işlemde 5x aynı)
 _Q = queue.Queue()
@@ -1062,6 +1064,21 @@ def _release(L, R, cfg):
         del pos[c]
         L.setdefault("log", []).append([now, "info", f"{c}: gerçek masada karşılığı yok (masa kapalıyken açılmıştı), sinyal çekirdeğinden bırakıldı"])
         L["log"] = L["log"][-80:]
+    # 1.165.0: masa açıkken de çekirdekte kalan karşılıksız kayıt (gerçek masa açmamış, borsada kapanmış ya da masa kaydı
+    # sıfırlanmış) bırakılır: yoksa hak ve "aynı yönde en fazla 3" sınırını doldurur, o coinde yeni sinyal de çıkmaz.
+    # Karşılıksızlık bu süreçte ilk görüldüğü andan GHOST_MS boyunca sürerse ve o arada masa borsayla eşitlendiyse
+    # bırakılır (yolda olan emir silinmez; kaydın zamanı mum saati olabildiği için ona bakılmaz). Emir verilmez.
+    sync = int(R.get("sync") or 0)
+    for c in [c for c in _GHOST if c not in pos or c in held]:
+        del _GHOST[c]
+    if R.get("dead") or not sync or now - sync > 120_000:
+        return
+    for c in [c for c in pos if c not in held]:
+        first = _GHOST.setdefault(c, now)
+        if now - first > GHOST_MS and sync > first:
+            del pos[c], _GHOST[c]
+            L.setdefault("log", []).append([now, "info", f"{c}: gerçek masada pozisyon yok, sinyal çekirdeğindeki kayıt bırakıldı (hak boşaldı)"])
+            L["log"] = L["log"][-80:]
 
 
 def trim_log(trades=False):
