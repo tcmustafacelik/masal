@@ -44,7 +44,7 @@ DEFAULTS = {
              "max_hold_h": 6, "max_m5": 20, "min_ratio": 1.2, "min_buys": 6, "max_h1": 0, "max_slip": 3.0, "max_loss": 0.0,
              "real_reset": 0,
              # Kademeli kâr alma (varsayılan açık): +%be_pct'te stop alışa, +%tp1_pct'te %tp1_part, +%tp2_pct'te %tp2_part satılır
-             "ladder_on": True, "be_pct": 15, "tp1_pct": 25, "tp1_part": 25, "tp2_pct": 50, "tp2_part": 25,
+             "ladder_on": True, "be_pct": 15, "tp1_pct": 25, "tp1_part": 25, "tp2_pct": 50, "tp2_part": 25, "tp3_pct": 35, "tp3_part": 15,
              # Bekçi tuzak kontrolleri (varsayılan açık): havuz kilidi, mint / dondurma yetkisi, ilk 10 cüzdan payı (0 = kapalı)
              "need_lp_lock": True, "no_authority": True, "max_top10": 30},
     "xfer_cancel": [],  # iptal edilecek aktarım istekleri (id listesi)
@@ -125,7 +125,7 @@ def _merge(base, extra, bad=None, path="", _own=False):
 
 _GOOD = {}
 MEME_GUARD_SW = ("ladder_on", "need_lp_lock", "no_authority")
-MEME_GUARD_NUM = {"be_pct": (1, 1000), "tp1_pct": (1, 1000), "tp1_part": (1, 100), "tp2_pct": (1, 1000), "tp2_part": (1, 100), "max_top10": (0, 100)}
+MEME_GUARD_NUM = {"be_pct": (1, 1000), "tp1_pct": (1, 1000), "tp1_part": (1, 100), "tp2_pct": (1, 1000), "tp2_part": (1, 100), "tp3_pct": (1, 1000), "tp3_part": (1, 100), "max_top10": (0, 100)}
 # Bozuk gelirse varsayılanı zararsız olan alanlar (görünüm, bildirim, tek seferlik istek listeleri)
 _SOFT = {"spot", "hisse", "meme", "avci", "clear_all", "ban", "haber_mode", "lang", "theme", "accent", "notify", "dust", "buy", "desk_cmd", "kural_req", "xfer_cancel", "xfer_req", "sell", "convert", "clear", "liquidate", "kural"}
 # ("kural" bozuk gelirse bot durmaz: strateji "grid"e düşer, bkz. kural_rules · "haber_mode" bozuk gelirse temkinli olan "yasak" geçerlidir)

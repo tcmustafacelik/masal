@@ -429,7 +429,8 @@ def _sell(key, R, m, reason, cfg, frac=1.0):
         if time.time() * 1000 - p["ts"] < 120000 or p.get("raw"):
             raise RuntimeError("token cüzdanda henüz görünmüyor; yeniden denenecek")
         del R["pos"][m]
-        _note(R, "info", f"{p['sym']} cüzdanda yok; kayıttan çıkarıldı")
+        if not _lost_sale(R, m, p):
+            _note(R, "info", f"{p['sym']} cüzdanda yok; kayıttan çıkarıldı")
         return
     if frac < 1 and p.get("val") and p["val"] * (1 - frac) < 1:
         frac = 1.0  # kalan 1 $'ın altında kalacaksa hepsi satılır (küçük artık satılamaz)
@@ -437,7 +438,21 @@ def _sell(key, R, m, reason, cfg, frac=1.0):
     if amt <= 0:
         return
     o = _swap(key, R["addr"], m, SOL, amt)
-    r = _execute(key, o)
+    sol0 = None
+    if frac >= 1:
+        try:
+            sol0 = _sol(R["addr"])  # yanıtsız satışta gelen SOL bu bakiyeden hesaplanır (_lost_sale)
+        except Exception:
+            pass
+    try:
+        r = _execute(key, o)
+    except Exception:
+        if frac >= 1:
+            # yanıt gelmedi ya da başarısız: işlem zincire gitmiş olabilir. Token cüzdandan kaybolursa kayıt silinirken
+            # satış satırı (kâr/zarar) bu bilgiyle yazılır; token durursa satış normal yeniden denenir
+            p["sell_try"] = {"ts": int(time.time() * 1000), "sol0": sol0, "reason": reason}
+        raise
+    p.pop("sell_try", None)
     got = int(r.get("outputAmountResult") or o.get("outAmount") or 0) / 1e9
     usd = got * R["solpx"]
     cost = p["cost"] * frac
@@ -463,6 +478,27 @@ def _sell(key, R, m, reason, cfg, frac=1.0):
         pass
     _note(R, "exit", f"GERÇEK SAT {p['sym']} {got:.4f} SOL ({config.usdt(usd)}) · {config.usdt(pnl, True)} · {reason}")
     del R["pos"][m]
+
+
+def _lost_sale(R, m, p):
+    """Yanıtı gelmeyen tam satıştan sonra token cüzdandan kaybolduysa satış satırını yazar (kâr/zarar eksik kalmasın).
+    Gelen SOL: denemeden önceki bakiyeyle şimdiki farkı (arada başka işlem yoksa); yoksa son değer tahmini."""
+    st = p.get("sell_try")
+    if not isinstance(st, dict) or time.time() * 1000 - (st.get("ts") or 0) > 6 * 3600_000:
+        return False
+    other = any((t.get("ts") or 0) >= st["ts"] for t in R["trades"])
+    if st.get("sol0") is not None and not other and R.get("sol", 0) > st["sol0"]:
+        usd, how = (R["sol"] - st["sol0"]) * R["solpx"], "cüzdan farkı"
+    else:
+        usd, how = float(p.get("val") or 0), "tahmini"
+    cost = float(p.get("cost") or 0)
+    pnl = usd - cost
+    R["trades"].append({"ts": int(time.time() * 1000), "sym": p.get("sym", m[:4]), "mint": m, "side": "SAT", "usd": round(usd, 2),
+                        "pnl": round(pnl, 2), "pct": round(pnl / cost * 100, 1) if cost else 0,
+                        "reason": f"{st.get('reason') or 'satış'} (yanıt gelmeden gerçekleşti · {how})", "real": True, "est": how != "cüzdan farkı"})
+    R["trades"] = R["trades"][-300:]
+    _note(R, "exit", f"GERÇEK SAT {p.get('sym', m[:4])} ({config.usdt(usd)}) · {config.usdt(pnl, True)} · yanıt gelmeden gerçekleşti ({how})")
+    return True
 
 
 def _sold(p):
@@ -563,10 +599,11 @@ def _sync(R, cfg, prices, held_paper, key):
             if not p.get("raw") or h[m]["raw"] <= p["raw"]:  # gecikmeli RPC eski (büyük) bakiye verirse kayıt geri gitmesin
                 p["ui"], p["raw"] = h[m]["ui"], h[m]["raw"]
             p.pop("gone", None)
-        elif p.get("ui") and p.get("gone", 0) < 1:
+        elif (p.get("ui") or p.get("sell_try")) and p.get("gone", 0) < 1:
             p["gone"] = p.get("gone", 0) + 1  # tek boş okuma (RPC aksaması) pozisyonu silmez; ikincisinde silinir
-        elif p.get("ui") or time.time() * 1000 - p["ts"] > 600000:
-            _note(R, "info", f"{p['sym']} artık cüzdanda yok; kayıttan çıkarıldı")
+        elif p.get("ui") or p.get("sell_try") or time.time() * 1000 - p["ts"] > 600000:
+            if not _lost_sale(R, m, p):
+                _note(R, "info", f"{p['sym']} artık cüzdanda yok; kayıttan çıkarıldı")
             del R["pos"][m]  # görülmüştü ve artık yok ya da 10 dk'dır hiç görünmedi
     for m in held_paper:  # cüzdanda olup kayıtta olmayan (ör. yanıt gelmeden yeniden başladı): sahiplen
         if m in h and m not in R["pos"] and cfg.get("real"):

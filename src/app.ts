@@ -1,4 +1,4 @@
-const APP_VERSION='1.162.0';
+const APP_VERSION='1.163.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -2603,12 +2603,14 @@ const SECTIONS=[
   ['meme.max_slip','Fiyat etkisi sınırı','Alımda bundan büyük fiyat etkisi varsa almaz','%',.5,.5,20,1],
   ['meme.max_loss','Toplam zarar freni',()=>+((draft as any).meme?.max_loss)>0?'Bu kadar zararda masa durur, tokenler satılır':'Kapalı (0): para gözden çıkarıldı; masa hiç durmaz','USDT',5,0,1e6,0]]},
  // Simya · kademeli kâr alma (bot/meme.py ladder_of): varsayılan açık; bozuk değer botta varsayılana döner
- {t:'Kademeli kâr alma',i:'i-pnl',sw:[['meme.ladder_on','Kademeli kâr al','Açık: kâr erken korunur; stop alışa çekilir, iki kademede satılır, kalan iz süren stopla sürer · kapalı: yalnız Simya › Kâr al kuralı']],f:[
+ {t:'Kademeli kâr alma',i:'i-pnl',sw:[['meme.ladder_on','Kademeli kâr al','Açık: kâr erken korunur; stop alışa çekilir, üç kademede satılır, kalan iz süren stopla sürer · kapalı: yalnız Simya › Kâr al kuralı']],f:[
   ['meme.be_pct','Stop alışa çekilir','Bu kârdan sonra stop alış fiyatında; halı çekme dışında zarar yok','%',1,1,500,0],
   ['meme.tp1_pct','1. kademe kârı','Bu kârda ilk satış','%',1,1,1000,0],
   ['meme.tp1_part','1. kademede satılan','Pozisyonun (ilk tutarın)','%',5,5,100,0],
-  ['meme.tp2_pct','2. kademe kârı',()=>{const m=(draft as any).meme||{};return +m.tp2_pct<=+m.tp1_pct?'1. kademeden büyük olmalı; bot küçük olanı önce uygular':'Bu kârda ikinci satış'},'%',1,1,1000,0],
-  ['meme.tp2_part','2. kademede satılan',()=>{const m=(draft as any).meme||{},t=(+m.tp1_part||0)+(+m.tp2_part||0);return t>100?'İki kademe toplamı %100\'ü geçiyor; fazlası sayılmaz':`Pozisyonun (ilk tutarın); kalan ${mmPct(Math.max(0,100-t))} iz süren stopla sürer`},'%',5,5,100,0]]},
+  ['meme.tp3_pct','2. kademe kârı',()=>{const m=(draft as any).meme||{};return +m.tp3_pct<=+m.tp1_pct?'1. kademeden büyük olmalı; bot küçük olanı önce uygular':'Ara satış: 3. kademeye varamadan dönen yükselişte kâr alınır'},'%',1,1,1000,0],
+  ['meme.tp3_part','2. kademede satılan','Pozisyonun (ilk tutarın)','%',5,5,100,0],
+  ['meme.tp2_pct','3. kademe kârı',()=>{const m=(draft as any).meme||{};return +m.tp2_pct<=+m.tp3_pct?'2. kademeden büyük olmalı; bot küçük olanı önce uygular':'Bu kârda son satış'},'%',1,1,1000,0],
+  ['meme.tp2_part','3. kademede satılan',()=>{const m=(draft as any).meme||{},t=(+m.tp1_part||0)+(+m.tp3_part||0)+(+m.tp2_part||0);return t>100?'Kademelerin toplamı %100\'ü geçiyor; fazlası sayılmaz':`Pozisyonun (ilk tutarın); kalan ${mmPct(Math.max(0,100-t))} iz süren stopla sürer`},'%',5,5,100,0]]},
  // Simya · Bekçi tuzak kontrolleri (bot/meme.py _trap): RugCheck raporu; rapor okunamazsa girilmez
  {t:'Bekçi kontrolleri',i:'i-shield',sw:[['meme.need_lp_lock','Havuz kilidi şart','Açık: likidite havuzunun en az %80\'i kilitli ya da yakılmış değilse girmez (halı çekme)'],
    ['meme.no_authority','Yetkisi açık tokene girme','Açık: mint (yeni token basma) ya da dondurma yetkisi duruyorsa girmez']],f:[
@@ -2826,7 +2828,7 @@ const SUMS={
  kural:()=>{const k=(draft as any).kural||{};return `${(k.long_in||[]).length} alış · ${(k.long_out||[]).length} satış koşulu · zarar sınırı ${pc(draft.risk.stop_pct)}`},
  'Futures':()=>{const l=levEff((draft as any).lev);return `${l.on===false?'Kapalı':'Açık'} · bütçe ${U(futBudget(l),0)} · ${l.real_lev??3}x${l.auto!==false?' · otomatik':` · en fazla ${levLossT(levLoss((draft as any).lev))} kayıp`}${levSrc(l)==='kural'?' · kendi kuralın':''}`},
  'Simya':()=>{const m=(draft as any).meme||{};return m.on===false?'Kapalı':`${m.real?'Gerçek masa açık':'Gerçek masa kapalı'} · giriş %${nf(+m.size_pct||15,0)} · en fazla ${+m.max_pos||10} token · kâr al %${nf(+m.tp_pct||50,0)}`},
- 'Kademeli kâr alma':()=>{const m=(draft as any).meme||{};return m.ladder_on===false?'Kapalı · yalnız kâr al kuralı':`Stop alışa ${spc(+m.be_pct||0,0)} · ${spc(+m.tp1_pct||0,0)} kârda ${mmPct(+m.tp1_part||0)} · ${spc(+m.tp2_pct||0,0)} kârda ${mmPct(+m.tp2_part||0)}`},
+ 'Kademeli kâr alma':()=>{const m=(draft as any).meme||{};return m.ladder_on===false?'Kapalı · yalnız kâr al kuralı':`Stop alışa ${spc(+m.be_pct||0,0)} · ${spc(+m.tp1_pct||0,0)} kârda ${mmPct(+m.tp1_part||0)} · ${spc(+m.tp3_pct||0,0)} kârda ${mmPct(+m.tp3_part||0)} · ${spc(+m.tp2_pct||0,0)} kârda ${mmPct(+m.tp2_part||0)}`},
  'Bekçi kontrolleri':()=>{const m=(draft as any).meme||{},a=[m.need_lp_lock!==false?'havuz kilidi':'',m.no_authority!==false?'yetkiler':'',+m.max_top10>0?`ilk 10 cüzdan ${mmPct(+m.max_top10)}`:''].filter(Boolean);return a.length?a.join(' · '):'Tuzak kontrolleri kapalı'},
  'Global spot':()=>{const g=(draft as any).gspot||{};return g.on===false?'Kapalı':`${gyHold(g)?'Yeni alım kapalı (yenileyici)':'Açık'} · bütçe ${U((+(g.budget??50)||0)+splitAdd('gs',g),0)} · kademe kârı ${pc(g.lot_tp_pct??3.5)} · ${g.max_coins??5} coin`},
  'Aktarım ve KASA':()=>{const x=(draft as any).xfer||{};return `Günde en çok ${U(x.daily_max||10000,0)} · ${+x.sweep_pct>0&&x.wd_on?`kârın ${pc(x.sweep_pct)}'i ${x.sweep_days} günde bir KASA'ya`:+x.sweep_pct>0?'çekim izni kapalı, kâr süpürülmez':'kâr süpürme kapalı'}${x.meme_on!==false&&+x.meme_pct>0?` · Simya payı ${pc(+x.meme_pct)}`:' · Simya payı kapalı'}`}};

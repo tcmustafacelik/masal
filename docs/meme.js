@@ -2,7 +2,7 @@
 let MM_ULK = false, MM_ULK_T = 0;
 const MM_DEF = { on: true, real: false, wallet: '', size_pct: 15, max_pos: 10, min_liq: 10000, max_fdv: 20000000, min_age_min: 5, max_age_h: 168,
     tp_pct: 100, tp_part: 50, trail_from: 30, trail_pct: 18, sl_pct: 15, max_hold_h: 6, max_m5: 20, min_ratio: 1.2, min_buys: 6, max_h1: 0, max_slip: 3, max_loss: 0,
-    ladder_on: true, be_pct: 15, tp1_pct: 25, tp1_part: 25, tp2_pct: 50, tp2_part: 25, need_lp_lock: true, no_authority: true, max_top10: 30 };
+    ladder_on: true, be_pct: 15, tp1_pct: 25, tp1_part: 25, tp2_pct: 50, tp2_part: 25, tp3_pct: 35, tp3_part: 15, need_lp_lock: true, no_authority: true, max_top10: 30 };
 const mmSet = () => { const m = (orig || S?.settings)?.meme; return { ...MM_DEF, ...(m && typeof m === 'object' && !Array.isArray(m) ? m : {}) }; };
 const mmP = () => { const m = S?.meme; return m && typeof m === 'object' ? m : null; };
 const mmR = () => { const r = S?.memer; return r && typeof r === 'object' ? r : null; };
@@ -23,7 +23,7 @@ function mmTargets(v) {
     const out = [];
     let tot = 0;
     if (v.ladder_on !== false)
-        for (const [g, part] of [[n(v.tp1_pct, 25, 1, 1000), n(v.tp1_part, 25, 1, 100)], [n(v.tp2_pct, 50, 1, 1000), n(v.tp2_part, 25, 1, 100)]].sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
+        for (const [g, part] of [[n(v.tp1_pct, 25, 1, 1000), n(v.tp1_part, 25, 1, 100)], [n(v.tp3_pct, 35, 1, 1000), n(v.tp3_part, 15, 1, 100)], [n(v.tp2_pct, 50, 1, 1000), n(v.tp2_part, 25, 1, 100)]].sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
             tot = Math.min(100, tot + part);
             out.push([g, tot]);
         }

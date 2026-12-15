@@ -11,7 +11,7 @@ Ajanlar:
                        dondurma yetkisi duruyor mu (no_authority), ilk 10 cüzdanın payı (max_top10; havuz adresleri hariç)
   Ölçücü       (size)  cüzdandaki boş paranın belli yüzdesiyle girer, aynı anda en fazla N token
   Çıkışçı      (exit)  kademeli kâr al (ladder_on): +%be_pct'te stop alış fiyatına çekilir, +%tp1_pct'te pozisyonun
-                       %tp1_part'ı, +%tp2_pct'te %tp2_part'ı satılır; kalan iz süren stopla pump'ı sürer (tavan yok).
+                       %tp1_part'ı, +%tp3_pct'te (ara) %tp3_part'ı, +%tp2_pct'te %tp2_part'ı satılır; kalan iz süren stopla pump'ı sürer (tavan yok).
                        %tp_pct kuralı kademelerle birleşiktir: o ana kadar satılan toplam %tp_part'a tamamlanır (çift satış yok).
                        Ayrıca zarar kes, süre dolumu, likidite çekilmesi (halı)
 Elle alım / ekleme (uygulamadan): manual_buy isteği sıraya alır, veri arka planda gelir, aynı Bekçi kontrollerinden geçer.
@@ -59,8 +59,10 @@ DEFAULT = {
     "be_pct": 15,        # bu kârdan sonra stop alış fiyatına çekilir (başa baş; halı çekme hariç zarar yok)
     "tp1_pct": 25,       # 1. kademe: bu kârda
     "tp1_part": 25,      #   pozisyonun (ilk tutarın) bu yüzdesi satılır
-    "tp2_pct": 50,       # 2. kademe
+    "tp2_pct": 50,       # son kademe (ekranda "3. kademe")
     "tp2_part": 25,
+    "tp3_pct": 35,       # ara kademe (ekranda "2. kademe"; kullanıcı kararı: 25'te satıp 50'ye varamadan dönen pump'ta arada kâr alınsın)
+    "tp3_part": 15,
     # Bekçi tuzak kontrolleri (RugCheck tam raporu); her biri ayrı kapatılabilir
     "need_lp_lock": True,   # likidite havuzu kilitli / yakılmış değilse girme
     "no_authority": True,   # mint ya da dondurma (freeze) yetkisi duruyorsa girme
@@ -346,7 +348,8 @@ def ladder_of(cfg):
         v = _num(cfg.get(k))
         return float(DEFAULT[k]) if v is None or isinstance(cfg.get(k), bool) or v < lo or v > hi else v
     on = _flag(cfg, "ladder_on")
-    raw = sorted([(n("tp1_pct", 1, 1000), n("tp1_part", 1, 100)), (n("tp2_pct", 1, 1000), n("tp2_part", 1, 100))])
+    raw = sorted([(n("tp1_pct", 1, 1000), n("tp1_part", 1, 100)), (n("tp3_pct", 1, 1000), n("tp3_part", 1, 100)),
+                  (n("tp2_pct", 1, 1000), n("tp2_part", 1, 100))])
     steps, tot = [], 0.0
     for g, part in raw:
         tot = min(100.0, tot + part)

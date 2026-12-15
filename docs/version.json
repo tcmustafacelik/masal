@@ -1,10 +1,17 @@
 {
-  "version": "1.162.0",
+  "version": "1.163.0",
   "date": "2026-12-15",
   "notes": [
-    "Güvenlik: commit mesajlarında tutar/yön yok; Simya sinyal kaydı ve Global aday listesi şifreli"
+    "Simya: kâr almada ara kademe (%35'te %15); yanıtsız satışta kâr/zarar satırı kaybolmaz"
   ],
   "history": [
+    {
+      "version": "1.163.0",
+      "date": "2026-12-15",
+      "notes": [
+        "Simya: kâr almada ara kademe (%35'te %15); yanıtsız satışta kâr/zarar satırı kaybolmaz"
+      ]
+    },
     {
       "version": "1.162.0",
       "date": "2026-12-15",
@@ -101,13 +108,6 @@
       "date": "2026-12-15",
       "notes": [
         "Yenileyiciler haftalık (masa %10 eridiyse günde bir acil test); Futures'ta Hisse kısayolu kaldırıldı"
-      ]
-    },
-    {
-      "version": "1.153.0",
-      "date": "2026-12-15",
-      "notes": [
-        "Global yenileyici: Global'i yalnız testi geçen ayarla açar; şu an kapalı tutuyor"
       ]
     }
   ]
