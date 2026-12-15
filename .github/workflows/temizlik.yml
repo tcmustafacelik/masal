@@ -1,0 +1,26 @@
+# Tek seferlik: eski Pages yayın kayıtlarını siler (geçmiş temizliği). İş bitince bu dosya kaldırılır.
+name: Gecmis temizligi
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/temizlik.yml']
+permissions:
+  deployments: write
+jobs:
+  sil:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Eski yayın kayıtları
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+          KEEP: ${{ github.sha }}
+        run: |
+          gh api --paginate "repos/$R/deployments?per_page=100" --jq '.[] | select(.sha != env.KEEP) | .id' > ids.txt || true
+          echo "toplam $(wc -l < ids.txt)"
+          ok=0
+          while read id; do
+            gh api -X POST "repos/$R/deployments/$id/statuses" -f state=inactive >/dev/null 2>&1 || true
+            gh api -X DELETE "repos/$R/deployments/$id" >/dev/null 2>&1 && ok=$((ok+1)) || true
+          done < ids.txt
+          echo "silindi $ok"
