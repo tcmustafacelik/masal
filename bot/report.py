@@ -270,7 +270,7 @@ def build(state, S=None):
         "universe": state.get("universe", []), "strategies": strategies, "settings": _no_viop_secret(S), "okx": state.get("okx"), "perf": state.get("perf"), "bot_ver": BOT_VER, "hsec": _hsec(state), "kyen": _kyen(state), "gyen": _gyen(state), "syen": _syen(state), "krl": _krl(state), "bkt": _bkt(state), "lev": _lev(state), "xfer": _xfer(state, S), "levr": _levr(state), "meme": _meme(state, S), "memer": _memer(state),
         "gspot": _gs(state, "gspot"), "gspotr": _gs(state, "gspotr"), "haber": _haber(), "piyasa": _piyasa(),
     }
-    if vault.password() and "live" in strategies:
+    if "live" in strategies:  # şifre yoksa kutu boş kalır (vault.seal None): gerçek hesap bilgisi açıkta yazılmaz
         # Gerçek hesap bilgileri herkese açık sayfada şifreli durur; uygulama OKX şifresiyle çözer
         lv = strategies.pop("live")
         okx_, xfer_, levr_ = state.get("okx"), out.pop("xfer", None), out.pop("levr", None)
@@ -306,7 +306,7 @@ def build(state, S=None):
     if _HIST.get("raw") == raw and _HIST.get("pw") == vault.password() and _HIST.get("path") == path and os.path.exists(path):
         return
     hist = {"updated": state.get("updated"), "strategies": trades}
-    if vault.password() and "live" in trades:
+    if "live" in trades:  # şifre yoksa kutu boş (vault.seal None)
         hist["live_enc"] = vault.seal(trades.pop("live"), z=True)
     with open(path, "w", encoding="utf-8") as f:
         f.write(json.dumps(hist, ensure_ascii=False, separators=(",", ":")))

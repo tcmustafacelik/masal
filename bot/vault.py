@@ -1,7 +1,8 @@
-"""Gerçek hesap verilerini şifreler. Anahtar: OKX'te belirlenen şifre (OKX_API_PASSPHRASE).
+"""Gerçek hesap verilerini şifreler (PBKDF2-SHA256 + AES-GCM, WebCrypto ile uyumlu; uygulama aynı şifreyle çözer).
 
-Uygulama aynı şifreyle tarayıcıda çözer (PBKDF2-SHA256 + AES-GCM, WebCrypto ile uyumlu).
-Şifre tanımlı değilse veri şifrelenmeden yazılır.
+Anahtar: MASAL_VERI_SIFRE gizli ayarı (yalnız kayıt şifresi; borsaya erişim vermez). Tanımlı değilse eskisi gibi
+OKX_API_PASSPHRASE. Açarken ikisi de denenir: veri şifresine geçişte eski şifreyle yazılmış kayıtlar da açılır.
+Şifre tanımlı değilse veri yazılmaz (seal None döner): herkese açık depoya şifresiz para bilgisi gitmez (1.164.0).
 """
 import base64
 import hashlib
@@ -13,7 +14,16 @@ ITER = 150_000
 
 
 def password():
-    return os.environ.get("OKX_API_PASSPHRASE") or ""
+    return (os.environ.get("MASAL_VERI_SIFRE") or "").strip() or os.environ.get("OKX_API_PASSPHRASE") or ""
+
+
+def _passwords():
+    """Açmada denenecek şifreler: önce yazma şifresi, sonra (geçiş için) OKX şifresi."""
+    out = []
+    for pw in ((os.environ.get("MASAL_VERI_SIFRE") or "").strip(), os.environ.get("OKX_API_PASSPHRASE") or ""):
+        if pw and pw not in out:
+            out.append(pw)
+    return out
 
 
 def _key(pw, salt):
@@ -31,7 +41,7 @@ def seal(obj, pw=None, z=False, raw=None, level=6):
     level: sıkıştırma düzeyi (her turda yazılan kayıt için 1: en hızlı, kazanç neredeyse aynı)."""
     pw = pw if pw is not None else password()
     if not pw:
-        return obj
+        return None  # şifre yok: veri şifresiz yazılmaz
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     if pw not in _SEAL:
         salt = os.urandom(16)
@@ -59,20 +69,25 @@ _OPEN = {}
 
 
 def unseal(box, pw=None):
-    """Şifreli değilse olduğu gibi döner; çözülemezse ValueError."""
+    """Şifreli değilse olduğu gibi döner; çözülemezse ValueError. pw verilmezse veri şifresi ve OKX şifresi denenir."""
     if not is_sealed(box):
         return box
-    pw = pw if pw is not None else password()
-    if not pw:
+    pws = [pw] if pw is not None else _passwords()
+    if not any(pws):
         raise ValueError("Şifre yok")
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     d = lambda k: base64.b64decode(box[k])
-    ck = (pw, box["salt"], box.get("iter", ITER))
-    if ck not in _OPEN:  # aynı tuzla anahtar bir kez türetilir (her tur 150 bin PBKDF2 turu yapılmasın)
-        _OPEN[ck] = hashlib.pbkdf2_hmac("sha256", pw.encode(), d("salt"), box.get("iter", ITER), 32)
-    try:
-        raw = AESGCM(_OPEN[ck]).decrypt(d("iv"), d("ct"), None)
-    except Exception:
+    raw = None
+    for p in pws:
+        ck = (p, box["salt"], box.get("iter", ITER))
+        if ck not in _OPEN:  # aynı tuzla anahtar bir kez türetilir (her tur 150 bin PBKDF2 turu yapılmasın)
+            _OPEN[ck] = hashlib.pbkdf2_hmac("sha256", p.encode(), d("salt"), box.get("iter", ITER), 32)
+        try:
+            raw = AESGCM(_OPEN[ck]).decrypt(d("iv"), d("ct"), None)
+            break
+        except Exception:
+            continue
+    if raw is None:
         raise ValueError("Şifre uyuşmuyor")
     if box.get("z"):
         raw = zlib.decompress(raw)

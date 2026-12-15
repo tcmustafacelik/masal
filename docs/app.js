@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.163.0';
+const APP_VERSION = '1.164.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -301,6 +301,7 @@ async function seal(obj, pw, iter = 150000) {
     return { enc: 1, iter, salt: b64e(salt), iv: b64e(iv), ct: b64e(ct) };
 }
 let pw = localStore('masal_pw') || '';
+let pwOld = localStore('masal_pw_eski') || '';
 async function openLive(s) {
     if (!s.live_z)
         return;
@@ -324,6 +325,10 @@ async function openLive(s) {
             s.settings = o.settings;
     }
     catch (e) {
+        if (pw && !pwOld) {
+            pwOld = pw;
+            localStore('masal_pw_eski', pw);
+        }
         pw = '';
         localStorage.removeItem('masal_pw');
         toast('Şifre uyuşmadı, gerçek hesap kilitli kaldı');
@@ -352,7 +357,7 @@ const CACHE_KEY = 'masal_cache_';
 async function getData(f) {
     const t = Date.now();
     const tries = [];
-    if (token)
+    if (token && !ayarAyri())
         tries.push([`https://api.github.com/repos/${REPO.o}/${REPO.r}/contents/docs/data/${f}?ref=data&t=${t}`, { headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github.raw+json' }, cache: 'no-store' }]);
     tries.push([`https://raw.githubusercontent.com/${REPO.o}/${REPO.r}/data/docs/data/${f}?t=${t}`, { cache: 'no-store' }]);
     for (const [u, o] of tries) {
@@ -387,7 +392,7 @@ async function watchData() {
         return;
     watching = true;
     try {
-        if (token && Date.now() >= watchHold) {
+        if (token && !ayarAyri() && Date.now() >= watchHold) {
             try {
                 const h = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github.sha' };
                 if (dataTag)
@@ -679,8 +684,8 @@ function render() {
     if (locked) {
         document.getElementById('hero').className = 'hero';
         if (setH(document.getElementById('hero'), `<div class="hh"><span class="hn">${ic('i-lock')}Gerçek hesap</span></div><div class="lock" style="margin-top:10px"><b>${ic('i-lock')}Veriler şifreli</b>
-      <p>Bakiye ve işlemlerin herkese açık sayfada şifreli duruyor. Görmek için OKX'te API anahtarını oluştururken belirlediğin şifreyi (Passphrase) gir. Şifre sadece bu cihazda saklanır.</p>
-      <input class="inp" id="pwIn" type="password" placeholder="OKX şifresi" autocomplete="off"><button class="btn primary" id="pwBtn" style="width:100%">${ic('i-lock')}Kilidi aç</button></div>`))
+      <p>Bakiye ve işlemlerin herkese açık sayfada şifreli duruyor. Görmek için veri şifreni gir (veri şifresi tanımlamadıysan OKX şifren). Şifre sadece bu cihazda saklanır.</p>
+      <input class="inp" id="pwIn" type="password" placeholder="Veri şifresi" autocomplete="off"><button class="btn primary" id="pwBtn" style="width:100%">${ic('i-lock')}Kilidi aç</button></div>`))
             document.getElementById('pwBtn').onclick = async () => {
                 const v = document.getElementById('pwIn').value;
                 if (!v)
@@ -1857,7 +1862,7 @@ async function startNotes() {
         return;
     nBusy = true;
     try {
-        const st = (S?.settings?.notify ? S.settings : await setOpen(await tfetch('ayarlar.json?t=' + Date.now()).then(r => r.json())));
+        const st = (S?.settings?.notify ? S.settings : await setOpen(await tfetch(await ayarRaw()).then(r => r.json())));
         const tp = st?.notify?.topic;
         if (!st?.notify?.enabled || !tp)
             return;
@@ -4139,7 +4144,19 @@ const REPO = (() => {
     const seg = location.pathname.split('/').filter(Boolean)[0];
     return m && seg ? { o: m[1], r: seg } : { o: 'tcmustafacelik', r: 'masal' };
 })();
-const API = `https://api.github.com/repos/${REPO.o}/${REPO.r}/contents/docs/ayarlar.json`;
+let AYAR = { o: REPO.o, r: REPO.r };
+const ayarReady = (async () => {
+    try {
+        const j = await tfetch('ayar_deposu.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null);
+        const m = String(j?.repo || '').match(/^([\w-]+)\/([\w.-]+)$/);
+        if (m)
+            AYAR = { o: m[1], r: m[2] };
+    }
+    catch (e) { }
+})();
+const ayarAyri = () => AYAR.o !== REPO.o || AYAR.r !== REPO.r;
+const apiAyar = () => `https://api.github.com/repos/${AYAR.o}/${AYAR.r}/contents/docs/ayarlar.json`;
+const ayarRaw = async () => { await ayarReady; return ayarAyri() ? `https://raw.githubusercontent.com/${AYAR.o}/${AYAR.r}/main/docs/ayarlar.json?t=${Date.now()}` : 'ayarlar.json?t=' + Date.now(); };
 let token = localStore('masal_token') || '', orig = null, draft = null, sellArm = 0;
 const SNAMES = { grid: 'Kademeli', dip: 'Düşüşte al', trend: 'Trend takibi', kural: 'Kendi kuralım' };
 const P = (o, k) => k.split('.').reduce((a, x) => a?.[x], o);
@@ -4807,7 +4824,7 @@ async function makeLink() {
     const v = document.createElement('div');
     v.className = 'pinv';
     v.innerHTML = `<div class="plg">${document.querySelector('#logo .lg')?.outerHTML.replace(/id="h/g, 'id="q').replace(/url\(#h/g, 'url(#q') || ''}</div><h3>Bağlantı linkin hazır</h3>
-    <p>Notlar'a kaydet ya da kendine gönder. Dokununca Masal açılır, PIN'i girince GitHub'a bağlanır${pw ? ' ve gerçek hesabın kilidi açılır' : ''}. Linki kimseyle paylaşma.</p>
+    <p>Yeni cihazda bir kez aç: dokununca Masal açılır, PIN'i girince GitHub'a bağlanır${pw ? ' ve gerçek hesabın kilidi açılır' : ''}. Link tek kullanımlıktır; açılınca silinir. Linki kimseyle paylaşma.</p>
     <div class="lnk" style="text-align:center">${link.replace(/^https?:\/\//, '')}</div>
     <div class="pact"><button class="btn" id="lkCopy">${ic('i-copy')}Kopyala</button><button class="btn" id="lkShare">${ic('i-link')}Paylaş</button></div>
     <button class="btn primary pdone" id="lkOk">Tamam</button>`;
@@ -4820,7 +4837,8 @@ async function bagId(key) { const h = new Uint8Array(await crypto.subtle.digest(
 async function ghPut(path, text, msg) {
     if (!token)
         throw 401;
-    const url = `https://api.github.com/repos/${REPO.o}/${REPO.r}/contents/${path}`;
+    await ayarReady;
+    const url = `https://api.github.com/repos/${AYAR.o}/${AYAR.r}/contents/${path}`;
     const r = await tfetch(url, { method: 'PUT', headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' }, body: JSON.stringify({ message: msg, content: btoa(unescape(encodeURIComponent(text))) }) });
     if (!r.ok)
         throw r.status;
@@ -4828,7 +4846,8 @@ async function ghPut(path, text, msg) {
 async function ghDel(path) {
     if (!token)
         return;
-    const url = `https://api.github.com/repos/${REPO.o}/${REPO.r}/contents/${path}`, h = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' };
+    await ayarReady;
+    const url = `https://api.github.com/repos/${AYAR.o}/${AYAR.r}/contents/${path}`, h = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' };
     const g = await tfetch(url, { headers: h });
     if (!g.ok)
         return;
@@ -4840,11 +4859,12 @@ async function openLink() {
     if (!short && !m)
         return;
     history.replaceState(null, '', location.pathname + location.search);
-    let box, pre = '';
+    let box, pre = '', bid = '';
     if (short) {
         pre = short[1] + ':';
-        const id = await bagId(short[1]);
-        for (const u of [`https://raw.githubusercontent.com/${REPO.o}/${REPO.r}/main/docs/bag/${id}.json`, `bag/${id}.json`]) {
+        const id = bid = await bagId(short[1]);
+        await ayarReady;
+        for (const u of [`https://raw.githubusercontent.com/${AYAR.o}/${AYAR.r}/main/docs/bag/${id}.json`, ...(ayarAyri() ? [] : [`bag/${id}.json`])]) {
             try {
                 const r = await tfetch(u + '?t=' + Date.now(), { cache: 'no-store' });
                 if (r.ok) {
@@ -4887,17 +4907,20 @@ async function openLink() {
         pw = got.p;
         localStore('masal_pw', pw);
     }
+    if (bid)
+        ghDel(`docs/bag/${bid}.json`).catch(() => { });
     toast('Bağlandı');
 }
-function renderConn() {
+function renderConn() { ayarReady.then(renderConn0); }
+function renderConn0() {
     const c = document.getElementById('conn');
-    c.innerHTML = token ? `<div class="conn1"><div class="lb"><b>${ic('i-check')}Bağlı</b><span>${REPO.o}/${REPO.r}</span></div>
+    c.innerHTML = token ? `<div class="conn1"><div class="lb"><b>${ic('i-check')}Bağlı</b><span>${AYAR.o}/${AYAR.r}</span></div>
     <button class="btn sm" id="mkLink">${ic('i-lock')}Link</button><button class="btn sm" id="unlink">Kaldır</button></div>`
         : `<div style="font-size:13px">Ayarları kaydedebilmek için bir kereye mahsus GitHub erişim anahtarı gir. Anahtar sadece bu telefonda saklanır.</div>
     <input class="inp" id="tok" type="password" placeholder="github_pat_…" autocomplete="off">
     <button class="btn primary" id="link" style="width:100%">${ic('i-link')}Bağlan</button>
     <ol class="steps"><li>GitHub'da <b>Settings → Developer settings → Fine-grained tokens → Generate new token</b></li>
-    <li><b>Repository access:</b> Only select repositories → <b>${REPO.r}</b></li><li><b>Permissions → Contents:</b> Read and write</li><li>Oluşan anahtarı kopyalayıp yukarıya yapıştır</li></ol>`;
+    <li><b>Repository access:</b> Only select repositories → <b>${AYAR.r}</b></li><li><b>Permissions → Contents:</b> Read and write</li><li>Oluşan anahtarı kopyalayıp yukarıya yapıştır</li></ol>`;
     const mk = document.getElementById('mkLink');
     if (mk)
         mk.onclick = makeLink;
@@ -4912,7 +4935,8 @@ function renderConn() {
                 return toast('Anahtarı yapıştır');
             l.textContent = 'Kontrol ediliyor…';
             try {
-                const r = await tfetch(API, { headers: { Authorization: 'Bearer ' + t, Accept: 'application/vnd.github+json' } });
+                await ayarReady;
+                const r = await tfetch(apiAyar(), { headers: { Authorization: 'Bearer ' + t, Accept: 'application/vnd.github+json' } });
                 if (!r.ok)
                     throw r.status;
                 token = t;
@@ -5364,23 +5388,30 @@ function refresh() {
 }
 async function loadSettings() {
     try {
+        await ayarReady;
         if (token) {
-            const r = await tfetch(API + '?t=' + Date.now(), { headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' }, cache: 'no-store' });
+            const r = await tfetch(apiAyar() + '?t=' + Date.now(), { headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' }, cache: 'no-store' });
             if (!r.ok)
                 throw r.status;
             const j = await r.json(), raw = JSON.parse(utf8d(j.content));
             orig = await setOpen(raw);
             if (pw && !(raw.sec && raw.sec.enc === 1))
-                cloudPatch(() => { }, 'Ayarlar şifrelendi');
+                toast('Ayar dosyası şifresiz geldi; içindeki ayarlar yok sayıldı');
+            else if (setReseal)
+                cloudPatch(() => { }, 'Ayarlar yeni şifreyle').then(ok => { if (ok) {
+                    setReseal = false;
+                    pwOld = '';
+                    localStorage.removeItem('masal_pw_eski');
+                } });
         }
         else {
-            orig = await setOpen(await tfetch('ayarlar.json?t=' + Date.now()).then(r => r.json()));
+            orig = await setOpen(await tfetch(await ayarRaw()).then(r => r.json()));
         }
     }
     catch (e) {
         if (e === 'kilit') {
             orig = null;
-            document.getElementById('setForm').innerHTML = `<div class="empty">${ic('i-lock')}<div>Ayarlar şifreli. Görmek ve değiştirmek için önce gerçek hesabın kilidini aç (OKX şifren).</div></div>`;
+            document.getElementById('setForm').innerHTML = `<div class="empty">${ic('i-lock')}<div>Ayarlar şifreli. Görmek ve değiştirmek için önce gerçek hesabın kilidini aç (veri şifren).</div></div>`;
             return;
         }
         orig = rawSet(S?.settings);
@@ -5469,16 +5500,41 @@ function cloudPatch(fn, msg) { const p = patchQ.then(() => cloudPatch_(fn, msg))
 const ghHead = (json) => ({ Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', ...(json ? { 'Content-Type': 'application/json' } : {}) });
 const utf8d = (t) => decodeURIComponent(escape(atob(t.replace(/\n/g, '')))), utf8e = (t) => btoa(unescape(encodeURIComponent(t)));
 const SET_PUB = ['lang', 'theme', 'accent'];
+let setReseal = false;
 async function setOpen(raw) {
+    const pub = {};
+    if (raw && typeof raw === 'object')
+        for (const k of SET_PUB)
+            if (k in raw)
+                pub[k] = raw[k];
     if (!raw || !raw.sec || raw.sec.enc !== 1)
-        return raw;
+        return pw ? pub : raw;
     if (!pw)
         throw 'kilit';
-    const sec = await unseal(raw.sec, pw), plain = { ...raw };
-    delete plain.sec;
+    let sec;
+    try {
+        sec = await unseal(raw.sec, pw);
+    }
+    catch (e) {
+        if (!pwOld || pwOld === pw)
+            throw e;
+        sec = await unseal(raw.sec, pwOld);
+        setReseal = true;
+        const n = sec?.notify;
+        if (n && typeof n === 'object')
+            for (const f of ['topic', 'token']) {
+                const v = n[f];
+                if (v && typeof v === 'object' && v.enc === 1) {
+                    try {
+                        n[f] = await seal(await unseal(v, pwOld), pw);
+                    }
+                    catch (er) { }
+                }
+            }
+    }
     const deep = (b, o) => { const r = { ...b }; for (const k in o)
         r[k] = o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) && r[k] && typeof r[k] === 'object' && !Array.isArray(r[k]) ? deep(r[k], o[k]) : o[k]; return r; };
-    return deep(sec, plain);
+    return deep(sec, pub);
 }
 async function setSeal(o) {
     if (!pw)
@@ -5491,7 +5547,8 @@ async function setSeal(o) {
 async function cloudGet() {
     if (!token)
         throw 401;
-    const cur = await tfetch(API + '?t=' + Date.now(), { headers: ghHead(), cache: 'no-store' }).then(r => { if (!r.ok)
+    await ayarReady;
+    const cur = await tfetch(apiAyar() + '?t=' + Date.now(), { headers: ghHead(), cache: 'no-store' }).then(r => { if (!r.ok)
         throw r.status; return r.json(); });
     return [await setOpen(JSON.parse(utf8d(cur.content))), cur.sha];
 }
@@ -5500,7 +5557,8 @@ async function cloudPut(o, msg, sha0) {
     if (!token)
         throw 401;
     const enc = await setSeal(o);
-    return tfetch(API, { method: 'PUT', headers: ghHead(true), body: JSON.stringify({ message: 'Ayarlar güncellendi', content: utf8e(JSON.stringify(enc, null, 2) + '\n'), sha: sha0, branch: 'main' }) });
+    await ayarReady;
+    return tfetch(apiAyar(), { method: 'PUT', headers: ghHead(true), body: JSON.stringify({ message: 'Ayarlar güncellendi', content: utf8e(JSON.stringify(enc, null, 2) + '\n'), sha: sha0, branch: 'main' }) });
 }
 async function cloudPatch_(fn, msg, retry = true) {
     if (!token) {

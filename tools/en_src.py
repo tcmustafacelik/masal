@@ -1562,6 +1562,11 @@ for _k, _v in {
     "Geri yükle: kuralları bot uygular ve geçmişe yazar; ayarlar taslağa yüklenir, Kaydet'e basınca geçerli olur.": "Restore: the bot applies the rules and logs it; settings load into the draft and take effect when you press Save.",
     "Geri yükle: kuralları bot uygular ve geçmişe yazar.": "Restore: the bot applies the rules and logs it.",
     "Yedekler şifreli. Görmek için önce gerçek hesabın kilidini aç.": "Backups are encrypted. Unlock the real account first to see them.",
+    # 1.164.0 güvenlik
+    "Ayar dosyası şifresiz geldi; içindeki ayarlar yok sayıldı": "The settings file arrived unencrypted; its settings were ignored",
+    "Ayarlar şifreli. Görmek ve değiştirmek için önce gerçek hesabın kilidini aç (veri şifren).": "Settings are encrypted. Unlock the real account first to see and change them (your data password).",
+    "Bakiye ve işlemlerin herkese açık sayfada şifreli duruyor. Görmek için veri şifreni gir (veri şifresi tanımlamadıysan OKX şifren). Şifre sadece bu cihazda saklanır.": "Your balance and trades are encrypted on the public page. Enter your data password to see them (your OKX passphrase if you haven't set one). The password is kept only on this device.",
+    "Veri şifresi": "Data password",
     "Henüz yedek yok. Bot bir kuralı değiştirmeden önce kendisi yedek alır.": "No backups yet. The bot takes one itself before it changes a rule.",
     "Geri dön: bot kuralları yedekteki hâline getirir, önce şimdiki hâli yedekler, geçmişe yazar. Testi {0} günden eski bir yedek Global'i yeni alıma açmaz. Haftalık otomatik test sürer.":
         "Restore: the bot puts the rules back as in the backup, backs up the current state first and logs it. A backup whose test is older than {0} days does not open Global for new buys. The weekly automatic test continues.",

@@ -46,7 +46,9 @@ def save_state(state):
     out = dict(state)
     pw = vault.password()
     for k in SEALED:
-        if out.get(k) is not None and pw:
+        if out.get(k) is not None and not pw:
+            out.pop(k)  # şifre yok: para/cüzdan bilgisi herkese açık depoya şifresiz yazılmaz (1.164.0)
+        elif out.get(k) is not None:
             raw = json.dumps(out[k], ensure_ascii=False, separators=(",", ":"))
             c = _SEALED.get(k)
             if not (c and c[0] == raw and c[1] == pw):

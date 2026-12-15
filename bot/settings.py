@@ -149,6 +149,21 @@ def _put(d, path, v):
     d[ks[-1]] = v
 
 
+PUB = ("lang", "theme", "accent")  # ayar dosyasında şifresiz durabilen alanlar (uygulamadaki SET_PUB ile aynı)
+
+
+def _open(data):
+    """Ayar dosyasını açar. Şifreli kutunun (sec) dışında yalnız PUB alanları kabul edilir: depoya yazabilen ama şifreyi
+    bilmeyen biri düz alan ekleyerek bota komut (aktarım, alım, satış) veremesin (güvenlik taraması 1.164.0).
+    Şifre tanımlıyken kutusuz dosya da kabul edilmez (ValueError): bot bu ayarla çalışmaz, son geçerli ayar kullanılır."""
+    from . import vault
+    if vault.is_sealed(data.get("sec")):
+        return _deep(vault.unseal(data["sec"]), {k: v for k, v in data.items() if k in PUB})
+    if vault.password() and any(k not in PUB for k in data):
+        raise ValueError("ayar dosyası şifresiz; düz yazılmış ayar kabul edilmez")
+    return data
+
+
 def _deep(base, over):
     """Düz yazılmış alanlar şifrelinin üstüne alan alan yazılır (ör. {"lev": {"brk_h": 6}} lev'in yalnız o alanını değiştirir)."""
     out = dict(base)
@@ -172,10 +187,7 @@ def peek(key):
     try:
         with open(PATH, encoding="utf-8") as f:
             data = json.load(f)
-        from . import vault
-        if vault.is_sealed(data.get("sec")):
-            data = _deep(vault.unseal(data["sec"]), {k: v for k, v in data.items() if k != "sec"})
-        return data.get(key)
+        return _open(data).get(key)
     except Exception:
         return None
 
@@ -193,12 +205,9 @@ def load():
                 data = json.load(f)
             if not isinstance(data, dict):
                 raise ValueError("beklenmeyen biçim")
-            from . import vault
-            if vault.is_sealed(data.get("sec")):
-                # Ayarlar uygulamada OKX şifresiyle şifrelenir (herkese açık depoda okunmasın); düz yazılmış alanlar
-                # (ör. elle düzeltme) şifreli olanın üstüne yazılır, uygulama bir sonraki kayıtta onları da şifreler
-                plain = {k: v for k, v in data.items() if k != "sec"}
-                data = _deep(vault.unseal(data["sec"]), plain)
+            # Ayarlar uygulamada şifrelenir (herkese açık depoda okunmasın); kutunun dışındaki düz alanlardan yalnız
+            # dil / tema / renk alınır (bkz. _open)
+            data = _open(data)
         except Exception as e:
             if "d" not in _GOOD:
                 raise RuntimeError(f"Ayar dosyası okunamadı; bot bu ayarlarla çalışmaz (docs/ayarlar.json düzeltilmeli): {e}")

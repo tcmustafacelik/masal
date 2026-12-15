@@ -55,6 +55,7 @@ jobs:
           MASAL_KASA: ${{ secrets.MASAL_KASA }}
           MASAL_G_DEP: ${{ secrets.MASAL_G_DEP }}
           MASAL_TR_DEP: ${{ secrets.MASAL_TR_DEP }}
+          MASAL_VERI_SIFRE: ${{ secrets.MASAL_VERI_SIFRE }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PYTHONUNBUFFERED: "1"
         run: python -m bot.loop

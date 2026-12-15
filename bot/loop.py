@@ -8,6 +8,7 @@ Süre dolunca iş akışı bir sonraki oturumu kendisi başlatır.
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -18,6 +19,7 @@ from . import run
 
 DURATION = int(os.environ.get("LOOP_MIN", "50")) * 60
 STEP = float(os.environ.get("LOOP_STEP", "0.5"))  # tur aralığı (sn): fiyat ve emir kontrolü yarım saniyede bir (tur ≈ 0,15 sn sürüyor)
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 HEARTBEAT = 5  # sn: fiyatla değişen kâr/zarar en geç bu sürede ekrana gider (işlem olunca hemen gönderilir)
 
 
@@ -36,7 +38,66 @@ def code_rev(ref):
     return a + b
 
 
-_FETCH = {"t": None, "ok": False, "sha": "", "rev": None, "applied": None}
+_FETCH = {"t": None, "ok": False, "sha": "", "rev": None, "applied": None, "ayar": ""}
+
+_AYAR_RE = re.compile(r"^[\w-]+/[\w.-]+$")
+
+
+def ayar_deposu(ref=None):
+    """1.164.0: ayarlar ayrı bir depoda tutulabilir (docs/ayar_deposu.json → {"repo": "sahip/ad"}); böylece telefondaki
+    GitHub anahtarı yalnız o depoya yetkili olur ve bot kodunu değiştiremez. Boşsa (varsayılan) ana depodaki dosya kullanılır.
+    ref verilirse o sürümdeki işaret okunur, verilmezse çalışma kopyasındaki."""
+    try:
+        if ref:
+            r = sh("git", "show", f"{ref}:docs/ayar_deposu.json")
+            j = json.loads(r.stdout) if r.returncode == 0 else {}
+        else:
+            j = read_json(os.path.join(ROOT, "docs", "ayar_deposu.json"))
+        repo = str(j.get("repo") or "").strip()
+    except Exception:
+        return ""
+    return repo if _AYAR_RE.match(repo) else ""
+
+
+def _fetch_ayar(repo):
+    """Ayar deposunun ana dalını çeker; o depodaki ayar dosyasının içerik kimliğini döndürür (olmazsa "")."""
+    if sh("git", "fetch", "-q", "--depth", "1", f"https://github.com/{repo}.git", "+main:refs/masal/ayar",
+          timeout=45).returncode != 0:
+        return ""
+    return sh("git", "rev-parse", "refs/masal/ayar:docs/ayarlar.json").stdout.strip()
+
+
+def _write_ayar():
+    """Ayar deposundan çekilen dosyayı botun okuduğu yere yazar (yarım dosya kalmasın diye önce geçici dosyaya)."""
+    r = sh("git", "show", "refs/masal/ayar:docs/ayarlar.json")
+    if r.returncode != 0 or not r.stdout.strip():
+        return False
+    json.loads(r.stdout)  # bozuk içerik yazılmaz
+    path = os.path.join(ROOT, "docs", "ayarlar.json")
+    with open(path + ".yeni", "w", encoding="utf-8") as f:
+        f.write(r.stdout)
+    os.replace(path + ".yeni", path)
+    return True
+
+
+def ayar_ilk():
+    """Oturum başında: ayarlar ayrı depodaysa en güncelini bekleyerek çek. Çekilemezse bot eski (ana depodaki) ayarlarla
+    çalışmasın diye durur; iş akışı birkaç dakika sonra yeniden dener."""
+    repo = ayar_deposu()
+    if not repo:
+        return
+    for i in range(4):
+        blob = _fetch_ayar(repo)
+        if blob:
+            try:
+                if _write_ayar():
+                    _FETCH["ayar"] = blob
+                    print("Ayarlar ayrı depodan alındı.")
+                    return
+            except Exception as e:
+                print("Ayar deposundaki dosya okunamadı:", e)
+        time.sleep(5 * (i + 1))
+    raise RuntimeError("Ayar deposuna ulaşılamadı; bot eski ayarlarla çalışmaz")
 
 
 def _fetch_main():
@@ -48,6 +109,10 @@ def _fetch_main():
         _FETCH["rev"] = code_rev(sha)  # yalnız sürüm değişince hesaplanır
     _FETCH["sha"] = sha or _FETCH["sha"]
     _FETCH["ok"] = bool(ok and sha)
+    # ayarlar ayrı depodaysa onu da çek (çekilemezse son uygulanan ayarlar kalır)
+    repo = ayar_deposu(_FETCH["sha"]) if _FETCH["sha"] else ""
+    _FETCH["repo"] = repo
+    _FETCH["blob"] = _fetch_ayar(repo) if repo else ""
 
 
 def refresh_settings():
@@ -59,11 +124,21 @@ def refresh_settings():
     if th is not None and not th.is_alive():
         if _FETCH["ok"]:
             sha = _FETCH["sha"]
-            if sha != _FETCH["applied"]:
+            if _FETCH.get("repo"):
+                blob = _FETCH.get("blob")
+                if blob and blob != _FETCH["ayar"]:
+                    try:
+                        if _write_ayar():
+                            _FETCH["ayar"] = blob
+                    except Exception as e:
+                        print("Ayar deposundaki dosya okunamadı:", e)
+                _FETCH["applied"] = None  # ayrı depo kullanıldıkça ana daldaki ayar dosyası uygulanmaz
+            elif sha != _FETCH["applied"]:
                 ok = sh("git", "checkout", sha, "--", "docs/ayarlar.json").returncode == 0
                 sh("git", "reset", "-q", "docs/ayarlar.json")
                 if ok:
                     _FETCH["applied"] = sha
+                    _FETCH["ayar"] = ""
             rev = _FETCH["rev"]
         _FETCH["t"] = None
     if _FETCH["t"] is None:
@@ -279,6 +354,7 @@ def main():
         version_note()
     except Exception as e:
         print("Deneme bildirimi hazırlanamadı:", e)
+    ayar_ilk()
     weekly_backtest()
     while time.time() - start < DURATION:
         t0 = time.time()

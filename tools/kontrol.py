@@ -28,8 +28,8 @@ def check(name, base, pre):
         print("ANAHTAR EKSİK:", [pre + s for s, v in zip(("_API_KEY", "_API_SECRET", "_API_PASSPHRASE"), (key, sec, pas)) if not v]); return
     try:
         c = req(base, key, sec, pas, "/api/v5/account/config")[0]
-        print("Bağlantı: TAMAM · izinler:", c.get("perm"), "· IP bağlı:", "evet" if c.get("ip") else "hayır",
-              "· hesap modu:", c.get("acctLv"))
+        # Depo herkese açık, günlük de açık: anahtarın izinleri ve IP bağı yazılmaz (güvenlik taraması 1.164.0)
+        print("Bağlantı: TAMAM · hesap modu:", c.get("acctLv"))
     except Exception as e:
         print("Bağlantı HATASI:", e); return
     for p, lbl in (("/api/v5/account/balance", "İşlem hesabı"), ("/api/v5/asset/balances", "Fon hesabı")):
@@ -71,7 +71,8 @@ def moves(name, base, pre):
     for p, lbl in (("/api/v5/asset/withdrawal-history?limit=3", "Son çekimler"), ("/api/v5/asset/deposit-history?ccy=USDT&limit=3", "Son yatırmalar")):
         try:
             rows = req(base, key, sec, pas, p)
-            print(f"{name} {lbl}:", "; ".join(f"{x.get('ccy')} · {x.get('chain')} · durum {x.get('state')} · {time.strftime('%d.%m %H:%M', time.gmtime(int(x.get('ts'))/1000+3*3600))}" for x in rows) or "yok")
+            # açık günlükte yalnız okunabildiği ve kayıt sayısı (para birimi, ağ, saat yazılmaz)
+            print(f"{name} {lbl}: okunuyor · {len(rows)} kayıt")
         except Exception as e:
             print(f"{name} {lbl}: HATA {e}")
 

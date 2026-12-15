@@ -1,4 +1,4 @@
-const APP_VERSION='1.163.0';
+const APP_VERSION='1.164.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -138,6 +138,9 @@ async function seal(obj: unknown, pw: string, iter = 150000): Promise<Sealed> {c
   const k=await deriveKey(pw,salt,iter);const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(JSON.stringify(obj)));
   return {enc:1,iter,salt:b64e(salt),iv:b64e(iv),ct:b64e(ct)}}
 let pw=localStore('masal_pw')||'';
+/** 1.164.0: kayıtlar ayrı veri şifresine (MASAL_VERI_SIFRE) geçince eski şifre (OKX) bir kez saklanır: ayar dosyası
+ *  eski şifreyle açılıp yeni şifreyle yeniden şifrelenir, sonra silinir. */
+let pwOld=localStore('masal_pw_eski')||'';
 /** Gelen özetin şifreli kısmını açar. Özet ekrana (S) ancak bu bittikten sonra verilir: çözme sürerken araya giren
  *  bir çizim "kilitli" ekranı bir an gösterip geri almasın. */
 async function openLive(s: Summary){
@@ -146,7 +149,7 @@ async function openLive(s: Summary){
   s.strategies.live = {locked: true,name:'Gerçek hesap',live:true,armed:pub.armed,paused:pub.paused,pnl_pct:0};
   if(!pw)return;
   try{const o=await unsealLive(s,pw);s.strategies.live=o.strategy;s.okx=o.okx;(s as any).xfer=o.xfer;(s as any).levr=o.levr;(s as any).gspotr=o.gspotr;(s as any).memer=o.memer;if(o.meme)(s as any).meme=o.meme;if(o.gspot)(s as any).gspot=o.gspot;if(o.settings)s.settings=o.settings}
-  catch(e){pw='';localStorage.removeItem('masal_pw');toast('Şifre uyuşmadı, gerçek hesap kilitli kaldı')}
+  catch(e){if(pw&&!pwOld){pwOld=pw;localStore('masal_pw_eski',pw)}pw='';localStorage.removeItem('masal_pw');toast('Şifre uyuşmadı, gerçek hesap kilitli kaldı')}
 }
 
 /** Gerçek hesap kutusu: bot sıkıştırılıp şifrelenmiş tek kutu (live_z) yazar */
@@ -168,7 +171,7 @@ const CACHE_KEY = 'masal_cache_';
 async function getData<T = any>(f: string): Promise<T> {
   const t = Date.now();
   const tries: [string, RequestInit][] = [];
-  if (token) tries.push([`https://api.github.com/repos/${REPO.o}/${REPO.r}/contents/docs/data/${f}?ref=data&t=${t}`, {headers: {Authorization: 'Bearer ' + token, Accept: 'application/vnd.github.raw+json'}, cache: 'no-store'}]);
+  if (token && !ayarAyri()) tries.push([`https://api.github.com/repos/${REPO.o}/${REPO.r}/contents/docs/data/${f}?ref=data&t=${t}`, {headers: {Authorization: 'Bearer ' + token, Accept: 'application/vnd.github.raw+json'}, cache: 'no-store'}]);
   tries.push([`https://raw.githubusercontent.com/${REPO.o}/${REPO.r}/data/docs/data/${f}?t=${t}`, {cache: 'no-store'}]);
   for (const [u, o] of tries) {
     try { const r = await tfetch(u, o); if (r.ok) { const t = await r.text(), j = JSON.parse(t); try { localStorage.setItem(CACHE_KEY + f, t); } catch (e) {} return j; } } catch (e) {}
@@ -183,7 +186,7 @@ let watching=false,watchHold=0;
 async function watchData(){if(document.hidden||!S||watching)return;watching=true;try{
   // ETag ile sorulur: değişiklik yoksa GitHub 304 döner ve bu, saatlik istek hakkından düşmez (saniyede bir bakmak güvenli)
   // GitHub isteği başarısızsa (anahtar süresi doldu, sınır, sunucu hatası) veriler yine 15 sn'de bir doğrudan yenilenir
-  if(token&&Date.now()>=watchHold){try{const h:Record<string,string>={Authorization:'Bearer '+token,Accept:'application/vnd.github.sha'};if(dataTag)h['If-None-Match']=dataTag;
+  if(token&&!ayarAyri()&&Date.now()>=watchHold){try{const h:Record<string,string>={Authorization:'Bearer '+token,Accept:'application/vnd.github.sha'};if(dataTag)h['If-None-Match']=dataTag;
     const r=await tfetch(`https://api.github.com/repos/${REPO.o}/${REPO.r}/commits/data`,{headers:h,cache:'no-store'});
     if(r.status===304){syncMark(true);return}
     if(r.ok){dataTag=r.headers.get('ETag')||'';const sha=(await r.text()).trim();syncMark(true);if(dataSha&&sha!==dataSha)load(true);dataSha=sha;return}
@@ -340,8 +343,8 @@ function render(){
     document.getElementById('hero').className='hero';
     // setH: içerik aynıysa yeniden yazılmaz (veri yenilenirken yazılmakta olan şifre silinmesin)
     if(setH(document.getElementById('hero'),`<div class="hh"><span class="hn">${ic('i-lock')}Gerçek hesap</span></div><div class="lock" style="margin-top:10px"><b>${ic('i-lock')}Veriler şifreli</b>
-      <p>Bakiye ve işlemlerin herkese açık sayfada şifreli duruyor. Görmek için OKX'te API anahtarını oluştururken belirlediğin şifreyi (Passphrase) gir. Şifre sadece bu cihazda saklanır.</p>
-      <input class="inp" id="pwIn" type="password" placeholder="OKX şifresi" autocomplete="off"><button class="btn primary" id="pwBtn" style="width:100%">${ic('i-lock')}Kilidi aç</button></div>`))
+      <p>Bakiye ve işlemlerin herkese açık sayfada şifreli duruyor. Görmek için veri şifreni gir (veri şifresi tanımlamadıysan OKX şifren). Şifre sadece bu cihazda saklanır.</p>
+      <input class="inp" id="pwIn" type="password" placeholder="Veri şifresi" autocomplete="off"><button class="btn primary" id="pwBtn" style="width:100%">${ic('i-lock')}Kilidi aç</button></div>`))
     document.getElementById('pwBtn').onclick=async()=>{const v = (document.getElementById('pwIn') as HTMLInputElement).value;if(!v)return toast('Şifreyi gir');
       try{const o=await unsealLive(S,v);pw=v;localStore('masal_pw',v);S.strategies.live=o.strategy;S.okx=o.okx;(S as any).xfer=o.xfer;(S as any).levr=o.levr;(S as any).gspotr=o.gspotr;(S as any).memer=o.memer;if(o.meme)(S as any).meme=o.meme;if(o.gspot)(S as any).gspot=o.gspot;if(o.settings)S.settings=o.settings;render();loadSettings();toast('Kilit açıldı')}
       catch(e){toast('Şifre yanlış')}};
@@ -1199,7 +1202,7 @@ async function startNotes() {
   nBusy = true; // aynı anda iki çağrı iki canlı bağlantı açmasın
   try {
     // konu adı botun özetindeki ayarlarda zaten var (şifreli): her veri yenilemesinde ayrı istek atılmaz
-    const st = (S?.settings?.notify ? S.settings : await setOpen(await tfetch('ayarlar.json?t=' + Date.now()).then(r => r.json()))) as Settings;
+    const st = (S?.settings?.notify ? S.settings : await setOpen(await tfetch(await ayarRaw()).then(r => r.json()))) as Settings;
     const tp = st?.notify?.topic; if (!st?.notify?.enabled || !tp) return;
     nTopic = typeof tp === 'object' ? await unseal(tp as any, pw) : String(tp);
   } catch (e) { return; } finally { nBusy = false; }
@@ -2456,7 +2459,18 @@ document.getElementById('reload').onclick = openCloud;
 /* ---------------- Ayarlar ---------------- */
 const REPO=(()=>{const h=location.hostname,m=h.match(/^([^.]+)\.github\.io$/);const seg=location.pathname.split('/').filter(Boolean)[0];
   return m&&seg?{o:m[1],r:seg}:{o:'tcmustafacelik',r:'masal'}})();
-const API=`https://api.github.com/repos/${REPO.o}/${REPO.r}/contents/docs/ayarlar.json`;
+/** 1.164.0: ayarlar ayrı bir depoda durabilir (docs/ayar_deposu.json → {"repo": "sahip/ad"}). Telefondaki GitHub
+ *  anahtarı yalnız o depoya yetkili olur: anahtar ele geçse de bot kodu değiştirilemez (kod ana depoda). Boşsa eskisi gibi
+ *  ana depodaki docs/ayarlar.json kullanılır. Bot da aynı dosyadan okur (bot/loop.py ayar_deposu). */
+let AYAR = {o: REPO.o, r: REPO.r};
+const ayarReady: Promise<void> = (async () => {
+  try { const j = await tfetch('ayar_deposu.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.json() : null);
+    const m = String(j?.repo || '').match(/^([\w-]+)\/([\w.-]+)$/); if (m) AYAR = {o: m[1], r: m[2]}; } catch (e) {}
+})();
+const ayarAyri = () => AYAR.o !== REPO.o || AYAR.r !== REPO.r;
+const apiAyar = () => `https://api.github.com/repos/${AYAR.o}/${AYAR.r}/contents/docs/ayarlar.json`;
+/** Anahtarsız okuma: ayrı depoda ise o deponun ham dosyası, değilse sayfanın kendi kopyası */
+const ayarRaw = async () => { await ayarReady; return ayarAyri() ? `https://raw.githubusercontent.com/${AYAR.o}/${AYAR.r}/main/docs/ayarlar.json?t=${Date.now()}` : 'ayarlar.json?t=' + Date.now(); };
 let token = localStore('masal_token') || '', orig: Settings = null, draft: Settings = null, sellArm: ReturnType<typeof setTimeout> | 0 = 0;
 const SNAMES={grid:'Kademeli',dip:'Düşüşte al',trend:'Trend takibi',kural:'Kendi kuralım'};
 const P=(o,k)=>k.split('.').reduce((a,x)=>a?.[x],o);
@@ -2907,7 +2921,7 @@ async function makeLink(){
   const link=location.origin+location.pathname+'#'+key;
   const v=document.createElement('div');v.className='pinv';
   v.innerHTML=`<div class="plg">${document.querySelector('#logo .lg')?.outerHTML.replace(/id="h/g,'id="q').replace(/url\(#h/g,'url(#q')||''}</div><h3>Bağlantı linkin hazır</h3>
-    <p>Notlar'a kaydet ya da kendine gönder. Dokununca Masal açılır, PIN'i girince GitHub'a bağlanır${pw?' ve gerçek hesabın kilidi açılır':''}. Linki kimseyle paylaşma.</p>
+    <p>Yeni cihazda bir kez aç: dokununca Masal açılır, PIN'i girince GitHub'a bağlanır${pw?' ve gerçek hesabın kilidi açılır':''}. Link tek kullanımlıktır; açılınca silinir. Linki kimseyle paylaşma.</p>
     <div class="lnk" style="text-align:center">${link.replace(/^https?:\/\//,'')}</div>
     <div class="pact"><button class="btn" id="lkCopy">${ic('i-copy')}Kopyala</button><button class="btn" id="lkShare">${ic('i-link')}Paylaş</button></div>
     <button class="btn primary pdone" id="lkOk">Tamam</button>`;
@@ -2917,16 +2931,16 @@ async function makeLink(){
   v.querySelector<HTMLElement>('#lkOk').onclick=()=>{v.classList.add('out');setTimeout(()=>v.remove(),250)};
 }
 async function bagId(key){const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key)));return [...h.slice(0,6)].map(b=>b.toString(16).padStart(2,'0')).join('')}
-async function ghPut(path,text,msg){if(!token)throw 401;const url=`https://api.github.com/repos/${REPO.o}/${REPO.r}/contents/${path}`;
+async function ghPut(path,text,msg){if(!token)throw 401;await ayarReady;const url=`https://api.github.com/repos/${AYAR.o}/${AYAR.r}/contents/${path}`;
   const r=await tfetch(url,{method:'PUT',headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json'},body:JSON.stringify({message:msg,content:btoa(unescape(encodeURIComponent(text)))})});if(!r.ok)throw r.status}
-async function ghDel(path){if(!token)return;const url=`https://api.github.com/repos/${REPO.o}/${REPO.r}/contents/${path}`,h={Authorization:'Bearer '+token,Accept:'application/vnd.github+json'};
+async function ghDel(path){if(!token)return;await ayarReady;const url=`https://api.github.com/repos/${AYAR.o}/${AYAR.r}/contents/${path}`,h={Authorization:'Bearer '+token,Accept:'application/vnd.github+json'};
   const g=await tfetch(url,{headers:h});if(!g.ok)return;const sha=(await g.json()).sha;await tfetch(url,{method:'DELETE',headers:h,body:JSON.stringify({message:'Eski bağlantı linki silindi',sha})})}
 async function openLink(){
   const short=location.hash.match(/^#([\w-]{22})$/),m=location.hash.match(/^#bag=([\w-]+)/);if(!short&&!m)return;
   history.replaceState(null,'',location.pathname+location.search);
-  let box,pre='';
-  if(short){pre=short[1]+':';const id=await bagId(short[1]);
-    for(const u of [`https://raw.githubusercontent.com/${REPO.o}/${REPO.r}/main/docs/bag/${id}.json`,`bag/${id}.json`]){
+  let box,pre='',bid='';
+  if(short){pre=short[1]+':';const id=bid=await bagId(short[1]);await ayarReady;
+    for(const u of [`https://raw.githubusercontent.com/${AYAR.o}/${AYAR.r}/main/docs/bag/${id}.json`,...(ayarAyri()?[]:[`bag/${id}.json`])]){
       try{const r=await tfetch(u+'?t='+Date.now(),{cache:'no-store'});if(r.ok){box=await r.json();break}}catch(e){}}
     if(!box)return toast('Bu link geçersiz ya da yenisi oluşturulmuş')}
   else{try{box=JSON.parse(b64uD(m[1]))}catch(e){return toast('Bağlantı linki bozuk')}}
@@ -2935,21 +2949,24 @@ async function openLink(){
     try{got=await unseal(box,pre+v);return true}catch(e){tries++;return tries>=5?null:`PIN yanlış · ${5-tries} hakkın kaldı`}}});
   if(!ok||!got){if(tries>=5)toast('Çok fazla yanlış deneme; link kullanılamadı');return}
   token=got.t;localStore('masal_token',token);if(got.p){pw=got.p;localStore('masal_pw',pw)}
+  // 1.164.0: link tek kullanımlık: açılınca şifreli paket depodan silinir (link ele geçse de sonradan işe yaramaz)
+  if(bid)ghDel(`docs/bag/${bid}.json`).catch(()=>{});
   toast('Bağlandı');
 }
-function renderConn(){
+function renderConn(){ayarReady.then(renderConn0)}
+function renderConn0(){
   const c=document.getElementById('conn');
-  c.innerHTML=token?`<div class="conn1"><div class="lb"><b>${ic('i-check')}Bağlı</b><span>${REPO.o}/${REPO.r}</span></div>
+  c.innerHTML=token?`<div class="conn1"><div class="lb"><b>${ic('i-check')}Bağlı</b><span>${AYAR.o}/${AYAR.r}</span></div>
     <button class="btn sm" id="mkLink">${ic('i-lock')}Link</button><button class="btn sm" id="unlink">Kaldır</button></div>`
   :`<div style="font-size:13px">Ayarları kaydedebilmek için bir kereye mahsus GitHub erişim anahtarı gir. Anahtar sadece bu telefonda saklanır.</div>
     <input class="inp" id="tok" type="password" placeholder="github_pat_…" autocomplete="off">
     <button class="btn primary" id="link" style="width:100%">${ic('i-link')}Bağlan</button>
     <ol class="steps"><li>GitHub'da <b>Settings → Developer settings → Fine-grained tokens → Generate new token</b></li>
-    <li><b>Repository access:</b> Only select repositories → <b>${REPO.r}</b></li><li><b>Permissions → Contents:</b> Read and write</li><li>Oluşan anahtarı kopyalayıp yukarıya yapıştır</li></ol>`;
+    <li><b>Repository access:</b> Only select repositories → <b>${AYAR.r}</b></li><li><b>Permissions → Contents:</b> Read and write</li><li>Oluşan anahtarı kopyalayıp yukarıya yapıştır</li></ol>`;
   const mk=document.getElementById('mkLink');if(mk)mk.onclick=makeLink;
   const u=document.getElementById('unlink');if(u)u.onclick=()=>{token='';localStorage.removeItem('masal_token');renderConn()};
   const l=document.getElementById('link');if(l)l.onclick=async()=>{const t = (document.getElementById('tok') as HTMLInputElement).value.trim();if(!t)return toast('Anahtarı yapıştır');
-    l.textContent='Kontrol ediliyor…';try{const r=await tfetch(API,{headers:{Authorization:'Bearer '+t,Accept:'application/vnd.github+json'}});
+    l.textContent='Kontrol ediliyor…';try{await ayarReady;const r=await tfetch(apiAyar(),{headers:{Authorization:'Bearer '+t,Accept:'application/vnd.github+json'}});
       if(!r.ok)throw r.status;token=t;localStore('masal_token',t);await loadSettings();toast('Bağlandı')}catch(e){toast(e===404?'Depo ya da dosya bulunamadı: izinleri kontrol et':'Anahtar geçersiz ya da yetkisi yok');renderConn()}};
 }
 
@@ -3169,11 +3186,15 @@ function refresh(){
 
 async function loadSettings(){
   try{
-    if(token){const r=await tfetch(API+'?t='+Date.now(),{headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json'},cache:'no-store'});
+    await ayarReady;
+    if(token){const r=await tfetch(apiAyar()+'?t='+Date.now(),{headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json'},cache:'no-store'});
       if(!r.ok)throw r.status;const j=await r.json(),raw=JSON.parse(utf8d(j.content));orig=await setOpen(raw);
-      if(pw&&!(raw.sec&&raw.sec.enc===1))cloudPatch(()=>{},'Ayarlar şifrelendi')} // ilk açılışta düz ayarlar bir kez şifrelenir
-    else{orig=await setOpen(await tfetch('ayarlar.json?t='+Date.now()).then(r=>r.json()))}
-  }catch(e){if(e==='kilit'){orig=null;document.getElementById('setForm').innerHTML=`<div class="empty">${ic('i-lock')}<div>Ayarlar şifreli. Görmek ve değiştirmek için önce gerçek hesabın kilidini aç (OKX şifren).</div></div>`;return}
+      if(pw&&!(raw.sec&&raw.sec.enc===1))toast('Ayar dosyası şifresiz geldi; içindeki ayarlar yok sayıldı');
+      // 1.164.0: düz dosya kendiliğinden şifrelenmez (başkasının yazdığı ayar böylece geçerli olmasın). Eski şifreyle
+      // açılan dosya yeni veri şifresiyle bir kez yeniden yazılır, sonra eski şifre silinir
+      else if(setReseal)cloudPatch(()=>{},'Ayarlar yeni şifreyle').then(ok=>{if(ok){setReseal=false;pwOld='';localStorage.removeItem('masal_pw_eski')}})}
+    else{orig=await setOpen(await tfetch(await ayarRaw()).then(r=>r.json()))}
+  }catch(e){if(e==='kilit'){orig=null;document.getElementById('setForm').innerHTML=`<div class="empty">${ic('i-lock')}<div>Ayarlar şifreli. Görmek ve değiştirmek için önce gerçek hesabın kilidini aç (veri şifren).</div></div>`;return}
     orig=rawSet(S?.settings);if(e===401){token='';localStorage.removeItem('masal_token');toast('GitHub anahtarının süresi dolmuş, yeniden bağlan')}}
   if(!orig){document.getElementById('setForm').innerHTML=`<div class="empty">${ic('i-info')}<div>Ayarlar yüklenemedi</div></div>`;return}
   if(orig&&orig.grid&&orig.grid.use_pct==null)orig.grid.use_pct=40;
@@ -3213,12 +3234,25 @@ const utf8d = (t: string) => decodeURIComponent(escape(atob(t.replace(/\n/g, '')
 /** Ayarlar herkese açık depoda şifreli durur (OKX şifresiyle, botla aynı yöntem): linki alan biri tutarları, cüzdanı,
  *  kara listeyi göremez. Yalnız dil/tema düz kalır. Düz yazılmış alanlar şifrelinin üstüne yazılır (elle düzeltme). */
 const SET_PUB = ['lang', 'theme', 'accent'];
+let setReseal=false; // ayar dosyası eski şifreyle açıldı: bir sonraki fırsatta yeni şifreyle yeniden yazılır
 async function setOpen(raw: any): Promise<any> {
-  if (!raw || !raw.sec || raw.sec.enc !== 1) return raw;
+  // 1.164.0: şifreli kutunun dışındaki düz alanlardan yalnız dil/tema/renk alınır (bot da böyle okur): depoya yazabilen
+  // ama şifreyi bilmeyen biri düz alan ekleyerek ayar ya da komut değiştiremesin
+  const pub: any = {}; if (raw && typeof raw === 'object') for (const k of SET_PUB) if (k in raw) pub[k] = raw[k];
+  if (!raw || !raw.sec || raw.sec.enc !== 1) return pw ? pub : raw; // şifre varken kutusuz dosya: yalnız dil/tema/renk
   if (!pw) throw 'kilit';
-  const sec = await unseal(raw.sec, pw), plain: any = {...raw}; delete plain.sec;
+  let sec: any;
+  try { sec = await unseal(raw.sec, pw); }
+  catch (e) {
+    if (!pwOld || pwOld === pw) throw e;
+    sec = await unseal(raw.sec, pwOld); setReseal = true;
+    const n = sec?.notify; // içteki kutular (bildirim konusu, ntfy anahtarı) da yeni şifreye geçer
+    if (n && typeof n === 'object') for (const f of ['topic', 'token']) {
+      const v = n[f]; if (v && typeof v === 'object' && v.enc === 1) { try { n[f] = await seal(await unseal(v, pwOld), pw); } catch (er) {} }
+    }
+  }
   const deep = (b: any, o: any): any => {const r: any = {...b}; for (const k in o) r[k] = o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) && r[k] && typeof r[k] === 'object' && !Array.isArray(r[k]) ? deep(r[k], o[k]) : o[k]; return r;};
-  return deep(sec, plain);
+  return deep(sec, pub);
 }
 async function setSeal(o: any): Promise<any> {
   if (!pw) throw 'kilit';
@@ -3228,13 +3262,15 @@ async function setSeal(o: any): Promise<any> {
 }
 async function cloudGet(): Promise<[any, string]> {
   if (!token) throw 401; // bağlantı yok: GitHub'a istek gönderilmez
-  const cur = await tfetch(API + '?t=' + Date.now(), {headers: ghHead(), cache: 'no-store'}).then(r => { if (!r.ok) throw r.status; return r.json(); });
+  await ayarReady;
+  const cur = await tfetch(apiAyar() + '?t=' + Date.now(), {headers: ghHead(), cache: 'no-store'}).then(r => { if (!r.ok) throw r.status; return r.json(); });
   return [await setOpen(JSON.parse(utf8d(cur.content))), cur.sha];
 }
 async function cloudPut(o: unknown, msg: string, sha0: string): Promise<Response> { void msg; // commit mesajı sabit: herkese açık depoda ayrıntı (tutar, yön, coin) görünmesin
   if (!token) throw 401; // bağlantı yok: yazma isteği gönderilmez
   const enc = await setSeal(o);
-  return tfetch(API, {method: 'PUT', headers: ghHead(true), body: JSON.stringify({message: 'Ayarlar güncellendi', content: utf8e(JSON.stringify(enc, null, 2) + '\n'), sha: sha0, branch: 'main'})});
+  await ayarReady;
+  return tfetch(apiAyar(), {method: 'PUT', headers: ghHead(true), body: JSON.stringify({message: 'Ayarlar güncellendi', content: utf8e(JSON.stringify(enc, null, 2) + '\n'), sha: sha0, branch: 'main'})});
 }
 async function cloudPatch_(fn: PatchFn, msg: string, retry = true): Promise<boolean> {
   if (!token) { patchErr = 'yok'; return false; } fastWatch();
