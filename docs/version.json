@@ -1,10 +1,17 @@
 {
-  "version": "1.172.0",
+  "version": "1.172.1",
   "date": "2026-12-16",
   "notes": [
-    "Simya'dan hepsini çek: tokenler ve USDT/USDC kendiliğinden SOL'a çevrilip gönderilir · Ayarlar ekranı botun otomatik kullandığı değerleri gösterir"
+    "Simya'dan geri al: Yalnız SOL (tokenlere dokunmaz, varsayılan) ya da Hepsi (tokenler dahil) seçilebilir"
   ],
   "history": [
+    {
+      "version": "1.172.1",
+      "date": "2026-12-16",
+      "notes": [
+        "Simya'dan geri al: Yalnız SOL (tokenlere dokunmaz, varsayılan) ya da Hepsi (tokenler dahil) seçilebilir"
+      ]
+    },
     {
       "version": "1.172.0",
       "date": "2026-12-16",
@@ -101,13 +108,6 @@
       "date": "2026-12-15",
       "notes": [
         "Denetim: gerçek para düzeltmeleri, misafir görünümü salt okunur, ölü kod temizliği"
-      ]
-    },
-    {
-      "version": "1.160.2",
-      "date": "2026-12-15",
-      "notes": [
-        "Kutucuklar tek standartta: eşit genişlik, sabit yükseklik; uzun yazı tam satır, kesilmez"
       ]
     }
   ]

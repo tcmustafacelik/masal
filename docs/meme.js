@@ -458,7 +458,7 @@ function mmDraw() {
     if (b && setH(b, renderMeme()))
         mmBind();
 }
-let MMX = { via: 'g', all: false, then: '' };
+let MMX = { via: 'g', all: '', then: '' };
 const mmKasaNote = (X) => {
     const a = String(X?.dep?.g || '');
     return `<div class="mxk">${ic('i-vault')}<div><b>KASA'dan Global'e gönder</b><small>Trust Wallet › KASA › USDT · ağ: Arbitrum One</small>${a ? `<code class="adr1">${escH(a)}</code><button type="button" class="btn" id="mxCopy">${ic('i-copy')}Adresi kopyala</button>` : '<small>Global yatırma adresi kilit açılınca görünür</small>'}</div></div>`;
@@ -486,10 +486,10 @@ function mmXfer(dir) {
       ${g2m ? `<div class="mxg x3">${opt('g', MMX.via === 'g', 'Global\'den', 'boştaki USDT')}${opt('tr', MMX.via === 'tr', 'TR üzerinden', 'önce TR → Global')}${opt('k', MMX.via === 'k', 'KASA\'dan', 'Trust Wallet')}</div>${MMX.via === 'k' ? mmKasaNote(X) : ''}`
             : `<div class="mxg x3">${opt('', MMX.then === '', 'Global\'de kalsın', 'USDT fon hesabı')}${opt('k', MMX.then === 'k', 'KASA\'ya', 'soğuk cüzdan')}${opt('tr', MMX.then === 'tr', 'OKX TR\'ye', 'TL olur')}</div>`}
       <div class="xlab">Tutar</div>
-      <div class="xamt"><input id="mxAmt" type="number" inputmode="decimal" min="1" step="1" placeholder="0" value="${MMX.all ? '' : cur}"${MMX.all ? ' disabled' : ''}><span>USDT</span></div>
-      <div class="xeq" id="mxEq">${r && +cur && !MMX.all ? '≈ ' + tl(+cur * r, 0) : MMX.all ? 'Simya\'daki her şey: tokenler ve USDT/USDC önce kendiliğinden SOL\'a çevrilir' : '&nbsp;'}</div>
-      <div class="xq">${[5, 10, 25, 50].map(n => `<button data-mq="${n}"${mx != null && n > mx ? ' class="off"' : ''}>${n}</button>`).join('')}${g2m ? `<button class="xall" data-mq="${mx == null ? '' : Math.floor(mx * 100) / 100}"${mx && mx >= 1 ? '' : ' disabled'}>Tümü${mx == null ? '' : `<small>${U(mx, 2)}</small>`}</button>`
-            : `<button class="xall${MMX.all ? ' on' : ''}" data-mall="1">Hepsi<small>tokenler, USDT dahil</small></button>`}</div>
+      <div class="xamt"><input id="mxAmt" type="number" inputmode="decimal" min="1" step="1" placeholder="0" value="${MMX.all ? (MMX.all === 'sol' ? Math.floor(solFree * 100) / 100 : '') : cur}"${MMX.all ? ' disabled' : ''}><span>USDT</span></div>
+      <div class="xeq" id="mxEq">${r && +cur && !MMX.all ? '≈ ' + tl(+cur * r, 0) : MMX.all === 'all' ? 'Simya\'daki her şey: tokenler ve USDT/USDC önce kendiliğinden SOL\'a çevrilir' : MMX.all === 'sol' ? 'Yalnız boştaki SOL gönderilir; tokenlere dokunulmaz' : '&nbsp;'}</div>
+      <div class="xq">${(g2m ? [5, 10, 25, 50] : [5, 10, 25]).map(n => `<button data-mq="${n}"${mx != null && n > mx ? ' class="off"' : ''}>${n}</button>`).join('')}${g2m ? `<button class="xall" data-mq="${mx == null ? '' : Math.floor(mx * 100) / 100}"${mx && mx >= 1 ? '' : ' disabled'}>Tümü${mx == null ? '' : `<small>${U(mx, 2)}</small>`}</button>`
+            : `<button class="xall${MMX.all === 'sol' ? ' on' : ''}" data-mall="sol"${solFree >= 1 ? '' : ' disabled'}>Yalnız SOL<small>${U(solFree, 2)}</small></button><button class="xall${MMX.all === 'all' ? ' on' : ''}" data-mall="all">Hepsi<small>tokenler dahil</small></button>`}</div>
       <div class="xinfo">
         <div>${ic('i-shield')}<span>Ücret</span><b>${g2m ? 'SOL alım + Solana çekim ücreti' : '~0,000005 SOL ağ ücreti'}</b></div>
         <div>${ic('i-clock')}<span>Süre</span><b>${g2m && MMX.via === 'tr' ? 'TR → Global, sonra birkaç dakika' : g2m && MMX.via === 'k' ? 'Global\'e ulaşınca · en çok 3 sa' : 'Birkaç dakika'}</b></div>
@@ -501,8 +501,8 @@ function mmXfer(dir) {
       <button class="btn primary xgo" id="mxGo">${ic(g2m ? 'i-in' : 'i-out')}Gönder</button></div>`;
         const inp = document.getElementById('mxAmt'), upd = () => { document.getElementById('mxEq').innerHTML = r && +inp.value ? '≈ ' + tl(+inp.value * r, 0) : '&nbsp;'; };
         inp.oninput = upd;
-        document.querySelectorAll('[data-mq]').forEach(b => b.onclick = () => { MMX.all = false; inp.disabled = false; inp.value = b.dataset.mq; upd(); });
-        document.querySelectorAll('[data-mall]').forEach(b => b.onclick = () => { MMX.all = !MMX.all; draw(); });
+        document.querySelectorAll('[data-mq]').forEach(b => b.onclick = () => { MMX.all = ''; inp.disabled = false; inp.value = b.dataset.mq; upd(); });
+        document.querySelectorAll('[data-mall]').forEach(b => b.onclick = () => { MMX.all = MMX.all === b.dataset.mall ? '' : b.dataset.mall; draw(); });
         {
             const c = document.getElementById('mxCopy');
             if (c)
@@ -513,12 +513,16 @@ function mmXfer(dir) {
         else
             MMX.then = b.dataset.mxo; draw(); });
         document.getElementById('mxGo').onclick = async () => {
-            const amt = Math.round((+inp.value || 0) * 100) / 100, all = !g2m && MMX.all;
-            if (!all && !(amt >= 1)) {
+            const amt = Math.round((+inp.value || 0) * 100) / 100, all = !g2m && MMX.all === 'all', solall = !g2m && MMX.all === 'sol';
+            if (solall && !(solFree >= 1)) {
+                toast('Simya\'da boşta gönderilecek SOL yok');
+                return;
+            }
+            if (!all && !solall && !(amt >= 1)) {
                 toast('Tutarı yaz (en az 1 USDT)');
                 return;
             }
-            if (!all && mx != null && amt > mx + 0.005) {
+            if (!all && !solall && mx != null && amt > mx + 0.005) {
                 toast(mx < 1 ? (g2m ? 'Kaynakta boşta gönderilecek para yok' : 'Simya\'da boşta SOL yok') : `En fazla ${U(mx, 2)} gönderilebilir`);
                 return;
             }
@@ -537,13 +541,13 @@ function mmXfer(dir) {
             const now = Date.now(), reqs = [];
             if (g2m && MMX.via === 'tr')
                 reqs.push({ id: id + 't', ts: now, dir: 'tr2g', amt, src: 'bos' });
-            reqs.push({ id, ts: now, dir, amt: all ? Math.max(1, Math.floor(solFree * 100) / 100) : amt, src: 'bos',
-                ...(g2m && MMX.via !== 'g' ? { wait: true, via: MMX.via } : {}), ...(all ? { all: true } : {}), ...(!g2m && MMX.then ? { then: MMX.then } : {}) });
+            reqs.push({ id, ts: now, dir, amt: all || solall ? Math.max(1, Math.floor(solFree * 100) / 100) : amt, src: 'bos',
+                ...(g2m && MMX.via !== 'g' ? { wait: true, via: MMX.via } : {}), ...(all ? { all: true } : {}), ...(solall ? { solall: true } : {}), ...(!g2m && MMX.then ? { then: MMX.then } : {}) });
             const ok = await cloudPatch((o) => { const l = o.xfer_req || []; if (!l.some(x => x.id === id))
-                o.xfer_req = [...l.filter(x => Date.now() - (x.ts || 0) < 3600000), ...reqs]; }, `Simya aktarımı: ${dir} ${all ? 'hepsi' : amt + ' USDT'}`);
+                o.xfer_req = [...l.filter(x => Date.now() - (x.ts || 0) < 3600000), ...reqs]; }, `Simya aktarımı: ${dir} ${all ? 'hepsi' : solall ? 'yalnız SOL' : amt + ' USDT'}`);
             if (ok) {
                 q.hidden = true;
-                toast(g2m ? `Global → Simya: ${all ? '' : nf(amt, 2) + ' USDT '}isteği gönderildi; bot SOL alıp gönderir` : `Simya → Global: ${all ? 'bütün SOL' : nf(amt, 2) + ' USDT'} isteği gönderildi`);
+                toast(g2m ? `Global → Simya: ${all ? '' : nf(amt, 2) + ' USDT '}isteği gönderildi; bot SOL alıp gönderir` : `Simya → Global: ${all ? 'hepsi (tokenler dahil)' : solall ? 'boştaki SOL' : nf(amt, 2) + ' USDT'} isteği gönderildi`);
             }
             else {
                 btn.disabled = false;
@@ -554,7 +558,7 @@ function mmXfer(dir) {
     q.dataset.n = '';
     qHead(g2m ? 'i-in' : 'i-out', 'Vazgeç');
     document.getElementById('qTitle').textContent = g2m ? 'Simya\'ya para gönder' : 'Simya\'dan geri al';
-    MMX = { via: 'g', all: !g2m, then: '' };
+    MMX = { via: 'g', all: g2m ? '' : 'sol', then: '' };
     document.getElementById('qText').innerHTML = '';
     draw();
     q.hidden = false;

@@ -66,6 +66,13 @@ A._m2g(FG(), job, X, None, lambda X, t: notes.append(t))
 chk(job["stage"] == "sent" and abs(sent.get("lam", 0) - 0.498e9) < 1e3, f"çevirme bitince eldeki SOL gönderildi {sent} {job.get('msg')}")
 chk(q == ["sweep"], "çevirme bir kez istendi")
 
+# Yalnız SOL: tokenlere dokunulmaz, çevirme istenmez, ücret payı (RESERVE) kalır
+q.clear(); sent.clear()
+G._W["R"] = {"addr": "ADR", "pos": {"TOKA": {}}}
+job = {"dir": "m2g", "solall": True, "stage": "new", "ts": int(time.time() * 1000), "amt": 1}
+A._m2g(FG(), job, X, None, lambda X, t: notes.append(t))
+chk(q == [] and job["stage"] == "sent", f"yalnız SOL: çevirme yok, hemen gönderildi {job.get('msg')}")
+chk(abs(sent.get("lam", 0) - (0.5 - G.RESERVE) * 1e9) < 1e3, f"yalnız SOL: ücret payı kaldı {sent}")
 print("EKSİK", bad)
 print(f"SONUÇ {ok} / {ok + len(bad)}")
 sys.exit(1 if bad else 0)

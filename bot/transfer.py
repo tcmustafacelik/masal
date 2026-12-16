@@ -1194,7 +1194,7 @@ def step(state, S, N):
         try:
             if now * 1000 - float(r.get("ts") or 0) > 3600_000:
                 continue  # bir saatten eski istek (bot kapalıyken kalmış) işlenmez
-            amt = round(float(r.get("amt") or (1 if r.get("dir") == "m2g" and r.get("all") else 0)), 2)  # "hepsi": tutar sonra
+            amt = round(float(r.get("amt") or (1 if r.get("dir") == "m2g" and (r.get("all") or r.get("solall")) else 0)), 2)  # "hepsi": tutar sonra
         except (TypeError, ValueError):
             continue
         if not (1 <= amt <= 1e6):
@@ -1208,6 +1208,8 @@ def step(state, S, N):
         # geçmez, "boştaki para" sayılır.
         job = {"id": rid, "dir": r["dir"], "amt": amt, "src": r.get("src") if r.get("src") in REQ_SRC else "bos",
                "ts": int(float(r.get("ts") or now * 1000)), "stage": "new", "msg": "sırada"}
+        if r["dir"] == "m2g" and r.get("solall"):
+            job["solall"] = True  # Yalnız SOL: boştaki SOL'un hepsi, tokenlere dokunulmaz
         if r["dir"] == "m2g" and r.get("all"):
             job["all"] = True  # Simya'daki bütün SOL (tokenler satıldıktan sonra)
         if r["dir"] == "m2g" and r.get("then") in ("k", "tr"):

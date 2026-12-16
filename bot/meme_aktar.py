@@ -223,18 +223,19 @@ def _m2g(g, job, X, N, note):
         raise RuntimeError("Simya cüzdanı bağlı değil")
     if job["stage"] == "new":
         px = _px()
-        if job.get("all"):
-            # "hepsini gönder": önce masa işçisi tokenleri satar, kayıt dışı tokenleri (USDC/USDT dahil) SOL'a çevirir
+        if job.get("all") or job.get("solall"):
+            # "solall" (Yalnız SOL): tokenlere dokunulmaz, boştaki SOL'un hepsi gönderilir (ücret payı RESERVE kalır)
+            # "all" (Hepsi): önce masa işçisi tokenleri satar, kayıt dışı tokenleri (USDC/USDT dahil) SOL'a çevirir
             # (meme_gercek._sweep). Bitince eldeki SOL gönderilir; 15 dk içinde bitmezse eldeki SOL yine gönderilir.
-            if not job.get("sweep_ts"):
+            if job.get("all") and not job.get("sweep_ts"):
                 job["sweep_ts"] = time.time()
                 G.request_sweep()
                 job["msg"] = "Simya'daki tokenler SOL'a çevriliyor"
                 return
-            if (W.get("sweep_done") or 0) < job["sweep_ts"] and time.time() - job["sweep_ts"] < 15 * 60:
+            if job.get("all") and (W.get("sweep_done") or 0) < job["sweep_ts"] and time.time() - job["sweep_ts"] < 15 * 60:
                 job["msg"] = "Simya'daki tokenler SOL'a çevriliyor; bekleniyor"
                 return
-            free = G._sol(addr) - 0.002  # yalnız ağ ücreti payı kalır (masa kapalı, yedek gerekmez)
+            free = G._sol(addr) - (0.002 if job.get("all") else G.RESERVE)  # Hepsi: yalnız ağ ücreti payı · Yalnız SOL: tokenlerin satış ücreti payı kalır
             if free * px < 1:
                 raise RuntimeError(f"Simya'da gönderilecek SOL kalmadı ({max(0, free):.4f} SOL)")
             cap = job.get("cap")

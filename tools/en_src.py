@@ -1841,6 +1841,8 @@ for _k, _v in {
     "Kademeli kâr alma": "Scaled profit taking",
     "Simya'daki her şey: tokenler ve USDT/USDC önce kendiliğinden SOL'a çevrilir": "Everything in Simya: tokens and USDT/USDC are first converted to SOL automatically",
     "tokenler, USDT dahil": "tokens, USDT included",
+    "Yalnız SOL": "SOL only", "tokenler dahil": "tokens included", "Yalnız boştaki SOL gönderilir; tokenlere dokunulmaz": "Only the free SOL is sent; tokens are not touched",
+    "Simya'da boşta gönderilecek SOL yok": "No free SOL to send in Simya",
     "Bot şu an bunu kullanıyor · ": "The bot is using this now · ", " yönetiyor": " manages it", "otomatik": "auto",
     "Spot yenileyici": "Spot renewer", "Global yenileyici": "Global renewer", "Otomatik kural": "Automatic rule", "Bekçi · otomatik": "Guard · auto",
     "Açık: kripto {0} / {1} / {2} ATR kârda ilk tutarın %{3} / %{4} / %{5}'ini, hisse {6} / {7} ATR'de %{8} / %{9}'ini satar; ilk satıştan sonra stop fiyatı daha yakından izler · kapalı: eski çıkış (tek hedef)": "On: crypto sells {3}% / {4}% / {5}% of the initial size at {0} / {1} / {2} ATR profit, stocks {8}% / {9}% at {6} / {7} ATR; after the first sale the stop follows the price more closely · off: old exit (single target)",
