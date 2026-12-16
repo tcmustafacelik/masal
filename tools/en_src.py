@@ -1107,6 +1107,7 @@ EN = {
     "BEKLE": "WAIT",
     "İPTAL": "CANCEL",
     "HATA": "ERROR",
+    "KISMEN": "PARTIAL",
     "Sonuç": "Result",
     "İşlem": "Trades",  "AÇIK": "OPEN", "ENGEL": "BLOCK", "Gözcü {0} kontrol": "Scout {0} checks", "Bekçi {0} engel": "Guard {0} blocks", "Giriş {0}": "Entries {0}",
     "Canlı akış": "Live feed", "her işlem sebebiyle": "every trade with its reason", "sebep: {0} kademe · deneme": "reason: step {0} · test",

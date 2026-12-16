@@ -43,7 +43,7 @@ const hsBrk = (): string => {const h: any = (S as any)?.hsec, b = h && 'hbrk' in
 const hsIsStock = (s: string) => hsSet().list.includes(s) || HS_INS.some(i => i.s === s);
 
 function renderHisse(): string {
-  const v = hsSet(), set: any = (orig || S?.settings) as any, lvs = set?.lev || {}, lv = levEff(lvs), R = liveF((S as any)?.levr);
+  const v = hsSet(), set: any = (orig || S?.settings) as any, lvs = set?.lev || {}, R = liveF((S as any)?.levr);
   const locked = !!(S as any)?.live_z && !pw, n = v.list.length, futOn = lvs.on !== false;
   const st = !v.on ? 'Kapalı' : !n ? 'Hisse seçilmedi' : !futOn ? 'Futures masası kapalı' : R?.dead ? 'Futures masası durdu' : R?.halt ? 'Bugün durdu: günlük zarar sınırı' : n + ' hisse izleniyor';
   const steps = [
@@ -57,7 +57,7 @@ function renderHisse(): string {
       <div class="hspct" id="hsMax" role="button">${ic('i-coins')}<span>Pozisyon hakkı</span><b>${hsPct() ? `${hsMx(v.max_pos)} hisse · ${hsMx(v.kripto_max)} kripto` : `ortak · toplam ${escH(lvs.max_pos ?? 8)}`} ›</b></div>
       <div>${ic('i-trend')}<span>Kırılım</span><b>${hsBrk()}</b></div>
       <div>${ic('i-layers')}<span>Kaldıraç</span><b>${escH(lvs.real_lev ?? 3)}x izole</b></div>
-      <div>${ic('i-stop')}<span>Toplam zarar sınırı</span><b>${U(+lv.max_loss || 0, 2)} · ortak</b></div>
+      <div>${ic('i-stop')}<span>Toplam zarar sınırı</span><b>${U(levLoss(lvs), 2)} · ortak</b></div>
       <div>${ic('i-clock')}<span>İşlem saati</span><b>7/24 · hafta sonu yeni giriş yok</b></div></div></div>`;
   const pos = locked ? [] : (R?.positions || []).filter((p: any) => hsIsStock(p.sym));
   const prow = pos.map((p: any) => levRow(p)).join(''), upl = pos.reduce((a: number, p: any) => a + (+p.pnl || 0), 0); // Futures'taki satırın aynısı: sola kaydır Kapat, dokun grafik + Ekle

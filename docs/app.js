@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.175.3';
+const APP_VERSION = '1.175.4';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -2334,7 +2334,7 @@ function renderXfer() {
     const logRows = (X?.log || []).slice(0, 5).map(([t, m0]) => {
         const m = String(m0).replace(/\bMEME\b/g, 'Simya').replace(/\(~([\d.,]+) \$\)/g, '(~$1 USDT)');
         const parts = escH(String(m).replace(/^(HATA|İptal:) /, '')).split(' · ');
-        const [c, lb] = /^İptal/i.test(m) ? ['wn', 'İPTAL'] : /başarısız|hata|reddetti|yapılamadı|ulaşmadı|çevrilemedi/i.test(m) ? ['dn', 'HATA'] : /alınamadı|edilemedi|edilecek/i.test(m) ? ['wn', 'BEKLE'] : /ulaştı|tamamlandı/i.test(m) ? ['up', 'ULAŞTI'] : /gönderildi|aktarıldı/i.test(m) ? ['b', 'GÖNDER']
+        const [c, lb] = /^İptal/i.test(m) ? ['wn', 'İPTAL'] : /çevrildi.*çevrilemedi/i.test(m) ? ['wn', 'KISMEN'] : /başarısız|hata|reddetti|yapılamadı|ulaşmadı|çevrilemedi/i.test(m) ? ['dn', 'HATA'] : /alınamadı|edilemedi|edilecek/i.test(m) ? ['wn', 'BEKLE'] : /ulaştı|tamamlandı/i.test(m) ? ['up', 'ULAŞTI'] : /gönderildi|aktarıldı/i.test(m) ? ['b', 'GÖNDER']
             : /çevrildi|satıldı|alındı/i.test(m) ? ['ac', 'ÇEVİR'] : /bekle|sınır|iptal/i.test(m) ? ['wn', 'BEKLE'] : ['z', 'BİLGİ'];
         return `<div class="xl lg"><time>${masaClock(t)}</time><em class="lk ${c}">${lb}</em><div><b>${parts[0]}</b>${parts.length > 1 ? `<small>${parts.slice(1).join(' · ')}</small>` : ''}</div></div>`;
     }).join('');
@@ -3659,21 +3659,22 @@ function feedTxt(raw) {
     return `<span class="fh">${ut(head)}</span>${parts.length ? fChips(ut(opnShort(parts.join(' · ')))) : ''}`;
 }
 function renderRules(R, c) {
+    const tz = (v) => +v > 0 ? tl(+v, 0) : '—';
     const rows = c ? [
-        ['i-coins', (c.lot2 ?? 1) === 1 && (c.lot3 ?? 1) === 1 ? tl(c.lot, 0) : `${nf(c.lot, 0)}·${nf(c.lot * (c.lot2 ?? 1), 0)}·${tl(c.lot * (c.lot3 ?? 1), 0)}`, '1., 2. ve 3. kademe tutarı'],
+        ['i-coins', !(+c.lot > 0) ? '—' : (c.lot2 ?? 1) === 1 && (c.lot3 ?? 1) === 1 ? tl(c.lot, 0) : `${nf(c.lot, 0)}·${nf(c.lot * (c.lot2 ?? 1), 0)}·${tl(c.lot * (c.lot3 ?? 1), 0)}`, '1., 2. ve 3. kademe tutarı'],
         ['i-layers', c.max_coins + ' coin', 'Aynı anda en fazla'],
         ['i-grid', c.max_lots + ' kademe', 'Bir coinde en fazla'],
         ['i-pnl', pp(c.lot_tp) + ' kâr', 'Her kademe ayrı satılır'],
         ['i-stop', pp(c.stop) + ' zarar', 'Ortalamanın altına inerse hepsini satar'],
         ['i-wallet', pp(c.max_use, 0) + ' bütçe', 'Aynı anda coinde en fazla'],
-        ['i-calx', tl(R.daily_loss_limit, 0), 'Günlük kayıp sınırı'],
-        ['i-power', tl(R.kill_switch, 0), 'Altına inerse acil fren']
+        ['i-calx', tz(R.daily_loss_limit), 'Günlük kayıp sınırı'],
+        ['i-power', tz(R.kill_switch), 'Altına inerse acil fren']
     ] : [
-        ['i-coins', tl(R.trade_size, 0), 'İşlem başına en fazla'],
+        ['i-coins', tz(R.trade_size), 'İşlem başına en fazla'],
         ['i-layers', R.max_positions + ' pozisyon', 'Aynı anda en fazla'],
         ['i-stop', '%' + nf(R.stop_loss * 100, 1) + ' zarar', 'Bu noktada otomatik satar'],
-        ['i-calx', tl(R.daily_loss_limit, 0), 'Günlük kayıp sınırı'],
-        ['i-power', tl(R.kill_switch, 0), 'Altına inerse acil fren']
+        ['i-calx', tz(R.daily_loss_limit), 'Günlük kayıp sınırı'],
+        ['i-power', tz(R.kill_switch), 'Altına inerse acil fren']
     ];
     rows.push(['i-info', '%' + nf((S.fee + S.slippage) * 100, 2), 'Komisyon + kayma (tek yön)']);
     setH(document.getElementById('rules'), rows.map(([i, b, s]) => `<div class="rule"><div class="ic">${ic(i)}</div><div><b>${b}</b><span>${s}</span></div></div>`).join(''));

@@ -1,10 +1,17 @@
 {
-  "version": "1.175.3",
+  "version": "1.175.4",
   "date": "2026-12-16",
   "notes": [
-    "Özet: sekmelerde küçük tutarlar ondalıklı, sıfır rozetinde ok yok, Simya ve KASA renkleri ayrıldı, Global bütçesinde masadaki para"
+    "Hisse zarar sınırı masadaki paraya göre, Spot'ta para yokken sınırlar boş, küçük bakiye kısmen çevrilince HATA yerine KISMEN"
   ],
   "history": [
+    {
+      "version": "1.175.4",
+      "date": "2026-12-16",
+      "notes": [
+        "Hisse zarar sınırı masadaki paraya göre, Spot'ta para yokken sınırlar boş, küçük bakiye kısmen çevrilince HATA yerine KISMEN"
+      ]
+    },
     {
       "version": "1.175.3",
       "date": "2026-12-16",
@@ -101,13 +108,6 @@
       "date": "2026-12-15",
       "notes": [
         "Gerçek masa düzeltmeleri: Simya ekleme sonrası okuma, yeniden başlamada satış kuyruğu, Futures emir durumu ve aktarım reddi, Spot stop yeniden denemesi"
-      ]
-    },
-    {
-      "version": "1.168.0",
-      "date": "2026-12-15",
-      "notes": [
-        "Bakım: veri çekme hataları, hız sınırına uyum, Simya sayacı masa doluyken de yazar"
       ]
     }
   ]
