@@ -1,10 +1,17 @@
 {
-  "version": "1.175.5",
+  "version": "1.175.6",
   "date": "2026-12-16",
   "notes": [
-    "Global: toplam sonucun dökümü (satışlar · açık coinler · işlem dışı)"
+    "Ajan kartları tek düzen: etiket solda, değer sağda hizalı, satırlar ayrık; telefonda tek sütun"
   ],
   "history": [
+    {
+      "version": "1.175.6",
+      "date": "2026-12-16",
+      "notes": [
+        "Ajan kartları tek düzen: etiket solda, değer sağda hizalı, satırlar ayrık; telefonda tek sütun"
+      ]
+    },
     {
       "version": "1.175.5",
       "date": "2026-12-16",
@@ -101,13 +108,6 @@
       "date": "2026-12-16",
       "notes": [
         "Hisse de kademeli kâr alır: 8 ve 11 ATR'de %25 + %25, ilk satıştan sonra iz 5 ATR (az kademe)"
-      ]
-    },
-    {
-      "version": "1.170.0",
-      "date": "2026-12-16",
-      "notes": [
-        "Futures: kademeli kâr alma (4/6/9 ATR'de %25/%15/%25, ilk satıştan sonra iz 4 ATR); hisse hariç, ayarlardan kapatılabilir"
       ]
     }
   ]

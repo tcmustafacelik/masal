@@ -1624,6 +1624,16 @@ html[data-guest] .deck button{cursor:default}
 .fcs,.mchips{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:4px;align-items:stretch}
 .fcs .fc,.mchips em{display:block!important;height:22px;line-height:22px;padding:0 6px;margin:0!important;font-size:10.5px;font-weight:600;font-style:normal;border-radius:6px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:none;width:auto}
 .fcs .fc.fc-w,.mchips em.w{grid-column:1/-1;text-align:left;white-space:normal;height:auto;min-height:22px;line-height:1.35;padding:3px 8px}
+
+/* Ajan kartları tek düzen (1.175.6): satır = solda etiket, sağda değer; uzun değer kendi sütununda sağa yaslı sarar
+   (alt satıra kayıp boşluk bırakmaz), satırlar ince çizgiyle ayrılır, bütün kartlarda aynı yazı boyu. Telefonda tek
+   sütun: iki dar sütunda değerler sıkışıp alt satıra düşüyordu; 560 px üstünde iki, 760 px üstünde üç sütun. */
+.agent .al{display:grid!important;grid-template-columns:minmax(0,auto) minmax(0,1fr);align-items:baseline;column-gap:12px;font-size:12px;padding:6px 0;flex-wrap:nowrap;border-top:1px solid var(--line2)}
+.agent .arole+.al,.agent .al:first-of-type{border-top:0}
+.agent .al span{white-space:nowrap;color:var(--muted)}
+.agent .al b{margin-left:0;text-align:right;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.35}
+.agent .arole{font-size:11px;margin:5px 0 4px}
+@media (max-width:559px){.agrid,.agrid:has(>:nth-child(3)){display:grid!important;columns:auto;grid-template-columns:1fr!important;gap:8px}.agrid>.agent{margin:0!important;display:block}}
 </style>
 </head>
 <body>
@@ -1841,9 +1851,9 @@ html[data-guest] .deck button{cursor:default}
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script src="hisse.js?v=1.175.5"></script>
-<script src="meme.js?v=1.175.5"></script>
-<script src="kurallar.js?v=1.175.5"></script>
-<script src="app.js?v=1.175.5"></script>
+<script src="hisse.js?v=1.175.6"></script>
+<script src="meme.js?v=1.175.6"></script>
+<script src="kurallar.js?v=1.175.6"></script>
+<script src="app.js?v=1.175.6"></script>
 </body>
 </html>
