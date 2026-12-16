@@ -1,10 +1,17 @@
 {
-  "version": "1.175.4",
+  "version": "1.175.5",
   "date": "2026-12-16",
   "notes": [
-    "Hisse zarar sınırı masadaki paraya göre, Spot'ta para yokken sınırlar boş, küçük bakiye kısmen çevrilince HATA yerine KISMEN"
+    "Global: toplam sonucun dökümü (satışlar · açık coinler · işlem dışı)"
   ],
   "history": [
+    {
+      "version": "1.175.5",
+      "date": "2026-12-16",
+      "notes": [
+        "Global: toplam sonucun dökümü (satışlar · açık coinler · işlem dışı)"
+      ]
+    },
     {
       "version": "1.175.4",
       "date": "2026-12-16",
@@ -101,13 +108,6 @@
       "date": "2026-12-16",
       "notes": [
         "Futures: kademeli kâr alma (4/6/9 ATR'de %25/%15/%25, ilk satıştan sonra iz 4 ATR); hisse hariç, ayarlardan kapatılabilir"
-      ]
-    },
-    {
-      "version": "1.169.0",
-      "date": "2026-12-15",
-      "notes": [
-        "Gerçek masa düzeltmeleri: Simya ekleme sonrası okuma, yeniden başlamada satış kuyruğu, Futures emir durumu ve aktarım reddi, Spot stop yeniden denemesi"
       ]
     }
   ]

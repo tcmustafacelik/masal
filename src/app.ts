@@ -1,4 +1,4 @@
-const APP_VERSION='1.175.4';
+const APP_VERSION='1.175.5';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -754,6 +754,14 @@ function deskHero(lbl: string, val: number, sub: string, pnl: number, base: numb
     <div class="drisk"><div><span>${ic('i-shield')}Kalan risk</span><b>${usd(left)} / ${U(ml, Math.abs(ml - Math.round(ml)) > 0.005 ? 2 : 0)}</b></div><div class="rb"><i class="${r > 60 ? 'ok' : r > 25 ? 'mid' : 'low'}" style="width:${r.toFixed(1)}%"></i></div></div>
     <div class="dchips">${chips.map(([k, v]) => `<span>${k}<b>${v}</b></span>`).join('')}</div>`;
 }
+/** Global masa sonucunun dökümü: toplam = satışların sonucu + açık coinler + işlem dışı düzeltmeler (eşleştirmede
+ *  kayıttan çıkan coinin o andaki değer farkı, elle satış, eski kayıt göçü). Coin listesiyle toplam tutmadığında görünür. */
+function gsBreak(G: any): string {
+  const tot=+G?.pnl||0,rs=+G?.realized||0,op=((G?.positions||[]) as any[]).reduce((a,p)=>a+(+p.pnl||0),0),ot=tot-rs-op;
+  if(Math.abs(ot)<0.5)return '';
+  const f=(v: number)=>`<b class="${cls(v)}">${sgnU(v)}</b>`;
+  return `<p class="mnote gsbr">${ic('i-info')}<span>Sonucun dökümü: satışlar ${f(rs)} · açık coinler ${f(op)} · işlem dışı ${f(ot)}. İşlem dışı kısım, eşleştirmede borsada bulunmayıp kayıttan çıkarılan coinlerin değer farkı ve elle hareketlerdir; coin listesinde görünmez, toplam sonuca girer.</span></p>`;
+}
 /** Masa bakiye seyri (Spot'taki "Bakiye seyri" grafiğinin USDT'li küçük hâli): bot her turda bir nokta ekler */
 function eqCard(ser: any[], base: number, sub = ''): string {
   const s = (ser || []).filter((p: any) => p && isFinite(+p[1])).map((p: any) => [+p[0], +p[1]]).sort((a: number[], b: number[]) => a[0] - b[0]);
@@ -1098,6 +1106,7 @@ function renderGspot(part?: boolean): string {
         empty ? (splitOn() ? 'masa boş · yeni yatırma kendiliğinden gelir' : 'masa boş · para gelince başlar') : real ? `bütçe ${usd(G.start)} · coin ${usd((G.positions || []).reduce((a: number, p: any) => a + (+p.val || 0), 0))} · boşta ${usd((+G.phys || 0) + (+G.fund_res || 0))}` : `boşta ${usd(G.cash)} · başlangıç ${usd(G.start)}`, G.pnl, empty ? 0 : G.start, left, ml,
         [['Coin', String((G.positions || []).length)], ['Satış', String(G.sells || 0)], ['Kazanma', G.win_rate == null ? '—' : '%' + G.win_rate], ['Kâr', '%' + nf(tp, 1)]]))}
       <p class="mnote">${ic('i-lock')}${st}${G.err ? ` <b class="dn">Uyarı: ${esc(G.err).slice(0, 90)}</b>` : ''}</p>
+      ${gsBreak(G)}
       ${real ? deskReal('gspotr') : ''}
     `, sum = `${ic('i-coins')}Eldeki coinler<span class="hsum ${cls((G.positions || []).reduce((a: number, p: any) => a + (+p.pnl || 0), 0))}">${(G.positions || []).length} coin · ${sgnU((G.positions || []).reduce((a: number, p: any) => a + (+p.pnl || 0), 0))}</span>`;
   if (part) return [cmdScoped('gl', true), hero, sum, pos].join('\u0001');

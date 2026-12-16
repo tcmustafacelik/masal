@@ -1108,6 +1108,8 @@ EN = {
     "İPTAL": "CANCEL",
     "HATA": "ERROR",
     "KISMEN": "PARTIAL",
+    "Sonucun dökümü: satışlar ": "Result breakdown: sales ", " · açık coinler ": " · open coins ", " · işlem dışı ": " · outside trades ",
+    ". İşlem dışı kısım, eşleştirmede borsada bulunmayıp kayıttan çıkarılan coinlerin değer farkı ve elle hareketlerdir; coin listesinde görünmez, toplam sonuca girer.": ". The part outside trades is the value change of coins removed from the record during reconciliation (not found on the exchange) and manual moves; it is not in the coin list but counts in the total.",
     "Sonuç": "Result",
     "İşlem": "Trades",  "AÇIK": "OPEN", "ENGEL": "BLOCK", "Gözcü {0} kontrol": "Scout {0} checks", "Bekçi {0} engel": "Guard {0} blocks", "Giriş {0}": "Entries {0}",
     "Canlı akış": "Live feed", "her işlem sebebiyle": "every trade with its reason", "sebep: {0} kademe · deneme": "reason: step {0} · test",
