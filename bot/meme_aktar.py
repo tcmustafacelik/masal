@@ -235,7 +235,8 @@ def _m2g(g, job, X, N, note):
             if job.get("all") and (W.get("sweep_done") or 0) < job["sweep_ts"] and time.time() - job["sweep_ts"] < 15 * 60:
                 job["msg"] = "Simya'daki tokenler SOL'a çevriliyor; bekleniyor"
                 return
-            free = G._sol(addr) - (0.002 if job.get("all") else G.RESERVE)  # Hepsi: yalnız ağ ücreti payı · Yalnız SOL: tokenlerin satış ücreti payı kalır
+            clean = job.get("all") and (W.get("sweep_done") or 0) >= job["sweep_ts"] and not W.get("sweep_left")
+            free = G._sol(addr) - (0.002 if clean else G.RESERVE)  # tokenler bittiyse yalnız ağ ücreti payı; token kaldıysa (ya da Yalnız SOL) satış ücreti payı kalır
             if free * px < 1:
                 raise RuntimeError(f"Simya'da gönderilecek SOL kalmadı ({max(0, free):.4f} SOL)")
             cap = job.get("cap")

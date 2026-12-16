@@ -907,29 +907,31 @@ SWEEP_MIN = 0.3  # USDT; bundan küçük kırıntı çevrilmez (ücreti değerin
 
 
 def _sweep(key, R, cfg):
+    _W["sweep_left"] = True  # bitene kadar "kalan var" sayılır: aktarım ücret payını (RESERVE) bırakır
     try:
-        _sweep_do(key, R, cfg)
+        _W["sweep_left"] = bool(_sweep_do(key, R, cfg))
     finally:
         _W["sweep_done"] = time.time()  # hata olsa da aktarım beklemede kalmaz (eldeki SOL gönderilir)
 
 
 def _sweep_do(key, R, cfg):
     """Simya'dan "hepsini çek" öncesi: masanın tokenleri satılır, masanın kaydında olmayan her token de (elle alınmış,
-    USDC/USDT, wSOL) Jupiter'le SOL'a çevrilir. Kayıt dışı çeviri kâr sayılmaz (başlangıç değeri o kadar artar).
+    USDC/USDT) Jupiter'le SOL'a çevrilir (wSOL çevrilmez). Kayıt dışı çeviri kâr sayılmaz (başlangıç değeri o kadar artar).
     Biri çevrilemezse ötekiler sürer; sonuç günlükte. Bitince _W["sweep_done"] (aktarım bunu bekler)."""
     for m in list(R["pos"]):
         try:
             _sell(key, R, m, "Simya'dan çekim", cfg)
         except Exception as e:
             _note(R, "risk", f"{R['pos'].get(m, {}).get('sym', m[:4])} satılamadı (çekim): {str(e)[:100]}")
+    left = bool(R["pos"])  # satılamayan masa tokeni kaldı mı (kaldıysa aktarım satış ücreti payını bırakır)
     try:
         hold = _holdings(R["addr"])
     except Exception as e:
         _note(R, "risk", f"Cüzdandaki tokenler okunamadı (çekim): {str(e)[:100]}")
-        hold = {}
+        hold, left = {}, True
     for m, h in hold.items():
-        if m in R["pos"] or int(h.get("raw") or 0) <= 0:
-            continue
+        if m in R["pos"] or m == SOL or int(h.get("raw") or 0) <= 0:
+            continue  # wSOL zaten SOL'dur (SOL→SOL takası olmaz)
         try:
             o = _swap(key, R["addr"], m, SOL, int(h["raw"]))
             if int(o.get("outAmount") or 0) / 1e9 * (R.get("solpx") or 0) < SWEEP_MIN:
@@ -941,11 +943,13 @@ def _sweep_do(key, R, cfg):
                 R["start"] = round(R["start"] + usd, 2)  # masanın kaydında yoktu: gelen SOL kâr sayılmaz
             _note(R, "exit", f"GERÇEK ÇEVİR {m[:4]}… → {got:.4f} SOL (~{usd:.2f} USDT) · çekim için")
         except Exception as e:
+            left = True
             _note(R, "risk", f"{m[:4]}… SOL'a çevrilemedi (çekim): {str(e)[:100]}")
     try:
         close_empty(key, R["addr"])
     except Exception:
         pass
+    return left
 
 
 def _apply_adj(R):

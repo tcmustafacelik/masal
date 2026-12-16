@@ -277,7 +277,10 @@ def _part(D, R, c, frac, why):
     if sz < sp["minSz"] or n - sz < sp["minSz"]:
         _note(R, "info", f"{c}: {why} için miktar borsanın en küçük miktarına inmiyor; pozisyon bütün olarak sürüyor")
         return
+    p["red_try"] = int(time.time() * 1000)  # yanıt kaybolursa eşitleme küçülmeyi bu kademe satışına bağlar
     px, filled, fee = D.reduce(c, p["side"], sz)
+    p.pop("red_try", None)
+    p["lad_n"] = p.get("lad_n", 0) + 1
     ct = p["qty"] / n if n else 0.0
     q = filled * ct
     f = filled / n
@@ -394,12 +397,21 @@ def _sync(D, R, cfg):
                 mk = float(x.get("markPx") or x.get("last") or p["entry"])
                 pnl = p["side"] * (mk - p["entry"]) * dq
                 R["realized"] = round(R.get("realized", 0.0) + pnl, 4)
+                mine = time.time() * 1000 - p.get("red_try", 0) < 900_000  # son 15 dk'da botun kademe satışı vardı
                 R["trades"].append({"ts": int(time.time() * 1000), "sym": c, "side": "UZUN" if p["side"] > 0 else "KISA",
                                     "pnl": round(pnl, 2), "pct": round(pnl / (p["margin"] * f) * 100, 1) if p["margin"] else 0,
-                                    "reason": "kısmi kapanış (tahmini)", "open": p["ts"], "real": True, "part": True})
+                                    "reason": "kısmi kapanış (tahmini)" if mine else "borsada küçüldü (tahmini)",
+                                    "open": p["ts"], "real": True, "part": True})
                 p.update(contracts=n_live, qty=n_live * ct, margin=p["margin"] * (1 - f))
+                if mine:
+                    p["lad_n"] = p.get("lad_n", 0) + 1
+                p.pop("red_try", None)
                 _protect(D, R, c, p)
-                _note(R, "exit", f"GERÇEK {c}: kısmi kapanış borsada doğrulandı · {n_live:g} sözleşme kaldı")
+                if mine:
+                    _note(R, "exit", f"GERÇEK {c}: kısmi kapanış borsada doğrulandı · {n_live:g} sözleşme kaldı")
+                else:
+                    _note(R, "risk", f"GERÇEK {c}: pozisyon bot satmadan borsada küçüldü (kısmi tasfiye, otomatik küçültme ya da elle) · "
+                          f"{n_live:g} sözleşme kaldı; sonucu anlık fiyattan tahmin edildi, OKX geçmişinden kontrol et")
             elif p.get("add_chk") and time.time() * 1000 - p.get("add_ts", 0) > OPEN_WAIT:
                 p.pop("add_chk", None)  # ekleme emri borsaya ulaşmamış
             elif p.get("prot") and not p.get("closing"):
@@ -1017,10 +1029,12 @@ def _loop():
                     _part(D, R, ev[1], float(ev[2]), ev[3])
                 elif ev and ev[0] == "trail" and ev[1] in R["pos"]:
                     p = R["pos"][ev[1]]
-                    if p["side"] * (ev[2] - p["stop"]) > abs(p["stop"]) * 0.002:  # anlamlı ilerleme varsa
-                        if D.move_stop(ev[1], ev[2]):
-                            p["stop"], p["trailed"] = ev[2], True
-                            _note(R, "info", f"{ev[1]} borsadaki stop {ev[2]:.6g} seviyesine taşındı (iz süren)")
+                    # kademe borsada hiç satılamadıysa tam pozisyon olağan stop mesafesiyle izlenir (ev[3])
+                    ns = ev[2] if p.get("lad_n") or len(ev) < 4 or ev[3] is None else ev[3]
+                    if p["side"] * (ns - p["stop"]) > abs(p["stop"]) * 0.002:  # anlamlı ilerleme varsa
+                        if D.move_stop(ev[1], ns):
+                            p["stop"], p["trailed"] = ns, True
+                            _note(R, "info", f"{ev[1]} borsadaki stop {ns:.6g} seviyesine taşındı (iz süren)")
                 elif ev and ev[0] == "kill":
                     for w in (R.get("opening") or {}).values():
                         w["close"] = w.get("close") or "masa kapatıldı"

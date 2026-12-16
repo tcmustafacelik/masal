@@ -732,11 +732,7 @@ def _work():
             if job.get("act") == "ret":
                 # Bütçe düştü: masanın işlem hesabındaki fazla USDT'si (phys > nakit) fon hesabına geri döner
                 # (Kasalar › Global spot'tan geri → sonra KASA'ya çekilebilir). Yanıt kaybolursa kimlikle sorulur.
-                try:
-                    ex.move("USDT", job["amt"], "18", "6", job["cid"])
-                    res.update(ok=True)
-                except Exception as e:
-                    res.update(ok=bool(ex.moved(job["cid"])), fail=str(e)[:120])
+                _ret_job(ex, job, res)
             elif job.get("act") == "recon":
                 # Borsayla eşleştirme: masadaki coinlerin işlem hesabındaki gerçek miktarı + USDT (işlem / fon)
                 bal = {}
@@ -1043,6 +1039,12 @@ def _apply_results(R):
             _recon_apply(R, r, ts)
             continue
         if r.get("act") == "ret":
+            if r.get("unk") and R.get("ret"):
+                R["ret"].update(q=0, ts=ts)  # sonucu belirsiz: kayıt durur, 1 dk sonra aynı kimlikle sorulur
+                R["ret"]["n"] = R["ret"].get("n", 0) + 1
+                if R["ret"]["n"] == 1:
+                    _note(R, "risk", f"Fon hesabına aktarımın sonucu belli değil, kimlikle yeniden sorulacak: {r.get('fail') or ''}", ts)
+                continue
             R.pop("ret", None)
             if r.get("ok"):
                 R["phys"] = round(max(0.0, R.get("phys", 0.0) - r["amt"]), 6)
@@ -1267,7 +1269,7 @@ def step(state, S, N=None):
     P = state.get("gspot")
     R = state.get("gspotr")
     PHYS["v"] = max(0.0, (R or {}).get("phys", 0.0))  # futures masası her eşitlemede bunu kendi bakiyesinden düşer
-    PHYS["busy"] = bool((R or {}).get("pending") or (R or {}).get("ret"))
+    PHYS["busy"] = bool((R or {}).get("pending") or _ret_live(R or {}))
     # gerçek masa açıkken fon hesabında onun için ayrılan: boştaki nakdi − işlem hesabına geçirdiği
     FUNDRES["v"] = max(0.0, (R or {}).get("cash", 0.0) - PHYS["v"]) if (R and c["real"]) else 0.0
     if R and c["real"] and c["add"] > 0:
@@ -1357,7 +1359,7 @@ def step(state, S, N=None):
         R["watch"] = None
         _tell(R, N)
         PHYS["v"] = max(0.0, R.get("phys", 0.0))
-        PHYS["busy"] = bool(R["pending"] or R.get("ret"))  # sonuçlar kayda geçti, pay güncel: bekleyen emir yoksa bakiye yeniden güvenilir
+        PHYS["busy"] = bool(R["pending"] or _ret_live(R))  # sonuçlar kayda geçti, pay güncel: bekleyen emir yoksa bakiye yeniden güvenilir
         if c["real"]:
             # bütçe bu turda arttıysa (ör. otomatik bölüştürme) fon hesabındaki payı hemen ayrılır: aynı turda futures
             # masası o parayı boşta sanıp kendi eksiğine çekmesin
@@ -1373,18 +1375,58 @@ def _tell(R, N):
                   ["shopping_cart"] if kind == "buy" else ["chart_with_downwards_trend"] if loss else ["moneybag"])
 
 
+def _ret_job(ex, job, res):
+    """Çalışanda geri aktarım (işlem hesabı 18 → fon 6)."""
+    # Kimlik (cid) iş boyunca aynı kalır: sonucu belirsiz aktarım önce kimlikle sorulur, yalnız borsada
+    # kesin "yok / başarısız" ise aynı kimlikle yeniden gönderilir (aynı para iki kez taşınmaz).
+    st = ex.move_state(job["cid"]) if job.get("check") else "none"
+    if st == "success":
+        res.update(ok=True)
+    elif st in ("none", "failed"):
+        try:
+            ex.move("USDT", job["amt"], "18", "6", job["cid"])
+            res.update(ok=True)
+        except Exception as e:
+            st2 = ex.move_state(job["cid"])
+            res.update(ok=st2 == "success", unk=st2 not in ("success", "failed"), fail=str(e)[:120])
+    else:
+        res.update(ok=False, unk=True, fail="aktarımın sonucu henüz belli değil")
+
+
+def _ret_live(R):
+    """Süren (ya da sonucu henüz belirsiz) geri aktarım var mı? Varsa futures o sırada okuduğu bakiyeyi kullanmaz."""
+    T = R.get("ret")
+    return bool(T) and not T.get("dead")
+
+
 def _ret_excess(R, ts):
     """Bütçe düşünce nakit, işlem hesabındaki payın (phys) altına inebilir: aradaki fazla USDT masanın değildir,
     fon hesabına geri gönderilir (orada "boşta" görünür, KASA'ya çekilebilir). Bekleyen emir varken yapılmaz."""
-    if R.get("ret") and ts - (R["ret"].get("ts") or 0) > 300_000:
-        R.pop("ret", None)  # sonucu gelmedi (ör. bot yeniden başladı): eşleştirme işlem hesabındaki gerçek tutarı kayda alır
+    T = R.get("ret")
+    if T:
+        # Süren ya da sonucu belirsiz aktarım: yeni aktarım başlamaz; aynı kimlikle sorulur (bot yeniden başladıysa
+        # kuyruk boşalmıştır, kayıttaki iş 5 dk sonra yeniden kuyruğa girer). 30 dk belirsiz kalırsa durur, uyarı verir.
+        if T.get("dead"):
+            return
+        if ts - (T.get("t0") or T.get("ts") or ts) > 1_800_000:
+            T.update(dead=1, q=0)
+            PHYS["busy"] = bool(R.get("pending"))
+            _note(R, "risk", f"Fon hesabına {T['amt']:.2f} USDT aktarımının sonucu 30 dk'dır öğrenilemedi; otomatik geri aktarım durdu. "
+                  "OKX'te Fon/İşlem bakiyesine bak; bütçeyi yeniden kaydedince yeniden denenir.", ts)
+            return
+        if ts - (T.get("ts") or 0) > (300_000 if T.get("q") else 60_000):
+            _start_worker()
+            T.update(q=1, ts=ts)
+            _Q.put({"act": "ret", "inst": "RET-USDT", "amt": T["amt"], "cid": T["cid"], "check": 1})
+        return
     ex = round(R.get("phys", 0.0) - max(0.0, R.get("cash", 0.0)), 2)
     if ex < 0.5 or R.get("pending") or R.get("ret") or ts < R.get("ret_cool", 0):
         return
     _start_worker()
     PHYS["busy"], PHYS["n"] = True, PHYS["n"] + 1  # futures o sırada okuduğu bakiyeyi kullanmaz
-    R["ret"] = {"amt": ex, "ts": ts}
-    _Q.put({"act": "ret", "inst": "RET-USDT", "amt": ex, "cid": "gr" + os.urandom(8).hex()})
+    cid = "gr" + os.urandom(8).hex()
+    R["ret"] = {"amt": ex, "ts": ts, "t0": ts, "cid": cid, "q": 1}
+    _Q.put({"act": "ret", "inst": "RET-USDT", "amt": ex, "cid": cid})
 
 
 def _budget(R, c, ts):
@@ -1392,6 +1434,8 @@ def _budget(R, c, ts):
     # aktarımda masanın parasından gönderilen kısım bütçeden düşülür; bütçe ayarı değişince sıfırlanır
     if R.get("budget_set") is not None and abs(c["budget"] - R["budget_set"]) > 0.005:
         R["wd_off"] = 0.0
+        if (R.get("ret") or {}).get("dead"):
+            R["ret"].update(dead=0, t0=ts, ts=0, q=0)  # takılı aktarım: bütçe yeniden kaydedildi, aynı kimlikle yeniden sorulur
     R["budget_set"] = c["budget"]
     budget = max(0.0, c["budget"] + c.get("add", 0.0) - R.get("wd_off", 0.0))  # add: otomatik bölüştürmeyle eklenen
     if c["real"] and abs(budget - R.get("funded", R["start"])) > 0.005:

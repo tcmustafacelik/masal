@@ -150,6 +150,19 @@ class Ex:
             return None
         return True if any(r.get("clientId") == cid and r.get("state") == "success" for r in rows or []) else None
 
+    def move_state(self, cid):
+        """Kimlikli aktarımın durumu: "success" / "failed" / "pending" / "none" (borsada böyle bir kayıt yok);
+        None: sorulamadı (bilinmiyor). Yalnız "failed" ve "none" kesin "yapılmadı" sayılır."""
+        try:
+            rows = self.req("GET", f"/api/v5/asset/transfer-state?clientId={cid}&type=0")
+        except Exception:
+            return None
+        rows = [r for r in rows or [] if r.get("clientId") == cid]
+        if not rows:
+            return "none"
+        st = rows[0].get("state")
+        return st if st in ("success", "failed") else "pending"
+
     def chain(self):
         """USDT'nin Arbitrum One ağı: tam ağ adı, ücret, en az çekim."""
         for c in self.req("GET", "/api/v5/asset/currencies?ccy=USDT"):

@@ -1,4 +1,4 @@
-const APP_VERSION='1.174.0';
+const APP_VERSION='1.175.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -1705,7 +1705,7 @@ function openFutBack(to0?: string){
 /** Global spot'un ayırdığı boş parayı geri al: Global spot bütçesi o kadar düşer, para Fon'da boşa çıkar
  *  (sonra Çek › KASA ile çekilebilir). Global spot'un coinlerine dokunulmaz; bot bütçe farkını nakitten düşer. */
 function openGsBack(){
-  const G: any=(S as any)?.gspotr,max=Math.floor(Math.max(0,(+G?.fund_res||0)+(+G?.phys||0))*100)/100,cur=gsBudget(); // boştaki bütün nakdi: fondaki ayrılmış + işlem hesabındaki (bot fazlasını fona geri gönderir)
+  const G: any=(S as any)?.gspotr,max=Math.floor(Math.max(0,+G?.cash||0)*100)/100,cur=gsBudget(); // masanın boştaki nakdi (fonda ayrılmış + işlem hesabında); bot işlem hesabındaki fazlayı fona geri gönderir
   const q=document.getElementById('qsh');q.dataset.n='';qHead('i-globe','Vazgeç');document.getElementById('qTitle').textContent='Global spot\'tan geri al';
   document.getElementById('qText').innerHTML=`<div class="xfs">
       <div class="xroute"><div>${xEnd('gs')}<b>Global spot</b><small>boşta ${U(max,2)}</small></div><span class="xar">${ic('i-chev')}</span><div>${xEnd('g')}<b>OKX Global</b><small>Fon · boşta</small></div></div>

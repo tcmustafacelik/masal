@@ -342,7 +342,9 @@ def _manage(L, c, p, x, ts, cfg):
         ns = x - s * tr * p["atr"]
         if s * (ns - p["stop"]) > 0:
             p["stop"], p["trailed"] = ns, True
-            L.setdefault("ev", []).append(["trail", c, ns])  # gerçek masa borsadaki stopu da taşır
+            # gerçek masa borsadaki stopu da taşır; kademe borsada satılamadıysa (en küçük miktar) tam pozisyon
+            # sıkı kademe stopuyla değil, olağan stop mesafesiyle izlenir (4. öğe)
+            L.setdefault("ev", []).append(["trail", c, ns, x - s * cfg["sl_atr"] * p["atr"]])
 
 
 def _daily(L, ts, cfg, day):

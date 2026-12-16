@@ -1,10 +1,17 @@
 {
-  "version": "1.174.0",
+  "version": "1.175.0",
   "date": "2026-12-16",
   "notes": [
-    "Global'in içi artık tutuyor: Fon, İşlem ve Coin satırları toplamı veriyor; Global spot'tan geri bütün boştaki parayı fona alabilir"
+    "Güvenlik denetimi düzeltmeleri: Global'den fona aktarım iki kez yapılamaz, Simya çekiminde ücret payı korunur, Futures kademe stopu ve borsada küçülme kaydı düzeldi"
   ],
   "history": [
+    {
+      "version": "1.175.0",
+      "date": "2026-12-16",
+      "notes": [
+        "Güvenlik denetimi düzeltmeleri: Global'den fona aktarım iki kez yapılamaz, Simya çekiminde ücret payı korunur, Futures kademe stopu ve borsada küçülme kaydı düzeldi"
+      ]
+    },
     {
       "version": "1.174.0",
       "date": "2026-12-16",
@@ -101,13 +108,6 @@
       "date": "2026-12-15",
       "notes": [
         "Futures: borsada karşılığı olmayan sinyal kayıtları kendiliğinden bırakılır; aynı yön ve pozisyon hakkı sınırları doğru sayılır"
-      ]
-    },
-    {
-      "version": "1.164.0",
-      "date": "2026-12-15",
-      "notes": [
-        "Güvenlik: ayarlar ve hesap bilgisi artık hiç şifresiz yazılmaz; ayrı veri şifresi desteği; bağlantı linki tek kullanımlık; ayarlar istenirse ayrı depoda tutulabilir"
       ]
     }
   ]

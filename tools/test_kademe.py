@@ -133,6 +133,7 @@ try:
     chk(False, "hata yükselmeliydi")
 except OSError:
     chk(R["pos"]["BTC"]["contracts"] == 10, "yanıtsızda kayıt değişmez")
+    chk(R["pos"]["BTC"].get("red_try"), "yanıtsız kademe satışı denemesi kayıtta (eşitleme buna bağlar)")
 
 
 class FD2(FD):
@@ -147,6 +148,7 @@ class FD2(FD):
 import bot.gspot as gs
 gs.PHYS.update(v=0, n=0, busy=None, adj=0.0)
 D = FD2(n=8.0); R = R0(); R["eq"] = 300.0; R["sync"] = 1; R["funded"] = 300.0
+R["pos"]["BTC"]["red_try"] = int(time.time() * 1000) - 60_000
 G._opening = lambda *a: None
 G._orphans = lambda *a: None
 c2 = {"real": True, "_held": ["BTC"], "coins": ["BTC"], "real_budget": 300, "max_loss": 100, "daily_loss_pct": 10}
@@ -158,6 +160,24 @@ p = R["pos"]["BTC"]
 chk(p["contracts"] == 8 and abs(p["qty"] - .08) < 1e-9, f"eşitleme borsadaki küçük miktarı alır ({p['contracts']})")
 chk(abs(R["realized"] - 2 * .01 * 4) < 1e-9 and R["trades"][-1]["reason"].startswith("kısmi kapanış"), "tahmini kâr yazıldı")
 chk(D.prot, "eşitlemede koruma kalanın tamamına kuruldu")
+chk(R["pos"]["BTC"].get("lad_n") == 1 and not R["pos"]["BTC"].get("red_try"), "yanıtsız kademe satışı sayıldı")
+# bot satmadan küçülme (tasfiye / otomatik küçültme): kademe sayılmaz, ayrı adla ve uyarıyla yazılır
+D = FD2(n=8.0); R = R0(); R["eq"] = 300.0; R["sync"] = 1; R["funded"] = 300.0
+try:
+    G._sync(D, R, c2)
+except Exception:
+    pass
+chk(R["trades"][-1]["reason"].startswith("borsada küçüldü") and not R["pos"]["BTC"].get("lad_n")
+    and any("bot satmadan" in (l[2] if isinstance(l, list) else str(l)) for l in R.get("log", [])), f"bot dışı küçülme ayrı yazıldı {R['trades'][-1]['reason']}")
+
+# iz süren stop: kademe borsada satılamadıysa (lad_n yok) tam pozisyon olağan mesafeyle izlenir
+import bot.kaldirac as K
+L = {"positions": {}, "ev": [], "bank": 100.0, "trades": [], "log": []}
+pp = {"side": 1, "entry": 100.0, "atr": 1.0, "stop": 93.0, "tp": 200.0, "qty": 1.0, "now": 100.0, "margin": 10.0, "lev": 3, "ts": 0}
+K._manage(L, "BTC", pp, 106.0, 0, dict(K.DEFAULT, sl_atr=7.0, lad_on=True))
+tev = [e for e in L["ev"] if e[0] == "trail"]
+chk(tev and abs(tev[-1][2] - 102.0) < 1e-9 and abs(tev[-1][3] - 99.0) < 1e-9, f"trail olayı iki stop taşıyor (kademe 102, olağan 99) {tev}")
+_s = open(G.__file__).read(); chk('ev[2] if p.get("lad_n")' in _s, "gerçek masa satış olmadıysa olağan stopu kullanır")
 
 # olay yönlendirme: kağıt kipte de part gerçek masaya gider
 src = open(os.path.join(os.path.dirname(__file__), "..", "bot", "kaldirac_gercek.py")).read()

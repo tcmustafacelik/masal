@@ -34,6 +34,13 @@ chk(swapped == ["USDCMINT"], f"yalnız değerli kayıt dışı token çevrildi (
 chk(abs(R["start"] - 70.0) < 1e-9, f"çevrilen kayıt dışı para kâr sayılmadı (başlangıç +20) {R['start']}")
 chk(any("çevrilemedi" in l[2] for l in R["log"]), "çevrilemeyen günlükte")
 chk(G._W["sweep_done"] > 0, "bitti işareti")
+chk(G._W.get("sweep_left") is True, "çevrilemeyen token kaldı: kalan var işareti")
+# wSOL çevrilmez (SOL→SOL takası yok); hepsi çevrilince kalan yok
+swapped.clear()
+G._holdings = lambda a: {G.SOL: {"raw": 5_000_000, "dec": 9, "ui": 0.005}, "USDCMINT": {"raw": 20_000_000, "dec": 6, "ui": 20.0}}
+R["pos"] = {}
+G._sweep(b"k", R, {})
+chk(swapped == ["USDCMINT"] and G._W.get("sweep_left") is False, f"wSOL atlandı, kalan yok {swapped} {G._W.get('sweep_left')}")
 # hata olsa da bitti işareti
 G._W["sweep_done"] = 0
 G._holdings = lambda a: (_ for _ in ()).throw(RuntimeError("rpc"))
@@ -61,7 +68,14 @@ A._m2g(FG(), job, X, None, lambda X, t: notes.append(t))
 chk(q == ["sweep"] and job["stage"] == "new" and "çevriliyor" in job["msg"], "önce çevirme istendi, gönderim yok")
 A._m2g(FG(), job, X, None, lambda X, t: notes.append(t))
 chk(job["stage"] == "new" and not sent, "çevirme bitmeden gönderilmez")
-G._W["sweep_done"] = time.time() + 1
+G._W.update(sweep_done=time.time() + 1, sweep_left=True)
+j2 = dict(job); s2 = {}
+_ss = A._sol_sign
+A._sol_sign = lambda key, to, lam: (s2.update(lam=lam), ("TX", "SIG"))[1]
+A._m2g(FG(), j2, X, None, lambda X, t: notes.append(t))
+chk(abs(s2.get("lam", 0) - (0.5 - G.RESERVE) * 1e9) < 1e3, f"satılamayan token kaldıysa satış ücreti payı (RESERVE) kalır {s2}")
+A._sol_sign = _ss
+G._W.update(sweep_done=time.time() + 1, sweep_left=False)
 A._m2g(FG(), job, X, None, lambda X, t: notes.append(t))
 chk(job["stage"] == "sent" and abs(sent.get("lam", 0) - 0.498e9) < 1e3, f"çevirme bitince eldeki SOL gönderildi {sent} {job.get('msg')}")
 chk(q == ["sweep"], "çevirme bir kez istendi")
