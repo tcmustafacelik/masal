@@ -919,6 +919,7 @@ def _recon_apply(R, r, ts):
             gone = sum(l["cost"] for l in pos["lots"]) * (1 - k)
             out = (mine - max(0.0, ex)) * px if px > 0 else gone
             _rp(R, out - gone)  # çıkan coinin o ana kadarki değer farkı işlem sonucu olarak kalır (defter tutsun)
+            R["rp_adj"] = round(float(R.get("rp_adj") or 0.0) + out - gone, 6)  # ekranda "eşleştirme farkı" ayrı görünsün
             R["start"] = round(R["start"] - out, 2)
             R["eq"] = round(R.get("eq", 0.0) - out, 2)
             if k < 0.02:
@@ -1509,6 +1510,7 @@ def public(G):
             "equity_series": G["equity"][-200:], "sells": len(sells), "realized": round(sum(t["pnl"] for t in sells), 2),
             "win_rate": round(len(wins) / len(sells) * 100) if sells else None, "watch": G.get("watch"),
             "fav": config.top_earners(G["trades"]), "warm": warm, "uni": n, "stats": G["stats"],
+            "rpnl": round(float(G.get("rpnl") or 0.0), 2), "rp_adj": round(float(G.get("rp_adj") or 0.0), 2),
             "phys": round(max(0.0, G.get("phys", 0.0)), 2), "fund_res": round(max(0.0, G["cash"] - G.get("phys", 0.0)), 2), "nousd": bool(G.get("cool") and G.get("nousd_ts")),
             "coins": list(agg.values()), "recon": G.get("recon"),
             "blk": (G.get("blk") or [])[-60:][::-1], "dlog": G.get("dlog") or [], "lot_k": G.get("lot_k", 1.0),

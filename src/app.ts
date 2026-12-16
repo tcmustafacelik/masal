@@ -1,4 +1,4 @@
-const APP_VERSION='1.175.6';
+const APP_VERSION='1.175.7';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -760,7 +760,10 @@ function gsBreak(G: any): string {
   const tot=+G?.pnl||0,rs=+G?.realized||0,op=((G?.positions||[]) as any[]).reduce((a,p)=>a+(+p.pnl||0),0),ot=tot-rs-op;
   if(Math.abs(ot)<0.5)return '';
   const f=(v: number)=>`<b class="${cls(v)}">${sgnU(v)}</b>`;
-  return `<p class="mnote gsbr">${ic('i-info')}<span>Sonucun dökümü: satışlar ${f(rs)} · açık coinler ${f(op)} · işlem dışı ${f(ot)}. İşlem dışı kısım, eşleştirmede borsada bulunmayıp kayıttan çıkarılan coinlerin değer farkı ve elle hareketlerdir; coin listesinde görünmez, toplam sonuca girer.</span></p>`;
+  // 1.175.7'den beri bot eşleştirme farkını ayrı sayar (rp_adj); öncesinden kalan kısım "önceki kayıt" olarak ayrılır
+  const adj=G?.rp_adj!=null?+G.rp_adj:null,old=adj!=null?ot-adj:null;
+  const parts=adj!=null?`${Math.abs(adj)>=0.005?` · eşleştirme farkı ${f(adj)}`:''}${Math.abs(old as number)>=0.5?` · önceki kayıt ${f(old as number)}`:''}`:` · işlem dışı ${f(ot)}`;
+  return `<p class="mnote gsbr">${ic('i-info')}<span>Sonucun dökümü: satışlar ${f(rs)} · açık coinler ${f(op)}${parts}. Satış listesinde görünmeyen kısım: eşleştirmede borsada bulunamayıp kayıttan çıkarılan coinlerin değer farkı${adj!=null?' (bundan sonra ayrı sayılır)':''} ve eski kayıt düzeltmeleri; toplam sonuca girer.</span></p>`;
 }
 /** Masa bakiye seyri (Spot'taki "Bakiye seyri" grafiğinin USDT'li küçük hâli): bot her turda bir nokta ekler */
 function eqCard(ser: any[], base: number, sub = ''): string {

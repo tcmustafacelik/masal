@@ -1,10 +1,17 @@
 {
-  "version": "1.175.6",
+  "version": "1.175.7",
   "date": "2026-12-16",
   "notes": [
-    "Ajan kartları tek düzen: etiket solda, değer sağda hizalı, satırlar ayrık; telefonda tek sütun"
+    "Global sonuç dökümü: eşleştirme farkı bundan sonra ayrı sayılır, öncesi önceki kayıt olarak görünür"
   ],
   "history": [
+    {
+      "version": "1.175.7",
+      "date": "2026-12-16",
+      "notes": [
+        "Global sonuç dökümü: eşleştirme farkı bundan sonra ayrı sayılır, öncesi önceki kayıt olarak görünür"
+      ]
+    },
     {
       "version": "1.175.6",
       "date": "2026-12-16",
@@ -101,13 +108,6 @@
       "date": "2026-12-16",
       "notes": [
         "Simya'dan hepsini çek: tokenler ve USDT/USDC kendiliğinden SOL'a çevrilip gönderilir · Ayarlar ekranı botun otomatik kullandığı değerleri gösterir"
-      ]
-    },
-    {
-      "version": "1.171.0",
-      "date": "2026-12-16",
-      "notes": [
-        "Hisse de kademeli kâr alır: 8 ve 11 ATR'de %25 + %25, ilk satıştan sonra iz 5 ATR (az kademe)"
       ]
     }
   ]
