@@ -1838,6 +1838,8 @@ for _k, _v in {
     "{0} hisse seçili": "{0} stocks picked", "· kırılım {0} sa": "· breakout {0} h",
     "Hesabın sahibi misin?": "Is this your account?", "Şifreni ve bağlantını girince bütün ekranlar açılır.": "Enter your password and connection to open every screen.",
     "Giriş yap": "Sign in",
+    "Kademeli kâr alma": "Scaled profit taking",
+    "Açık: kâr {0} / {1} / {2} ATR olunca ilk tutarın %{3} / %{4} / %{5}'i satılır, ilk satıştan sonra stop fiyatı daha yakından ({6} ATR) izler · hisse hariç · kapalı: eski çıkış (tek hedef, {7} ATR iz)": "On: at {0} / {1} / {2} ATR profit, {3}% / {4}% / {5}% of the initial size is sold; after the first sale the stop follows the price more closely ({6} ATR) · stocks excluded · off: old exit (single target, {7} ATR trail)",
     "Canlı": "Live", "Futures taraması": "Futures scan", "Simya taraması": "Simya scan", "{0} kontrol": "{0} checks", "· {0} sinyal": "· {0} signals",
     "· {0} giriş": "· {0} entries", "· {0} engel": "· {0} stopped", "{0} token tarandı": "{0} tokens scanned", "· {0} alım": "· {0} buys",
     "· {0} günlük ortalama {1}": "· {0}-day average {1}", "· {0} dk önce": "· {0} min ago", "· {0} sa önce": "· {0} h ago", "· {0} gün önce": "· {0} d ago", "· az önce": "· just now",

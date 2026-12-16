@@ -53,7 +53,7 @@ DEFAULTS = {
     "target": {"on": False, "amount": 20000, "mode": "profit"},  # açıksa hedefe ulaşınca her şey satılır ve bot durur
     "lev": {"on": True, "preset": 0, "bank": 100.0, "lev": 3, "risk_pct": 1.0, "max_pos": 3, "sl_atr": 6.0, "tp_atr": 24.0, "auto": True, "daily_loss_pct": 5, "fee_pct": 0.05, "slip_pct": 0.05, "coins": ["BTC", "ETH", "SOL", "XRP", "DOGE", "HYPE", "ZEC", "PEPE"], "brk_h": 20, "trend_h": 200, "trend_on": True, "real": False, "real_budget": 30.0, "real_lev": 3, "max_loss": 10.0, "real_reset": 0, "cross_ok": True, "ret": 0,
             "kural_on": False, "kural": {"dir": "both", "long_in": [], "long_out": [], "short_in": [], "short_out": []},
-            "add_fold": 0.0},  # futures masası (OKX Global); kural: kendi kuralım (kaldirac.kural_lev)
+            "add_fold": 0.0, "lad_on": True},  # futures masası (OKX Global); kural: kendi kuralım (kaldirac.kural_lev)
     # sell: seçili coinleri elle sat (zaman damgası yeniyse listedekiler bir kez satılır) · convert: zaman damgası yeniyse
     # alım-satım hesabındaki boş TL'nin tamamı seçili pariteye çevrilir · target.mode: "profit" = toplam kâr bu tutara
     # ulaşınca; "total" = bottaki para + kasadaki yedek toplamı bu tutara ulaşınca
@@ -129,7 +129,7 @@ MEME_GUARD_NUM = {"be_pct": (1, 1000), "tp1_pct": (1, 1000), "tp1_part": (1, 100
 # Bozuk gelirse varsayılanı zararsız olan alanlar (görünüm, bildirim, tek seferlik istek listeleri)
 _SOFT = {"spot", "hisse", "meme", "avci", "clear_all", "ban", "haber_mode", "lang", "theme", "accent", "notify", "dust", "buy", "desk_cmd", "kural_req", "xfer_cancel", "xfer_req", "sell", "convert", "clear", "liquidate", "kural"}
 # ("kural" bozuk gelirse bot durmaz: strateji "grid"e düşer, bkz. kural_rules · "haber_mode" bozuk gelirse temkinli olan "yasak" geçerlidir)
-_SOFT_PATHS = ("lev.kural", "lev.kural_on", "xfer.auto_split", "xfer.meme_on", "xfer.meme_pct", "lev.add_fold", "gspot.add_fold", "gspot.yen", "gspot.reset")  # Futures kendi kuralım: türü bozuk gelirse bot durmaz, kural kullanılmaz
+_SOFT_PATHS = ("lev.kural", "lev.kural_on", "xfer.auto_split", "xfer.meme_on", "xfer.meme_pct", "lev.add_fold", "gspot.add_fold", "gspot.yen", "gspot.reset", "lev.lad_on")  # Futures kendi kuralım: türü bozuk gelirse bot durmaz, kural kullanılmaz
 
 
 def _soft(path):

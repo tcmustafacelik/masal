@@ -1,10 +1,17 @@
 {
-  "version": "1.169.0",
-  "date": "2026-12-15",
+  "version": "1.170.0",
+  "date": "2026-12-16",
   "notes": [
-    "Gerçek masa düzeltmeleri: Simya ekleme sonrası okuma, yeniden başlamada satış kuyruğu, Futures emir durumu ve aktarım reddi, Spot stop yeniden denemesi"
+    "Futures: kademeli kâr alma (4/6/9 ATR'de %25/%15/%25, ilk satıştan sonra iz 4 ATR); hisse hariç, ayarlardan kapatılabilir"
   ],
   "history": [
+    {
+      "version": "1.170.0",
+      "date": "2026-12-16",
+      "notes": [
+        "Futures: kademeli kâr alma (4/6/9 ATR'de %25/%15/%25, ilk satıştan sonra iz 4 ATR); hisse hariç, ayarlardan kapatılabilir"
+      ]
+    },
     {
       "version": "1.169.0",
       "date": "2026-12-15",
@@ -101,13 +108,6 @@
       "date": "2026-12-15",
       "notes": [
         "Spot yenileyici: TL ve USDT çiftlerini haftada bir 180 günle ayrı sınar; sağlam ayar varsa açar, yoksa yeni alıma kapalı tutar"
-      ]
-    },
-    {
-      "version": "1.158.1",
-      "date": "2026-12-15",
-      "notes": [
-        "Canlı akış derli toplu: saat ve küçük rozet solda, ayrıntılar renkli çipler, gün ayıracı, tekrarlar tek satır; Simya işlemleri düzenlendi"
       ]
     }
   ]

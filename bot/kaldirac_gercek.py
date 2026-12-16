@@ -171,6 +171,23 @@ class _Desk:
                 return o
         return None
 
+    def reduce(self, c, side, contracts):
+        """Kademeli kâr alma: pozisyonun bir kısmını piyasa emriyle kapatır (yalnız azaltır, yön değiştiremez).
+        Dönen: (ortalama fiyat, dolan sözleşme, ücret USDT; ücret borsadan eksi gelir)."""
+        inst = f"{c}-USDT-SWAP"
+        sp = self.specs()[inst]
+        d = self.ex.req("POST", "/api/v5/trade/order", {
+            "instId": inst, "tdMode": "isolated", "side": "sell" if side > 0 else "buy", "ordType": "market",
+            "sz": _fmt(contracts, sp["lotSz"]), "reduceOnly": "true", **self._ps(side)})
+        oid = d[0]["ordId"]
+        o = {"state": "?"}
+        for _ in range(5):
+            time.sleep(0.6)
+            o = self.ex.req("GET", f"/api/v5/trade/order?instId={inst}&ordId={oid}")[0]
+            if o["state"] == "filled":
+                return float(o["avgPx"]), float(o["accFillSz"]), float(o.get("fee") or 0)
+        raise OSError(f"{c} kademe emri dolmadı ({o['state']}); borsadaki miktar eşitlemede alınır")
+
     def close(self, c, side):
         self.ex.req("POST", "/api/v5/trade/close-position",
                     {"instId": f"{c}-USDT-SWAP", "mgnMode": "isolated", "autoCxl": True, **self._ps(side)})
@@ -246,6 +263,34 @@ def _record(R, c, p, pnl, px, reason):
     R["trades"] = R["trades"][-300:]
     R["realized"] = round(R.get("realized", 0.0) + pnl, 4)
     _note(R, "exit", f"GERÇEK KAPAT {c} · {config.usdt(pnl, True)} (teminata göre {config.pct_s(pct)}) · {reason}")
+
+
+def _part(D, R, c, frac, why):
+    """Sinyal motorunun kademeli kâr alma kararı: pozisyonun `frac` kadarı borsada kapanır, kalanın tamamına
+    zarar durdur + kâr al yeniden kurulur (bağlı stop ilk miktara göreydi). Borsanın en küçük miktarına inemiyorsa
+    ya da kalan en küçük miktarın altına düşecekse satılmaz (pozisyon bütün olarak sürer)."""
+    p = R["pos"][c]
+    sp = D.specs()[f"{c}-USDT-SWAP"]
+    n = float(p["contracts"])
+    lot = sp["lotSz"]
+    sz = math.floor(n * frac / lot + 1e-9) * lot
+    if sz < sp["minSz"] or n - sz < sp["minSz"]:
+        _note(R, "info", f"{c}: {why} için miktar borsanın en küçük miktarına inmiyor; pozisyon bütün olarak sürüyor")
+        return
+    px, filled, fee = D.reduce(c, p["side"], sz)
+    ct = p["qty"] / n if n else 0.0
+    q = filled * ct
+    f = filled / n
+    m = p["margin"] * f
+    pnl = p["side"] * (px - p["entry"]) * q + fee
+    p.update(contracts=n - filled, qty=p["qty"] - q, margin=p["margin"] - m)
+    pct = pnl / m * 100 if m else 0
+    R["trades"].append({"ts": int(time.time() * 1000), "sym": c, "side": "UZUN" if p["side"] > 0 else "KISA",
+                        "pnl": round(pnl, 2), "pct": round(pct, 1), "reason": why, "open": p["ts"], "real": True, "part": True})
+    R["trades"] = R["trades"][-300:]
+    R["realized"] = round(R.get("realized", 0.0) + pnl, 4)
+    _note(R, "exit", f"GERÇEK KADEME {c} · %{f * 100:.0f}'i satıldı · {config.usdt(pnl, True)} (teminata göre {config.pct_s(pct)}) · {why}")
+    _protect(D, R, c, p)
 
 
 def _close_all(D, R, reason):
@@ -340,6 +385,21 @@ def _sync(D, R, cfg):
                 p.pop("add_chk", None)
                 _protect(D, R, c, p)
                 _note(R, "buy", f"GERÇEK EKLE {c}: ekleme borsada doğrulandı · {n_live:g} sözleşme · ortalama {p['entry']:.6g}")
+            elif 0 < n_live < p["contracts"] - 1e-9 and not p.get("closing"):
+                # borsada kayıttan küçük: yanıtı kaybolan kademe satışı. Miktar borsadan alınır, satılan kısmın sonucu
+                # anlık fiyattan tahmin edilip gerçekleşene yazılır (yoksa günlük sınır bunu zarar sanar), koruma kalanın tamamına
+                ct = p["qty"] / p["contracts"]
+                dq = (p["contracts"] - n_live) * ct
+                f = (p["contracts"] - n_live) / p["contracts"]
+                mk = float(x.get("markPx") or x.get("last") or p["entry"])
+                pnl = p["side"] * (mk - p["entry"]) * dq
+                R["realized"] = round(R.get("realized", 0.0) + pnl, 4)
+                R["trades"].append({"ts": int(time.time() * 1000), "sym": c, "side": "UZUN" if p["side"] > 0 else "KISA",
+                                    "pnl": round(pnl, 2), "pct": round(pnl / (p["margin"] * f) * 100, 1) if p["margin"] else 0,
+                                    "reason": "kısmi kapanış (tahmini)", "open": p["ts"], "real": True, "part": True})
+                p.update(contracts=n_live, qty=n_live * ct, margin=p["margin"] * (1 - f))
+                _protect(D, R, c, p)
+                _note(R, "exit", f"GERÇEK {c}: kısmi kapanış borsada doğrulandı · {n_live:g} sözleşme kaldı")
             elif p.get("add_chk") and time.time() * 1000 - p.get("add_ts", 0) > OPEN_WAIT:
                 p.pop("add_chk", None)  # ekleme emri borsaya ulaşmamış
             elif p.get("prot") and not p.get("closing"):
@@ -953,6 +1013,8 @@ def _loop():
                     # açma emrinin sonucu henüz bilinmiyor: pozisyon doğrulanınca hemen kapatılır (sahipsiz kalmaz)
                     R["opening"][ev[1]]["close"] = ev[2]
                     _note(R, "info", f"GERÇEK {ev[1]}: kapatma isteği alındı; açma emri doğrulanınca kapatılacak · {ev[2]}")
+                elif ev and ev[0] == "part" and ev[1] in R["pos"] and not R["pos"][ev[1]].get("closing"):
+                    _part(D, R, ev[1], float(ev[2]), ev[3])
                 elif ev and ev[0] == "trail" and ev[1] in R["pos"]:
                     p = R["pos"][ev[1]]
                     if p["side"] * (ev[2] - p["stop"]) > abs(p["stop"]) * 0.002:  # anlamlı ilerleme varsa
@@ -1047,7 +1109,7 @@ def step(state, S, paper_cfg, N=None):
     if was and not cfg["real"] and R["pos"]:
         _Q.put(["kill"])
     for e in evs:
-        if cfg["real"] or e[0] in ("close", "trail"):
+        if cfg["real"] or e[0] in ("close", "trail", "part"):
             _Q.put(e)
     if not _LOCK.acquire(False):
         return  # işçi borsayla konuşuyor: bu tur bir önceki kayıt geçerli

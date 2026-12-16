@@ -47,6 +47,7 @@ DEFAULT = {
     # (engine.kural_temiz), mum = 1 saat. dir: both | long | short. Çıkış listeleri boş kalabilir: pozisyon o zaman
     # zarar durdur / kâr al (sl_atr, tp_atr) ve iz süren stopla kapanır. Kaldıraç, risk ölçekleme, tasfiye koruması aynıdır.
     "kural_on": False,
+    "lad_on": True,       # kademeli kâr alma (yalnız kripto; hisse hariç): LAD_STEPS, ilk satıştan sonra iz LAD_TR ATR
     "kural": {"dir": "both", "long_in": [], "long_out": [], "short_in": [], "short_out": []},
 }
 # Kanıtlanmış çekirdek: "auto" açıkken bu değerler geçerlidir (settings.apply yazar). Hepsi kasaya oranlıdır;
@@ -60,6 +61,13 @@ CORE = {"brk_h": 36, "trend_h": 200, "trend_on": True, "sl_atr": 7.0, "tp_atr": 
 # Portföy yöneticisi: kriptolar BTC ile birlikte hareket eder; aynı yönde 5 coin aslında tek büyük bahistir.
 # 90 günlük testte aynı yönde en çok 3: iki yarıda da zarar ve en büyük düşüş azaldı (%53 → %40). Hisse sayılmaz.
 SIDE_MAX = 3
+# Kademeli kâr alma (1.170.0, kullanıcı isteği: "çok ileri gidip satmıyor, stop ile hedef arası çok açık").
+# 180 günlük testte (8 coin, en çok 5 pozisyon) şimdiki çıkış −%21,2 (yarılar −%19,6 / −%1,6, düşüş %29); 4/6/9 ATR'de
+# ilk tutarın %25 / %15 / %25'i satılıp ilk satıştan sonra iz 7 yerine 4 ATR: −%1,4 (yarılar −%4,1 / +%5,6, düşüş %23),
+# 1,5 kat ücretle −%6,3 (şimdiki −%25,0). Denenen 60 ayarın çoğu şimdikini geçti; iz 3,5–4 ATR iyi, 4,5 kötü.
+# Hisse hariç: 90 günlük testte şimdiki çıkış +%83, kademeli +%44 (hisse olduğu gibi kalır).
+LAD_STEPS = ((4.0, 0.25), (6.0, 0.40), (9.0, 0.65))   # (kâr ATR, o ana kadar satılan ilk tutar oranı)
+LAD_TR = 4.0
 CORE_MAX_LOSS = 0.70  # masayı tamamen durduran toplam zarar: bütçenin oranı (ölçülen en büyük düşüş ~%50; bütçeyle büyür)
 EVERY = 3        # fiyat kontrolü (sn); asıl stop borsada durur, bu iz süren stop ve sinyal için
 CANDLE_EVERY = 300  # mum yenileme (sn); karar kapanmış saatlik mumla verilir
@@ -280,16 +288,53 @@ def step(state, S):
         L["equity"] = L["equity"][-700:]
 
 
+def lad_want(gain_atr):
+    """Kâr (ATR cinsinden) bu seviyedeyken ilk tutarın satılmış olması gereken oranı."""
+    w = 0.0
+    for lv, tot in LAD_STEPS:
+        if gain_atr >= lv:
+            w = max(w, tot)
+    return w
+
+
+def _part(L, c, p, x, ts, frac, cfg, step):
+    """Kademeli kâr alma: pozisyonun `frac` kadarı kapanır (gerçek masa aynı oranı borsada kapatır)."""
+    q = p["qty"] * frac
+    m = p["margin"] * frac
+    exit_px = x * (1 - p["side"] * cfg["slip_pct"] / 100)
+    pnl = p["side"] * (exit_px - p["entry"]) * q - exit_px * q * cfg["fee_pct"] / 100
+    L["bank"] += pnl
+    p["qty"] -= q
+    p["margin"] -= m
+    why = f"kademe {step} · kâr al"
+    L.setdefault("ev", []).append(["part", c, frac, why])
+    L["trades"].append({"ts": ts, "sym": c, "side": "UZUN" if p["side"] > 0 else "KISA", "pnl": round(pnl, 2),
+                        "pct": round(pnl / m * 100, 1) if m else 0, "reason": why, "open": p["ts"], "part": True})
+    _note(L, ts, "exit", f"KADEME {c} {'UZUN' if p['side'] > 0 else 'KISA'} · %{frac * 100:.0f}'i kapandı · "
+                         f"{config.usdt(pnl, True)} · {why}")
+
+
 def _manage(L, c, p, x, ts, cfg):
-    """Çıkışçı (tek pozisyon, tek fiyat): zarar durdur / kâr al / iz süren stop."""
+    """Çıkışçı (tek pozisyon, tek fiyat): zarar durdur / kâr al / kademeli kâr alma / iz süren stop."""
     p["now"] = x
     s = p["side"]
     if s * (x - p["stop"]) <= 0:
         _close(L, c, x, ts, "iz süren stop" if p.get("trailed") else "zarar durdur", cfg)
-    elif s * (x - p["tp"]) >= 0:
+        return
+    if s * (x - p["tp"]) >= 0:
         _close(L, c, x, ts, "kâr al", cfg)
-    elif s * (x - p["entry"]) > 1.5 * p["atr"]:  # kâra geçti (1,5 ATR): stopu sl_atr arkaya çek
-        ns = x - s * cfg["sl_atr"] * p["atr"]
+        return
+    lad = cfg.get("lad_on", True) and c not in HISSE and p.get("atr")
+    if lad:
+        want = lad_want(s * (x - p["entry"]) / p["atr"])
+        sold = float(p.get("sold") or 0)
+        if want > sold + 1e-9 and p["qty"] > 0:
+            n = sum(1 for lv, tot in LAD_STEPS if tot <= want + 1e-9)
+            _part(L, c, p, x, ts, (want - sold) / (1 - sold), cfg, n)
+            p["sold"] = want
+    if s * (x - p["entry"]) > 1.5 * p["atr"]:  # kâra geçti (1,5 ATR): stopu sl_atr arkaya çek (kademe başladıysa LAD_TR)
+        tr = LAD_TR if lad and p.get("sold") else cfg["sl_atr"]
+        ns = x - s * tr * p["atr"]
         if s * (ns - p["stop"]) > 0:
             p["stop"], p["trailed"] = ns, True
             L.setdefault("ev", []).append(["trail", c, ns])  # gerçek masa borsadaki stopu da taşır
