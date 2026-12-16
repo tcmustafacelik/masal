@@ -99,6 +99,26 @@ hold["MX"] = {"raw": 1000, "dec": 6, "ui": 10.0}; bal["sol"] = 1.0
 R = R1(); G._sync(R, cfg, {}, set(), b"k")
 hold.clear(); G._sync(R, cfg, {}, set(), b"k"); G._sync(R, cfg, {}, set(), b"k")
 chk("MX" not in R["pos"] and not [x for x in R["trades"] if x.get("side") == "SAT"], "SOL artmadıysa satış sayılmaz")
+# Elle kısmi satış: %40'ı satıldı, SOL arttı → satır, maliyet düşer, kademe "satılmış" sayılmaz
+hold["MX"] = {"raw": 1000, "dec": 6, "ui": 10.0}; bal["sol"] = 1.0
+R = R1(); G._sync(R, cfg, {}, set(), b"k")
+hold["MX"] = {"raw": 600, "dec": 6, "ui": 6.0}; bal["sol"] = 1.12
+G._sync(R, cfg, {}, set(), b"k")
+p = R["pos"]["MX"]; t = [x for x in R["trades"] if x.get("hand")]
+chk(len(t) == 1 and abs(t[0]["usd"] - 12.0) < 0.01 and abs(t[0]["pnl"] - 4.0) < 0.01 and "kısmi" in t[0]["reason"], f"elle kısmi satış satırı {t}")
+chk(abs(p["cost"] - 12.0) < 1e-6 and not p.get("sold") and not p.get("part"), f"maliyet %60'a indi, kademe sayılmadı {p.get('cost')} {p.get('sold')}")
+# botun bekleyen kısmi satışı varken eksilme: eski davranış (kademe sayılır, elle satır yok)
+hold["MX"] = {"raw": 1000, "dec": 6, "ui": 10.0}; bal["sol"] = 1.0
+R = R1(); R["pos"]["MX"]["tp_due"] = 0.25; G._sync(R, cfg, {}, set(), b"k")
+hold["MX"] = {"raw": 750, "dec": 6, "ui": 7.5}; bal["sol"] = 1.07
+G._sync(R, cfg, {}, set(), b"k")
+chk(not [x for x in R["trades"] if x.get("hand")] and R["pos"]["MX"].get("sold"), "botun kısmi satışı elle sayılmaz")
+# SOL artmadan eksilme (gönderim): satır yok
+hold["MX"] = {"raw": 1000, "dec": 6, "ui": 10.0}; bal["sol"] = 1.0
+R = R1(); G._sync(R, cfg, {}, set(), b"k")
+hold["MX"] = {"raw": 500, "dec": 6, "ui": 5.0}
+G._sync(R, cfg, {}, set(), b"k")
+chk(not [x for x in R["trades"] if x.get("hand")] and abs(R["pos"]["MX"]["cost"] - 10.0) < 1e-6, "gönderimde satır yok, maliyet orantılı")
 print("EKSİK", bad)
 print(f"SONUÇ {ok} / {ok + len(bad)}")
 sys.exit(1 if bad else 0)

@@ -521,6 +521,23 @@ def _hand_sale(R, m, p):
     return True
 
 
+def _hand_part(R, m, p, f, sol_prev):
+    """Masanın tokeninin bir kısmı (f) bot satmadan cüzdandan eksildi. SOL arttıysa elle kısmi satış: satır yazılır
+    (gelen: SOL artışı; arada başka işlem varsa son değerin o kısmı). SOL artmadıysa satış sayılmaz (gönderim)."""
+    if sol_prev is None or R.get("sol", 0) <= sol_prev + 1e-6:
+        return
+    other = any((t.get("ts") or 0) >= int(time.time() * 1000) - SYNC * 1000 - 120_000 for t in R["trades"])
+    d = (R["sol"] - sol_prev) * (R.get("solpx") or 0)
+    usd, how = (float(p.get("val") or 0) * f or d, "tahmini") if other else (d, "cüzdan farkı")
+    cost = float(p.get("cost") or 0) * f
+    pnl = usd - cost
+    R["trades"].append({"ts": int(time.time() * 1000), "sym": p.get("sym", m[:4]), "mint": m, "side": "SAT", "usd": round(usd, 2),
+                        "pnl": round(pnl, 2), "pct": round(pnl / cost * 100, 1) if cost else 0,
+                        "reason": f"elle kısmi satış (%{f * 100:.0f}) · {how}", "real": True, "est": how != "cüzdan farkı", "hand": True})
+    R["trades"] = R["trades"][-300:]
+    _note(R, "exit", f"GERÇEK SAT {p.get('sym', m[:4])} %{f * 100:.0f} ({config.usdt(usd)}) · {config.usdt(pnl, True)} · elle satıldı ({how})")
+
+
 def _sold(p):
     """Pozisyonun satılan kısmı (ilk tutarın %'si). Eski kayıt (yalnız "part"): bilinmiyor, yarısı sayılır."""
     try:
@@ -621,10 +638,14 @@ def _sync(R, cfg, prices, held_paper, key):
             if p.get("raw") and h[m]["raw"] < p["raw"] * lim and h[m]["raw"] > 0:
                 # cüzdanda beklenenden az token: kısmi satış borsada gerçekleşmiş (kayda geçmeden yeniden başladı ya da yanıt gelmedi)
                 k = h[m]["raw"] / p["raw"]
+                hand = not p.get("tp_due") and not p.get("sell_try")  # botun bekleyen kısmi satışı yok: elle satılmış
+                if hand:
+                    _hand_part(R, m, p, 1 - k, sol_prev)
                 p["cost"] *= k
                 p["sol_in"] = p.get("sol_in", 0) * k
-                p["sold"] = round(_sold(p) + (100 - _sold(p)) * (1 - k), 2)
-                p["part"] = True
+                if not hand:  # elle satış kâr kademesi sayılmaz (kademeler kalan miktar üstünden sürer)
+                    p["sold"] = round(_sold(p) + (100 - _sold(p)) * (1 - k), 2)
+                    p["part"] = True
                 p.pop("tp_due", None)
                 p.pop("tp_due_ts", None)
             if not p.get("raw") or h[m]["raw"] <= p["raw"]:  # gecikmeli RPC eski (büyük) bakiye verirse kayıt geri gitmesin
