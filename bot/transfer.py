@@ -1329,6 +1329,10 @@ def _balances(C, o, bot_cash):
             out["g_val"] = round(float(C["g"].req("GET", "/api/v5/asset/asset-valuation?ccy=USDT")[0].get("totalBal") or 0), 2)
             from . import gspot
             out["g_fund"] = round(max(0.0, C["g"].funding("USDT") - gspot.FUNDRES["v"] - MRES["v"]), 2)  # gönderilebilir: fon hesabındaki boş USDT (futures teminatı hariç)
+            out["g_res"] = round(max(0.0, gspot.FUNDRES["v"]), 2)  # fon hesabında Global spot'a ayrılmış (henüz kullanmadığı)
+            for x in C["g"].req("GET", "/api/v5/account/balance?ccy=USDT")[0].get("details", []):
+                if x.get("ccy") == "USDT":
+                    out["g_trade"] = round(float(x.get("eq") or 0), 2)  # işlem (Trading) hesabı: futures/hisse teminatı + kâr/zarar, Global spot'un boş USDT'si
         except Exception as e:
             print("Global bakiye okunamadı:", e)
     # küçük bakiye listesi ve KASA (Arbitrum) daha seyrek: dakikada bir (borsa bakiyeleri 15 sn'de bir)
@@ -1355,7 +1359,7 @@ def public(state, S=None):
     cfg["daily_max"] = min(float(cfg.get("daily_max") or HARD_DAILY_MAX), HARD_DAILY_MAX)
     return {"jobs": [{k: j.get(k) for k in ("id", "dir", "amt", "src", "ts", "stage", "msg", "got", "tl", "steps", "txId", "chain", "fee")}
                      for j in X["jobs"]][::-1][:10],
-            "log": X.get("log", [])[:20], "free_tl": X.get("free_tl"), "g_val": X.get("g_val"), "g_fund": X.get("g_fund"), "kasa": X.get("kasa"),
+            "log": X.get("log", [])[:20], "free_tl": X.get("free_tl"), "g_val": X.get("g_val"), "g_fund": X.get("g_fund"), "g_res": X.get("g_res"), "g_trade": X.get("g_trade"), "kasa": X.get("kasa"),
             "tr_total": X.get("tr_total"), "usdtry": X.get("usdtry"), "g_uid": X.get("g_uid"), "tr_uid": X.get("tr_uid"), "g_base": X.get("g_base", 0),
             "day_sum": X.get("day_sum", 0), "daily_max": cfg["daily_max"], "sweep": {k: cfg[k] for k in ("sweep_on", "sweep_pct", "sweep_days")},
             "sweep_at": int(X.get("sweep_at", 0) * 1000), "dust": X.get("dust"), "split": _split_public(X, state, S or {}, cfg),

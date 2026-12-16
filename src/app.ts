@@ -1,4 +1,4 @@
-const APP_VERSION='1.172.3';
+const APP_VERSION='1.173.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -1449,7 +1449,7 @@ async function syncReal(){
 /* ---------- Para aktarımı: TR ↔ Global ↔ KASA (USDT, Arbitrum One). İstek bulut ayar dosyasına yazılır, bot gönderir. ---------- */
 /* Uçlar: her kasanın simgesi, rengi ve kısa adı (kartlarda ve pencerede aynı standart) */
 const XEND: Record<string, [string, string, string]> = {tr:['OKX TR','i-bank','e1'], g:['OKX Global','i-globe','e2'], k:['KASA','i-vault','e3'], f:['Futures','i-layers','e6'], gs:['Global spot','i-globe','e7'], m:['Simya','i-bolt','e8']};
-const XDIR: Record<string, [string, string, string]> = {f2g:['f','g','Futures\'tan geri'], g2f:['g','f','Boştaki paradan'], gs2f:['gs','f','Global spot\'tan'], tr2g:['tr','g','Uygulamadan'], g2tr:['g','tr','TL olur'], tr2k:['tr','k','Uygulamadan'], g2k:['g','k','Soğuk cüzdan'], k2g:['k','g','Trust Wallet'], k2tr:['k','tr','Trust Wallet'], g2m:['g','m','Solana · SOL'], m2g:['m','g','SOL → USDT']};
+const XDIR: Record<string, [string, string, string]> = {f2g:['f','g','İşlem → Fon'], g2f:['g','f','Fon → İşlem'], gs2f:['gs','f','Global spot payından'], tr2g:['tr','g','Uygulamadan'], g2tr:['g','tr','TL olur'], tr2k:['tr','k','Uygulamadan'], g2k:['g','k','Soğuk cüzdan'], k2g:['k','g','Trust Wallet'], k2tr:['k','tr','Trust Wallet'], g2m:['g','m','Solana · SOL'], m2g:['m','g','SOL → USDT']};
 const xName=(d: string)=>`${XEND[XDIR[d][0]][0]} → ${XEND[XDIR[d][1]][0]}`;
 /** Aktarım aşamaları: İstek → Gönderim → Onay → Ulaştı. Her aktarımın zaman damgalı adımları bot tarafından tutulur. */
 const XJ_STEPS=['İstek','Gönderim','Onay','Ulaştı'];
@@ -1490,7 +1490,7 @@ function renderXfer(){
   // Kasalar ekranı: her bölüm kendi başlığı ve kartıyla (bakiyeler · para gönder · aktarımlar · küçük bakiyeler · kayıt)
   // 6: Aktar (TR · Global · Futures arası) ve Çek (borsadan KASA'ya, ayrı izinle) ayrı bölümler; aynı kasaya yön yok
   const wdOn=!!(((orig||S?.settings) as any)?.xfer?.wd_on);
-  const grp: [string,string,string[]][]=[['TR ↔ Global','g',['tr2g','g2tr']],['Global ↔ Futures','f',['g2f','gs2f','f2g']],['Global ↔ Simya','m',['g2m','m2g']],['KASA\'dan yatır','k',['k2g','k2tr']]];
+  const grp: [string,string,string[]][]=[['TR ↔ Global','g',['tr2g','g2tr']],['OKX Global içi · Fon ↔ İşlem','f',['g2f','gs2f','f2g']],['Global ↔ Simya','m',['g2m','m2g']],['KASA\'dan yatır','k',['k2g','k2tr']]];
   const tile=(k: string)=>{const [f,t,sub]=XDIR[k],lk=t==='k'&&!wdOn;return `<button data-x="${k}"${lk?' class="lk"':''}><span class="xrt">${xEnd(f)}${ic('i-chev')}${xEnd(t)}</span><b>${XEND[t][0]}</b><small>${lk?'izin kapalı':sub}</small></button>`};
   const logRows=((X?.log||[]) as any[]).slice(0,5).map(([t,m0]: [number,string])=>{const m=String(m0).replace(/\bMEME\b/g,'Simya').replace(/\(~([\d.,]+) \$\)/g,'(~$1 USDT)'); /* eski kayıtlar: MEME adı ve $ ekranda görünmez */ const parts=escH(String(m).replace(/^(HATA|İptal:) /,'')).split(' · ');
     const [c,lb]: [string,string]=/^İptal/i.test(m)?['wn','İPTAL']:/başarısız|hata|reddetti|yapılamadı|ulaşmadı|çevrilemedi/i.test(m)?['dn','HATA']:/alınamadı|edilemedi|edilecek/i.test(m)?['wn','BEKLE']:/ulaştı|tamamlandı/i.test(m)?['up','ULAŞTI']:/gönderildi|aktarıldı/i.test(m)?['b','GÖNDER']
@@ -1544,13 +1544,23 @@ function openDust(k: string){
   draw();q.hidden=false;
 }
 let USDTTRY=0,xfId='';
+/** OKX Global'in içindeki iki cüzdan (OKX uygulamasındaki adlarıyla): Fon (Funding) ve İşlem (Trading).
+ *  Kullanıcı aradaki geçişi OKX'te elle yapmak zorunda kalmasın diye hangi paranın nerede durduğu ve kimin olduğu yazılır. */
+function xGlobalIc(X: any): string {
+  if(X?.g_fund==null&&X?.g_trade==null)return '';
+  const R: any=(S as any)?.levr,fFree=+X.g_fund||0,fRes=+X.g_res||0,tr=X.g_trade!=null?+X.g_trade:null,fe=+(R?.equity??R?.eq??0)||0;
+  return `<div class="xgi"><div class="xgi-h">${ic('i-globe')}<b>OKX Global'in içinde iki cüzdan</b></div>
+    <div class="xgi-r"><span class="xgi-t f">Fon<small>Funding</small></span><div><b>${U(fFree+fRes,2)}</b><small>boşta ${U(fFree,2)}${fRes>0.005?` · Global spot'a ayrılmış ${U(fRes,2)}`:''}</small></div></div>
+    <div class="xgi-r"><span class="xgi-t t">İşlem<small>Trading</small></span><div><b>${tr==null?'—':U(tr,2)}</b><small>${R?.equity!=null?`Futures + Hisse ${U(fe,2)}${tr!=null&&tr-fe>0.005?` · Global spot ${U(Math.max(0,tr-fe),2)}`:''}`:'Futures, Hisse ve Global spot burada işlem yapar'}</small></div></div>
+    <p class="xgi-n">Bot iki cüzdan arasında parayı kendisi taşır; OKX'te elle geçiş yapman gerekmez. Para çekeceksen: önce aşağıda <b>İşlem → Fon</b> (Futures'tan geri), sonra <b>Çek › KASA</b>.</p></div>`;
+}
 /** Üç kasa yan yana: OKX TR, OKX Global, KASA (soğuk cüzdan); dolar ve TL karşılığı, dakikada bir borsadan/zincirden. */
 function xKasalar(X: any): string {
   const r=+(X?.usdtry||USDTTRY||0),o: any=S?.okx||{};
   const trUsd=X?.tr_total!=null?+X.tr_total:(o.total_tl&&r?o.total_tl/r:null),gUsd=X?.g_val!=null?+X.g_val:null,kUsd=X?.kasa?.usd!=null?+X.kasa.usd:null;
   const all=[trUsd,gUsd,kUsd].every(v=>v!=null)?trUsd+gUsd+kUsd:null;
   const cell=(k: string,u: number|null)=>`<div>${xEnd(k)}<span>${XEND[k][0]}</span><b>${u==null?'—':U(u,2)}</b><small>${u!=null&&r?tl(u*r,0):''}</small></div>`;
-  return `<div class="xk">${cell('tr',trUsd)}${cell('g',gUsd)}${cell('k',kUsd)}</div>
+  return `<div class="xk">${cell('tr',trUsd)}${cell('g',gUsd)}${cell('k',kUsd)}</div>${xGlobalIc(X)}
     ${all!=null?`<div class="xb"><span>Hepsi birlikte <b>${U(all,2)}</b>${r?` · <b>${tl(all*r,0)}</b>`:''}</span>${X?.kasa?`<span>KASA'da komisyon için <b>${nf(X.kasa.eth||0,4)} ETH</b></span>`:''}</div>`:''}`;
 }
 /** KASA'nın anahtarı sistemde yok: gönderimi Trust Wallet'ta sen onaylarsın. Bu sayfa tutarı ve adresi hazırlar. */

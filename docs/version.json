@@ -1,10 +1,17 @@
 {
-  "version": "1.172.3",
+  "version": "1.173.0",
   "date": "2026-12-16",
   "notes": [
-    "Simya: yarım elle satış da kâr/zararıyla yazılır, kâr kademelerini bozmaz"
+    "Kasalar: OKX Global'in Fon (Funding) ve İşlem (Trading) cüzdanları ayrı görünür; aktarım adları Fon ↔ İşlem"
   ],
   "history": [
+    {
+      "version": "1.173.0",
+      "date": "2026-12-16",
+      "notes": [
+        "Kasalar: OKX Global'in Fon (Funding) ve İşlem (Trading) cüzdanları ayrı görünür; aktarım adları Fon ↔ İşlem"
+      ]
+    },
     {
       "version": "1.172.3",
       "date": "2026-12-16",
@@ -101,13 +108,6 @@
       "date": "2026-12-15",
       "notes": [
         "Güvenlik: commit mesajlarında tutar/yön yok; Simya sinyal kaydı ve Global aday listesi şifreli"
-      ]
-    },
-    {
-      "version": "1.161.2",
-      "date": "2026-12-15",
-      "notes": [
-        "Misafir özeti sadeleşti: kısa bilgi kutusu, sekme kutuları tek tip"
       ]
     }
   ]

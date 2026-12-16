@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.172.3';
+const APP_VERSION = '1.173.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -2264,7 +2264,7 @@ async function syncReal() {
         btn.disabled = false;
 }
 const XEND = { tr: ['OKX TR', 'i-bank', 'e1'], g: ['OKX Global', 'i-globe', 'e2'], k: ['KASA', 'i-vault', 'e3'], f: ['Futures', 'i-layers', 'e6'], gs: ['Global spot', 'i-globe', 'e7'], m: ['Simya', 'i-bolt', 'e8'] };
-const XDIR = { f2g: ['f', 'g', 'Futures\'tan geri'], g2f: ['g', 'f', 'Boştaki paradan'], gs2f: ['gs', 'f', 'Global spot\'tan'], tr2g: ['tr', 'g', 'Uygulamadan'], g2tr: ['g', 'tr', 'TL olur'], tr2k: ['tr', 'k', 'Uygulamadan'], g2k: ['g', 'k', 'Soğuk cüzdan'], k2g: ['k', 'g', 'Trust Wallet'], k2tr: ['k', 'tr', 'Trust Wallet'], g2m: ['g', 'm', 'Solana · SOL'], m2g: ['m', 'g', 'SOL → USDT'] };
+const XDIR = { f2g: ['f', 'g', 'İşlem → Fon'], g2f: ['g', 'f', 'Fon → İşlem'], gs2f: ['gs', 'f', 'Global spot payından'], tr2g: ['tr', 'g', 'Uygulamadan'], g2tr: ['g', 'tr', 'TL olur'], tr2k: ['tr', 'k', 'Uygulamadan'], g2k: ['g', 'k', 'Soğuk cüzdan'], k2g: ['k', 'g', 'Trust Wallet'], k2tr: ['k', 'tr', 'Trust Wallet'], g2m: ['g', 'm', 'Solana · SOL'], m2g: ['m', 'g', 'SOL → USDT'] };
 const xName = (d) => `${XEND[XDIR[d][0]][0]} → ${XEND[XDIR[d][1]][0]}`;
 const XJ_STEPS = ['İstek', 'Gönderim', 'Onay', 'Ulaştı'];
 function xjName(j) { return XDIR[j.dir] ? xName(j.dir) : escH(j.dir); }
@@ -2329,7 +2329,7 @@ function renderXfer() {
       <small>${masaClock(j.ts)} · ${escH(st[0])}${j.stage !== 'done' && j.msg && j.msg !== 'sırada' ? ' · ' + ut(escH(j.msg)) : ''}${j.src === 'split' ? '<span> · otomatik bölüştürme</span>' : j.src === 'pay' ? '<span> · Simya payı</span>' : j.src === 'fut' ? '<span> · Futures\'tan</span>' : ''}</small>${xjBar(j)}</div>${j.stage === 'new' ? `<button class="xc" data-xc="${escH(j.id)}">İptal</button>` : ''}</div>`;
     }).join('');
     const wdOn = !!((orig || S?.settings)?.xfer?.wd_on);
-    const grp = [['TR ↔ Global', 'g', ['tr2g', 'g2tr']], ['Global ↔ Futures', 'f', ['g2f', 'gs2f', 'f2g']], ['Global ↔ Simya', 'm', ['g2m', 'm2g']], ['KASA\'dan yatır', 'k', ['k2g', 'k2tr']]];
+    const grp = [['TR ↔ Global', 'g', ['tr2g', 'g2tr']], ['OKX Global içi · Fon ↔ İşlem', 'f', ['g2f', 'gs2f', 'f2g']], ['Global ↔ Simya', 'm', ['g2m', 'm2g']], ['KASA\'dan yatır', 'k', ['k2g', 'k2tr']]];
     const tile = (k) => { const [f, t, sub] = XDIR[k], lk = t === 'k' && !wdOn; return `<button data-x="${k}"${lk ? ' class="lk"' : ''}><span class="xrt">${xEnd(f)}${ic('i-chev')}${xEnd(t)}</span><b>${XEND[t][0]}</b><small>${lk ? 'izin kapalı' : sub}</small></button>`; };
     const logRows = (X?.log || []).slice(0, 5).map(([t, m0]) => {
         const m = String(m0).replace(/\bMEME\b/g, 'Simya').replace(/\(~([\d.,]+) \$\)/g, '(~$1 USDT)');
@@ -2413,12 +2413,21 @@ function openDust(k) {
     q.hidden = false;
 }
 let USDTTRY = 0, xfId = '';
+function xGlobalIc(X) {
+    if (X?.g_fund == null && X?.g_trade == null)
+        return '';
+    const R = S?.levr, fFree = +X.g_fund || 0, fRes = +X.g_res || 0, tr = X.g_trade != null ? +X.g_trade : null, fe = +(R?.equity ?? R?.eq ?? 0) || 0;
+    return `<div class="xgi"><div class="xgi-h">${ic('i-globe')}<b>OKX Global'in içinde iki cüzdan</b></div>
+    <div class="xgi-r"><span class="xgi-t f">Fon<small>Funding</small></span><div><b>${U(fFree + fRes, 2)}</b><small>boşta ${U(fFree, 2)}${fRes > 0.005 ? ` · Global spot'a ayrılmış ${U(fRes, 2)}` : ''}</small></div></div>
+    <div class="xgi-r"><span class="xgi-t t">İşlem<small>Trading</small></span><div><b>${tr == null ? '—' : U(tr, 2)}</b><small>${R?.equity != null ? `Futures + Hisse ${U(fe, 2)}${tr != null && tr - fe > 0.005 ? ` · Global spot ${U(Math.max(0, tr - fe), 2)}` : ''}` : 'Futures, Hisse ve Global spot burada işlem yapar'}</small></div></div>
+    <p class="xgi-n">Bot iki cüzdan arasında parayı kendisi taşır; OKX'te elle geçiş yapman gerekmez. Para çekeceksen: önce aşağıda <b>İşlem → Fon</b> (Futures'tan geri), sonra <b>Çek › KASA</b>.</p></div>`;
+}
 function xKasalar(X) {
     const r = +(X?.usdtry || USDTTRY || 0), o = S?.okx || {};
     const trUsd = X?.tr_total != null ? +X.tr_total : (o.total_tl && r ? o.total_tl / r : null), gUsd = X?.g_val != null ? +X.g_val : null, kUsd = X?.kasa?.usd != null ? +X.kasa.usd : null;
     const all = [trUsd, gUsd, kUsd].every(v => v != null) ? trUsd + gUsd + kUsd : null;
     const cell = (k, u) => `<div>${xEnd(k)}<span>${XEND[k][0]}</span><b>${u == null ? '—' : U(u, 2)}</b><small>${u != null && r ? tl(u * r, 0) : ''}</small></div>`;
-    return `<div class="xk">${cell('tr', trUsd)}${cell('g', gUsd)}${cell('k', kUsd)}</div>
+    return `<div class="xk">${cell('tr', trUsd)}${cell('g', gUsd)}${cell('k', kUsd)}</div>${xGlobalIc(X)}
     ${all != null ? `<div class="xb"><span>Hepsi birlikte <b>${U(all, 2)}</b>${r ? ` · <b>${tl(all * r, 0)}</b>` : ''}</span>${X?.kasa ? `<span>KASA'da komisyon için <b>${nf(X.kasa.eth || 0, 4)} ETH</b></span>` : ''}</div>` : ''}`;
 }
 const KDEST = { k2g: ['OKX Global', 'g'], k2tr: ['OKX TR', 'tr'] };
