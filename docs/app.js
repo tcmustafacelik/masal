@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.175.1';
+const APP_VERSION = '1.175.2';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -4281,8 +4281,8 @@ function gsEff(g) {
     return { ...g, max_loss: r(b > 0 ? Math.max(+g.max_loss || 0, .3 * b) * k : Math.max(+g.max_loss || 0, .3 * a)) };
 }
 function budgetHint(d, base) {
-    const st = draft?.[d === 'fut' ? 'lev' : 'gspot'] || {}, a = splitAdd(d, st);
-    return a > 0 ? `Otomatik bölüştürmeyle +${U(a, 2)} eklendi; etkin bütçe ${U((+(d === 'fut' ? st.real_budget : st.budget) || 0) + a, 2)}` : base;
+    const st = draft?.[d === 'fut' ? 'lev' : 'gspot'] || {}, a = splitAdd(d, st), eff = (+(d === 'fut' ? st.real_budget : st.budget) || 0) + a, R = S?.[d === 'fut' ? 'levr' : 'gspotr'], f = R?.funded != null ? +R.funded : null, low = d === 'fut' && f != null && eff > 0 && f < eff * .9 ? ` · masada şu an ${U(f, 2)} var; bot bu kadarıyla çalışır` : '';
+    return (a > 0 ? `Otomatik bölüştürmeyle +${U(a, 2)} eklendi; etkin bütçe ${U(eff, 2)}` : base) + low;
 }
 const MIN_ORDER = 10;
 const pctTL = (p) => tl((draft.budget || 0) * p / 100, 0);

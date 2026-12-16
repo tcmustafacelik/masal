@@ -1840,6 +1840,7 @@ for _k, _v in {
     "Giriş yap": "Sign in",
     "Kademeli kâr alma": "Scaled profit taking",
     "İşlem → Fon": "Trading → Funding", "Fon → İşlem": "Funding → Trading", "Global spot payından": "From Global spot share",
+    " · masada şu an ": " · the desk currently holds ", " var; bot bu kadarıyla çalışır": "; the bot works with that amount",
     "boşta": "free", "Global spot'a ayrılmış": "reserved for Global spot", "diğer": "other", "Futures + Hisse": "Futures + Stocks",
     "Coin": "Coins", "USDT dışı": "non-USDT", "Global spot'un coinleri ve küçük bakiyeler": "Global spot coins and small balances",
     "Futures, Hisse ve Global spot burada işlem yapar": "Futures, Stocks and Global spot trade here",

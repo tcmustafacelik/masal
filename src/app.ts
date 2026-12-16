@@ -1,4 +1,4 @@
-const APP_VERSION='1.175.1';
+const APP_VERSION='1.175.2';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -2561,8 +2561,11 @@ function gsEff(g: any): any{g=g||{};const b=+g.budget||0,a=splitAdd('gs',g),k=a>
   if(g.auto===false)return k>1?{...g,max_loss:r((+g.max_loss||0)*k)}:g;
   return {...g,max_loss:r(b>0?Math.max(+g.max_loss||0,.3*b)*k:Math.max(+g.max_loss||0,.3*a))}}
 /** Bütçe alanının açıklaması: otomatik bölüştürmeyle para eklendiyse etkin bütçe gösterilir */
-function budgetHint(d: 'fut'|'gs',base: string): string{const st=(draft as any)?.[d==='fut'?'lev':'gspot']||{},a=splitAdd(d,st);
-  return a>0?`Otomatik bölüştürmeyle +${U(a,2)} eklendi; etkin bütçe ${U((+(d==='fut'?st.real_budget:st.budget)||0)+a,2)}`:base}
+function budgetHint(d: 'fut'|'gs',base: string): string{const st=(draft as any)?.[d==='fut'?'lev':'gspot']||{},a=splitAdd(d,st),
+    eff=(+(d==='fut'?st.real_budget:st.budget)||0)+a,R: any=(S as any)?.[d==='fut'?'levr':'gspotr'],f=R?.funded!=null?+R.funded:null,
+    // masadaki gerçek para bütçeden belirgin azsa (ör. para elle çekildi) yanına yazılır: bot sınırları ona göre küçültür
+    low=d==='fut'&&f!=null&&eff>0&&f<eff*.9?` · masada şu an ${U(f,2)} var; bot bu kadarıyla çalışır`:'';
+  return (a>0?`Otomatik bölüştürmeyle +${U(a,2)} eklendi; etkin bütçe ${U(eff,2)}`:base)+low}
 const MIN_ORDER=10;
 const pctTL=(p)=>tl((draft.budget||0)*p/100,0);
 const sizeTL=(p)=>{const v=(draft.budget||0)*p/100;return v<MIN_ORDER?`${tl(v,2)} (${MIN_ORDER} TL altı, alım yapılamaz)`:tl(v,0)};
