@@ -501,6 +501,26 @@ def _lost_sale(R, m, p):
     return True
 
 
+def _hand_sale(R, m, p):
+    """Masanın tokeni cüzdandan bot satmadan kayboldu ve aynı anda SOL arttıysa: elle satılmış (ör. Trust Wallet).
+    Satış satırı yazılır; gelen: SOL artışı (arada başka işlem yoksa), varsa son değer. SOL artmadıysa satış sayılmaz
+    (token başka adrese gönderilmiş olabilir): satır yazılmaz."""
+    s0 = p.get("gone_sol")
+    if s0 is None or R.get("sol", 0) <= s0 + 1e-6:
+        return False
+    other = any((t.get("ts") or 0) >= (p.get("gone_ts") or 0) - 120_000 for t in R["trades"])
+    d = (R["sol"] - s0) * (R.get("solpx") or 0)
+    usd, how = (float(p.get("val") or d), "tahmini") if other else (d, "cüzdan farkı")
+    cost = float(p.get("cost") or 0)
+    pnl = usd - cost
+    R["trades"].append({"ts": int(time.time() * 1000), "sym": p.get("sym", m[:4]), "mint": m, "side": "SAT", "usd": round(usd, 2),
+                        "pnl": round(pnl, 2), "pct": round(pnl / cost * 100, 1) if cost else 0,
+                        "reason": f"elle satış · {how}", "real": True, "est": how != "cüzdan farkı", "hand": True})
+    R["trades"] = R["trades"][-300:]
+    _note(R, "exit", f"GERÇEK SAT {p.get('sym', m[:4])} ({config.usdt(usd)}) · {config.usdt(pnl, True)} · elle satıldı ({how})")
+    return True
+
+
 def _sold(p):
     """Pozisyonun satılan kısmı (ilk tutarın %'si). Eski kayıt (yalnız "part"): bilinmiyor, yarısı sayılır."""
     try:
@@ -585,6 +605,7 @@ def _sync(R, cfg, prices, held_paper, key):
     except Exception:
         if not R.get("solpx"):
             raise  # SOL fiyatı hiç okunamadıysa değer hesaplanamaz; okunmuşsa son fiyatla devam (satışlar beklemesin)
+    sol_prev = R.get("sol")
     R["sol"] = _sol(R["addr"])
     h = _holdings(R["addr"])
     for m, p in list(R["pos"].items()):
@@ -611,8 +632,10 @@ def _sync(R, cfg, prices, held_paper, key):
             p.pop("gone", None)
         elif (p.get("ui") or p.get("sell_try")) and p.get("gone", 0) < 1:
             p["gone"] = p.get("gone", 0) + 1  # tek boş okuma (RPC aksaması) pozisyonu silmez; ikincisinde silinir
+            if sol_prev is not None:
+                p["gone_sol"], p["gone_ts"] = sol_prev, int(time.time() * 1000)  # elle satışın ölçüsü: kaybolmadan önceki SOL
         elif p.get("ui") or p.get("sell_try") or time.time() * 1000 - p["ts"] > 600000:
-            if not _lost_sale(R, m, p):
+            if not _lost_sale(R, m, p) and not _hand_sale(R, m, p):
                 _note(R, "info", f"{p['sym']} artık cüzdanda yok; kayıttan çıkarıldı")
             del R["pos"][m]  # görülmüştü ve artık yok ya da 10 dk'dır hiç görünmedi
     for m in held_paper:  # cüzdanda olup kayıtta olmayan (ör. yanıt gelmeden yeniden başladı): sahiplen

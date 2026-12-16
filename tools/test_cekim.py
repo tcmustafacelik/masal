@@ -73,6 +73,32 @@ job = {"dir": "m2g", "solall": True, "stage": "new", "ts": int(time.time() * 100
 A._m2g(FG(), job, X, None, lambda X, t: notes.append(t))
 chk(q == [] and job["stage"] == "sent", f"yalnız SOL: çevirme yok, hemen gönderildi {job.get('msg')}")
 chk(abs(sent.get("lam", 0) - (0.5 - G.RESERVE) * 1e9) < 1e3, f"yalnız SOL: ücret payı kaldı {sent}")
+# Elle satış (Trust Wallet): token kaybolur, SOL artar → satış satırı; SOL artmazsa (başka adrese gönderim) satır yok
+import importlib
+importlib.reload(G)
+G._solpx = lambda: 100.0
+bal = {"sol": 1.0}
+hold = {"MX": {"raw": 1000, "dec": 6, "ui": 10.0}}
+G._sol = lambda a: bal["sol"]
+G._holdings = lambda a: dict(hold)
+G._jup_prices = lambda m: {}
+G.close_empty = lambda *a: 0
+def R1():
+    R = G._new({}); R.update(addr="ADR", solpx=100.0, sol=1.0, start=100.0, trades=[], log=[])
+    R["pos"]["MX"] = {"sym": "MX", "ts": int(time.time() * 1000) - 3600_000, "cost": 20.0, "raw": 1000, "ui": 10.0, "val": 30.0, "px": 3.0}
+    return R
+cfg = {"real": True, "max_pos": 5}
+R = R1(); G._sync(R, cfg, {}, set(), b"k")
+hold.clear(); bal["sol"] = 1.28
+G._sync(R, cfg, {}, set(), b"k")
+chk("MX" in R["pos"], "tek boş okumada silinmez")
+G._sync(R, cfg, {}, set(), b"k")
+t = [x for x in R["trades"] if x.get("hand")]
+chk("MX" not in R["pos"] and len(t) == 1 and abs(t[0]["usd"] - 28.0) < 0.01 and abs(t[0]["pnl"] - 8.0) < 0.01, f"elle satış satırı (SOL farkı) {t}")
+hold["MX"] = {"raw": 1000, "dec": 6, "ui": 10.0}; bal["sol"] = 1.0
+R = R1(); G._sync(R, cfg, {}, set(), b"k")
+hold.clear(); G._sync(R, cfg, {}, set(), b"k"); G._sync(R, cfg, {}, set(), b"k")
+chk("MX" not in R["pos"] and not [x for x in R["trades"] if x.get("side") == "SAT"], "SOL artmadıysa satış sayılmaz")
 print("EKSİK", bad)
 print(f"SONUÇ {ok} / {ok + len(bad)}")
 sys.exit(1 if bad else 0)
