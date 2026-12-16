@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.170.0';
+const APP_VERSION = '1.171.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -4336,7 +4336,7 @@ const SECTIONS = [
     { t: 'Kâr hedefi', i: 'i-flag', f: [
             ['target.amount', 'Hedef kâr', () => `Bu kârda her şey satılır, bot durur`, 'TL', 500, 100, 1e8, 0]
         ] },
-    { t: 'Futures', i: 'i-layers', sw: [['lev.auto', 'Otomatik kurallar', 'Açık: bot 2,5 yıllık geçmiş testle seçilen kurallarla çalışır ve her şey kasaya oranlanır; para ekleyince ayar gerekmez. Kapalı: aşağıdaki değerler elle girilir'], ['lev.lad_on', 'Kademeli kâr alma', 'Açık: kâr 4 / 6 / 9 ATR olunca ilk tutarın %25 / %15 / %25\'i satılır, ilk satıştan sonra stop fiyatı daha yakından (4 ATR) izler · hisse hariç · kapalı: eski çıkış (tek hedef, 7 ATR iz)']], f: [
+    { t: 'Futures', i: 'i-layers', sw: [['lev.auto', 'Otomatik kurallar', 'Açık: bot 2,5 yıllık geçmiş testle seçilen kurallarla çalışır ve her şey kasaya oranlanır; para ekleyince ayar gerekmez. Kapalı: aşağıdaki değerler elle girilir'], ['lev.lad_on', 'Kademeli kâr alma', 'Açık: kripto 4 / 6 / 9 ATR kârda ilk tutarın %25 / %15 / %25\'ini, hisse 8 / 11 ATR\'de %25 / %25\'ini satar; ilk satıştan sonra stop fiyatı daha yakından izler · kapalı: eski çıkış (tek hedef)']], f: [
             ['lev.real_budget', 'Bütçe', () => budgetHint('fut', 'Global fon hesabından futures\'a geçecek para'), 'USDT', 5, 5, 10000, 0],
             ['lev.max_loss', 'En fazla kayıp', () => { const l = draft.lev || {}, e = levEff(l), x = levLoss(l), f = +S?.levr?.funded || 0; return x < +e.max_loss ? `Şu an ${levLossT(x)}: masada ${U(f, 2)} var, sınır aynı oranla küçülür` : l.auto !== false && +e.max_loss > (+l.max_loss || 0) ? `Otomatik: şu an ${U(e.max_loss, 0)} (bütçeyle büyür)` : +e.max_loss > (+l.max_loss || 0) ? `Eklenen parayla şu an ${U(e.max_loss, 0)} (bütçeyle aynı oranda büyür)` : 'Toplam zarar buna ulaşınca masa tamamen durur'; }, 'USDT', 5, 1, 10000, 0],
             ['lev.real_lev', 'Kaldıraç', 'İzole marjin', 'x', 1, 1, 20, 0],

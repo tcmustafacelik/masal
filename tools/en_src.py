@@ -1839,6 +1839,7 @@ for _k, _v in {
     "Hesabın sahibi misin?": "Is this your account?", "Şifreni ve bağlantını girince bütün ekranlar açılır.": "Enter your password and connection to open every screen.",
     "Giriş yap": "Sign in",
     "Kademeli kâr alma": "Scaled profit taking",
+    "Açık: kripto {0} / {1} / {2} ATR kârda ilk tutarın %{3} / %{4} / %{5}'ini, hisse {6} / {7} ATR'de %{8} / %{9}'ini satar; ilk satıştan sonra stop fiyatı daha yakından izler · kapalı: eski çıkış (tek hedef)": "On: crypto sells {3}% / {4}% / {5}% of the initial size at {0} / {1} / {2} ATR profit, stocks {8}% / {9}% at {6} / {7} ATR; after the first sale the stop follows the price more closely · off: old exit (single target)",
     "Açık: kâr {0} / {1} / {2} ATR olunca ilk tutarın %{3} / %{4} / %{5}'i satılır, ilk satıştan sonra stop fiyatı daha yakından ({6} ATR) izler · hisse hariç · kapalı: eski çıkış (tek hedef, {7} ATR iz)": "On: at {0} / {1} / {2} ATR profit, {3}% / {4}% / {5}% of the initial size is sold; after the first sale the stop follows the price more closely ({6} ATR) · stocks excluded · off: old exit (single target, {7} ATR trail)",
     "Canlı": "Live", "Futures taraması": "Futures scan", "Simya taraması": "Simya scan", "{0} kontrol": "{0} checks", "· {0} sinyal": "· {0} signals",
     "· {0} giriş": "· {0} entries", "· {0} engel": "· {0} stopped", "{0} token tarandı": "{0} tokens scanned", "· {0} alım": "· {0} buys",

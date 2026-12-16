@@ -47,7 +47,7 @@ DEFAULT = {
     # (engine.kural_temiz), mum = 1 saat. dir: both | long | short. Çıkış listeleri boş kalabilir: pozisyon o zaman
     # zarar durdur / kâr al (sl_atr, tp_atr) ve iz süren stopla kapanır. Kaldıraç, risk ölçekleme, tasfiye koruması aynıdır.
     "kural_on": False,
-    "lad_on": True,       # kademeli kâr alma (yalnız kripto; hisse hariç): LAD_STEPS, ilk satıştan sonra iz LAD_TR ATR
+    "lad_on": True,       # kademeli kâr alma: kripto LAD_STEPS / iz LAD_TR, hisse LAD_H_STEPS / iz LAD_H_TR
     "kural": {"dir": "both", "long_in": [], "long_out": [], "short_in": [], "short_out": []},
 }
 # Kanıtlanmış çekirdek: "auto" açıkken bu değerler geçerlidir (settings.apply yazar). Hepsi kasaya oranlıdır;
@@ -65,9 +65,13 @@ SIDE_MAX = 3
 # 180 günlük testte (8 coin, en çok 5 pozisyon) şimdiki çıkış −%21,2 (yarılar −%19,6 / −%1,6, düşüş %29); 4/6/9 ATR'de
 # ilk tutarın %25 / %15 / %25'i satılıp ilk satıştan sonra iz 7 yerine 4 ATR: −%1,4 (yarılar −%4,1 / +%5,6, düşüş %23),
 # 1,5 kat ücretle −%6,3 (şimdiki −%25,0). Denenen 60 ayarın çoğu şimdikini geçti; iz 3,5–4 ATR iyi, 4,5 kötü.
-# Hisse hariç: 90 günlük testte şimdiki çıkış +%83, kademeli +%44 (hisse olduğu gibi kalır).
+# Hisse ayrı ve az kademeli (1.171.0, kullanıcı: "hisseye de, ama az kademe"): kriptonun 4/6/9'u hissede +%83 → +%44
+# düşürdü. 90 günlük testte 8 / 11 ATR'de %25 + %25, ilk satıştan sonra iz 5 ATR: seçili 8 hisse +%83 → +%113
+# (yarılar +%50 / +%25 → +%64 / +%32), en hacimli 23 hisse +%87 → +%84 (aynı); tek kademe (8 ATR %25) de benzer.
 LAD_STEPS = ((4.0, 0.25), (6.0, 0.40), (9.0, 0.65))   # (kâr ATR, o ana kadar satılan ilk tutar oranı)
 LAD_TR = 4.0
+LAD_H_STEPS = ((8.0, 0.25), (11.0, 0.50))
+LAD_H_TR = 5.0
 CORE_MAX_LOSS = 0.70  # masayı tamamen durduran toplam zarar: bütçenin oranı (ölçülen en büyük düşüş ~%50; bütçeyle büyür)
 EVERY = 3        # fiyat kontrolü (sn); asıl stop borsada durur, bu iz süren stop ve sinyal için
 CANDLE_EVERY = 300  # mum yenileme (sn); karar kapanmış saatlik mumla verilir
@@ -288,10 +292,10 @@ def step(state, S):
         L["equity"] = L["equity"][-700:]
 
 
-def lad_want(gain_atr):
+def lad_want(gain_atr, steps=None):
     """Kâr (ATR cinsinden) bu seviyedeyken ilk tutarın satılmış olması gereken oranı."""
     w = 0.0
-    for lv, tot in LAD_STEPS:
+    for lv, tot in (steps or LAD_STEPS):
         if gain_atr >= lv:
             w = max(w, tot)
     return w
@@ -324,16 +328,17 @@ def _manage(L, c, p, x, ts, cfg):
     if s * (x - p["tp"]) >= 0:
         _close(L, c, x, ts, "kâr al", cfg)
         return
-    lad = cfg.get("lad_on", True) and c not in HISSE and p.get("atr")
+    lad = cfg.get("lad_on", True) and p.get("atr")
+    steps, ltr = (LAD_H_STEPS, LAD_H_TR) if c in HISSE else (LAD_STEPS, LAD_TR)
     if lad:
-        want = lad_want(s * (x - p["entry"]) / p["atr"])
+        want = lad_want(s * (x - p["entry"]) / p["atr"], steps)
         sold = float(p.get("sold") or 0)
         if want > sold + 1e-9 and p["qty"] > 0:
-            n = sum(1 for lv, tot in LAD_STEPS if tot <= want + 1e-9)
+            n = sum(1 for lv, tot in steps if tot <= want + 1e-9)
             _part(L, c, p, x, ts, (want - sold) / (1 - sold), cfg, n)
             p["sold"] = want
     if s * (x - p["entry"]) > 1.5 * p["atr"]:  # kâra geçti (1,5 ATR): stopu sl_atr arkaya çek (kademe başladıysa LAD_TR)
-        tr = LAD_TR if lad and p.get("sold") else cfg["sl_atr"]
+        tr = ltr if lad and p.get("sold") else cfg["sl_atr"]
         ns = x - s * tr * p["atr"]
         if s * (ns - p["stop"]) > 0:
             p["stop"], p["trailed"] = ns, True

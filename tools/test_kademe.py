@@ -61,7 +61,13 @@ chk(abs(p["sold"] - .25) < 1e-9 and abs(p["stop"] - (95.8 + 4)) < 1e-6, "kısa y
 # hisse hariç
 L = L0("NVDA"); p = L["positions"]["NVDA"]
 K._manage(L, "NVDA", p, 106.5, 1, cfg)
-chk(not p.get("sold") and abs(p["stop"] - (106.5 - 7)) < 1e-6, "hissede kademe yok, iz 7 ATR")
+chk(not p.get("sold") and abs(p["stop"] - (106.5 - 7)) < 1e-6, "hissede 6,5 ATR'de satış yok, iz 7 ATR")
+K._manage(L, "NVDA", p, 108.2, 2, cfg)
+chk(abs(p["sold"] - .25) < 1e-9 and abs(p["stop"] - (108.2 - 5)) < 1e-6, "hisse 8 ATR: %25, iz 5 ATR")
+K._manage(L, "NVDA", p, 111.1, 3, cfg)
+chk(abs(p["sold"] - .5) < 1e-9 and abs(p["qty"] - 5) < 1e-9, "hisse 11 ATR: toplam %50 (iki kademe)")
+K._manage(L, "NVDA", p, 111.9, 4, cfg)
+chk(abs(p["sold"] - .5) < 1e-9, "hissede üçüncü kademe yok")
 # kapalıyken eski davranış
 L = L0(); p = L["positions"]["BTC"]
 K._manage(L, "BTC", p, 106.5, 1, {**cfg, "lad_on": False})
