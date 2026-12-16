@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.173.1';
+const APP_VERSION = '1.174.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -2416,10 +2416,27 @@ let USDTTRY = 0, xfId = '';
 function xGlobalIc(X) {
     if (X?.g_fund == null && X?.g_trade == null)
         return '';
-    const R = S?.levr, fFree = +X.g_fund || 0, fRes = +X.g_res || 0, tr = X.g_trade != null ? +X.g_trade : null, fe = +(R?.equity ?? R?.eq ?? 0) || 0;
+    const R = S?.levr, G = S?.gspotr, fFree = +X.g_fund || 0, fRes = +X.g_res || 0, fAll = X.g_fund_all != null ? +X.g_fund_all : fFree + fRes, tr = X.g_trade != null ? +X.g_trade : null, fe = R?.equity != null ? +R.equity : null, gp = G?.phys != null ? +G.phys : null;
+    const part = (lb, v) => `<span class="xgi-p"><span>${lb}</span> <b>${U(v, 2)}</b></span>`;
+    const fOther = fAll - fFree - fRes, fParts = [part('boşta', fFree)];
+    if (fRes > 0.005)
+        fParts.push(part('Global spot\'a ayrılmış', fRes));
+    if (fOther > 0.5)
+        fParts.push(part('diğer', fOther));
+    const tParts = [];
+    if (tr != null && fe != null) {
+        tParts.push(part('Futures + Hisse', fe));
+        if (gp != null && gp > 0.005)
+            tParts.push(part('Global spot', gp));
+        const o = tr - fe - (gp || 0);
+        if (o > 0.5)
+            tParts.push(part('diğer', o));
+    }
+    const coin = X.g_val != null && tr != null ? +X.g_val - fAll - tr : null;
     return `<div class="xgi"><div class="xgi-h">${ic('i-globe')}<b>OKX Global'in içinde iki cüzdan</b></div>
-    <div class="xgi-r"><span class="xgi-t f">Fon<small>Funding</small></span><div><b>${U(fFree + fRes, 2)}</b><small>boşta ${U(fFree, 2)}${fRes > 0.005 ? ` · Global spot'a ayrılmış ${U(fRes, 2)}` : ''}</small></div></div>
-    <div class="xgi-r"><span class="xgi-t t">İşlem<small>Trading</small></span><div><b>${tr == null ? '—' : U(tr, 2)}</b><small>${R?.equity != null ? `Futures + Hisse ${U(fe, 2)}${tr != null && tr - fe > 0.005 ? ` · Global spot ${U(Math.max(0, tr - fe), 2)}` : ''}` : 'Futures, Hisse ve Global spot burada işlem yapar'}</small></div></div>
+    <div class="xgi-r"><span class="xgi-t f">Fon<small>Funding</small></span><div><b>${U(fAll, 2)}</b><small>${fParts.join('<i>·</i>')}</small></div></div>
+    <div class="xgi-r"><span class="xgi-t t">İşlem<small>Trading</small></span><div><b>${tr == null ? '—' : U(tr, 2)}</b><small>${tParts.length ? tParts.join('<i>·</i>') : '<span>Futures, Hisse ve Global spot burada işlem yapar</span>'}</small></div></div>
+    ${coin != null && coin > 0.5 ? `<div class="xgi-r"><span class="xgi-t c">Coin<small>USDT dışı</small></span><div><b>${U(coin, 2)}</b><small><span>Global spot'un coinleri ve küçük bakiyeler</span></small></div></div>` : ''}
     <p class="xgi-n">Bot iki cüzdan arasında parayı kendisi taşır; OKX'te elle geçiş yapman gerekmez. Para çekeceksen: önce aşağıda <b>İşlem → Fon</b> (Futures'ın parası) ya da <b>Global spot'tan geri</b>, sonra <b>Çek › KASA</b>.</p></div>`;
 }
 function xKasalar(X) {
@@ -2668,7 +2685,7 @@ function openFutBack(to0) {
     q.hidden = false;
 }
 function openGsBack() {
-    const G = S?.gspotr, max = Math.floor(Math.max(0, +G?.fund_res || 0) * 100) / 100, cur = gsBudget();
+    const G = S?.gspotr, max = Math.floor(Math.max(0, (+G?.fund_res || 0) + (+G?.phys || 0)) * 100) / 100, cur = gsBudget();
     const q = document.getElementById('qsh');
     q.dataset.n = '';
     qHead('i-globe', 'Vazgeç');

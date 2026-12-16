@@ -729,7 +729,15 @@ def _work():
         try:
             inst, base = job["inst"], job["inst"].split("-")[0]
             lot_sz, min_sz = _INST.get(inst, (0, 0))  # eşleştirme işinde inst "RECON-USDT" (kullanılmaz)
-            if job.get("act") == "recon":
+            if job.get("act") == "ret":
+                # Bütçe düştü: masanın işlem hesabındaki fazla USDT'si (phys > nakit) fon hesabına geri döner
+                # (Kasalar › Global spot'tan geri → sonra KASA'ya çekilebilir). Yanıt kaybolursa kimlikle sorulur.
+                try:
+                    ex.move("USDT", job["amt"], "18", "6", job["cid"])
+                    res.update(ok=True)
+                except Exception as e:
+                    res.update(ok=bool(ex.moved(job["cid"])), fail=str(e)[:120])
+            elif job.get("act") == "recon":
                 # Borsayla eşleştirme: masadaki coinlerin işlem hesabındaki gerçek miktarı + USDT (işlem / fon)
                 bal = {}
                 ccys = ",".join(sorted({i.split("-")[0] for i in job["insts"]} | {"USDT"}))
@@ -1034,6 +1042,15 @@ def _apply_results(R):
         if r.get("act") == "recon":
             _recon_apply(R, r, ts)
             continue
+        if r.get("act") == "ret":
+            R.pop("ret", None)
+            if r.get("ok"):
+                R["phys"] = round(max(0.0, R.get("phys", 0.0) - r["amt"]), 6)
+                _note(R, "info", f"İşlem hesabından fon hesabına {r['amt']:.2f} USDT geri döndü (bütçe düştü)", ts)
+            else:
+                R["ret_cool"] = ts + 300_000
+                _note(R, "risk", f"İşlem hesabından fon hesabına aktarılamadı, 5 dk sonra yeniden denenecek: {r.get('fail') or ''}", ts)
+            continue
         if r.get("act") == "guard":
             G = R.setdefault("guard", {})
             R.setdefault("gpend", {}).pop(inst, None)
@@ -1250,7 +1267,7 @@ def step(state, S, N=None):
     P = state.get("gspot")
     R = state.get("gspotr")
     PHYS["v"] = max(0.0, (R or {}).get("phys", 0.0))  # futures masası her eşitlemede bunu kendi bakiyesinden düşer
-    PHYS["busy"] = bool((R or {}).get("pending"))
+    PHYS["busy"] = bool((R or {}).get("pending") or (R or {}).get("ret"))
     # gerçek masa açıkken fon hesabında onun için ayrılan: boştaki nakdi − işlem hesabına geçirdiği
     FUNDRES["v"] = max(0.0, (R or {}).get("cash", 0.0) - PHYS["v"]) if (R and c["real"]) else 0.0
     if R and c["real"] and c["add"] > 0:
@@ -1299,6 +1316,7 @@ def step(state, S, N=None):
                 # yeniden sorulur (borsa "emir yok" ya da "doldu" diyene kadar bu coinde yeni emir verilmez)
                 p.pop("asked", None)
         _budget(R, c, ts)
+        _ret_excess(R, ts)
         _ledger(R, ts)
         eq = _equity(R, snap["bid"])
         if c["reset"] and c["reset"] != R.get("reset", 0) and "reset" not in R and ts - c["reset"] > 600_000:
@@ -1339,7 +1357,7 @@ def step(state, S, N=None):
         R["watch"] = None
         _tell(R, N)
         PHYS["v"] = max(0.0, R.get("phys", 0.0))
-        PHYS["busy"] = bool(R["pending"])  # sonuçlar kayda geçti, pay güncel: bekleyen emir yoksa bakiye yeniden güvenilir
+        PHYS["busy"] = bool(R["pending"] or R.get("ret"))  # sonuçlar kayda geçti, pay güncel: bekleyen emir yoksa bakiye yeniden güvenilir
         if c["real"]:
             # bütçe bu turda arttıysa (ör. otomatik bölüştürme) fon hesabındaki payı hemen ayrılır: aynı turda futures
             # masası o parayı boşta sanıp kendi eksiğine çekmesin
@@ -1353,6 +1371,20 @@ def _tell(R, N):
             loss = kind == "exit" and ("· −" in text or "· -" in text)  # yeni yazım "−0,72 USDT"; eski kayıt "-0.72$"
             N.add("trades", "Global spot · " + ("Al" if kind == "buy" else "Sat"), text, 4,
                   ["shopping_cart"] if kind == "buy" else ["chart_with_downwards_trend"] if loss else ["moneybag"])
+
+
+def _ret_excess(R, ts):
+    """Bütçe düşünce nakit, işlem hesabındaki payın (phys) altına inebilir: aradaki fazla USDT masanın değildir,
+    fon hesabına geri gönderilir (orada "boşta" görünür, KASA'ya çekilebilir). Bekleyen emir varken yapılmaz."""
+    if R.get("ret") and ts - (R["ret"].get("ts") or 0) > 300_000:
+        R.pop("ret", None)  # sonucu gelmedi (ör. bot yeniden başladı): eşleştirme işlem hesabındaki gerçek tutarı kayda alır
+    ex = round(R.get("phys", 0.0) - max(0.0, R.get("cash", 0.0)), 2)
+    if ex < 0.5 or R.get("pending") or R.get("ret") or ts < R.get("ret_cool", 0):
+        return
+    _start_worker()
+    PHYS["busy"], PHYS["n"] = True, PHYS["n"] + 1  # futures o sırada okuduğu bakiyeyi kullanmaz
+    R["ret"] = {"amt": ex, "ts": ts}
+    _Q.put({"act": "ret", "inst": "RET-USDT", "amt": ex, "cid": "gr" + os.urandom(8).hex()})
 
 
 def _budget(R, c, ts):
