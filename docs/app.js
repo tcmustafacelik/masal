@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.173.0';
+const APP_VERSION = '1.173.1';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -2264,7 +2264,7 @@ async function syncReal() {
         btn.disabled = false;
 }
 const XEND = { tr: ['OKX TR', 'i-bank', 'e1'], g: ['OKX Global', 'i-globe', 'e2'], k: ['KASA', 'i-vault', 'e3'], f: ['Futures', 'i-layers', 'e6'], gs: ['Global spot', 'i-globe', 'e7'], m: ['Simya', 'i-bolt', 'e8'] };
-const XDIR = { f2g: ['f', 'g', 'İşlem → Fon'], g2f: ['g', 'f', 'Fon → İşlem'], gs2f: ['gs', 'f', 'Global spot payından'], tr2g: ['tr', 'g', 'Uygulamadan'], g2tr: ['g', 'tr', 'TL olur'], tr2k: ['tr', 'k', 'Uygulamadan'], g2k: ['g', 'k', 'Soğuk cüzdan'], k2g: ['k', 'g', 'Trust Wallet'], k2tr: ['k', 'tr', 'Trust Wallet'], g2m: ['g', 'm', 'Solana · SOL'], m2g: ['m', 'g', 'SOL → USDT'] };
+const XDIR = { f2g: ['f', 'g', 'İşlem → Fon'], g2f: ['g', 'f', 'Fon → İşlem'], gs2f: ['gs', 'f', 'Global spot payından'], gs2g: ['gs', 'g', 'Global spot\'tan geri'], tr2g: ['tr', 'g', 'Uygulamadan'], g2tr: ['g', 'tr', 'TL olur'], tr2k: ['tr', 'k', 'Uygulamadan'], g2k: ['g', 'k', 'Soğuk cüzdan'], k2g: ['k', 'g', 'Trust Wallet'], k2tr: ['k', 'tr', 'Trust Wallet'], g2m: ['g', 'm', 'Solana · SOL'], m2g: ['m', 'g', 'SOL → USDT'] };
 const xName = (d) => `${XEND[XDIR[d][0]][0]} → ${XEND[XDIR[d][1]][0]}`;
 const XJ_STEPS = ['İstek', 'Gönderim', 'Onay', 'Ulaştı'];
 function xjName(j) { return XDIR[j.dir] ? xName(j.dir) : escH(j.dir); }
@@ -2329,7 +2329,7 @@ function renderXfer() {
       <small>${masaClock(j.ts)} · ${escH(st[0])}${j.stage !== 'done' && j.msg && j.msg !== 'sırada' ? ' · ' + ut(escH(j.msg)) : ''}${j.src === 'split' ? '<span> · otomatik bölüştürme</span>' : j.src === 'pay' ? '<span> · Simya payı</span>' : j.src === 'fut' ? '<span> · Futures\'tan</span>' : ''}</small>${xjBar(j)}</div>${j.stage === 'new' ? `<button class="xc" data-xc="${escH(j.id)}">İptal</button>` : ''}</div>`;
     }).join('');
     const wdOn = !!((orig || S?.settings)?.xfer?.wd_on);
-    const grp = [['TR ↔ Global', 'g', ['tr2g', 'g2tr']], ['OKX Global içi · Fon ↔ İşlem', 'f', ['g2f', 'gs2f', 'f2g']], ['Global ↔ Simya', 'm', ['g2m', 'm2g']], ['KASA\'dan yatır', 'k', ['k2g', 'k2tr']]];
+    const grp = [['TR ↔ Global', 'g', ['tr2g', 'g2tr']], ['OKX Global içi · Fon ↔ İşlem', 'f', ['g2f', 'f2g', 'gs2f', 'gs2g']], ['Global ↔ Simya', 'm', ['g2m', 'm2g']], ['KASA\'dan yatır', 'k', ['k2g', 'k2tr']]];
     const tile = (k) => { const [f, t, sub] = XDIR[k], lk = t === 'k' && !wdOn; return `<button data-x="${k}"${lk ? ' class="lk"' : ''}><span class="xrt">${xEnd(f)}${ic('i-chev')}${xEnd(t)}</span><b>${XEND[t][0]}</b><small>${lk ? 'izin kapalı' : sub}</small></button>`; };
     const logRows = (X?.log || []).slice(0, 5).map(([t, m0]) => {
         const m = String(m0).replace(/\bMEME\b/g, 'Simya').replace(/\(~([\d.,]+) \$\)/g, '(~$1 USDT)');
@@ -2341,7 +2341,7 @@ function renderXfer() {
     if (!setH(box, `<h2 class="mh">${ic('i-wallet')}Kasalar<span class="hsum">15 sn'de bir güncellenir</span></h2>
     <div class="card xf">${xKasalar(X)}</div>
     <h2 class="mh">${ic('i-refresh')}Aktar<span class="hsum">bugün ${nf(X?.day_sum || 0, 0)} / ${U(X?.daily_max || 10000, 0)}</span></h2>
-    <div class="card xf xsend">${grp.filter(([, , ks]) => ks.some(k => XDIR[k])).map(([n, f, ks]) => `<div class="xg"><div class="xgh">${xEnd(f)}<span>${n}</span></div><div class="xt ${ks.filter(k => XDIR[k]).length > 2 ? 'x3' : 'x2'}">${ks.filter(k => XDIR[k]).map(tile).join('')}</div></div>`).join('')}
+    <div class="card xf xsend">${grp.filter(([, , ks]) => ks.some(k => XDIR[k])).map(([n, f, ks]) => `<div class="xg"><div class="xgh">${xEnd(f)}<span>${n}</span></div><div class="xt ${ks.filter(k => XDIR[k]).length === 3 ? 'x3' : 'x2'}">${ks.filter(k => XDIR[k]).map(tile).join('')}</div></div>`).join('')}
       ${X?.free_tl != null ? `<p class="hint">OKX TR'de boşta ${tl(Math.max(0, X.free_tl), 0)}${X?.split?.mode === 'split' ? '<span> · yeni yatırılan para otomatik bölüştürülür (yarısı Futures, yarısı Global spot; Simya pay almaz)</span>' : ''}</p>` : ''}</div>
     <h2 class="mh">${ic('i-out')}Çek<span class="hsum">${wdOn ? '<b class="up">izin açık</b>' : 'izin kapalı'}</span></h2>
     <div class="card xf xsend"><div class="xt x2">${['tr2k', 'g2k'].filter(k => XDIR[k]).map(tile).join('')}</div>
@@ -2420,7 +2420,7 @@ function xGlobalIc(X) {
     return `<div class="xgi"><div class="xgi-h">${ic('i-globe')}<b>OKX Global'in içinde iki cüzdan</b></div>
     <div class="xgi-r"><span class="xgi-t f">Fon<small>Funding</small></span><div><b>${U(fFree + fRes, 2)}</b><small>boşta ${U(fFree, 2)}${fRes > 0.005 ? ` · Global spot'a ayrılmış ${U(fRes, 2)}` : ''}</small></div></div>
     <div class="xgi-r"><span class="xgi-t t">İşlem<small>Trading</small></span><div><b>${tr == null ? '—' : U(tr, 2)}</b><small>${R?.equity != null ? `Futures + Hisse ${U(fe, 2)}${tr != null && tr - fe > 0.005 ? ` · Global spot ${U(Math.max(0, tr - fe), 2)}` : ''}` : 'Futures, Hisse ve Global spot burada işlem yapar'}</small></div></div>
-    <p class="xgi-n">Bot iki cüzdan arasında parayı kendisi taşır; OKX'te elle geçiş yapman gerekmez. Para çekeceksen: önce aşağıda <b>İşlem → Fon</b> (Futures'tan geri), sonra <b>Çek › KASA</b>.</p></div>`;
+    <p class="xgi-n">Bot iki cüzdan arasında parayı kendisi taşır; OKX'te elle geçiş yapman gerekmez. Para çekeceksen: önce aşağıda <b>İşlem → Fon</b> (Futures'ın parası) ya da <b>Global spot'tan geri</b>, sonra <b>Çek › KASA</b>.</p></div>`;
 }
 function xKasalar(X) {
     const r = +(X?.usdtry || USDTTRY || 0), o = S?.okx || {};
@@ -2516,6 +2516,10 @@ function openXfer(dir) {
     }
     if (dir === 'f2g') {
         openFutBack();
+        return;
+    }
+    if (dir === 'gs2g') {
+        openGsBack();
         return;
     }
     if (XDIR[dir]?.[1] === 'k' && !((orig || S?.settings)?.xfer?.wd_on)) {
@@ -2659,6 +2663,56 @@ function openFutBack(to0) {
         else {
             b.disabled = false;
             toast('Aktarılamadı, tekrar dene', patchWhy());
+        }
+    };
+    q.hidden = false;
+}
+function openGsBack() {
+    const G = S?.gspotr, max = Math.floor(Math.max(0, +G?.fund_res || 0) * 100) / 100, cur = gsBudget();
+    const q = document.getElementById('qsh');
+    q.dataset.n = '';
+    qHead('i-globe', 'Vazgeç');
+    document.getElementById('qTitle').textContent = 'Global spot\'tan geri al';
+    document.getElementById('qText').innerHTML = `<div class="xfs">
+      <div class="xroute"><div>${xEnd('gs')}<b>Global spot</b><small>boşta ${U(max, 2)}</small></div><span class="xar">${ic('i-chev')}</span><div>${xEnd('g')}<b>OKX Global</b><small>Fon · boşta</small></div></div>
+      <div class="xlab">Tutar</div>
+      <div class="xamt"><input id="gbAmt" type="number" inputmode="decimal" min="1" step="1" placeholder="0"><span>USDT</span></div>
+      <div class="xq">${[5, 10, 20, 50].map(n => `<button data-gq="${n}"${n > max ? ' class="off"' : ''}>${n}</button>`).join('')}<button class="xall" data-gq="${max}"${max >= 1 ? '' : ' disabled'}>Tümü<small>${U(max, 2)}</small></button></div>
+      <div class="xinfo">
+        <div>${ic('i-globe')}<span>Global spot bütçesi</span><b id="gbB">${U(cur, 0)} → ${U(cur, 0)}</b></div>
+        <div>${ic('i-shield')}<span>Ücret</span><b>Ücretsiz · hesap içi</b></div>
+        <div>${ic('i-clock')}<span>Süre</span><b>Birkaç saniye</b></div>
+      </div>
+      <p class="hint" style="margin:8px 2px 0">Yalnız Global spot'un boştaki parası geri gelir; elindeki coinlere dokunulmaz. Para Fon'da boşa çıkınca <b>Çek › KASA</b> ile çekebilirsin.</p>
+      <button class="btn primary xgo" id="gbGo">${ic('i-out')}Geri al</button></div>`;
+    const inp = document.getElementById('gbAmt'), upd = () => { document.getElementById('gbB').textContent = `${U(cur, 0)} → ${U(Math.max(0, cur - (+inp.value || 0)), 0)}`; };
+    inp.oninput = upd;
+    document.querySelectorAll('[data-gq]').forEach(b => b.onclick = () => { inp.value = b.dataset.gq; upd(); });
+    document.getElementById('gbGo').onclick = async () => {
+        const amt = Math.floor((+inp.value || 0) * 100) / 100;
+        if (!(amt >= 1)) {
+            toast('Tutarı yaz (en az 1 USDT)');
+            return;
+        }
+        if (amt > max + 0.005) {
+            toast(max < 1 ? 'Global spot\'un boşta parası yok (coinlerde)' : `En fazla ${U(max, 2)} geri alınabilir`);
+            return;
+        }
+        if (!token) {
+            toast('Önce Ayarlar\'dan GitHub bağlantısını kur');
+            return;
+        }
+        const b = document.getElementById('gbGo');
+        b.disabled = true;
+        const ok = await cloudPatch(o => { const g = o.gspot = o.gspot || {}; g.budget = Math.max(0, Math.round((gsBudget() - amt) * 100) / 100); splitFold(g, 'gs'); }, 'Global spot bütçesi');
+        if (ok) {
+            q.hidden = true;
+            fastWatch();
+            toast(`${U(amt, 2)} Global spot'tan Fon'a geri alınıyor; birkaç saniyede boşta görünür`);
+        }
+        else {
+            b.disabled = false;
+            toast('Yapılamadı, tekrar dene', patchWhy());
         }
     };
     q.hidden = false;

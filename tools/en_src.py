@@ -1845,6 +1845,7 @@ for _k, _v in {
     "Futures + Hisse {0}": "Futures + Stocks {0}", " · Global spot {0}": " · Global spot {0}",
     "Bot iki cüzdan arasında parayı kendisi taşır; OKX'te elle geçiş yapman gerekmez. Para çekeceksen: önce aşağıda ": "The bot moves money between the two wallets itself; no manual transfer in OKX is needed. To withdraw: first below ",
     " (Futures'tan geri), sonra ": " (back from Futures), then ",
+    " (Futures'ın parası) ya da ": " (Futures money) or ",
     "Simya'daki her şey: tokenler ve USDT/USDC önce kendiliğinden SOL'a çevrilir": "Everything in Simya: tokens and USDT/USDC are first converted to SOL automatically",
     "tokenler, USDT dahil": "tokens, USDT included",
     "Yalnız SOL": "SOL only", "tokenler dahil": "tokens included", "Yalnız boştaki SOL gönderilir; tokenlere dokunulmaz": "Only the free SOL is sent; tokens are not touched",
