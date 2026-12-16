@@ -148,7 +148,7 @@ class FD2(FD):
 import bot.gspot as gs
 gs.PHYS.update(v=0, n=0, busy=None, adj=0.0)
 D = FD2(n=8.0); R = R0(); R["eq"] = 300.0; R["sync"] = 1; R["funded"] = 300.0
-R["pos"]["BTC"]["red_try"] = int(time.time() * 1000) - 60_000
+R["pos"]["BTC"].update(red_try=int(time.time() * 1000) - 60_000, red_sz=2.0)
 G._opening = lambda *a: None
 G._orphans = lambda *a: None
 c2 = {"real": True, "_held": ["BTC"], "coins": ["BTC"], "real_budget": 300, "max_loss": 100, "daily_loss_pct": 10}
@@ -170,6 +170,34 @@ except Exception:
 chk(R["trades"][-1]["reason"].startswith("borsada küçüldü") and not R["pos"]["BTC"].get("lad_n")
     and any("bot satmadan" in (l[2] if isinstance(l, list) else str(l)) for l in R.get("log", [])), f"bot dışı küçülme ayrı yazıldı {R['trades'][-1]['reason']}")
 
+# kademe denendi ama küçülme miktarı tutmuyor (ör. 2 satılacaktı, borsada 4 eksildi): kademe sayılmaz
+D = FD2(n=6.0); R = R0(); R["eq"] = 300.0; R["sync"] = 1; R["funded"] = 300.0
+R["pos"]["BTC"].update(red_try=int(time.time() * 1000) - 60_000, red_sz=2.0)
+try:
+    G._sync(D, R, c2)
+except Exception:
+    pass
+chk(R["trades"][-1]["reason"].startswith("borsada küçüldü") and not R["pos"]["BTC"].get("lad_n"), "miktar tutmayan küçülme kademe sayılmadı")
+
+# gerçek masada stop taşıma (G._trail)
+class FT:
+    def __init__(self):
+        self.moved = []
+    def move_stop(self, c, px):
+        self.moved.append(px)
+        return True
+for ladn, want in ((0, 99.0), (1, 102.0)):
+    D = FT(); R = R0(); R["log"] = []
+    R["pos"]["BTC"].update(side=1, stop=93.0, lad_n=ladn)
+    G._trail(D, R, ["trail", "BTC", 102.0, 99.0])
+    chk(D.moved == [want] and R["pos"]["BTC"]["stop"] == want, f"lad_n={ladn}: stop {want} ({D.moved})")
+D = FT(); R = R0(); R["log"] = []; R["pos"]["BTC"].update(side=1, stop=99.5)
+G._trail(D, R, ["trail", "BTC", 102.0, 99.0])
+chk(D.moved == [], "olağan stop geride kalıyorsa stop geri çekilmez")
+D = FT(); R = R0(); R["log"] = []; R["pos"]["BTC"].update(side=1, stop=93.0)
+G._trail(D, R, ["trail", "BTC", 102.0])
+chk(D.moved == [102.0], "eski biçim olay (iki değersiz) aynen çalışır")
+
 # iz süren stop: kademe borsada satılamadıysa (lad_n yok) tam pozisyon olağan mesafeyle izlenir
 import bot.kaldirac as K
 L = {"positions": {}, "ev": [], "bank": 100.0, "trades": [], "log": []}
@@ -177,7 +205,6 @@ pp = {"side": 1, "entry": 100.0, "atr": 1.0, "stop": 93.0, "tp": 200.0, "qty": 1
 K._manage(L, "BTC", pp, 106.0, 0, dict(K.DEFAULT, sl_atr=7.0, lad_on=True))
 tev = [e for e in L["ev"] if e[0] == "trail"]
 chk(tev and abs(tev[-1][2] - 102.0) < 1e-9 and abs(tev[-1][3] - 99.0) < 1e-9, f"trail olayı iki stop taşıyor (kademe 102, olağan 99) {tev}")
-_s = open(G.__file__).read(); chk('ev[2] if p.get("lad_n")' in _s, "gerçek masa satış olmadıysa olağan stopu kullanır")
 
 # olay yönlendirme: kağıt kipte de part gerçek masaya gider
 src = open(os.path.join(os.path.dirname(__file__), "..", "bot", "kaldirac_gercek.py")).read()

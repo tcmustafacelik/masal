@@ -1,10 +1,17 @@
 {
-  "version": "1.175.0",
+  "version": "1.175.1",
   "date": "2026-12-16",
   "notes": [
-    "Güvenlik denetimi düzeltmeleri: Global'den fona aktarım iki kez yapılamaz, Simya çekiminde ücret payı korunur, Futures kademe stopu ve borsada küçülme kaydı düzeldi"
+    "Futures: bot satmadan borsada küçülen pozisyon, kademe satışıyla karışmaz"
   ],
   "history": [
+    {
+      "version": "1.175.1",
+      "date": "2026-12-16",
+      "notes": [
+        "Futures: bot satmadan borsada küçülen pozisyon, kademe satışıyla karışmaz"
+      ]
+    },
     {
       "version": "1.175.0",
       "date": "2026-12-16",
@@ -101,13 +108,6 @@
       "date": "2026-12-15",
       "notes": [
         "Simya: deneme sayacı (alım yok): 10.000–25.000 $ likiditede yalnız likidite yüzünden elenen tokenler öteki kurallardan geçerse kaydedilir; 1 ve 6 saat sonraki fiyatı yazılır"
-      ]
-    },
-    {
-      "version": "1.165.0",
-      "date": "2026-12-15",
-      "notes": [
-        "Futures: borsada karşılığı olmayan sinyal kayıtları kendiliğinden bırakılır; aynı yön ve pozisyon hakkı sınırları doğru sayılır"
       ]
     }
   ]

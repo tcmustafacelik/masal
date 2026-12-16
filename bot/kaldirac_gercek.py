@@ -277,9 +277,9 @@ def _part(D, R, c, frac, why):
     if sz < sp["minSz"] or n - sz < sp["minSz"]:
         _note(R, "info", f"{c}: {why} için miktar borsanın en küçük miktarına inmiyor; pozisyon bütün olarak sürüyor")
         return
-    p["red_try"] = int(time.time() * 1000)  # yanıt kaybolursa eşitleme küçülmeyi bu kademe satışına bağlar
+    p["red_try"], p["red_sz"] = int(time.time() * 1000), sz  # yanıt kaybolursa eşitleme küçülmeyi bu satışa bağlar (miktar tutarsa)
     px, filled, fee = D.reduce(c, p["side"], sz)
-    p.pop("red_try", None)
+    p.pop("red_try", None), p.pop("red_sz", None)
     p["lad_n"] = p.get("lad_n", 0) + 1
     ct = p["qty"] / n if n else 0.0
     q = filled * ct
@@ -294,6 +294,17 @@ def _part(D, R, c, frac, why):
     R["realized"] = round(R.get("realized", 0.0) + pnl, 4)
     _note(R, "exit", f"GERÇEK KADEME {c} · %{f * 100:.0f}'i satıldı · {config.usdt(pnl, True)} (teminata göre {config.pct_s(pct)}) · {why}")
     _protect(D, R, c, p)
+
+
+def _trail(D, R, ev):
+    """İz süren stop: borsadaki stop ileri taşınır. Kademe borsada hiç satılamadıysa (lad_n yok) tam pozisyon
+    sıkı kademe stopuyla değil, olağan stop mesafesiyle (ev[3]) izlenir."""
+    p = R["pos"][ev[1]]
+    ns = ev[2] if p.get("lad_n") or len(ev) < 4 or ev[3] is None else ev[3]
+    if p["side"] * (ns - p["stop"]) > abs(p["stop"]) * 0.002:  # anlamlı ilerleme varsa
+        if D.move_stop(ev[1], ns):
+            p["stop"], p["trailed"] = ns, True
+            _note(R, "info", f"{ev[1]} borsadaki stop {ns:.6g} seviyesine taşındı (iz süren)")
 
 
 def _close_all(D, R, reason):
@@ -397,7 +408,11 @@ def _sync(D, R, cfg):
                 mk = float(x.get("markPx") or x.get("last") or p["entry"])
                 pnl = p["side"] * (mk - p["entry"]) * dq
                 R["realized"] = round(R.get("realized", 0.0) + pnl, 4)
-                mine = time.time() * 1000 - p.get("red_try", 0) < 900_000  # son 15 dk'da botun kademe satışı vardı
+                # botun yanıtı kaybolan kademe satışı mı: son 15 dk'da denendi VE küçülme o satışın miktarıyla aynı
+                # (farklıysa tasfiye / otomatik küçültme ya da elle satış karışmıştır: kademe sayılmaz, uyarı verilir)
+                lot = (D.specs().get(f"{c}-USDT-SWAP") or {}).get("lotSz") or 0
+                mine = (time.time() * 1000 - p.get("red_try", 0) < 900_000
+                        and abs((p["contracts"] - n_live) - float(p.get("red_sz") or -1)) <= max(lot * 0.5, 1e-9))
                 R["trades"].append({"ts": int(time.time() * 1000), "sym": c, "side": "UZUN" if p["side"] > 0 else "KISA",
                                     "pnl": round(pnl, 2), "pct": round(pnl / (p["margin"] * f) * 100, 1) if p["margin"] else 0,
                                     "reason": "kısmi kapanış (tahmini)" if mine else "borsada küçüldü (tahmini)",
@@ -405,7 +420,7 @@ def _sync(D, R, cfg):
                 p.update(contracts=n_live, qty=n_live * ct, margin=p["margin"] * (1 - f))
                 if mine:
                     p["lad_n"] = p.get("lad_n", 0) + 1
-                p.pop("red_try", None)
+                p.pop("red_try", None), p.pop("red_sz", None)
                 _protect(D, R, c, p)
                 if mine:
                     _note(R, "exit", f"GERÇEK {c}: kısmi kapanış borsada doğrulandı · {n_live:g} sözleşme kaldı")
@@ -1028,13 +1043,7 @@ def _loop():
                 elif ev and ev[0] == "part" and ev[1] in R["pos"] and not R["pos"][ev[1]].get("closing"):
                     _part(D, R, ev[1], float(ev[2]), ev[3])
                 elif ev and ev[0] == "trail" and ev[1] in R["pos"]:
-                    p = R["pos"][ev[1]]
-                    # kademe borsada hiç satılamadıysa tam pozisyon olağan stop mesafesiyle izlenir (ev[3])
-                    ns = ev[2] if p.get("lad_n") or len(ev) < 4 or ev[3] is None else ev[3]
-                    if p["side"] * (ns - p["stop"]) > abs(p["stop"]) * 0.002:  # anlamlı ilerleme varsa
-                        if D.move_stop(ev[1], ns):
-                            p["stop"], p["trailed"] = ns, True
-                            _note(R, "info", f"{ev[1]} borsadaki stop {ns:.6g} seviyesine taşındı (iz süren)")
+                    _trail(D, R, ev)
                 elif ev and ev[0] == "kill":
                     for w in (R.get("opening") or {}).values():
                         w["close"] = w.get("close") or "masa kapatıldı"
