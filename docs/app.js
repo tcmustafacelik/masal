@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.175.2';
+const APP_VERSION = '1.175.3';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -3153,7 +3153,7 @@ function deckTabs() {
         e.textContent = t;
         e._t = t;
     } };
-    const cp = (v, u) => nf(+v || 0, 0) + ' ' + u;
+    const cp = (v, u) => { v = +v || 0; return nf(v, Math.abs(v) > 0.005 && Math.abs(v) < 10 ? 2 : 0) + ' ' + u; };
     if (sp && !sp.locked)
         set('dkSpot', cp(spotEmpty(sp) ? 0 : liveEquity(sp), 'TL'));
     if (isFinite(OV_ALL)) {
@@ -3167,11 +3167,11 @@ function deckTabs() {
     }
     {
         const R2 = liveF(S.levr);
-        set('dkFut', R2?.on ? U(futSplit()[0], 0) : 'kapalı');
+        set('dkFut', R2?.on ? cp(futSplit()[0], 'USDT') : 'kapalı');
     }
     {
         const G2 = liveG(S.gspotr), P2 = S.gspot, gs2 = (S?.settings?.gspot) || {};
-        set('dkG', gs2.on === false && !G2 ? 'kapalı' : G2 ? U(Math.max(0, gReal(G2)), 0) : P2 ? 'hazır\ndeğil' : '—');
+        set('dkG', gs2.on === false && !G2 ? 'kapalı' : G2 ? cp(Math.max(0, gReal(G2)), 'USDT') : P2 ? 'hazır\ndeğil' : '—');
     }
     if (X) {
         const a = [X.tr_total, X.g_val, X.kasa?.usd];
@@ -3191,7 +3191,7 @@ function renderHome() {
         return;
     }
     const usd = (v) => U(v, 2), uh = (v) => U(v, 2) + (usdTL(v) ? `<small class="htl">≈ ${usdTL(v)}</small>` : '');
-    const pill = (v, t) => `<span class="hp ${Math.abs(v) < 0.005 ? 'z' : cls(v)}">${v >= 0 ? '▲' : '▼'} ${t}</span>`;
+    const pill = (v, t) => { const z = Math.abs(v) < 0.005; return `<span class="hp ${z ? 'z' : cls(v)}">${z ? '' : v > 0 ? '▲ ' : '▼ '}${t}</span>`; };
     const spP = liveEquity(sp) - spotBase(sp), spT = sp.today_pnl ?? 0;
     const hsOn = typeof hsPct === 'function' && hsPct() > 0, fs = futSplit(), fpS = futPnlSplit();
     const kAll = X && [X.tr_total, X.g_val, X.kasa?.usd].every((v) => v != null) ? (+X.tr_total || 0) + (+X.g_val || 0) + (+X.kasa.usd || 0) : null;
@@ -4281,7 +4281,7 @@ function gsEff(g) {
     return { ...g, max_loss: r(b > 0 ? Math.max(+g.max_loss || 0, .3 * b) * k : Math.max(+g.max_loss || 0, .3 * a)) };
 }
 function budgetHint(d, base) {
-    const st = draft?.[d === 'fut' ? 'lev' : 'gspot'] || {}, a = splitAdd(d, st), eff = (+(d === 'fut' ? st.real_budget : st.budget) || 0) + a, R = S?.[d === 'fut' ? 'levr' : 'gspotr'], f = R?.funded != null ? +R.funded : null, low = d === 'fut' && f != null && eff > 0 && f < eff * .9 ? ` · masada şu an ${U(f, 2)} var; bot bu kadarıyla çalışır` : '';
+    const st = draft?.[d === 'fut' ? 'lev' : 'gspot'] || {}, a = splitAdd(d, st), eff = (+(d === 'fut' ? st.real_budget : st.budget) || 0) + a, R = S?.[d === 'fut' ? 'levr' : 'gspotr'], f = d === 'fut' ? (R?.funded != null ? +R.funded : null) : (R ? gReal(R) : null), low = f != null && eff > 0 && f < eff * .9 ? ` · masada şu an ${U(f, 2)} var; bot bu kadarıyla çalışır` : '';
     return (a > 0 ? `Otomatik bölüştürmeyle +${U(a, 2)} eklendi; etkin bütçe ${U(eff, 2)}` : base) + low;
 }
 const MIN_ORDER = 10;

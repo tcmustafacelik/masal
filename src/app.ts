@@ -1,4 +1,4 @@
-const APP_VERSION='1.175.2';
+const APP_VERSION='1.175.3';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -1948,12 +1948,12 @@ function deckTabs(){
   // son yazılan Türkçe metin saklanır: İngilizcede ekrandaki yazı çevrildiği için ekranla karşılaştırmak her turda yeniden yazdırırdı
   const set=(id: string,t: string)=>{t=dkTxt(t);const e=document.getElementById(id) as any;if(e&&e._t!==t){e.textContent=t;e._t=t}};
   // sekme kutusu dar (7 sekme): binlik tutar kısaltılır (15.507 TL → 15,5B TL), yazı kesilmesin
-  const cp=(v: number,u: string)=>nf(+v||0,0)+' '+u; // kısaltma dkTxt/dkNum'da (bütün sekmelerde aynı)
+  const cp=(v: number,u: string)=>{v=+v||0;return nf(v,Math.abs(v)>0.005&&Math.abs(v)<10?2:0)+' '+u}; // kısaltma dkTxt/dkNum'da (bütün sekmelerde aynı)
   if(sp&&!sp.locked)set('dkSpot',cp(spotEmpty(sp)?0:liveEquity(sp),'TL')); // boşken de tutar (0 TL): bütün sekmeler aynı düzende // bütün sekmelerde masadaki para yazar
   if(isFinite(OV_ALL)){const e=document.getElementById('dkHome') as any,t=dkTxt(sgnU(OV_ALL));if(e&&e._t!==t){e.textContent=t;e._t=t;e.parentElement.classList.toggle('dneg',OV_ALL<0);e.parentElement.classList.toggle('dpos',OV_ALL>0)}} // Özet: toplam kâr/zarar
-  {const R2: any=liveF((S as any).levr);set('dkFut',R2?.on?U(futSplit()[0],0):'kapalı')}
+  {const R2: any=liveF((S as any).levr);set('dkFut',R2?.on?cp(futSplit()[0],'USDT'):'kapalı')}
   // (Futures sekmesi yalnız kripto kısmı; hisse kısmı Hisse sekmesinde, bkz. futSplit)
-  {const G2: any=liveG((S as any).gspotr),P2: any=(S as any).gspot,gs2: any=((S?.settings as any)?.gspot)||{};set('dkG',gs2.on===false&&!G2?'kapalı':G2?U(Math.max(0,gReal(G2)),0):P2?'hazır\ndeğil':'—')}
+  {const G2: any=liveG((S as any).gspotr),P2: any=(S as any).gspot,gs2: any=((S?.settings as any)?.gspot)||{};set('dkG',gs2.on===false&&!G2?'kapalı':G2?cp(Math.max(0,gReal(G2)),'USDT'):P2?'hazır\ndeğil':'—')}
   if(X){const a=[X.tr_total,X.g_val,X.kasa?.usd];if(a.every((v: any)=>v!=null))set('dkKasa',cp(a.reduce((x: number,y: number)=>x+y,0),'USDT'))}
 }
 
@@ -1966,7 +1966,7 @@ function renderHome(){
   const sp=S.strategies?.live,X: any=(S as any).xfer,R: any=liveF((S as any).levr);
   if(!sp||sp.locked){setH(box,`<div class="empty">${ic('i-lock')}<div>Özeti görmek için Spot sekmesinden kilidi aç</div></div>`);return}
   const usd=(v: number)=>U(v,2),uh=(v: number)=>U(v,2)+(usdTL(v)?`<small class="htl">≈ ${usdTL(v)}</small>`:'');
-  const pill=(v: number,t: string)=>`<span class="hp ${Math.abs(v)<0.005?'z':cls(v)}">${v>=0?'▲':'▼'} ${t}</span>`;
+  const pill=(v: number,t: string)=>{const z=Math.abs(v)<0.005;return `<span class="hp ${z?'z':cls(v)}">${z?'':v>0?'▲ ':'▼ '}${t}</span>`};
   const spP=liveEquity(sp)-spotBase(sp),spT=(sp as any).today_pnl??0;
   const hsOn=typeof hsPct==='function'&&hsPct()>0,fs=futSplit(),fpS=futPnlSplit(); // Futures kartı kripto kısmı, Hisse kartı hisse payı (sekmelerle aynı)
   const kAll=X&&[X.tr_total,X.g_val,X.kasa?.usd].every((v: any)=>v!=null)?(+X.tr_total||0)+(+X.g_val||0)+(+X.kasa.usd||0):null; // Kasalar sekmesindeki "Hepsi birlikte"
@@ -2562,9 +2562,9 @@ function gsEff(g: any): any{g=g||{};const b=+g.budget||0,a=splitAdd('gs',g),k=a>
   return {...g,max_loss:r(b>0?Math.max(+g.max_loss||0,.3*b)*k:Math.max(+g.max_loss||0,.3*a))}}
 /** Bütçe alanının açıklaması: otomatik bölüştürmeyle para eklendiyse etkin bütçe gösterilir */
 function budgetHint(d: 'fut'|'gs',base: string): string{const st=(draft as any)?.[d==='fut'?'lev':'gspot']||{},a=splitAdd(d,st),
-    eff=(+(d==='fut'?st.real_budget:st.budget)||0)+a,R: any=(S as any)?.[d==='fut'?'levr':'gspotr'],f=R?.funded!=null?+R.funded:null,
+    eff=(+(d==='fut'?st.real_budget:st.budget)||0)+a,R: any=(S as any)?.[d==='fut'?'levr':'gspotr'],f=d==='fut'?(R?.funded!=null?+R.funded:null):(R?gReal(R):null),
     // masadaki gerçek para bütçeden belirgin azsa (ör. para elle çekildi) yanına yazılır: bot sınırları ona göre küçültür
-    low=d==='fut'&&f!=null&&eff>0&&f<eff*.9?` · masada şu an ${U(f,2)} var; bot bu kadarıyla çalışır`:'';
+    low=f!=null&&eff>0&&f<eff*.9?` · masada şu an ${U(f,2)} var; bot bu kadarıyla çalışır`:'';
   return (a>0?`Otomatik bölüştürmeyle +${U(a,2)} eklendi; etkin bütçe ${U(eff,2)}`:base)+low}
 const MIN_ORDER=10;
 const pctTL=(p)=>tl((draft.budget||0)*p/100,0);
