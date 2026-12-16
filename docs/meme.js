@@ -487,9 +487,9 @@ function mmXfer(dir) {
             : `<div class="mxg x3">${opt('', MMX.then === '', 'Global\'de kalsın', 'USDT fon hesabı')}${opt('k', MMX.then === 'k', 'KASA\'ya', 'soğuk cüzdan')}${opt('tr', MMX.then === 'tr', 'OKX TR\'ye', 'TL olur')}</div>`}
       <div class="xlab">Tutar</div>
       <div class="xamt"><input id="mxAmt" type="number" inputmode="decimal" min="1" step="1" placeholder="0" value="${MMX.all ? '' : cur}"${MMX.all ? ' disabled' : ''}><span>USDT</span></div>
-      <div class="xeq" id="mxEq">${r && +cur && !MMX.all ? '≈ ' + tl(+cur * r, 0) : MMX.all ? 'Simya\'daki bütün SOL (tokenler satıldıktan sonra)' : '&nbsp;'}</div>
+      <div class="xeq" id="mxEq">${r && +cur && !MMX.all ? '≈ ' + tl(+cur * r, 0) : MMX.all ? 'Simya\'daki her şey: tokenler ve USDT/USDC önce kendiliğinden SOL\'a çevrilir' : '&nbsp;'}</div>
       <div class="xq">${[5, 10, 25, 50].map(n => `<button data-mq="${n}"${mx != null && n > mx ? ' class="off"' : ''}>${n}</button>`).join('')}${g2m ? `<button class="xall" data-mq="${mx == null ? '' : Math.floor(mx * 100) / 100}"${mx && mx >= 1 ? '' : ' disabled'}>Tümü${mx == null ? '' : `<small>${U(mx, 2)}</small>`}</button>`
-            : `<button class="xall${MMX.all ? ' on' : ''}" data-mall="1">Hepsi<small>tokenler dahil</small></button>`}</div>
+            : `<button class="xall${MMX.all ? ' on' : ''}" data-mall="1">Hepsi<small>tokenler, USDT dahil</small></button>`}</div>
       <div class="xinfo">
         <div>${ic('i-shield')}<span>Ücret</span><b>${g2m ? 'SOL alım + Solana çekim ücreti' : '~0,000005 SOL ağ ücreti'}</b></div>
         <div>${ic('i-clock')}<span>Süre</span><b>${g2m && MMX.via === 'tr' ? 'TR → Global, sonra birkaç dakika' : g2m && MMX.via === 'k' ? 'Global\'e ulaşınca · en çok 3 sa' : 'Birkaç dakika'}</b></div>
@@ -554,7 +554,7 @@ function mmXfer(dir) {
     q.dataset.n = '';
     qHead(g2m ? 'i-in' : 'i-out', 'Vazgeç');
     document.getElementById('qTitle').textContent = g2m ? 'Simya\'ya para gönder' : 'Simya\'dan geri al';
-    MMX = { via: 'g', all: false, then: '' };
+    MMX = { via: 'g', all: !g2m, then: '' };
     document.getElementById('qText').innerHTML = '';
     draw();
     q.hidden = false;

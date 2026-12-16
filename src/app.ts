@@ -1,4 +1,4 @@
-const APP_VERSION='1.171.0';
+const APP_VERSION='1.172.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -148,7 +148,7 @@ async function openLive(s: Summary){
   const pub = s.live_public || {armed: false, paused: false};
   s.strategies.live = {locked: true,name:'Gerçek hesap',live:true,armed:pub.armed,paused:pub.paused,pnl_pct:0};
   if(!pw)return;
-  try{const o=await unsealLive(s,pw);s.strategies.live=o.strategy;s.okx=o.okx;(s as any).xfer=o.xfer;(s as any).levr=o.levr;(s as any).gspotr=o.gspotr;(s as any).memer=o.memer;if(o.meme)(s as any).meme=o.meme;if(o.gspot)(s as any).gspot=o.gspot;if(o.settings)s.settings=o.settings}
+  try{const o=await unsealLive(s,pw);s.strategies.live=o.strategy;s.okx=o.okx;(s as any).xfer=o.xfer;(s as any).levr=o.levr;(s as any).gspotr=o.gspotr;(s as any).memer=o.memer;if(o.meme)(s as any).meme=o.meme;if(o.gspot)(s as any).gspot=o.gspot;(s as any).etkin=o.etkin;if(o.settings)s.settings=o.settings}
   catch(e){if(pw&&!pwOld){pwOld=pw;localStore('masal_pw_eski',pw)}pw='';localStorage.removeItem('masal_pw');toast('Şifre uyuşmadı, gerçek hesap kilitli kaldı')}
 }
 
@@ -346,7 +346,7 @@ function render(){
       <p>Bakiye ve işlemlerin herkese açık sayfada şifreli duruyor. Görmek için veri şifreni gir (veri şifresi tanımlamadıysan OKX şifren). Şifre sadece bu cihazda saklanır.</p>
       <input class="inp" id="pwIn" type="password" placeholder="Veri şifresi" autocomplete="off"><button class="btn primary" id="pwBtn" style="width:100%">${ic('i-lock')}Kilidi aç</button></div>`))
     document.getElementById('pwBtn').onclick=async()=>{const v = (document.getElementById('pwIn') as HTMLInputElement).value;if(!v)return toast('Şifreyi gir');
-      try{const o=await unsealLive(S,v);pw=v;localStore('masal_pw',v);S.strategies.live=o.strategy;S.okx=o.okx;(S as any).xfer=o.xfer;(S as any).levr=o.levr;(S as any).gspotr=o.gspotr;(S as any).memer=o.memer;if(o.meme)(S as any).meme=o.meme;if(o.gspot)(S as any).gspot=o.gspot;if(o.settings)S.settings=o.settings;render();loadSettings();toast('Kilit açıldı')}
+      try{const o=await unsealLive(S,v);pw=v;localStore('masal_pw',v);S.strategies.live=o.strategy;S.okx=o.okx;(S as any).xfer=o.xfer;(S as any).levr=o.levr;(S as any).gspotr=o.gspotr;(S as any).memer=o.memer;if(o.meme)(S as any).meme=o.meme;if(o.gspot)(S as any).gspot=o.gspot;(S as any).etkin=o.etkin;if(o.settings)S.settings=o.settings;render();loadSettings();toast('Kilit açıldı')}
       catch(e){toast('Şifre yanlış')}};
     setH(document.getElementById('alerts'),'');
     ['positions','trades','coins'].forEach(id=>setH(document.getElementById(id),`<div class="empty">${ic('i-lock')}<div>Kilitli</div></div>`));
@@ -2660,7 +2660,7 @@ const GRID_HIDE=new Set(['risk.stop_pct','risk.max_positions','risk.trade_pct'])
 const LEV_KURAL_HIDE=new Set(['lev.brk_h','lev.trend_h']); // kendi kuralım seçiliyken kırılım/eğilim pencereleri kullanılmaz
 function secFields(sec){const f=draft?.strategy==='grid'?sec.f.filter(f=>!GRID_HIDE.has(f[0])):sec.f;
   if(sec.t!=='Futures')return f;const src=levSrc((draft as any)?.lev);
-  return src==='cekirdek'?f.filter(x=>!LEV_AUTO_F.has(x[0])):src==='kural'?f.filter(x=>!LEV_KURAL_HIDE.has(x[0])):f}
+  return src==='cekirdek'?f.filter(x=>!LEV_AUTO_F.has(x[0])||!!etk(x[0])):src==='kural'?f.filter(x=>!LEV_KURAL_HIDE.has(x[0])):f}
 const STRAT_F={
  grid:[['grid.sma_hours','Ortalama süresi','1. alım bu ortalamanın altında yapılır','saat',2,4,72,0],
   ['grid.step_pct','1. ve 2. kademe aralığı','1. alım ortalamadan, 2. alım 1. alımdan bu kadar aşağıda','%',.5,.5,20,1],
@@ -2869,8 +2869,19 @@ function levPick(){const l: any=(draft as any).lev||{},cur=+(l.real_lev??3)||3,R
 const LEV_SKIP: Record<number, number>={5:5,10:38,20:85};
 document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest?.('[data-lv]') as HTMLButtonElement;if(!b||b.disabled||!draft)return;
   SETP(draft,'lev.real_lev',+b.dataset.lv);renderForm()});
+/** Botun şu an kayıtlı ayardan farklı kullandığı değer (yenileyici / otomatik kural) — Ayarlar ekranı gerçeği gösterir.
+ *  Yalnız o otomatik açıkken: kullanıcı onu kapatınca alan elle düzenlenir. */
+function etk(k: string): [number, string]|null{const E=(S as any)?.etkin,d: any=draft||{};if(!E||!E[k])return null;
+  if(k.startsWith('lev.')&&levSrc(d.lev)!=='cekirdek')return null;
+  if(k==='meme.min_liq'&&d.meme?.liq_auto===false)return null;
+  if(k.startsWith('gspot.')&&d.gspot?.yen===false)return null;
+  if(k.startsWith('grid.')&&(d.spot?.yen===false||d.strategy!=='grid'))return null;
+  return E[k]}
 function field([k,label,hint,u,step,min,max,dec]){
   if(k==='lev.real_lev')return levPick();
+  const e=etk(k);
+  if(e)return `<div class="field etk" data-k="${k}"><div class="lb"><b>${label}</b><span class="h">${ic('i-lock')}Bot şu an bunu kullanıyor · ${escH(e[1])} yönetiyor</span></div>
+   <div class="etk-v"><b>${fv(e[0],dec)}</b>${u?`<span class="u">${u}</span>`:''}<em>otomatik</em></div></div>`;
   const v=P(draft,k),h=typeof hint==='function'?hint():hint;
   return `<div class="field" data-k="${k}"><div class="lb"><b>${label}</b><span class="h">${h}</span><em></em></div>
    <div class="step"><button data-d="-1" aria-label="Azalt">${ic('i-minus')}</button>

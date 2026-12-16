@@ -740,6 +740,8 @@ def _loop():
                     if ev[1] in R["pos"]:
                         R["pos"][ev[1]].pop("tp_due", None)
                         R["pos"][ev[1]].pop("tp_due_ts", None)
+                elif ev and ev[0] == "sweep":
+                    _sweep(key, R, cfg)
                 elif ev and ev[0] == "dust":
                     _dust(key, R, set(ev[1]) if len(ev) > 1 else None)
                 elif ev and ev[0] == "kill":
@@ -857,6 +859,51 @@ def trim_log(trades=False):
 _ADJ = []
 
 
+SWEEP_MIN = 0.3  # USDT; bundan küçük kırıntı çevrilmez (ücreti değerinden büyük)
+
+
+def _sweep(key, R, cfg):
+    try:
+        _sweep_do(key, R, cfg)
+    finally:
+        _W["sweep_done"] = time.time()  # hata olsa da aktarım beklemede kalmaz (eldeki SOL gönderilir)
+
+
+def _sweep_do(key, R, cfg):
+    """Simya'dan "hepsini çek" öncesi: masanın tokenleri satılır, masanın kaydında olmayan her token de (elle alınmış,
+    USDC/USDT, wSOL) Jupiter'le SOL'a çevrilir. Kayıt dışı çeviri kâr sayılmaz (başlangıç değeri o kadar artar).
+    Biri çevrilemezse ötekiler sürer; sonuç günlükte. Bitince _W["sweep_done"] (aktarım bunu bekler)."""
+    for m in list(R["pos"]):
+        try:
+            _sell(key, R, m, "Simya'dan çekim", cfg)
+        except Exception as e:
+            _note(R, "risk", f"{R['pos'].get(m, {}).get('sym', m[:4])} satılamadı (çekim): {str(e)[:100]}")
+    try:
+        hold = _holdings(R["addr"])
+    except Exception as e:
+        _note(R, "risk", f"Cüzdandaki tokenler okunamadı (çekim): {str(e)[:100]}")
+        hold = {}
+    for m, h in hold.items():
+        if m in R["pos"] or int(h.get("raw") or 0) <= 0:
+            continue
+        try:
+            o = _swap(key, R["addr"], m, SOL, int(h["raw"]))
+            if int(o.get("outAmount") or 0) / 1e9 * (R.get("solpx") or 0) < SWEEP_MIN:
+                continue
+            r = _execute(key, o)
+            got = int(r.get("outputAmountResult") or o.get("outAmount") or 0) / 1e9
+            usd = got * (R.get("solpx") or 0)
+            if R.get("start"):
+                R["start"] = round(R["start"] + usd, 2)  # masanın kaydında yoktu: gelen SOL kâr sayılmaz
+            _note(R, "exit", f"GERÇEK ÇEVİR {m[:4]}… → {got:.4f} SOL (~{usd:.2f} USDT) · çekim için")
+        except Exception as e:
+            _note(R, "risk", f"{m[:4]}… SOL'a çevrilemedi (çekim): {str(e)[:100]}")
+    try:
+        close_empty(key, R["addr"])
+    except Exception:
+        pass
+
+
 def _apply_adj(R):
     """Aktarımla gelen/çıkan para (aktarım iş parçacığından): masanın kâr-zararı sayılmasın. Başlangıç değeri paranın
     gönderilmesinden SONRA kurulduysa (ilk yatırma: cüzdan boşken SOL düştü, değer onunla ölçüldü) gelen para zaten
@@ -891,7 +938,7 @@ def quiesce(timeout=20):
             break
     _W["evq"] = evq
     out = json.loads(json.dumps(R))
-    keep = [list(e) for e in evq if e and e[0] in ("sell", "kill", "sync")]  # eski alım isteği yeniden başlamada tekrarlanmaz
+    keep = [list(e) for e in evq if e and e[0] in ("sell", "kill", "sync", "sweep")]  # eski alım isteği yeniden başlamada tekrarlanmaz
     if keep:
         out["evq"] = keep
     return out
@@ -953,6 +1000,11 @@ def status():
         return "bağlı"
     R = _W.get("R") or {}
     return "tutmadı" if "tutmadı" in str(R.get("err") or "") or "değişti" in str(R.get("err") or "") else "onay bekliyor"
+
+
+def request_sweep():
+    """Simya'dan hepsini çek: masa işçisi tokenleri satıp kayıt dışı tokenleri SOL'a çevirir (bot.meme_aktar bekler)."""
+    _Q.put(["sweep"])
 
 
 def request_sync():

@@ -10,7 +10,7 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "summary.jso
 
 # Herkese açık özette gösterilmeyen ayarlar (para tutarları, cüzdan, kara liste, istekler): uygulama kilidi açınca
 # şifreli kutudaki tam ayarları kullanır
-BOT_VER = "1.171.0"
+BOT_VER = "1.172.0"
 _PRIVATE = {"budget", "kasa", "real_total", "target", "xfer", "ban", "fav", "notify", "sell", "buy", "convert", "liquidate",
             "xfer_req", "xfer_cancel", "dust", "desk_cmd", "kural_req", "test_req", "clear", "clear_all", "topup"}
 _PRIVATE_SUB = {"lev": ("real_budget", "max_loss", "real", "real_reset", "cross_ok", "ret", "add_fold"),
@@ -155,6 +155,36 @@ def _simya_st():
         return "?"
 
 
+def _etkin(state, S):
+    """Ayarlar ekranı için: botun şu an kayıtlı ayardan FARKLI kullandığı değerler {yol: [değer, kaynak]}.
+    Kaynaklar: Futures otomatik kural (kaldirac.CORE, kural yenileyici), Spot / Global yenileyici seçimi, Simya
+    otomatik likidite. Şifreli kutuya girer; uygulama bu alanları kilitli ve gerçek değeriyle gösterir."""
+    E = {}
+    try:
+        from . import spot_yen
+        for k, v in (spot_yen.over(S) or {}).items():
+            E["grid." + k] = [v, "Spot yenileyici"]
+    except Exception:
+        pass
+    try:
+        from . import global_yen
+        for k, v in (global_yen.over(S.get("gspot") or {}) or {}).items():
+            if k in ("step_pct", "lot_tp_pct", "stop_pct", "max_coins", "coins"):
+                E["gspot." + k] = [v, "Global yenileyici"]
+    except Exception:
+        pass
+    lv = S.get("lev") or {}
+    if lv.get("auto", True) is not False and not lv.get("kural_on"):
+        from . import kaldirac
+        for k, v in kaldirac.CORE.items():
+            E["lev." + k] = [v, "Otomatik kural"]
+    mm = S.get("meme") or {}
+    L = (state.get("meme") or {}).get("liq")
+    if mm.get("liq_auto") is not False and isinstance(L, dict) and isinstance(L.get("val"), (int, float)):
+        E["meme.min_liq"] = [L["val"], "Bekçi · otomatik"]
+    return E
+
+
 def _meme(state, S=None):
     try:
         from . import meme
@@ -284,7 +314,7 @@ def build(state, S=None):
             out["gspot"] = {"warm": gs_.get("warm"), "uni": gs_.get("uni")}
         # Sıkıştırılıp şifrelenen tam kutu (uygulama 1.82+ bunu okur): şifreli veri sıkışmadığı için önce sıkıştırılır
         out["live_z"] = vault.seal({"strategy": lv, "okx": okx_, "xfer": xfer_, "levr": levr_, "gspotr": gsr_, "memer": memr_, "meme": mm_, "gspot": gs_,
-                                    "settings": _no_viop_secret(S)}, z=True, level=1)  # her turda yazılır: en hızlı sıkıştırma
+                                    "settings": _no_viop_secret(S), "etkin": _etkin(state, S)}, z=True, level=1)  # her turda yazılır: en hızlı sıkıştırma
         out["settings"] = public_settings(S)  # tam ayarlar şifreli kutuda; açıkta yalnız gizli olmayan alanlar
         # Eski biçimdeki yedek kutu (live_enc) artık yazılmıyor: uygulama 1.82'den beri sıkıştırılmış kutuyu okuyor; özet ~%30 küçüldü
         from .transfer import ADDR_SRC  # adres değil, yalnız nereden okunduğu ("gizli" / "kod")

@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.171.0';
+const APP_VERSION = '1.172.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -321,6 +321,7 @@ async function openLive(s) {
             s.meme = o.meme;
         if (o.gspot)
             s.gspot = o.gspot;
+        s.etkin = o.etkin;
         if (o.settings)
             s.settings = o.settings;
     }
@@ -704,6 +705,7 @@ function render() {
                         S.meme = o.meme;
                     if (o.gspot)
                         S.gspot = o.gspot;
+                    S.etkin = o.etkin;
                     if (o.settings)
                         S.settings = o.settings;
                     render();
@@ -4409,7 +4411,7 @@ function secFields(sec) {
     if (sec.t !== 'Futures')
         return f;
     const src = levSrc(draft?.lev);
-    return src === 'cekirdek' ? f.filter(x => !LEV_AUTO_F.has(x[0])) : src === 'kural' ? f.filter(x => !LEV_KURAL_HIDE.has(x[0])) : f;
+    return src === 'cekirdek' ? f.filter(x => !LEV_AUTO_F.has(x[0]) || !!etk(x[0])) : src === 'kural' ? f.filter(x => !LEV_KURAL_HIDE.has(x[0])) : f;
 }
 const STRAT_F = {
     grid: [['grid.sma_hours', 'Ortalama süresi', '1. alım bu ortalamanın altında yapılır', 'saat', 2, 4, 72, 0],
@@ -4725,9 +4727,27 @@ document.addEventListener('click', e => {
     SETP(draft, 'lev.real_lev', +b.dataset.lv);
     renderForm();
 });
+function etk(k) {
+    const E = S?.etkin, d = draft || {};
+    if (!E || !E[k])
+        return null;
+    if (k.startsWith('lev.') && levSrc(d.lev) !== 'cekirdek')
+        return null;
+    if (k === 'meme.min_liq' && d.meme?.liq_auto === false)
+        return null;
+    if (k.startsWith('gspot.') && d.gspot?.yen === false)
+        return null;
+    if (k.startsWith('grid.') && (d.spot?.yen === false || d.strategy !== 'grid'))
+        return null;
+    return E[k];
+}
 function field([k, label, hint, u, step, min, max, dec]) {
     if (k === 'lev.real_lev')
         return levPick();
+    const e = etk(k);
+    if (e)
+        return `<div class="field etk" data-k="${k}"><div class="lb"><b>${label}</b><span class="h">${ic('i-lock')}Bot şu an bunu kullanıyor · ${escH(e[1])} yönetiyor</span></div>
+   <div class="etk-v"><b>${fv(e[0], dec)}</b>${u ? `<span class="u">${u}</span>` : ''}<em>otomatik</em></div></div>`;
     const v = P(draft, k), h = typeof hint === 'function' ? hint() : hint;
     return `<div class="field" data-k="${k}"><div class="lb"><b>${label}</b><span class="h">${h}</span><em></em></div>
    <div class="step"><button data-d="-1" aria-label="Azalt">${ic('i-minus')}</button>

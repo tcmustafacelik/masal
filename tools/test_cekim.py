@@ -1,0 +1,71 @@
+"""Simya'dan hepsini çek (1.172.0): masa tokenleri satılır, kayıt dışı tokenler (USDT/USDC dahil) SOL'a çevrilir,
+aktarım bunu bekleyip eldeki SOL'u gönderir. Çalıştır: python3 tools/test_cekim.py"""
+import os, sys, time
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from bot import meme_gercek as G, meme_aktar as A
+
+ok, bad = 0, []
+
+
+def chk(c, n):
+    global ok
+    ok += 1 if c else 0
+    if not c:
+        bad.append(n)
+
+
+R = G._new({}) if hasattr(G, "_new") else {}
+R.update(addr="ADR", sol=0.1, solpx=100.0, start=50.0, pos={"TOKA": {"sym": "TOKA", "raw": 5, "ts": 0, "cost": 10}}, trades=[], log=[])
+sold, swapped = [], []
+G._sell = lambda key, R, m, reason, cfg, frac=1.0: (sold.append((m, reason)), R["pos"].pop(m))
+G._holdings = lambda a: {"USDCMINT": {"raw": 20_000_000, "dec": 6, "ui": 20.0}, "KIRINTI": {"raw": 3, "dec": 0, "ui": 3},
+                         "BOZUK": {"raw": 9, "dec": 0, "ui": 9}}
+def swap(key, addr, inp, out, amt):
+    if inp == "BOZUK":
+        raise RuntimeError("rota yok")
+    return {"outAmount": str(200_000_000 if inp == "USDCMINT" else 1000), "inp": inp}
+G._swap = swap
+G._execute = lambda key, o: (swapped.append(o["inp"]), {"outputAmountResult": o["outAmount"]})[1]
+G.close_empty = lambda *a: 0
+G._W["sweep_done"] = 0
+G._sweep(b"k", R, {})
+chk(sold == [("TOKA", "Simya'dan çekim")], f"masa tokeni satıldı {sold}")
+chk(swapped == ["USDCMINT"], f"yalnız değerli kayıt dışı token çevrildi (kırıntı ve bozuk atlandı) {swapped}")
+chk(abs(R["start"] - 70.0) < 1e-9, f"çevrilen kayıt dışı para kâr sayılmadı (başlangıç +20) {R['start']}")
+chk(any("çevrilemedi" in l[2] for l in R["log"]), "çevrilemeyen günlükte")
+chk(G._W["sweep_done"] > 0, "bitti işareti")
+# hata olsa da bitti işareti
+G._W["sweep_done"] = 0
+G._holdings = lambda a: (_ for _ in ()).throw(RuntimeError("rpc"))
+R["pos"] = {}
+G._sweep(b"k", R, {})
+chk(G._W["sweep_done"] > 0, "okuma hatasında da bitti işareti")
+
+# aktarım: önce çevirme ister, bitene kadar bekler, sonra eldeki SOL'u gönderir
+q = []
+G.request_sweep = lambda: q.append("sweep")
+G._W.update(key=b"k", R={"addr": "ADR", "pos": {}}, sweep_done=0)
+A._px = lambda: 100.0
+sent = {}
+G._sol = lambda a: 0.5
+A._g_sol_chain = lambda g: ("SOL-Solana", 0, 0, True, True)
+A._sol_sign = lambda key, to, lam: (sent.update(lam=lam), ("TX", "SIG"))[1]
+G._rpc = lambda m, p: {}
+class FG:
+    def req(self, *a):
+        return [{"addr": "DEP", "chain": "SOL-Solana"}]
+job = {"dir": "m2g", "all": True, "stage": "new", "ts": int(time.time() * 1000), "amt": 1}
+X = {}
+notes = []
+A._m2g(FG(), job, X, None, lambda X, t: notes.append(t))
+chk(q == ["sweep"] and job["stage"] == "new" and "çevriliyor" in job["msg"], "önce çevirme istendi, gönderim yok")
+A._m2g(FG(), job, X, None, lambda X, t: notes.append(t))
+chk(job["stage"] == "new" and not sent, "çevirme bitmeden gönderilmez")
+G._W["sweep_done"] = time.time() + 1
+A._m2g(FG(), job, X, None, lambda X, t: notes.append(t))
+chk(job["stage"] == "sent" and abs(sent.get("lam", 0) - 0.498e9) < 1e3, f"çevirme bitince eldeki SOL gönderildi {sent} {job.get('msg')}")
+chk(q == ["sweep"], "çevirme bir kez istendi")
+
+print("EKSİK", bad)
+print(f"SONUÇ {ok} / {ok + len(bad)}")
+sys.exit(1 if bad else 0)
