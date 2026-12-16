@@ -1,10 +1,17 @@
 {
-  "version": "1.175.7",
+  "version": "1.175.8",
   "date": "2026-12-16",
   "notes": [
-    "Global sonuç dökümü: eşleştirme farkı bundan sonra ayrı sayılır, öncesi önceki kayıt olarak görünür"
+    "Global eşleştirme farkı testi eklendi, kullanılmayan alan kaldırıldı"
   ],
   "history": [
+    {
+      "version": "1.175.8",
+      "date": "2026-12-16",
+      "notes": [
+        "Global eşleştirme farkı testi eklendi, kullanılmayan alan kaldırıldı"
+      ]
+    },
     {
       "version": "1.175.7",
       "date": "2026-12-16",
@@ -101,13 +108,6 @@
       "date": "2026-12-16",
       "notes": [
         "Simya'dan geri al: Yalnız SOL (tokenlere dokunmaz, varsayılan) ya da Hepsi (tokenler dahil) seçilebilir"
-      ]
-    },
-    {
-      "version": "1.172.0",
-      "date": "2026-12-16",
-      "notes": [
-        "Simya'dan hepsini çek: tokenler ve USDT/USDC kendiliğinden SOL'a çevrilip gönderilir · Ayarlar ekranı botun otomatik kullandığı değerleri gösterir"
       ]
     }
   ]

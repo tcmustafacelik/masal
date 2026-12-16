@@ -94,6 +94,14 @@ r, n = run(EX(["success"], False), check=True); chk(r.get("ok") and n == 0, "sor
 r, n = run(EX(["pending"], False), check=True); chk(r.get("unk") and n == 0, "sorgu: sürüyor, gönderilmez")
 r, n = run(EX([None], False), check=True); chk(r.get("unk") and n == 0, "sorgu yapılamadı: gönderilmez")
 r, n = run(EX(["none"], False), check=True); chk(r.get("ok") and n == 1, "sorgu: borsada yok, aynı kimlikle yeniden gönderildi")
+# eşleştirme farkı ayrı sayılır (rp_adj): borsada yok olan coinin değer farkı
+G._SNAP["bid"]["X-USDT"] = 0.8
+R = {"phys": 0.0, "cash": 0.0, "start": 10.0, "pending": {}, "log": [], "guard": {}, "rpnl": 0.0,
+     "positions": {"X-USDT": {"lots": [{"qty": 10.0, "cost": 10.0, "px": 1.0}]}}}
+G._recon_apply(R, {"ok": True, "force": True, "bal": {"USDT": 0.0, "X": 0.0}, "fund": 0.0}, ts)
+chk(abs(R.get("rp_adj", 0) - (-2.0)) < 1e-6 and abs(R["rpnl"] - (-2.0)) < 1e-6 and "X-USDT" not in R["positions"],
+    f"eşleştirme farkı ayrı sayıldı {R.get('rp_adj')} {R.get('rpnl')}")
+chk(abs(R["start"] - 2.0) < 1e-6, f"çıkan değer başlangıçtan düştü {R['start']}")
 print("EKSİK", bad)
 print(f"SONUÇ {ok} / {ok + len(bad)}")
 sys.exit(1 if bad else 0)

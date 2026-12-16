@@ -1510,7 +1510,7 @@ def public(G):
             "equity_series": G["equity"][-200:], "sells": len(sells), "realized": round(sum(t["pnl"] for t in sells), 2),
             "win_rate": round(len(wins) / len(sells) * 100) if sells else None, "watch": G.get("watch"),
             "fav": config.top_earners(G["trades"]), "warm": warm, "uni": n, "stats": G["stats"],
-            "rpnl": round(float(G.get("rpnl") or 0.0), 2), "rp_adj": round(float(G.get("rp_adj") or 0.0), 2),
+            "rp_adj": round(float(G.get("rp_adj") or 0.0), 2),
             "phys": round(max(0.0, G.get("phys", 0.0)), 2), "fund_res": round(max(0.0, G["cash"] - G.get("phys", 0.0)), 2), "nousd": bool(G.get("cool") and G.get("nousd_ts")),
             "coins": list(agg.values()), "recon": G.get("recon"),
             "blk": (G.get("blk") or [])[-60:][::-1], "dlog": G.get("dlog") or [], "lot_k": G.get("lot_k", 1.0),
