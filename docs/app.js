@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.175.8';
+const APP_VERSION = '1.175.9';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -750,6 +750,10 @@ function render() {
     renderPositions(x);
     renderCoins(x);
     const tr = x.recent.slice(0, 12);
+    {
+        const bos = !(+x.equity > 0.5) && !(x.positions || []).length && !tr.length && !(+x.trades > 0);
+        document.body.classList.toggle('spot-bos', bos);
+    }
     setH(document.getElementById('trades'), tr.length ? tr.map(t => {
         const sell = t.side === 'SAT';
         return `<div class="row">${cico(t.inst, t.side, t.pnl < 0)}

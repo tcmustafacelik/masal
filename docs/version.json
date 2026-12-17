@@ -1,10 +1,17 @@
 {
-  "version": "1.175.8",
-  "date": "2026-12-16",
+  "version": "1.175.9",
+  "date": "2026-12-17",
   "notes": [
-    "Global eşleştirme farkı testi eklendi, kullanılmayan alan kaldırıldı"
+    "Simya boş cüzdan engeli 6 saatte bir yazılır; Spot boşken boş kartlar gizli"
   ],
   "history": [
+    {
+      "version": "1.175.9",
+      "date": "2026-12-17",
+      "notes": [
+        "Simya boş cüzdan engeli 6 saatte bir yazılır; Spot boşken boş kartlar gizli"
+      ]
+    },
     {
       "version": "1.175.8",
       "date": "2026-12-16",
@@ -101,13 +108,6 @@
       "date": "2026-12-16",
       "notes": [
         "Simya: cüzdandan elle satılan token işlem listesine kâr/zararıyla yazılır"
-      ]
-    },
-    {
-      "version": "1.172.1",
-      "date": "2026-12-16",
-      "notes": [
-        "Simya'dan geri al: Yalnız SOL (tokenlere dokunmaz, varsayılan) ya da Hepsi (tokenler dahil) seçilebilir"
       ]
     }
   ]

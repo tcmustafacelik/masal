@@ -575,8 +575,16 @@ def _buy(key, R, ev, cfg):
     if not bad and not add and len(R["pos"]) >= cfg["max_pos"]:
         bad = f"en fazla {cfg['max_pos']} token"
     if bad:
+        if bad.startswith("boş SOL") and not man:
+            # cüzdan boşken her sinyalde aynı engel yazılmasın: 6 saatte bir hatırlatılır (özetteki "para bekliyor" uyarısı zaten durur)
+            now = time.time()
+            if now - float(R.get("solw_ts") or 0) < 6 * 3600:
+                return
+            R["solw_ts"] = now
+            bad += "; cüzdana para gelene kadar bu engel 6 saatte bir yazılır"
         _note(R, "risk", f"GERÇEK ENGEL {sym}: {bad}")
         return
+    R.pop("solw_ts", None)  # para geldi: bir sonraki boş kalışta hemen yazılsın
     o = _swap(key, R["addr"], SOL, m, amt * 1e9)
     if o.get("priceImpact") is not None:
         imp = abs(float(o["priceImpact"]))  # Ultra/V2: yüzde

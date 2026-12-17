@@ -1,4 +1,4 @@
-const APP_VERSION='1.175.8';
+const APP_VERSION='1.175.9';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -369,6 +369,9 @@ function render(){
   renderChart();
   renderPositions(x);renderCoins(x);
   const tr=x.recent.slice(0,12);
+  // masada para, coin ve işlem yoksa boş kartlar (Elimdeki coinler, Son işlemler, Coin bazında) gizlenir; "Bot şimdi ne yapıyor" zaten durumu söyler
+  {const bos=!(+(x as any).equity>0.5)&&!((x as any).positions||[]).length&&!tr.length&&!(+(x as any).trades>0);
+   document.body.classList.toggle('spot-bos',bos)}
   setH(document.getElementById('trades'),tr.length?tr.map(t=>{const sell=t.side==='SAT';
     return `<div class="row">${cico(t.inst,t.side,t.pnl<0)}
       <div class="mid"><b>${sym(t.inst)}${pq(t.inst)} ${sell?'satıldı':'alındı'}</b><span>${dt(t.ts)} · ${String(t.reason||'').replace(/</g,'&lt;')} · ${px(t.price)}</span></div>
