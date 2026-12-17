@@ -36,5 +36,15 @@ chk(ex.posts == 1 and j["stage"] == "new" and j.get("net_ts") == 1000.0, f"bağl
 T._run_jobs(X, C, cfg, {}, N(), 1005.0)
 chk(ex.posts == 1 and ex.hist == 1, f"süre dolmadan yeniden sorulmadı/gönderilmedi posts={ex.posts} hist={ex.hist}")
 T._run_jobs(X, C, cfg, {}, N(), 1000.0 + T.NET_WAIT + 1)
-chk(ex.hist == 2 and ex.posts == 2, f"süre dolunca önce soruldu, sonra gönderildi posts={ex.posts} hist={ex.hist}")
+chk(ex.hist >= 2 and ex.posts == 2, f"süre dolunca önce soruldu, sonra gönderildi posts={ex.posts} hist={ex.hist}")
+# bağlantı hatası sonrası borsada kayıt çıkarsa: ikinci gönderim yok, iş "gönderildi" olur; iptal isteği de işlenmez
+class EX2(EX):
+    def req(self, m, path, body=None):
+        if "withdrawal-history" in path:
+            self.hist += 1; return [{"clientId": "job-test-2", "wdId": "77", "ts": "1"}]
+        return super().req(m, path, body)
+ex2 = EX2(); C2 = {"g": ex2}
+X2 = {"jobs": [{"id": "job-test-2", "dir": "g2k", "amt": 10.0, "stage": "new", "ts": 1_000_000, "src": "user", "net_ts": 1000.0}], "day_sum": 0}
+T._run_jobs(X2, C2, cfg, {}, N(), 1000.0 + T.NET_WAIT + 1)
+chk(ex2.posts == 0 and X2["jobs"][0]["stage"] == "sent", f"kayıt bulundu: gönderilmedi, iş gönderildi {X2['jobs'][0]}")
 print("EKSİK", bad); print(f"SONUÇ {ok} / {ok + len(bad)}"); sys.exit(1 if bad else 0)

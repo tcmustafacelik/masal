@@ -337,6 +337,9 @@ def clear_old(state, S):
         L["trades"], L["coin_arch"] = [], {}
         for k in ("lev", "levr", "gspot", "gspotr", "meme", "memer"):
             if state.get(k):
+                if k in ("gspot", "gspotr") and "rpnl" in state[k]:  # silinen satışların sonucu toplamda ayrı görünsün
+                    cut = sum(t.get("pnl") or 0 for t in state[k].get("trades") or [] if t.get("side") == "SAT")
+                    state[k]["rp_cut"] = round(float(state[k].get("rp_cut") or 0.0) + cut, 6)
                 state[k]["trades"] = []
         try:  # Kurallar menüsü: kalıcı kural geçmişi ve yedekler de silinir (kurallar, açık öneriler korunur)
             from . import kurallar

@@ -312,27 +312,75 @@ def _swap(key, addr, inp, out, amount):
 SIM_FEE = 0.02  # SOL: ağ ücreti + öncelik ücreti + yeni token hesabı kirası için pay (gerçek gider bunun çok altında)
 
 
+SYS_PROG = "11111111111111111111111111111111"
+
+
+def _tok_accs(addr):
+    """Cüzdanın token hesapları: [(hesap adresi, mint, ham miktar)] (en çok 40, büyükten küçüğe)."""
+    out = []
+    for prog in TOKEN_PROGS:
+        for a in _rpc("getTokenAccountsByOwner", [addr, {"programId": prog}, {"encoding": "jsonParsed", "commitment": "confirmed"}])["value"]:
+            inf = a["account"]["data"]["parsed"]["info"]
+            out.append((a["pubkey"], inf["mint"], int(inf["tokenAmount"]["amount"]), bool(inf.get("delegate")), bool(inf.get("closeAuthority"))))
+    return sorted(out, key=lambda x: -x[2])[:40]
+
+
+def _tok_bad(post, me, mint, pre, inp, spend, had_del=False, had_cls=False):
+    """Denemeden sonraki token hesabı (base64) kurala aykırı mı? Aykırıysa nedeni, değilse None.
+    SPL düzeni: mint 0-32 · sahip 32-64 · miktar 64-72 · yetkili (delege) etiketi 72 · kapatma yetkilisi etiketi 129."""
+    if post is None:  # hesap kapandı: yalnız boşalmışsa ya da satılan token buysa olağan
+        return None if pre == 0 or mint == inp else "token hesabı kapatılıyordu"
+    d = base64.b64decode((post.get("data") or [""])[0])
+    if len(d) < 165:
+        return None  # beklenmedik biçim: karar verilmez
+    if d[32:64] != b58d(me):
+        return "token hesabının sahibi değişiyordu"
+    if d[72:76] != b"\0\0\0\0" and not had_del:  # (önceden atanmış yetkili bu işlemin işi değil)
+        return "token hesabına harcama yetkilisi atanıyordu"
+    if d[129:133] != b"\0\0\0\0" and d[133:165] != b58d(me) and not had_cls:
+        return "token hesabına kapatma yetkilisi atanıyordu"
+    now = int.from_bytes(d[64:72], "little")
+    if now < pre and not (mint == inp and pre - now <= spend):
+        return "işlemin dışındaki token cüzdandan çıkıyordu"
+    return None
+
+
 def _sim_guard(signed, addr, o):
-    """Gönderimden önce imzalı işlem zincirde denenir (simulateTransaction): cüzdandan çıkacak SOL, alımda verilecek
-    tutar + ücret payını, satışta ücret payını aşıyorsa işlem GÖNDERİLMEZ (Jupiter'den bozuk / kötü niyetli işlem
-    gelirse cüzdan boşaltılamasın). Deneme yapılamazsa (RPC yanıtı yok / beklenmedik biçim) işlem eskisi gibi gider."""
+    """Gönderimden önce imzalı işlem zincirde denenir (simulateTransaction). İşlem GÖNDERİLMEZ (RuntimeError) eğer:
+      * cüzdandan çıkacak SOL alımda verilecek tutar + ücret payını, satışta ücret payını aşıyorsa,
+      * cüzdan hesabı başka programa devrediliyorsa (sahip System Program'dan çıkıyorsa),
+      * cüzdanın token hesaplarında sahip / harcama yetkilisi / kapatma yetkilisi değişiyorsa ya da satılan token
+        dışında bir token azalıyorsa (Jupiter'den bozuk / kötü niyetli işlem gelirse cüzdan boşaltılamasın),
+      * deneme hata veriyorsa (zincirde de başarısız olacak işlem gönderilmez).
+    Denemeye hiç ulaşılamazsa (RPC yanıtı yok / beklenmedik biçim) işlem eskisi gibi gider."""
+    inp = o.get("_inp") or o.get("inputMint")
+    spend = max(int(o.get("_amt") or 0), int(o.get("inAmount") or 0))
     try:
         pre = _rpc("getBalance", [addr, {"commitment": "confirmed"}])["value"]
+        toks = _tok_accs(addr)
         v = _rpc("simulateTransaction", [signed, {"encoding": "base64", "sigVerify": False, "replaceRecentBlockhash": True,
-                                                  "commitment": "confirmed", "accounts": {"encoding": "base64", "addresses": [addr]}}])["value"]
-        acc = (v.get("accounts") or [None])[0]
-        if v.get("err") or not acc or "lamports" not in acc:
-            return None  # deneme sonuç vermedi: karar zincire bırakılır (başarısız işlem zaten gerçekleşmez)
-        post = int(acc["lamports"])
+                                                  "commitment": "confirmed",
+                                                  "accounts": {"encoding": "base64", "addresses": [addr] + [t[0] for t in toks]}}])["value"]
     except Exception as e:
         print("Simya: işlem denemesi yapılamadı:", str(e)[:100])
         return None
-    inp = o.get("_inp") or o.get("inputMint")
-    spend = max(int(o.get("_amt") or 0), int(o.get("inAmount") or 0)) if inp == SOL else 0
-    loss = int(pre) - post
-    if loss > spend + SIM_FEE * 1e9:
+    if v.get("err"):
+        raise RuntimeError(f"işlem denemede başarısız ({str(v.get('err'))[:80]}); gönderilmedi")
+    accs = v.get("accounts") or []
+    acc = accs[0] if accs else None
+    if not acc or "lamports" not in acc:
+        return None  # deneme hesap bilgisi vermedi: karar zincire bırakılır
+    if acc.get("owner") and acc["owner"] != SYS_PROG:
+        raise RuntimeError("güvenlik: işlem cüzdanı başka bir programa devrediyordu; imzalanan işlem gönderilmedi")
+    loss = int(pre) - int(acc["lamports"])
+    sol_spend = spend if inp == SOL else 0
+    if loss > sol_spend + SIM_FEE * 1e9:
         raise RuntimeError(f"güvenlik: işlem cüzdandan beklenenden fazla SOL çıkarıyordu ({loss / 1e9:.4f} SOL, "
-                           f"beklenen en çok {(spend + SIM_FEE * 1e9) / 1e9:.4f}); imzalanan işlem gönderilmedi")
+                           f"beklenen en çok {(sol_spend + SIM_FEE * 1e9) / 1e9:.4f}); imzalanan işlem gönderilmedi")
+    for (pk, mint, amt, hd, hc), post in zip(toks, accs[1:]):
+        why = _tok_bad(post, addr, mint, amt, inp, spend, hd, hc)
+        if why:
+            raise RuntimeError(f"güvenlik: {why} ({mint[:6]}…); imzalanan işlem gönderilmedi")
     return loss
 
 

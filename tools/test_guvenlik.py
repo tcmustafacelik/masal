@@ -1,25 +1,47 @@
-"""Simya güvenlik denemesi (_sim_guard): Jupiter işlemi cüzdandan beklenenden fazla SOL çıkarıyorsa gönderilmez. python3 tools/test_guvenlik.py"""
-import os
-import sys;sys.path.insert(0,'.')
+"""Simya güvenlik denemesi (_sim_guard, 1.176.6): Jupiter işlemi cüzdandan beklenenden fazla SOL çıkarıyorsa, cüzdanı başka
+programa devrediyorsa, token hesaplarının sahibini / yetkililerini değiştiriyorsa ya da satılmayan token azalıyorsa
+gönderilmez; deneme hata verirse gönderilmez; denemeye ulaşılamazsa geçer. python3 tools/test_guvenlik.py"""
+import base64, os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from bot import meme_gercek as M
-ok=0
-def run(pre,post,inp,amt,err=None,boom=False):
-    def rpc(m,p):
-        if boom: raise RuntimeError("x")
-        if m=="getBalance": return {"value":pre}
-        return {"value":{"err":err,"accounts":[{"lamports":post}]}}
-    M._rpc=rpc
-    try: return M._sim_guard("tx","addr",{"inputMint":inp,"inAmount":str(amt)})
-    except RuntimeError as e: return "RED"
-S=M.SOL
-cases=[(run(10_000_000_000,9_495_000_000,S,500_000_000),"ok"),   # alım 0.5 SOL + ücret
- (run(10_000_000_000,0,S,500_000_000),"RED"),                   # cüzdan boşaltılıyor
- (run(10_000_000_000,10_400_000_000,"MINT",123),"ok"),           # satış SOL artıyor
- (run(10_000_000_000,9_000_000_000,"MINT",123),"RED"),           # satışta 1 SOL çıkıyor
- (run(10_000_000_000,0,S,1,err={"x":1}),None),                   # deneme hata: geçer
- (run(1,0,S,1,boom=True),None)]
-for r,e in cases:
-    good = (r=="RED")==(e=="RED") and (e is not None or r is None)
-    ok+=good; print(r,e,good)
-print(ok,"/",len(cases))
-sys.exit(0 if ok == len(cases) else 1)
+
+ok, bad = 0, []
+ME = M.b58e(os.urandom(32)); EVIL = M.b58e(os.urandom(32)); S = M.SOL; T1 = M.b58e(os.urandom(32))
+def tok(mint, amt, owner=ME, dele=False, cls=False):
+    d = M.b58d(mint) + M.b58d(owner) + amt.to_bytes(8, "little")
+    d += (b"\1\0\0\0" + M.b58d(EVIL)) if dele else b"\0" * 36
+    d += b"\1" + b"\0" * 12 + b"\0" * 8
+    d += (b"\1\0\0\0" + M.b58d(EVIL)) if cls else b"\0" * 36
+    return {"data": [base64.b64encode(d).decode(), "base64"], "lamports": 2039280}
+
+def run(name, want, post_sol, inp, amt, toks=(), posts=(), owner=M.SYS_PROG, err=None, boom=False, pre=10_000_000_000):
+    global ok
+    def rpc(m, p):
+        if boom: raise RuntimeError("ağ yok")
+        if m == "getBalance": return {"value": pre}
+        if m == "getTokenAccountsByOwner":
+            if p[1]["programId"] != M.TOKEN_PROGS[0]: return {"value": []}
+            return {"value": [{"pubkey": f"acc{i}", "account": {"data": {"parsed": {"info": {"mint": mt, "tokenAmount": {"amount": str(a)}}}}}} for i, (mt, a) in enumerate(toks)]}
+        return {"value": {"err": err, "accounts": [{"lamports": post_sol, "owner": owner, "data": ["", "base64"]}] + list(posts)}}
+    M._rpc = rpc
+    try:
+        M._sim_guard("tx", ME, {"_inp": inp, "_amt": amt}); got = "ok"
+    except RuntimeError: got = "RED"
+    good = got == want; ok += good
+    if not good: bad.append(f"{name}: {got} (beklenen {want})")
+
+run("alım: tutar + ücret", "ok", 9_495_000_000, S, 500_000_000)
+run("alım: cüzdan boşaltılıyor", "RED", 0, S, 500_000_000)
+run("satış: SOL artıyor", "ok", 10_400_000_000, T1, 1000, [(T1, 1000)], [tok(T1, 0)])
+run("satış: 1 SOL çıkıyor", "RED", 9_000_000_000, T1, 1000, [(T1, 1000)], [tok(T1, 0)])
+run("deneme hata verdi", "RED", 10_000_000_000, S, 1, err={"InstructionError": [0, "x"]})
+run("denemeye ulaşılamadı", "ok", 0, S, 1, boom=True)
+run("cüzdan başka programa devrediliyor", "RED", 9_995_000_000, S, 1, owner=EVIL)
+run("token hesabının sahibi değişiyor", "RED", 10_000_000_000, S, 1, [(T1, 50)], [tok(T1, 50, owner=EVIL)])
+run("token hesabına harcama yetkilisi", "RED", 10_000_000_000, S, 1, [(T1, 50)], [tok(T1, 50, dele=True)])
+run("token hesabına kapatma yetkilisi", "RED", 10_000_000_000, S, 1, [(T1, 50)], [tok(T1, 50, cls=True)])
+run("satılmayan token azalıyor", "RED", 9_995_000_000, S, 1000, [(T1, 50)], [tok(T1, 0)])
+run("satılan token istenenden fazla azalıyor", "RED", 10_100_000_000, T1, 10, [(T1, 50)], [tok(T1, 0)])
+run("boş token hesabı kapanıyor", "ok", 10_002_000_000, T1, 50, [(T1, 50)], [None])
+run("dolu başka token hesabı kapanıyor", "RED", 10_002_000_000, S, 1000, [(T1, 50)], [None])
+print("EKSİK", bad); print(f"SONUÇ {ok} / {ok + len(bad)}"); sys.exit(1 if bad else 0)

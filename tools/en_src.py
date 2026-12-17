@@ -1108,6 +1108,8 @@ EN = {
     "İPTAL": "CANCEL",
     "HATA": "ERROR",
     "KISMEN": "PARTIAL",
+    "silinen / listeden çıkan satışlar ": "deleted / dropped sales ", "listede olmayan eski satışlar ": "older sales not in the list ",
+    ' Listede olmayan satışlar: "Tüm geçmişi sil" ya da 300 işlem sınırıyla listeden çıkan eski satışlar (ve 1.175.7 öncesi eşleştirme farkları); borsada gerçekleşmiş kâr/zarardır.': ' Sales not in the list: older sales removed by "Delete all history" or the 300-trade limit (and reconciliation differences before 1.175.7); this is real profit/loss on the exchange.',
     "listeden düşen satışlar ": "sales dropped from the list ", "listeden düşen satışlar": "sales dropped from the list", "diğer ": "other ",
     " Eşleştirme farkı: borsada bulunamayıp kayıttan çıkarılan coinin alış maliyeti ile o anki değeri arasındaki fark (borsada elle satılan coinin satışını bot göremez).": " Reconciliation difference: the gap between the purchase cost of a coin removed from the record (not found on the exchange) and its value at that moment (the bot cannot see a sale made manually on the exchange).",
     "Masadan çıkan para": "Money that left the desk", " (kâr/zarar sayılmaz):": " (not counted as profit/loss):",

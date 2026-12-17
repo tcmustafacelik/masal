@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.176.5';
+const APP_VERSION = '1.176.6';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -1194,9 +1194,10 @@ function gsBreak(G) {
         return '';
     const f = (v) => `<b class="${cls(v)}">${sgnU(v)}</b>`, z = (v) => Math.abs(v) >= 0.05;
     if (G?.rpnl != null) {
-        const adj = +G.rp_adj || 0, cut = +G.rp_cut || 0, old = (+G.rpnl) - rs - adj - cut, tn = +G.tn || 0;
-        const p = [z(adj) ? `eşleştirme farkı ${f(adj)}` : '', z(cut) ? `listeden düşen satışlar ${f(cut)}` : '', z(old) ? `${tn >= 300 ? 'listeden düşen satışlar' : 'diğer'} ${f(old)}` : ''].filter(Boolean).join(' · ');
-        const why = z(adj) ? ' Eşleştirme farkı: borsada bulunamayıp kayıttan çıkarılan coinin alış maliyeti ile o anki değeri arasındaki fark (borsada elle satılan coinin satışını bot göremez).' : '';
+        const adj = +G.rp_adj || 0, cut = +G.rp_cut || 0, old = (+G.rpnl) - rs - adj - cut;
+        const p = [z(adj) ? `eşleştirme farkı ${f(adj)}` : '', z(cut) ? `silinen / listeden çıkan satışlar ${f(cut)}` : '', z(old) ? `listede olmayan eski satışlar ${f(old)}` : ''].filter(Boolean).join(' · ');
+        const why = (z(adj) ? ' Eşleştirme farkı: borsada bulunamayıp kayıttan çıkarılan coinin alış maliyeti ile o anki değeri arasındaki fark (borsada elle satılan coinin satışını bot göremez).' : '')
+            + (z(old) || z(cut) ? ' Listede olmayan satışlar: "Tüm geçmişi sil" ya da 300 işlem sınırıyla listeden çıkan eski satışlar (ve 1.175.7 öncesi eşleştirme farkları); borsada gerçekleşmiş kâr/zarardır.' : '');
         const outs = (G.outs || []).slice(-3).reverse().map((o) => `${dt(o.ts)} ${U(+o.usd, 2)} · ${escH(String(o.why || ''))}`).join('<br>');
         return `<p class="mnote gsbr">${ic('i-info')}<span>Sonucun dökümü: satışlar ${f(rs)} · açık coinler ${f(op)}${p ? ' · ' + p : ''} = ${f(tot)}.${why}${outs ? `<br><b>Masadan çıkan para</b> (kâr/zarar sayılmaz):<br>${outs}` : ''}</span></p>`;
     }

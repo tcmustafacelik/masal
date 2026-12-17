@@ -524,11 +524,22 @@ def _ledger(R, ts):
             if m and float(m.group(1)) - float(m.group(2)) >= 0.05:
                 _out(R, t, float(m.group(1)) - float(m.group(2)), "USDT borsadaki hesaplarda yok")
         R["outs_mig"] = 1
-    if "rp_mig" not in R:  # 1.176.1: 1.175.7 öncesi eşleştirme farkları da "eşleştirme farkı" sayılsın (yalnız ekran alanı)
-        if len(R["trades"]) < 300:  # liste hiç budanmadıysa satışlar dışındaki her şey eşleştirmeden gelmiştir
-            sold = sum(t.get("pnl") or 0 for t in R["trades"] if t.get("side") == "SAT")
-            R["rp_adj"] = round(R["rpnl"] - sold - float(R.get("rp_cut") or 0.0), 6)
-        R["rp_mig"] = 1
+    if "rp_mig2" not in R:
+        # 1.176.6 düzeltme: 1.176.1 göçü listede olmayan bütün sonucu "eşleştirme farkı" saymıştı; oysa "Tüm geçmişi sil"
+        # işlem listesini boşaltıyor (rpnl korunuyor), o satışlar da bu farka düşüyordu. Göçün yazdığı değer geri alınır:
+        # listede olmayan kısım ekranda "listede olmayan satışlar" olarak görünür (1.175.7'den sonraki eşleştirme farkları
+        # ve bundan sonrakiler yine rp_adj'de sayılır). Masa boşken göçten bu yana yeni eşleştirme farkı oluşamaz.
+        if R.get("rp_mig") and not R.get("positions"):
+            R["rp_adj"] = 0.0
+        seen, outs = set(), []
+        for o in R.get("outs") or []:  # aynı çıkış hem eşleştirmede hem göçte yazıldıysa bir kez kalır
+            k = (round(float(o.get("usd") or 0), 2), int(o.get("ts") or 0) // 600_000)
+            if k not in seen:
+                seen.add(k)
+                outs.append(o)
+        if R.get("outs") is not None:
+            R["outs"] = outs
+        R["rp_mig"] = R["rp_mig2"] = 1
     miss = R["start"] + R["rpnl"] - cost - R["cash"]
     if abs(miss) < 0.01:
         return

@@ -671,6 +671,19 @@ def _run_jobs(X, C, cfg, state, N, now):
                     continue  # bu turda açıldı: kayıt diske yazılmadan gönderilmez (bkz. _split_step)
                 if job["amt"] < 1:
                     raise RuntimeError("tutar çok küçük")
+                if job.get("net_ts"):
+                    # önceki gönderimde bağlantı hatası oldu: para gitmiş olabilir. Önce borsaya sorulur (boş para / sınır
+                    # denetimi gönderilmiş parayı "yok" sanıp işi bekletmesin ya da başarısız saymasın)
+                    if now - float(job["net_ts"]) < NET_WAIT:
+                        job["msg"] = "bağlantı hatası sonrası borsanın kaydı bekleniyor"
+                        continue
+                    done = _already(ex, job, X)
+                    if done is None:
+                        job["msg"] = "gönderim kontrolü yapılamadı; tekrar denenecek"
+                        continue
+                    if done:
+                        continue
+                    job.pop("net_ts", None)  # borsada yok: gönderilmemiş, olağan akışla yeniden denenir
                 if not job.get("link") and X.get("day_sum", 0) + job["amt"] > float(cfg["daily_max"]):
                     job["msg"] = f"günlük sınır ({cfg['daily_max']:g} USDT) dolu; yarın gönderilecek"
                     if now * 1000 - job["ts"] > 3 * 86400_000:
@@ -1260,6 +1273,17 @@ def step(state, S, N):
             _note(X, f"İptal: {job['dir']} {job['amt']} USDT")
             continue
         src = ROUTES[job["dir"]][0]
+        if job.get("net_ts"):
+            # gönderimde bağlantı hatası olmuştu: para gitmiş olabilir; borsaya sorulmadan iptal edilmez
+            try:
+                done = _already(C[src], job, X) if C[src].ok else None
+            except Exception:
+                done = None
+            if done is None:
+                continue  # sorulamadı: iptal isteği sonraki turda yeniden denenir
+            if done:
+                _note(X, f"İptal yapılamadı: {NAMES[src]} {job['amt']} USDT zaten gönderilmiş (bağlantı hatası sırasında gitmiş)")
+                continue
         try:
             ex = C[src]
             back = min(job["amt"], ex.funding("USDT", total=True)) if src == "tr" else 0.0
