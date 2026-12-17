@@ -102,6 +102,15 @@ G._recon_apply(R, {"ok": True, "force": True, "bal": {"USDT": 0.0, "X": 0.0}, "f
 chk(abs(R.get("rp_adj", 0) - (-2.0)) < 1e-6 and abs(R["rpnl"] - (-2.0)) < 1e-6 and "X-USDT" not in R["positions"],
     f"eşleştirme farkı ayrı sayıldı {R.get('rp_adj')} {R.get('rpnl')}")
 chk(abs(R["start"] - 2.0) < 1e-6, f"çıkan değer başlangıçtan düştü {R['start']}")
+chk(R.get("outs") and abs(R["outs"][-1]["usd"] - 8.0) < 1e-6, f"masadan çıkan para kayıtta {R.get('outs')}")
+# kısmi satış: kalan küsurat < 1 USDT ise kademe bütün kapanır, büyükse kalan kayıtta durur
+for ratio, rest_ok in ((0.995, False), (0.5, True)):
+    R = base(phys=0.0, cash=0.0, start=10.0, rpnl=0.0, trades=[], stats={"sells": 0},
+             positions={"Y-USDT": {"lots": [{"qty": 10.0, "cost": 10.0, "entry": 1.0, "ts": 7}]}})
+    G._RES[:] = [{"act": "sell", "inst": "Y-USDT", "ok": True, "ratio": ratio, "got": 10.0 * ratio, "px": 1.0, "lot_ts": [7], "why": "t"}]
+    G._apply_results(R)
+    left = "Y-USDT" in R["positions"]
+    chk(left == rest_ok, f"kısmi satış oran {ratio}: kalan kayıtta {left} (beklenen {rest_ok})")
 print("EKSİK", bad)
 print(f"SONUÇ {ok} / {ok + len(bad)}")
 sys.exit(1 if bad else 0)

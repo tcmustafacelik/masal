@@ -1,10 +1,17 @@
 {
-  "version": "1.176.1",
+  "version": "1.176.2",
   "date": "2026-12-17",
   "notes": [
-    "Global: eski kayıt doğru adlandırıldı (1.175.7 öncesi eşleştirme farkı)"
+    "Global: masadan çıkan para kaydı, kısmi satış küsuratı kayıtta kalmaz, kısa döküm"
   ],
   "history": [
+    {
+      "version": "1.176.2",
+      "date": "2026-12-17",
+      "notes": [
+        "Global: masadan çıkan para kaydı, kısmi satış küsuratı kayıtta kalmaz, kısa döküm"
+      ]
+    },
     {
       "version": "1.176.1",
       "date": "2026-12-17",
@@ -101,13 +108,6 @@
       "date": "2026-12-16",
       "notes": [
         "Kasalar: Global spot'tan geri (boştaki parası Fon'a döner, sonra KASA'ya çekilebilir)"
-      ]
-    },
-    {
-      "version": "1.173.0",
-      "date": "2026-12-16",
-      "notes": [
-        "Kasalar: OKX Global'in Fon (Funding) ve İşlem (Trading) cüzdanları ayrı görünür; aktarım adları Fon ↔ İşlem"
       ]
     }
   ]

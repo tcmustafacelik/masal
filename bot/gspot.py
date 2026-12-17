@@ -489,6 +489,12 @@ def _book_sell(G, inst, lots, got, px, reason, ts, fee=None):
     _note(G, "exit", f"SAT {inst.split('-')[0]} {config.usdt(got)} · {config.usdt(pnl, True)} · {reason}", ts)
 
 
+def _out(R, ts, usd, why):
+    """Eşleştirmede masadan çıktığı görülen para (kâr/zarar sayılmaz): ekranda son 10'u görünür."""
+    if usd >= 0.05:
+        R["outs"] = (R.get("outs") or [])[-9:] + [{"ts": ts, "usd": round(usd, 2), "why": why}]
+
+
 def _rp(G, pnl):
     """Kapanan işlemin sonucu kalıcı toplama eklenir (defter: işlem listesi budansa / silinse de kaybolmaz; _ledger)."""
     if "rpnl" in G:  # eski kayıtta alan yoksa önce _ledger kurar
@@ -512,6 +518,12 @@ def _ledger(R, ts):
             R["rpnl"] = round(R["cash"] + cost - R["start"], 6)
         else:
             R["rpnl"] = round(sum(t.get("pnl") or 0 for t in R["trades"] if t.get("side") == "SAT"), 6)
+    if "outs_mig" not in R:  # 1.176.2: eşleştirme notlarındaki "boştaki para a → b" çıkışları bir kez kayda geçer
+        for t, _k, txt in R.get("log") or []:
+            m = re.search(r"boştaki para ([0-9.]+) → ([0-9.]+) USDT", str(txt))
+            if m and float(m.group(1)) - float(m.group(2)) >= 0.05:
+                _out(R, t, float(m.group(1)) - float(m.group(2)), "USDT borsadaki hesaplarda yok")
+        R["outs_mig"] = 1
     if "rp_mig" not in R:  # 1.176.1: 1.175.7 öncesi eşleştirme farkları da "eşleştirme farkı" sayılsın (yalnız ekran alanı)
         if len(R["trades"]) < 300:  # liste hiç budanmadıysa satışlar dışındaki her şey eşleştirmeden gelmiştir
             sold = sum(t.get("pnl") or 0 for t in R["trades"] if t.get("side") == "SAT")
@@ -930,6 +942,7 @@ def _recon_apply(R, r, ts):
             R["rp_adj"] = round(float(R.get("rp_adj") or 0.0) + out - gone, 6)  # ekranda "eşleştirme farkı" ayrı görünsün
             R["start"] = round(R["start"] - out, 2)
             R["eq"] = round(R.get("eq", 0.0) - out, 2)
+            _out(R, ts, out, f"{b} borsada bulunamadı")
             if k < 0.02:
                 del R["positions"][inst]
                 fixed.append(f"{b} borsada yok, kayıttan çıkarıldı")
@@ -951,6 +964,7 @@ def _recon_apply(R, r, ts):
             R["cash"] = round(cash1, 6)
             R["start"] = round(R["start"] - d, 2)
             R["eq"] = round(R.get("eq", 0.0) - d, 2)
+            _out(R, ts, d, "USDT borsadaki hesaplarda yok")
             fixed.append(f"boştaki para {cash1 + d:.2f} → {cash1:.2f} USDT")
     free = max(0.0, fund - max(0.0, R["cash"] - R.get("phys", 0.0)))  # fon hesabında hiçbir masaya ayrılmamış USDT
     R["recon"] = {"ts": ts, "items": items, "usdt": round(usdt, 2), "fund": round(fund, 2), "free": round(free, 2), "fixed": fixed, "force": bool(r.get("force"))}
@@ -1128,7 +1142,9 @@ def _apply_results(R):
             if r.get("ok") and r.get("fired"):
                 _book_fired(R, inst, r["fired"], ts)
             elif r.get("ok") and pos:
-                if r["ratio"] < 0.999:  # kısmi doldu: her kademenin satılan kısmı kapanır, kalanı kayıtta durur
+                rest = sum(l["qty"] for l in lots) * (1 - r["ratio"]) * (r.get("px") or 0)
+                if r["ratio"] < 0.999 and rest >= 1.0:  # kısmi doldu: her kademenin satılan kısmı kapanır, kalanı kayıtta durur
+                    # (kalan 1 USDT'nin altındaysa satılamayan küsurattır: kademe bütün kapanır, kayıtta artık bırakılmaz)
                     k, parts = r["ratio"], []
                     for l in lots:
                         part = {"qty": l["qty"] * k, "entry": l["entry"], "cost": l["cost"] * k, "ts": l["ts"], "part": 1}
@@ -1519,7 +1535,7 @@ def public(G):
             "win_rate": round(len(wins) / len(sells) * 100) if sells else None, "watch": G.get("watch"),
             "fav": config.top_earners(G["trades"]), "warm": warm, "uni": n, "stats": G["stats"],
             "rp_adj": round(float(G.get("rp_adj") or 0.0), 2), "rpnl": round(float(G.get("rpnl") or 0.0), 2),
-            "rp_cut": round(float(G.get("rp_cut") or 0.0), 2), "tn": len(G["trades"]),
+            "rp_cut": round(float(G.get("rp_cut") or 0.0), 2), "tn": len(G["trades"]), "outs": (G.get("outs") or [])[-10:],
             "phys": round(max(0.0, G.get("phys", 0.0)), 2), "fund_res": round(max(0.0, G["cash"] - G.get("phys", 0.0)), 2), "nousd": bool(G.get("cool") and G.get("nousd_ts")),
             "coins": list(agg.values()), "recon": G.get("recon"),
             "blk": (G.get("blk") or [])[-60:][::-1], "dlog": G.get("dlog") or [], "lot_k": G.get("lot_k", 1.0),
