@@ -51,6 +51,7 @@ NAMES = {"tr": "OKX TR", "g": "OKX Global", None: "KASA", "m": "Simya"}
 # Otomatik bölüştürmenin masa payları ve kâr süpürme bu yöne para göndermez. SOL ile yapılır, ayrıntı meme_aktar.py
 MEME_DIRS = {"g2m": ("g", "m"), "m2g": ("m", "g")}
 FUNDING, TRADING = "6", "18"
+NET_WAIT = 120  # sn: gönderimde bağlantı hatasından sonra borsaya yeniden sormadan önce beklenir (çift gönderim olmasın)
 HARD_DAILY_MAX = 10000  # USDT: güvenlik tavanı — ayardan daha yükseği girilse de günlük aktarım bunu aşamaz
 # Borsanın geçici "meşgul" cevapları: istek işlenmeden reddedilir, yeniden denemek güvenlidir
 BUSY = {"50011", "50013", "50001", "50061"}
@@ -687,6 +688,11 @@ def _run_jobs(X, C, cfg, state, N, now):
                     if now * 1000 - job["ts"] > 86400_000:
                         raise RuntimeError("24 saat içinde boş para oluşmadı")
                     continue
+                if now - float(job.get("net_ts") or 0) < NET_WAIT:
+                    # bağlantı hatasından hemen sonra borsanın çekim geçmişi gönderimi henüz göstermeyebilir: kayıt
+                    # oturana kadar beklenir (yoksa "gönderilmemiş" sanılıp ikinci kez gönderilebilirdi)
+                    job["msg"] = "bağlantı hatası sonrası borsanın kaydı bekleniyor"
+                    continue
                 done = _already(ex, job, X)
                 if done is None:
                     job["msg"] = "gönderim kontrolü yapılamadı; tekrar denenecek"
@@ -725,6 +731,7 @@ def _run_jobs(X, C, cfg, state, N, now):
                 # isteyip iki kez göndermesin); bir sonraki kontrolde borsadaki kayıtla (clientId) karşılaştırılır:
                 # gönderildiyse "gönderildi" olur, gönderilmediyse yeniden denenir.
                 job["msg"] = f"bağlantı hatası; gönderim kontrol edilip tekrar denenecek: {str(e)[:100]}"
+                job["net_ts"] = now
                 continue
             job.update(stage="failed", msg=str(e)[:300])
             if job["stage"] == "failed" and src == "tr" and ex.ok:  # hazırlanan para fon hesabında kalmasın
