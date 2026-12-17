@@ -43,7 +43,20 @@ try:
     print("Global fon USDT: var", f > 0, "· gspot cash−phys/fon", pct(max(0.0, G.get("cash", 0) - ph), f))
 except Exception as err:
     print("borsa okunamadı:", str(err)[:120])
-for t, k, x in (L.get("log") or [])[-12:]:
+def m(x):
+    return "".join("#" if ch.isdigit() else ch for ch in str(x))
+print("move_err:", m(L.get("move_err"))[:200], "· fund_try", bool(L.get("fund_try")), "· harv_try", bool(L.get("harv_try")),
+      "· realized>0", L.get("realized", 0) > 0, "· harvest>0", L.get("harvest", 0) > 0, "· taken>0", L.get("taken", 0) > 0)
+print("funded ≥ 1:", L.get("funded", 0) >= 1, "· funded ≥ 0.01:", L.get("funded", 0) >= 0.01)
+X = st.get("xfer") or {}
+print("xfer anahtarları:", sorted(X.keys())[:40])
+try:
+    print("Global fon / bütçe", pct(f, want), "· fon ≥ 1:", f >= 1)
+except Exception:
+    pass
+for t, k, x in (L.get("log") or [])[-40:]:
+    if "GERÇEK ENGEL" in str(x):
+        continue
     print("levr log:", k, "".join("#" if ch.isdigit() else ch for ch in str(x))[:110])
 for t, k, x in (G.get("log") or [])[-8:]:
     print("gspotr log:", k, "".join("#" if ch.isdigit() else ch for ch in str(x))[:110])
