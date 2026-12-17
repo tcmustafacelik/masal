@@ -79,3 +79,17 @@ for nm, pre, base in (("Global", "OKXG", "https://www.okx.com"), ("TR", "OKX", "
         print(nm, "fon hesabındaki varlıklar (sıfır olmayan):", [x["ccy"] for x in fb if float(x.get("bal") or 0) > 0])
     except Exception as err:
         print(nm, "okunamadı:", m(err)[:120])
+print("---- değer eşikleri ----")
+try:
+    gx = transfer.Ex("https://www.okx.com", "OKXG")
+    fb = {x["ccy"]: float(x.get("bal") or 0) for x in gx.req("GET", "/api/v5/asset/balances")}
+    for c in ("SOL", "BABYDOGE"):
+        if fb.get(c):
+            px = float(gx.req("GET", f"/api/v5/market/ticker?instId={c}-USDT")[0]["last"])
+            v = fb[c] * px
+            print("Global fon", c, "≥1 USD:", v >= 1, "· ≥10 USD:", v >= 10, "· ≥50 USD:", v >= 50)
+    tx = transfer.Ex("https://tr.okx.com", "OKX")
+    tb = {x["ccy"]: float(x.get("bal") or 0) for x in tx.req("GET", "/api/v5/asset/balances")}
+    print("TR fon USDT ≥1:", tb.get("USDT", 0) >= 1, "· ≥10:", tb.get("USDT", 0) >= 10, "· ≥50:", tb.get("USDT", 0) >= 50)
+except Exception as err:
+    print("okunamadı:", m(err)[:120])
