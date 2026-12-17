@@ -34,8 +34,9 @@ def _design(state):
                      ("fut", (state.get("levr") or {}).get("trades") or [], "pnl")):
         done = [t for t in tr if t.get("ts", 0) >= t0 and (t.get("side") in ("SAT", "UZUN", "KISA"))]
         buys = [t for t in tr if t.get("ts", 0) >= t0 and t.get("side") == "AL"]
-        out[k] = {"pnl": round(sum(float(t.get(f) or 0) for t in done), 2), "n": len(done), "buys": len(buys),
-                  "win": sum(1 for t in done if float(t.get(f) or 0) > 0)}
+        pos_pnl = config.by_position(done, f)  # bir pozisyonun kısmi satışları ve kapanışı tek işlem
+        out[k] = {"pnl": round(sum(pos_pnl), 2), "n": len(pos_pnl), "buys": len(buys),
+                  "win": sum(1 for v in pos_pnl if v > 0)}
     return out
 
 

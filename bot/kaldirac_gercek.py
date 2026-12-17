@@ -547,6 +547,12 @@ def _sync(D, R, cfg):
                 amt = min(max(0.0, want - base), free)
                 if R["funded"] <= 0 and amt < 1 and base >= 1:
                     R["funded"] = round(min(base, want), 4)
+                if amt < 1 and base < 1 and not R.get("nofund"):
+                    # bütçe ayarlı ama aktarılacak para yok: masa işlem açamaz; sebep bir kez yazılır (para gelince silinir)
+                    R["nofund"] = True
+                    _note(R, "risk", "Futures bütçesi aktarılamıyor: Global fon hesabında futures için boş USDT yok; para gelince otomatik aktarılır")
+                if amt >= 1 or base >= 1:
+                    R.pop("nofund", None)
                 if amt >= 1:
                     R["funded"] = base
                     R["fund_try"] = {"eq": eq, "amt": amt, "base": base}  # yanıt kaybolursa: bir sonraki eşitlemede bakiyeden doğrulanır
@@ -780,7 +786,10 @@ def _open(D, R, cfg, ev):
     eq = eq0 * share  # hisse payı açıkken bu tarafın kesesi (kapalıyken bütün kasa)
     free = min(R["avail"], max(0.0, eq - used)) if share < 1 else R["avail"]  # öteki tarafın payına dokunulmaz
     if free <= 0:
-        _note(R, "risk", f"GERÇEK ENGEL {c} {name}: {'hisse' if c in HISSE else 'kripto'} payı dolu")
+        # Açık pozisyon yokken boş teminat sıfırsa sebep pay değil, masada para olmamasıdır (bütçe fon hesabından gelmedi)
+        why = ("masada boş USDT yok (bütçe Global fon hesabından aktarılamadı)" if not R["pos"] and R["avail"] <= 0
+               else f"{'hisse' if c in HISSE else 'kripto'} payı dolu")
+        _note(R, "risk", f"GERÇEK ENGEL {c} {name}: {why}")
         return
     # teminat pozisyon başına kasanın 1/en fazla pozisyon'u (en az 1/3'ten büyük değil): pozisyon sayısı artınca
     # her biri küçülür, aynı kasayla daha çok işlem açılabilir
@@ -1226,7 +1235,8 @@ def public(state):
     if not R:
         return None
     done = R["trades"]
-    wins = [t for t in done if t["pnl"] > 0]
+    pos_pnl = config.by_position(done)  # kısmi satışlar ve kapanış: tek işlem
+    wins = [v for v in pos_pnl if v > 0]
     upl = sum(p.get("upl", 0) for p in R["pos"].values())
     return {"on": R.get("on"), "equity": round(R["eq"], 2), "funded": R["funded"], "harvest": R["harvest"], "lev_cur": R.get("lev_cur"),
             "pnl": round(R.get("realized", 0.0) + upl, 2), "upl": round(upl, 2), "loss_left": R.get("loss_left"), "loss_max": R.get("loss_max"),
@@ -1235,4 +1245,4 @@ def public(state):
                            "now": p["now"], "stop": p["stop"], "tp": p["tp"], "liq": p["liq"], "margin": round(p["margin"], 4),
                            "pnl": round(p.get("upl", 0), 4), "why": p["why"], "lev": p.get("lev"), "trailed": bool(p.get("trailed"))} for c, p in R["pos"].items()],
             "trades": done[-40:][::-1], "log": R["log"][-40:][::-1], "equity_series": R["equity"][-200:], "fav": config.top_earners(done),
-            "closed": len(done), "win_rate": round(len(wins) / len(done) * 100) if done else None, "coins": _coins(done)}
+            "closed": len(pos_pnl), "win_rate": round(len(wins) / len(pos_pnl) * 100) if pos_pnl else None, "coins": _coins(done)}

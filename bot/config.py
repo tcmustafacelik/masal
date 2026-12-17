@@ -101,6 +101,26 @@ def banned(desk, *names):
     return any(n and ban_key(n) in b for n in names)
 
 
+def by_position(trades, f="pnl"):
+    """Kapanan işlemleri pozisyona göre birleştirir: bir pozisyonun kısmi satışları ve kapanışı tek işlem sayılır
+    (aynı coin, yön ve açılış zamanı). Açılış zamanı olmayan eski kayıt ve spot satışı kendi başına bir işlemdir.
+    Dönen: her pozisyonun toplam kâr/zararı (ilk görülme sırasıyla)."""
+    out, at = [], {}
+    for t in trades or []:
+        v = float(t.get(f) or 0)
+        o = t.get("open")
+        if not o:
+            out.append(v)
+            continue
+        k = (t.get("sym") or t.get("inst"), t.get("side"), o)
+        if k in at:
+            out[at[k]] += v
+        else:
+            at[k] = len(out)
+            out.append(v)
+    return out
+
+
 def top_earners(trades, n=5):
     """Favoriler: kapanan işlemlerden en çok toplam kâr getiren coin/tokenler (yalnız toplamda kârda olanlar).
     [{"sym", "pnl", "n" (işlem), "w" (kârlı işlem)}], kârı büyükten küçüğe."""

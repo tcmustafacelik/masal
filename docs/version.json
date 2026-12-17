@@ -1,10 +1,19 @@
 {
-  "version": "1.176.6",
+  "version": "1.177.0",
   "date": "2026-12-17",
   "notes": [
-    "Denetim düzeltmeleri: Simya token koruması, aktarım iptali, Global döküm adları"
+    "Futures gerçek masası: para yokken yanıltıcı \"payı dolu\" yerine gerçek sebep yazılır (bütçe aktarılamıyorsa bir kez bildirilir)",
+    "Kazanma oranı: bir pozisyonun kısmi satışları ve kapanışı tek işlem sayılır"
   ],
   "history": [
+    {
+      "version": "1.177.0",
+      "date": "2026-12-17",
+      "notes": [
+        "Futures gerçek masası: para yokken yanıltıcı \"payı dolu\" yerine gerçek sebep yazılır (bütçe aktarılamıyorsa bir kez bildirilir)",
+        "Kazanma oranı: bir pozisyonun kısmi satışları ve kapanışı tek işlem sayılır"
+      ]
+    },
     {
       "version": "1.176.6",
       "date": "2026-12-17",
@@ -101,13 +110,6 @@
       "date": "2026-12-16",
       "notes": [
         "Özet: sekmelerde küçük tutarlar ondalıklı, sıfır rozetinde ok yok, Simya ve KASA renkleri ayrıldı, Global bütçesinde masadaki para"
-      ]
-    },
-    {
-      "version": "1.175.2",
-      "date": "2026-12-16",
-      "notes": [
-        "Futures bütçesinin yanında masadaki gerçek para da yazıyor"
       ]
     }
   ]

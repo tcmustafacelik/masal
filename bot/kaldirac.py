@@ -562,10 +562,11 @@ def replay(series, cfg, days):
         mdd = max(mdd, (peak - eq) / peak if peak > 0 else 0)
         eqs.append([ts, round(eq, 2)])
     done = L["trades"]
-    wins = [x for x in done if x["pnl"] > 0]
+    pos_pnl = config.by_position(done)  # kısmi satışlar ve kapanış: tek işlem
+    wins = [v for v in pos_pnl if v > 0]
     eq = L["bank"] + sum(_upnl(p, p["now"]) for p in L["positions"].values())
-    return {"pnl_pct": round((eq / L["start"] - 1) * 100, 2), "trades": len(done),
-            "win_rate": round(len(wins) / len(done) * 100, 1) if done else 0, "max_drawdown": round(mdd * 100, 2),
+    return {"pnl_pct": round((eq / L["start"] - 1) * 100, 2), "trades": len(pos_pnl),
+            "win_rate": round(len(wins) / len(pos_pnl) * 100, 1) if pos_pnl else 0, "max_drawdown": round(mdd * 100, 2),
             "long": sum(1 for x in done if x["side"] == "UZUN"), "short": sum(1 for x in done if x["side"] == "KISA"),
             "open": len(L["positions"]), "mod": mod, "equity": eqs[::6]}
 
@@ -628,12 +629,13 @@ def public(state):
         return None
     eq = L["bank"] + sum(_upnl(p, p["now"]) for p in L["positions"].values())
     done = L["trades"]
-    wins = [t for t in done if t["pnl"] > 0]
+    pos_pnl = config.by_position(done)  # kısmi satışlar ve kapanış: tek işlem
+    wins = [v for v in pos_pnl if v > 0]
     return {"equity": round(eq, 2), "start": L["start"], "stats": L["stats"], "halt": L["halt"],
             "positions": [{"sym": c, "side": "UZUN" if p["side"] > 0 else "KISA", "ts": p["ts"], "entry": p["entry"],
                            "now": p["now"], "stop": p["stop"], "tp": p["tp"], "liq": p["liq"], "margin": round(p["margin"], 2),
                            "pnl": round(_upnl(p, p["now"]), 2), "why": p["why"]} for c, p in L["positions"].items()],
             "trades": done[-40:][::-1], "log": L["log"][-40:][::-1], "equity_series": L["equity"][-200:], "fav": config.top_earners(done),
             "watch": watch_list(L, {c: p for c, p in _SNAP.get("px", {}).items()}),
-            "closed": len(done), "win_rate": round(len(wins) / len(done) * 100) if done else None,
+            "closed": len(pos_pnl), "win_rate": round(len(wins) / len(pos_pnl) * 100) if pos_pnl else None,
             "updated": L.get("snap"), "err": _SNAP.get("err") or ""}
