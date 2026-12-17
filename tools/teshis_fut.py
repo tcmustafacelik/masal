@@ -1,0 +1,49 @@
+"""Futures gerçek masası neden açmıyor: tek seferlik tanı (salt okur, emir/aktarım yok).
+Depo ve günlük herkese açık: TUTAR YAZILMAZ, yalnız var/yok ve oranlar."""
+import json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from bot import run, settings, transfer
+
+
+def yn(x):
+    return "var" if x else "yok"
+
+
+def pct(a, b):
+    return "-" if not b else f"%{a / b * 100:.0f}"
+
+
+st = run.load_state()
+S = settings.load()
+raw_g = dict(S.get("gspot") or {})
+raw_l = dict(S.get("lev") or {})
+print("Ayar gspot: on", raw_g.get("on"), "· yen", raw_g.get("yen"), "· bütçe", yn(float(raw_g.get("budget") or 0) > 0))
+print("Ayar lev: on", raw_l.get("on"), "· bütçe", yn(float(raw_l.get("real_budget") or 0) > 0))
+settings.apply(S)
+print("Etkin gspot.real:", (S.get("gspot") or {}).get("real"), "· lev.real:", (S.get("lev") or {}).get("real"))
+L = st.get("levr") or {}
+want = float(raw_l.get("real_budget") or 0)
+print("levr: funded", yn(L.get("funded", 0) > 0), "· eq", yn(L.get("eq", 0) > 0), "· avail", yn(L.get("avail", 0) > 0),
+      "· funded/bütçe", pct(L.get("funded", 0), want), "· dead", repr((L.get("dead") or "")[:40]), "· halt", bool(L.get("halt")),
+      "· poz", len(L.get("pos") or {}), "· opening", len(L.get("opening") or {}), "· move_wait", bool(L.get("move_wait")))
+G = st.get("gspotr") or {}
+print("gspotr:", yn(G), "· cash", yn(G.get("cash", 0) > 0), "· phys", yn(G.get("phys", 0) > 0),
+      "· phys/cash", pct(G.get("phys", 0), G.get("cash", 0)), "· poz", len(G.get("positions") or {}), "· pending", len(G.get("pending") or {}),
+      "· ret", bool(G.get("ret")), "· budget_set", yn(G.get("budget_set")), "· funded/start", pct(G.get("funded", 0), G.get("start", 0)),
+      "· halt", bool(G.get("halt")))
+try:
+    ex = transfer.Ex("https://www.okx.com", "OKXG")
+    det = [x for x in ex.req("GET", "/api/v5/account/balance?ccy=USDT")[0].get("details", []) if x["ccy"] == "USDT"]
+    a = float(det[0].get("availBal") or 0) if det else 0.0
+    e = float(det[0].get("eq") or 0) if det else 0.0
+    ph = float(G.get("phys", 0))
+    print("Global işlem USDT: boş", yn(a > 0), "· phys/boş", pct(ph, a), "· boş − phys > 1:", a - ph > 1,
+          "· eq−phys > 1:", e - ph > 1, "· levr.eq/(eq−phys)", pct(L.get("eq", 0), max(0.0, e - ph)))
+    f = ex.funding("USDT")
+    print("Global fon USDT: var", f > 0, "· gspot cash−phys/fon", pct(max(0.0, G.get("cash", 0) - ph), f))
+except Exception as err:
+    print("borsa okunamadı:", str(err)[:120])
+for t, k, x in (L.get("log") or [])[-12:]:
+    print("levr log:", k, "".join("#" if ch.isdigit() else ch for ch in str(x))[:110])
+for t, k, x in (G.get("log") or [])[-8:]:
+    print("gspotr log:", k, "".join("#" if ch.isdigit() else ch for ch in str(x))[:110])
