@@ -22,6 +22,8 @@ jobs:
       - run: pip install --quiet cryptography==51.0.1
       - name: Tanı
         env:
+          OKX_API_KEY: ${{ secrets.OKX_API_KEY }}
+          OKX_API_SECRET: ${{ secrets.OKX_API_SECRET }}
           OKX_API_PASSPHRASE: ${{ secrets.OKX_API_PASSPHRASE }}
           OKXG_API_KEY: ${{ secrets.OKXG_API_KEY }}
           OKXG_API_SECRET: ${{ secrets.OKXG_API_SECRET }}

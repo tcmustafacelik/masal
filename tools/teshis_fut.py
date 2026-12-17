@@ -1,6 +1,6 @@
 """Futures gerçek masası neden açmıyor: tek seferlik tanı (salt okur, emir/aktarım yok).
 Depo ve günlük herkese açık: TUTAR YAZILMAZ, yalnız var/yok ve oranlar."""
-import json, os, sys
+import json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from bot import run, settings, transfer
 
@@ -60,3 +60,22 @@ for t, k, x in (L.get("log") or [])[-40:]:
     print("levr log:", k, "".join("#" if ch.isdigit() else ch for ch in str(x))[:110])
 for t, k, x in (G.get("log") or [])[-8:]:
     print("gspotr log:", k, "".join("#" if ch.isdigit() else ch for ch in str(x))[:110])
+print("---- ek ----")
+for t, k, x in (L.get("log") or []):
+    s = str(x)
+    if "GERÇEK ENGEL" in s or "GERÇEK RED" in s:
+        continue
+    print("levr log tüm:", time.strftime("%m-%d %H:%M", time.gmtime(t / 1000 if t > 1e11 else t)), k, m(s)[:110])
+for e in (X.get("log") or [])[-15:]:
+    print("xfer log:", m(e)[:150])
+for j in (X.get("jobs") or [])[-6:]:
+    print("xfer iş:", j.get("dir"), j.get("src"), j.get("stage"), m(j.get("msg"))[:80])
+for nm, pre, base in (("Global", "OKXG", "https://www.okx.com"), ("TR", "OKX", "https://tr.okx.com")):
+    try:
+        exx = transfer.Ex(base, pre)
+        d = exx.req("GET", "/api/v5/account/balance")[0].get("details", [])
+        print(nm, "işlem hesabındaki varlıklar (1 USD üstü):", [x["ccy"] for x in d if float(x.get("eqUsd") or 0) > 1])
+        fb = exx.req("GET", "/api/v5/asset/balances")
+        print(nm, "fon hesabındaki varlıklar (sıfır olmayan):", [x["ccy"] for x in fb if float(x.get("bal") or 0) > 0])
+    except Exception as err:
+        print(nm, "okunamadı:", m(err)[:120])
