@@ -10,7 +10,7 @@ import json
 import os
 import zlib
 
-ITER = 150_000
+ITER = 600_000  # 1.176.5: 150 bin → 600 bin (günümüzde önerilen); eski kayıtlar kendi tur sayısıyla açılır
 
 
 def password():

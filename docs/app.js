@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.176.4';
+const APP_VERSION = '1.176.5';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -294,7 +294,7 @@ function inflateRaw(src) {
     } while (!last);
     return out.subarray(0, n);
 }
-async function seal(obj, pw, iter = 150000) {
+async function seal(obj, pw, iter = 600000) {
     const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
     const k = await deriveKey(pw, salt, iter);
     const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(JSON.stringify(obj)));

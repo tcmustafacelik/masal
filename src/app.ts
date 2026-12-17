@@ -1,4 +1,4 @@
-const APP_VERSION='1.176.4';
+const APP_VERSION='1.176.5';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -134,7 +134,7 @@ function inflateRaw(src: Uint8Array): Uint8Array {
         else{const len=LB[sy-257]+bits(LE[sy-257]),ds=decode(dh),dist=DB[ds]+bits(DE[ds]);if(dist>n)throw new Error('inflate');need(len);for(let i=0;i<len;i++,n++)out[n]=out[n-dist]}}}
   }while(!last);
   return out.subarray(0,n)}
-async function seal(obj: unknown, pw: string, iter = 150000): Promise<Sealed> {const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+async function seal(obj: unknown, pw: string, iter = 600000): Promise<Sealed> {const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
   const k=await deriveKey(pw,salt,iter);const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(JSON.stringify(obj)));
   return {enc:1,iter,salt:b64e(salt),iv:b64e(iv),ct:b64e(ct)}}
 let pw=localStore('masal_pw')||'';
