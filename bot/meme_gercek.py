@@ -305,11 +305,41 @@ def _swap(key, addr, inp, out, amount):
     o = _jup(f"/order?inputMint={inp}&outputMint={out}&amount={int(amount)}&taker={addr}")
     if not o.get("transaction"):
         raise RuntimeError(o.get("errorMessage") or o.get("error") or "Jupiter işlem vermedi")
+    o["_inp"], o["_amt"] = inp, int(amount)  # güvenlik denemesi için istenen (yanıttaki alan eksik / farklı olsa da)
     return o
 
 
+SIM_FEE = 0.02  # SOL: ağ ücreti + öncelik ücreti + yeni token hesabı kirası için pay (gerçek gider bunun çok altında)
+
+
+def _sim_guard(signed, addr, o):
+    """Gönderimden önce imzalı işlem zincirde denenir (simulateTransaction): cüzdandan çıkacak SOL, alımda verilecek
+    tutar + ücret payını, satışta ücret payını aşıyorsa işlem GÖNDERİLMEZ (Jupiter'den bozuk / kötü niyetli işlem
+    gelirse cüzdan boşaltılamasın). Deneme yapılamazsa (RPC yanıtı yok / beklenmedik biçim) işlem eskisi gibi gider."""
+    try:
+        pre = _rpc("getBalance", [addr, {"commitment": "confirmed"}])["value"]
+        v = _rpc("simulateTransaction", [signed, {"encoding": "base64", "sigVerify": False, "replaceRecentBlockhash": True,
+                                                  "commitment": "confirmed", "accounts": {"encoding": "base64", "addresses": [addr]}}])["value"]
+        acc = (v.get("accounts") or [None])[0]
+        if v.get("err") or not acc or "lamports" not in acc:
+            return None  # deneme sonuç vermedi: karar zincire bırakılır (başarısız işlem zaten gerçekleşmez)
+        post = int(acc["lamports"])
+    except Exception as e:
+        print("Simya: işlem denemesi yapılamadı:", str(e)[:100])
+        return None
+    inp = o.get("_inp") or o.get("inputMint")
+    spend = max(int(o.get("_amt") or 0), int(o.get("inAmount") or 0)) if inp == SOL else 0
+    loss = int(pre) - post
+    if loss > spend + SIM_FEE * 1e9:
+        raise RuntimeError(f"güvenlik: işlem cüzdandan beklenenden fazla SOL çıkarıyordu ({loss / 1e9:.4f} SOL, "
+                           f"beklenen en çok {(spend + SIM_FEE * 1e9) / 1e9:.4f}); imzalanan işlem gönderilmedi")
+    return loss
+
+
 def _execute(key, o):
-    body = {"signedTransaction": sign_tx(o["transaction"], key), "requestId": o["requestId"]}
+    signed = sign_tx(o["transaction"], key)
+    _sim_guard(signed, b58e(_pub(key)), o)
+    body = {"signedTransaction": signed, "requestId": o["requestId"]}
     for i in range(3):
         try:
             r = _post(JUPS[_JUP["i"]] + "/execute", body)  # emri veren adrese (requestId o adrese ait)
