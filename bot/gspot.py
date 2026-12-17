@@ -482,6 +482,9 @@ def _book_sell(G, inst, lots, got, px, reason, ts, fee=None):
     G["trades"].append({"ts": ts, "inst": inst, "sym": inst.split("-")[0], "side": "SAT", "price": px,
                         "usd": round(got, 2), "pnl": round(pnl, 2), "pct": round(pnl / cost * 100, 1) if cost else 0,
                         "reason": reason, **({"fee": round(fee, 6)} if fee is not None else {})})
+    if len(G["trades"]) > 300:  # listeden düşen satışların sonucu ayrı tutulur (ekranda "listeden düşen satışlar")
+        cut = sum(t.get("pnl") or 0 for t in G["trades"][:-300] if t.get("side") == "SAT")
+        G["rp_cut"] = round(float(G.get("rp_cut") or 0.0) + cut, 6)
     G["trades"] = G["trades"][-300:]
     _note(G, "exit", f"SAT {inst.split('-')[0]} {config.usdt(got)} · {config.usdt(pnl, True)} · {reason}", ts)
 
@@ -1510,7 +1513,8 @@ def public(G):
             "equity_series": G["equity"][-200:], "sells": len(sells), "realized": round(sum(t["pnl"] for t in sells), 2),
             "win_rate": round(len(wins) / len(sells) * 100) if sells else None, "watch": G.get("watch"),
             "fav": config.top_earners(G["trades"]), "warm": warm, "uni": n, "stats": G["stats"],
-            "rp_adj": round(float(G.get("rp_adj") or 0.0), 2),
+            "rp_adj": round(float(G.get("rp_adj") or 0.0), 2), "rpnl": round(float(G.get("rpnl") or 0.0), 2),
+            "rp_cut": round(float(G.get("rp_cut") or 0.0), 2), "tn": len(G["trades"]),
             "phys": round(max(0.0, G.get("phys", 0.0)), 2), "fund_res": round(max(0.0, G["cash"] - G.get("phys", 0.0)), 2), "nousd": bool(G.get("cool") and G.get("nousd_ts")),
             "coins": list(agg.values()), "recon": G.get("recon"),
             "blk": (G.get("blk") or [])[-60:][::-1], "dlog": G.get("dlog") or [], "lot_k": G.get("lot_k", 1.0),

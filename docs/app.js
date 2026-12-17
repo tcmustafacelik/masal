@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.175.9';
+const APP_VERSION = '1.176.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -1192,7 +1192,14 @@ function gsBreak(G) {
     const tot = +G?.pnl || 0, rs = +G?.realized || 0, op = (G?.positions || []).reduce((a, p) => a + (+p.pnl || 0), 0), ot = tot - rs - op;
     if (Math.abs(ot) < 0.5)
         return '';
-    const f = (v) => `<b class="${cls(v)}">${sgnU(v)}</b>`;
+    const f = (v) => `<b class="${cls(v)}">${sgnU(v)}</b>`, z = (v) => Math.abs(v) >= 0.05;
+    if (G?.rpnl != null) {
+        const adj = +G.rp_adj || 0, cut = +G.rp_cut || 0, old = (+G.rpnl) - rs - adj - cut, tn = +G.tn || 0;
+        const p = [z(adj) ? `eşleştirme farkı ${f(adj)}` : '', z(cut) ? `listeden düşen eski satışlar ${f(cut)}` : '',
+            z(old) ? `${tn >= 300 ? 'listeden düşen eski satışlar / eski kayıt' : 'eski kayıt'} ${f(old)}` : ''].filter(Boolean).join(' · ');
+        const why = z(old) ? (tn >= 300 ? ' Satış listesi son 300 işlemi tutar; daha eski satışların sonucu toplamda kalır.' : ' Bu kısım botun eski sürümlerinde (deftere geçişten önce) kapanmış işlemlerin sonucudur; borsadan giden gerçek kâr/zarardır, hata değil.') : '';
+        return `<p class="mnote gsbr">${ic('i-info')}<span>Sonucun dökümü: satışlar ${f(rs)} · açık coinler ${f(op)}${p ? ' · ' + p : ''}. Toplam sonuç ${f(tot)} hepsinin toplamıdır.${why}</span></p>`;
+    }
     const adj = G?.rp_adj != null ? +G.rp_adj : null, old = adj != null ? ot - adj : null;
     const parts = adj != null ? `${Math.abs(adj) >= 0.005 ? ` · eşleştirme farkı ${f(adj)}` : ''}${Math.abs(old) >= 0.5 ? ` · önceki kayıt ${f(old)}` : ''}` : ` · işlem dışı ${f(ot)}`;
     return `<p class="mnote gsbr">${ic('i-info')}<span>Sonucun dökümü: satışlar ${f(rs)} · açık coinler ${f(op)}${parts}. Satış listesinde görünmeyen kısım: eşleştirmede borsada bulunamayıp kayıttan çıkarılan coinlerin değer farkı${adj != null ? ' (bundan sonra ayrı sayılır)' : ''} ve eski kayıt düzeltmeleri; toplam sonuca girer.</span></p>`;
