@@ -1,4 +1,4 @@
-const APP_VERSION='1.176.0';
+const APP_VERSION='1.176.1';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -769,7 +769,7 @@ function gsBreak(G: any): string {
     const adj=+G.rp_adj||0,cut=+G.rp_cut||0,old=(+G.rpnl)-rs-adj-cut,tn=+G.tn||0;
     const p=[z(adj)?`eşleştirme farkı ${f(adj)}`:'',z(cut)?`listeden düşen eski satışlar ${f(cut)}`:'',
       z(old)?`${tn>=300?'listeden düşen eski satışlar / eski kayıt':'eski kayıt'} ${f(old)}`:''].filter(Boolean).join(' · ');
-    const why=z(old)?(tn>=300?' Satış listesi son 300 işlemi tutar; daha eski satışların sonucu toplamda kalır.':' Bu kısım botun eski sürümlerinde (deftere geçişten önce) kapanmış işlemlerin sonucudur; borsadan giden gerçek kâr/zarardır, hata değil.'):'';
+    const why=(z(adj)?' Eşleştirme farkı: borsada bulunamayıp kayıttan çıkarılan coinlerin alış maliyeti ile çıkarıldığı andaki piyasa değeri arasındaki fark (coin borsadan elle satılmış ya da başka hesaba gitmişse bot satışı görmez, bu farkı yazar).':'')+(z(old)?(tn>=300?' Satış listesi son 300 işlemi tutar; daha eski satışların sonucu toplamda kalır.':' Bu kısım botun eski sürümlerinde (deftere geçişten önce) kapanmış işlemlerin sonucudur; borsadan giden gerçek kâr/zarardır, hata değil.'):'');
     return `<p class="mnote gsbr">${ic('i-info')}<span>Sonucun dökümü: satışlar ${f(rs)} · açık coinler ${f(op)}${p?' · '+p:''}. Toplam sonuç ${f(tot)} hepsinin toplamıdır.${why}</span></p>`;
   }
   const adj=G?.rp_adj!=null?+G.rp_adj:null,old=adj!=null?ot-adj:null;

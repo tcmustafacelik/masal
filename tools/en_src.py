@@ -1108,6 +1108,7 @@ EN = {
     "İPTAL": "CANCEL",
     "HATA": "ERROR",
     "KISMEN": "PARTIAL",
+    " Eşleştirme farkı: borsada bulunamayıp kayıttan çıkarılan coinlerin alış maliyeti ile çıkarıldığı andaki piyasa değeri arasındaki fark (coin borsadan elle satılmış ya da başka hesaba gitmişse bot satışı görmez, bu farkı yazar).": " Reconciliation difference: the gap between the purchase cost of coins removed from the record (not found on the exchange) and their market value at removal (if a coin was sold manually on the exchange or moved to another account, the bot does not see that sale and records this difference).",
     "eşleştirme farkı ": "reconciliation difference ", "listeden düşen eski satışlar ": "older sales dropped from the list ",
     "listeden düşen eski satışlar / eski kayıt": "older sales dropped from the list / earlier record", "eski kayıt": "earlier record",
     ". Toplam sonuç ": ". The total result ", " hepsinin toplamıdır.": " is the sum of all of these.",

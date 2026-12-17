@@ -512,6 +512,11 @@ def _ledger(R, ts):
             R["rpnl"] = round(R["cash"] + cost - R["start"], 6)
         else:
             R["rpnl"] = round(sum(t.get("pnl") or 0 for t in R["trades"] if t.get("side") == "SAT"), 6)
+    if "rp_mig" not in R:  # 1.176.1: 1.175.7 öncesi eşleştirme farkları da "eşleştirme farkı" sayılsın (yalnız ekran alanı)
+        if len(R["trades"]) < 300:  # liste hiç budanmadıysa satışlar dışındaki her şey eşleştirmeden gelmiştir
+            sold = sum(t.get("pnl") or 0 for t in R["trades"] if t.get("side") == "SAT")
+            R["rp_adj"] = round(R["rpnl"] - sold - float(R.get("rp_cut") or 0.0), 6)
+        R["rp_mig"] = 1
     miss = R["start"] + R["rpnl"] - cost - R["cash"]
     if abs(miss) < 0.01:
         return

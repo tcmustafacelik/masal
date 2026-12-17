@@ -1,10 +1,17 @@
 {
-  "version": "1.176.0",
+  "version": "1.176.1",
   "date": "2026-12-17",
   "notes": [
-    "Global sonuç dökümü: önceki kayıt parçalara ayrıldı (eski kayıt / listeden düşen satışlar)"
+    "Global: eski kayıt doğru adlandırıldı (1.175.7 öncesi eşleştirme farkı)"
   ],
   "history": [
+    {
+      "version": "1.176.1",
+      "date": "2026-12-17",
+      "notes": [
+        "Global: eski kayıt doğru adlandırıldı (1.175.7 öncesi eşleştirme farkı)"
+      ]
+    },
     {
       "version": "1.176.0",
       "date": "2026-12-17",
@@ -101,13 +108,6 @@
       "date": "2026-12-16",
       "notes": [
         "Kasalar: OKX Global'in Fon (Funding) ve İşlem (Trading) cüzdanları ayrı görünür; aktarım adları Fon ↔ İşlem"
-      ]
-    },
-    {
-      "version": "1.172.3",
-      "date": "2026-12-16",
-      "notes": [
-        "Simya: yarım elle satış da kâr/zararıyla yazılır, kâr kademelerini bozmaz"
       ]
     }
   ]
