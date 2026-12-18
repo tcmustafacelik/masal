@@ -737,6 +737,19 @@ input,textarea,.inp{-webkit-user-select:text;user-select:text}
 .xsend .xgh .xe{width:22px;height:22px;border-radius:7px}.xsend .xgh .xe svg{width:12px;height:12px}
 .xsend .xt{margin-top:6px}
 .xsend .hint{margin:10px 2px 0}
+.xf .xk.xk4{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+@media (max-width:360px){.xf .xk.xk4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.xpick{display:flex;flex-wrap:wrap;gap:6px}
+.xpick button{flex:1 1 30%;min-width:0;border:1px solid var(--line2);background:transparent;color:var(--text);border-radius:10px;padding:8px 4px;font:inherit;font-size:12px;font-weight:650;-webkit-tap-highlight-color:transparent}
+.xpick button.on{border-color:var(--acc-line);background:var(--acc-bg);color:var(--acc)}
+.xsend .xgo{margin-top:10px}
+.xpre{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.xpre button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:1px solid var(--line2);background:transparent;color:var(--text);border-radius:12px;padding:10px;font:inherit;-webkit-tap-highlight-color:transparent}
+.xpre b{font-size:12.5px;font-weight:700}.xpre small{color:var(--muted);font-size:10.5px}
+.xfold{display:flex;align-items:center;gap:6px;width:100%;margin-top:8px;border:0;background:transparent;color:var(--muted);font:inherit;font-size:12.5px;font-weight:650;padding:6px 2px;-webkit-tap-highlight-color:transparent}
+.xfold .i{width:14px;height:14px;transition:transform .15s}
+.xfold.on .i{transform:rotate(90deg)}
+.xfold b{color:var(--text)}
 .xf .xj{margin-top:0;border-top:0;padding-top:0}
 .xlogc{padding:4px 12px}
 .xl{display:flex;gap:10px;padding:8px 0;font-size:12px;line-height:1.4}.xl+.xl{border-top:1px solid var(--line2)}
@@ -1854,9 +1867,9 @@ body.spot-bos section:has(>#positions),body.spot-bos section:has(>#trades),body.
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script src="hisse.js?v=1.177.1"></script>
-<script src="meme.js?v=1.177.1"></script>
-<script src="kurallar.js?v=1.177.1"></script>
-<script src="app.js?v=1.177.1"></script>
+<script src="hisse.js?v=1.177.2"></script>
+<script src="meme.js?v=1.177.2"></script>
+<script src="kurallar.js?v=1.177.2"></script>
+<script src="app.js?v=1.177.2"></script>
 </body>
 </html>

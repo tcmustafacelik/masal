@@ -25,6 +25,17 @@ def _px():
         return float(json.load(f)["data"][0]["last"])
 
 
+def sol_floor(mn, fee, px):
+    """En az SOL çekimi + ağ ücreti, %5 payla, USDT. Bunun altındaki tutarla SOL alınmaz."""
+    return (float(mn) + float(fee)) * float(px) * 1.05
+
+
+def sol_min_msg(usd, mn, need):
+    """1 USDT kuralı borsanın çekim alt sınırının altındaysa: para harcanmadı, sebep düz Türkçe."""
+    return (f"OKX Global en az {mn:g} SOL çekiyor (ağ ücretiyle yaklaşık {math.ceil(need)} USDT). "
+            f"{float(usd):.2f} USDT gönderilmedi; para Global fon hesabında duruyor")
+
+
 def _cu16(n):
     out = b""
     while True:
@@ -121,13 +132,12 @@ def _g2m(g, job, X, N, note):
             return
         if not job.get("bought"):
             usd = job["amt"]
-            if job.get("src") == "pay" and not (job.get("moved") or job.get("ordId") or job.get("clOrd")):
-                # Simya payı (otomatik): SOL almadan ÖNCE en az çekime yetiyor mu bakılır; yetmiyorsa hiçbir şey harcanmaz,
-                # birikim o tutara ulaşınca yeniden denenir (transfer._mpay_step "need" alanını okur)
-                need = (mn + fee) * _px() * 1.05
-                if usd < need:
-                    job["need"] = math.ceil(need)
-                    raise RuntimeError(f"birikim OKX Global'in en az SOL çekiminin altında (yaklaşık {math.ceil(need)} USDT gerekir)")
+            need = sol_floor(mn, fee, _px())
+            if not (job.get("moved") or job.get("ordId") or job.get("clOrd") or job.get("bought")) and usd < need:
+                # SOL almadan önce borsanın en az çekimi: yetmiyorsa hiçbir şey harcanmaz, iş bir kez düşer.
+                # Simya payında birikim bu tutara yazılır ve o kadar birikince yeniden denenir (need).
+                job["need"] = math.ceil(need)
+                raise RuntimeError(sol_min_msg(usd, mn, need))
             if not job.get("ordId"):
                 cl = job.get("clOrd") or (_cl(job, "g") if job.get("moved") else None)  # kayıt kaybolsa da sabit kimlikle aranır
                 if cl:
@@ -143,11 +153,26 @@ def _g2m(g, job, X, N, note):
                 if not job.get("moved"):
                     from . import gspot
                     # Global spot'a ayrılan para kullanılmaz; elle istek Simya payı birikimine de dokunmaz (pay işi kendi parasını kullanır)
-                    if g.funding("USDT") - gspot.FUNDRES["v"] - (0.0 if job.get("src") == "pay" else transfer.MRES["v"]) < usd - 0.01:
-                        if job.get("wait") and time.time() * 1000 - job["ts"] < 3 * 3600_000:
-                            job["msg"] = f"{ {'k': 'KASA', 'tr': 'OKX TR'}.get(job.get('via'), 'kaynak')}'den Global'e gelmesi bekleniyor"
+                    free = g.funding("USDT") - gspot.FUNDRES["v"] - (0.0 if job.get("src") == "pay" else transfer.MRES["v"])
+                    if free < usd - 0.01:
+                        wait_ms = 90_000 if job.get("via") == "masa" else 3 * 3600_000
+                        if job.get("wait") and time.time() * 1000 - job["ts"] < wait_ms:
+                            who = {"k": "KASA", "tr": "OKX TR", "masa": "Futures ve Global spot"}.get(job.get("via"), "kaynak")
+                            job["msg"] = f"{who} boştaki para Fon'a geçince Simya'ya gider ({max(0.0, free):.2f} / {usd:.2f} USDT)"
                             return
-                        raise RuntimeError(f"Global fon hesabında {usd:.2f} USDT yok (futures teminatına dokunulmaz)")
+                        if job.get("via") == "masa":
+                            # Süre doldu: gelen kadar gider, gelmeyen (açık pozisyon, coin) yerinde kalır. SOL henüz alınmadı.
+                            usd = math.floor(max(0.0, free) * 100) / 100
+                            if usd < 1:
+                                raise RuntimeError("Futures ve Global spot'tan Fon'a boş USDT gelmedi; açık pozisyon ya da coin varsa yerinde kaldı")
+                            if usd + 0.01 < job["amt"]:
+                                note(X, f"Simya'ya Fon'da hazır olan {usd:.2f} USDT gidiyor; kalan {job['amt'] - usd:.2f} USDT masa ya da pozisyonda kaldı")
+                            job["amt"] = usd
+                            if usd < need:
+                                job["need"] = math.ceil(need)
+                                raise RuntimeError(sol_min_msg(usd, mn, need))
+                        else:
+                            raise RuntimeError(f"Global fon hesabında {usd:.2f} USDT yok (futures teminatına dokunulmaz)")
                     _move_once(g, job, "u", "USDT", usd, transfer.FUNDING, transfer.TRADING)
                     job["moved"] = True
                 job["clOrd"] = cl = _cl(job, "g")  # iş başına tek emir kimliği

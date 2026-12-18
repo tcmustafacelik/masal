@@ -82,8 +82,12 @@ function mmState() {
         return ['Cüzdan bekleniyor', 'bot cüzdanı birkaç saniyede okur', false];
     if (!v.real)
         return ['Gerçek masa kapalı', 'sinyaller izleniyor, para kullanılmıyor', false];
-    if (mmVal() < 10)
-        return [mmVal() >= 0.01 ? 'Para yetersiz' : 'Para yok', mmVal() >= 0.01 ? `Cüzdanda ${U(mmVal(), 2)} var; işlem için en az 10 USDT gönder (Para gönder)` : 'Para gönder ile en az 10 USDT gönder', false];
+    const val = mmVal();
+    if (val < 1)
+        return [val >= 0.01 ? 'Para yetersiz' : 'Para yok', val >= 0.01 ? `Cüzdanda ${U(val, 2)} var; işlem için en az 1 USDT gönder (Para gönder)` : 'Para gönder ile en az 1 USDT gönder', false];
+    const px = +R.solpx || 0, freeUsd = px > 0 ? Math.max(0, (+R.sol || 0) - 0.02) * px : val;
+    if (freeUsd * mmSize() / 100 < 1)
+        return ['Giriş küçük', `Cüzdanda ${U(val, 2)} var; sıradaki giriş 1 USDT'nin altında (0,02 SOL ücret payı kalır). Biraz daha gönder`, false];
     return [`${(R.positions || []).length} token elde`, 'Simya cüzdanında gerçek parayla', true];
 }
 function mmAgents() {
@@ -496,7 +500,7 @@ function mmXfer(dir) {
         <div>${ic('i-link')}<span>Simya adresi</span><b>${escH(mmShort(String(R.addr)))}</b></div>
         <div>${ic('i-flag')}<span>Günlük sınır</span><b>${nf(X.day_sum || 0, 0)} / ${U(X.daily_max || 10000, 0)}</b></div>
       </div>
-      ${g2m ? '<p class="hint" style="margin:8px 2px 0">Simya adresi OKX Global adres defterinde doğrulanmış olmalı. Simya otomatik bölüştürmeden pay almaz; masanın parası yalnız buradan gönderdiğin kadardır.</p>'
+      ${g2m ? '<p class="hint" style="margin:8px 2px 0">Simya adresi OKX Global adres defterinde doğrulanmış olmalı. En az 1 USDT gider; borsanın SOL çekim alt sınırı daha yüksekse bot SOL almadan durur ve sebebi yazar.</p>'
             : '<p class="hint" style="margin:8px 2px 0">Aktarımlar kâr/zarar sayılmaz. Ücret payı için Simya\'da en az 0,02 SOL kalır.</p>'}
       <button class="btn primary xgo" id="mxGo">${ic(g2m ? 'i-in' : 'i-out')}Gönder</button></div>`;
         const inp = document.getElementById('mxAmt'), upd = () => { document.getElementById('mxEq').innerHTML = r && +inp.value ? '≈ ' + tl(+inp.value * r, 0) : '&nbsp;'; };

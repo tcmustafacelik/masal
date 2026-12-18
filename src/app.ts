@@ -1,4 +1,4 @@
-const APP_VERSION='1.177.1';
+const APP_VERSION='1.177.2';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -1291,7 +1291,7 @@ function renderNow(x: Strategy){NOWX=x;
   if(x.halted)st=['red','i-power','Durdu: acil fren devrede',`${String(x.halt_reason||'').replace(/</g,'&lt;')}. Yeni işlem açılmıyor.`];
   else if(x.target_done)st=['','i-flag','Kâr hedefi tuttu',`${tl(parseFloat(x.target_done),0)} hedefine ulaşıldı; bütün coinler satıldı, bot durdu. Devam etmek için Ayarlar'dan hedefi kapat ya da yükselt.`];
   else if(x.paused)st=['amb','i-pause','Beklemede: yeni alım yapmıyor','Ayarlardan durdurdun. Elindeki coinlerin kâr al / zarar durdur koruması sürüyor.'];
-  else if(spotEmpty(x))st=['amb','i-wallet','Masada para yok',splitOn()?'OKX TR alım-satım hesabında bota ait para yok; hata ya da zarar değil. Yeni yatırdığın para otomatik bölüştürmeyle Futures ve Global spota gider. Spot için para ayıracaksan Ayarlar › Kasalar\'da bölüştürmeyi kapatıp yatır, sonra Özet › Tümünü eşleştir.':'OKX TR alım-satım hesabında bota ait para yok; hata ya da zarar değil. Para yatırınca Özet › Tümünü eşleştir ile bütçe güncellenir.'];
+  else if(spotEmpty(x))st=['amb','i-wallet','Masada para yok',splitMode()==='simya'?'OKX TR alım-satım hesabında bota ait para yok; hata ya da zarar değil. Yeni yatırdığın para Simya\'ya gider.':splitOn()?'OKX TR alım-satım hesabında bota ait para yok; hata ya da zarar değil. Yeni yatırdığın para otomatik bölüştürmeyle Futures ve Global spota gider. Spot için para ayıracaksan Ayarlar › Kasalar\'da bölüştürmeyi kapatıp yatır, sonra Özet › Tümünü eşleştir.':'OKX TR alım-satım hesabında bota ait para yok; hata ya da zarar değil. Para yatırınca Özet › Tümünü eşleştir ile bütçe güncellenir.'];
   else if(x.blocked_today)st=['amb','i-stop','Bugünlük durdu','Günlük zarar sınırına ulaşıldı; yarın yeniden alım yapar. Satışlar sürüyor.'];
   else if(w&&!w.room)st=['amb','i-layers','Bütçe sınırı dolu',`Coinlere ayrılan ${tl(w.cap,0)}'nin ${tl(used,0)}'si kullanımda. Bir kademe kârla satılınca yeniden alır.`];
   else if(w&&w.coins>=w.max_coins)st=['amb','i-layers','Coin sayısı dolu',`Aynı anda en fazla ${w.max_coins} coin tutuluyor. Biri satılınca yeni coin alır.`];
@@ -1341,7 +1341,8 @@ const spotGap=(x: any): number=>Math.max(0,+x?.cash_gap||0);
 const spotBase=(x: any): number=>Math.max(0,(+x?.start_cash||0)-spotGap(x));
 /** Gerçek Spot masasında para yok (coin de yok): bot alım yapamaz; "acil fren" değil "para yok" gösterilir */
 /** Otomatik bölüştürme açık mı (yeni yatırma kendiliğinden Futures + Global spota gider) */
-const splitOn=(): boolean=>((S as any)?.xfer?.split?.mode??((S?.settings as any)?.xfer?.auto_split??'split'))==='split';
+const splitMode=(): string=>{const m=(S as any)?.xfer?.split?.mode??((S?.settings as any)?.xfer?.auto_split??'split');return m==='simya'||m==='off'?m:'split'};
+const splitOn=(): boolean=>splitMode()==='split';
 const spotEmpty=(x: any): boolean=>!!x&&!x.locked&&!!x.armed&&!(x.positions||[]).length&&(+x.cash||0)<1;
 
 function renderMetrics(x: Strategy){
@@ -1501,6 +1502,13 @@ function openXJob(id: string){const X: any=(S as any)?.xfer,j=(X?.jobs||[]).find
 document.addEventListener('click',e=>{const t=e.target as HTMLElement;if(t.closest('.xc'))return;const r=t.closest?.('[data-xj]') as HTMLElement;if(r)openXJob(r.dataset.xj)});
 const XST: Record<string, [string, string, string]> = {new:['Sırada','i-clock','w'],sent:['Yolda','i-out','w'],arriving:['Ulaşıyor','i-in','w'],done:['Tamam','i-check','ok'],failed:['Olmadı','i-stop','bad']};
 function xEnd(k: string){const e=XEND[k];return `<span class="xe ${e[2]}">${ic(e[1])}</span>`}
+/** Nereden → Nereye: her çift mevcut bir komuta gider (yeni aktarım yolu yok). */
+const XSHORT: Record<string,string>={tr:'TR',g:'Global',k:'KASA',f:'Futures',gs:'Global spot',m:'Simya'};
+const XFROM=['tr','g','f','gs','m','k'];
+const XPAIR: Record<string,Record<string,string>>={
+  tr:{g:'tr2g',k:'tr2k'},g:{tr:'g2tr',f:'g2f',m:'g2m',k:'g2k'},f:{g:'f2g'},gs:{g:'gs2g',f:'gs2f'},m:{g:'m2g'},k:{g:'k2g',tr:'k2tr'}};
+let XF_FROM='g',XF_TO='m';
+const XOPEN=new Set<string>();
 /** innerHTML sadece içerik değiştiyse yazılır (2 sn'lik yenilemede düğmeler sıfırlanmasın, dokunuş kaybolmasın) */
 function setH(el: HTMLElement, h: string): boolean {if((el as any)._h===h)return false;el.innerHTML=h;(el as any)._h=h;return true}
 /** Düz yazı ve sınıf için aynısı: değişmediyse dokunulmaz */
@@ -1512,32 +1520,44 @@ function renderXfer(){
   const X: any=(S as any)?.xfer;
   if(sel!=='live'||!S?.strategies?.live||S.strategies.live.locked){box.hidden=true;return}
   box.hidden=false;
-  const jobs=(X?.jobs||[]).slice(0,4).map((j: any)=>{const st=XST[j.stage]||[j.stage,'i-info','w'];
+  const jobs=(X?.jobs||[]).slice(0,6).map((j: any)=>{const st=XST[j.stage]||[j.stage,'i-info','w'];
     return `<div class="xr" data-xj="${escH(j.id)}" role="button"><span class="xs ${st[2]}">${ic(st[1])}</span><div class="xm"><b>${xjName(j)}<i>${U(+j.amt||0,2)}</i></b>
       <small>${masaClock(j.ts)} · ${escH(st[0])}${j.stage!=='done'&&j.msg&&j.msg!=='sırada'?' · '+ut(escH(j.msg)):''}${j.src==='split'?'<span> · otomatik bölüştürme</span>':j.src==='pay'?'<span> · Simya payı</span>':j.src==='fut'?'<span> · Futures\'tan</span>':''}</small>${xjBar(j)}</div>${j.stage==='new'?`<button class="xc" data-xc="${escH(j.id)}">İptal</button>`:''}</div>`}).join('');
-  // Kasalar ekranı: her bölüm kendi başlığı ve kartıyla (bakiyeler · para gönder · aktarımlar · küçük bakiyeler · kayıt)
-  // 6: Aktar (TR · Global · Futures arası) ve Çek (borsadan KASA'ya, ayrı izinle) ayrı bölümler; aynı kasaya yön yok
   const wdOn=!!(((orig||S?.settings) as any)?.xfer?.wd_on);
-  const grp: [string,string,string[]][]=[['TR ↔ Global','g',['tr2g','g2tr']],['OKX Global içi · Fon ↔ İşlem','f',['g2f','f2g','gs2f','gs2g']],['Global ↔ Simya','m',['g2m','m2g']],['KASA\'dan yatır','k',['k2g','k2tr']]];
-  const tile=(k: string)=>{const [f,t,sub]=XDIR[k],lk=t==='k'&&!wdOn;return `<button data-x="${k}"${lk?' class="lk"':''}><span class="xrt">${xEnd(f)}${ic('i-chev')}${xEnd(t)}</span><b>${XEND[t][0]}</b><small>${lk?'izin kapalı':sub}</small></button>`};
-  const logRows=((X?.log||[]) as any[]).slice(0,5).map(([t,m0]: [number,string])=>{const m=String(m0).replace(/\bMEME\b/g,'Simya').replace(/\(~([\d.,]+) \$\)/g,'(~$1 USDT)'); /* eski kayıtlar: MEME adı ve $ ekranda görünmez */ const parts=escH(String(m).replace(/^(HATA|İptal:) /,'')).split(' · ');
+  const logRows=((X?.log||[]) as any[]).slice(0,8).map(([t,m0]: [number,string])=>{const m=String(m0).replace(/\bMEME\b/g,'Simya').replace(/\(~([\d.,]+) \$\)/g,'(~$1 USDT)'); /* eski kayıtlar: MEME adı ve $ ekranda görünmez */ const parts=escH(String(m).replace(/^(HATA|İptal:) /,'')).split(' · ');
     const [c,lb]: [string,string]=/^İptal/i.test(m)?['wn','İPTAL']:/çevrildi.*çevrilemedi/i.test(m)?['wn','KISMEN']:/başarısız|hata|reddetti|yapılamadı|ulaşmadı|çevrilemedi/i.test(m)?['dn','HATA']:/alınamadı|edilemedi|edilecek/i.test(m)?['wn','BEKLE']:/ulaştı|tamamlandı/i.test(m)?['up','ULAŞTI']:/gönderildi|aktarıldı/i.test(m)?['b','GÖNDER']
       :/çevrildi|satıldı|alındı/i.test(m)?['ac','ÇEVİR']:/bekle|sınır|iptal/i.test(m)?['wn','BEKLE']:['z','BİLGİ'];
     return `<div class="xl lg"><time>${masaClock(t)}</time><em class="lk ${c}">${lb}</em><div><b>${parts[0]}</b>${parts.length>1?`<small>${parts.slice(1).join(' · ')}</small>`:''}</div></div>`}).join('');
-  if(!setH(box,`<h2 class="mh">${ic('i-wallet')}Kasalar<span class="hsum">15 sn'de bir güncellenir</span></h2>
-    <div class="card xf">${xKasalar(X)}</div>
-    <h2 class="mh">${ic('i-refresh')}Aktar<span class="hsum">bugün ${nf(X?.day_sum||0,0)} / ${U(X?.daily_max||10000,0)}</span></h2>
-    <div class="card xf xsend">${grp.filter(([,,ks])=>ks.some(k=>XDIR[k])).map(([n,f,ks])=>`<div class="xg"><div class="xgh">${xEnd(f)}<span>${n}</span></div><div class="xt ${ks.filter(k=>XDIR[k]).length===3?'x3':'x2'}">${ks.filter(k=>XDIR[k]).map(tile).join('')}</div></div>`).join('')}
-      ${X?.free_tl!=null?`<p class="hint">OKX TR'de boşta ${tl(Math.max(0,X.free_tl),0)}${X?.split?.mode==='split'?'<span> · yeni yatırılan para otomatik bölüştürülür (yarısı Futures, yarısı Global spot; Simya pay almaz)</span>':''}</p>`:''}</div>
-    <h2 class="mh">${ic('i-out')}Çek<span class="hsum">${wdOn?'<b class="up">izin açık</b>':'izin kapalı'}</span></h2>
-    <div class="card xf xsend"><div class="xt x2">${['tr2k','g2k'].filter(k=>XDIR[k]).map(tile).join('')}</div>
-      <p class="hint">${wdOn?'Çekim, borsadan KASA soğuk cüzdanına gider (ağ ücreti var).':'Çekim kapalı. Açmak için Ayarlar › Kasalar › Aktarım ve KASA › <b>Çekim izni</b>. Kapalıyken bot da çekim isteğini reddeder.'}</p></div>
-    ${jobs?`<h2 class="mh">${ic('i-refresh')}Aktarımlar<span class="hsum">dokun, aşamaları gör</span></h2><div class="card xf"><div class="xj">${jobs}</div></div>`:''}
-    <h2 class="mh">${ic('i-coins')}Küçük bakiyeler<span class="hsum">tek dokunuşla çevir</span></h2>
-    <div class="card xf"><div class="xt x2">${DUST.map(([k,f,to])=>{const l=(X?.dust||{})[k]||[],u=l.reduce((a: number,x: any)=>a+(+x.usd||0),0);
-      return `<button data-dust="${k}"><span class="xrt">${xEnd(f)}${ic('i-chev')}<span class="xe e5">${to}</span></span><b>${XEND[f][0]}</b><small>${l.length?`${l.length} coin · ${U(u,2)}`:'artık yok'}</small></button>`}).join('')}</div></div>
-    ${logRows?`<h2 class="mh">${ic('i-list')}Kayıt<span class="hsum">son olaylar</span></h2><div class="card xf xlogc">${logRows}</div>`:''}`))return;
-  box.querySelectorAll<HTMLElement>('[data-x]').forEach(b=>b.onclick=()=>openXfer(b.dataset.x));
+  const dests=XPAIR[XF_FROM]||XPAIR.g;if(!dests[XF_TO])XF_TO=Object.keys(dests)[0];
+  const chip=(k: string,on: boolean,attr: string)=>`<button type="button" class="${on?'on':''}" ${attr}="${k}">${XSHORT[k]}</button>`;
+  const dir=dests[XF_TO],cold=XF_FROM==='k'||(XF_FROM==='tr'&&XF_TO==='k');
+  const sm=X?.split?.mode,mpOn=!!X?.mpay?.on;
+  const routeNote=sm==='simya'?'Yeni yatırılan para Simya\'ya gider.':sm==='split'?(mpOn?'Yeni yatırmadan önce Simya payı ayrılır (1 USDT birikince gönderilir); kalan yarı Futures, yarı Global spot.':'Yeni yatırılan para yarı Futures, yarı Global spot.'):'';
+  const dustBtns=DUST.map(([k,f,to])=>{const l=(X?.dust||{})[k]||[],u=l.reduce((a: number,x: any)=>a+(+x.usd||0),0);
+    return `<button data-dust="${k}"><span class="xrt">${xEnd(f)}${ic('i-chev')}<span class="xe e5">${to}</span></span><b>${XEND[f][0]}</b><small>${l.length?`${l.length} coin · ${U(u,2)}`:'artık yok'}</small></button>`}).join('');
+  const fold=(id: string,title: string,body: string)=>`<button type="button" class="xfold${XOPEN.has(id)?' on':''}" data-xopen="${id}">${ic('i-chev')}<b>${title}</b></button>${XOPEN.has(id)?body:''}`;
+  if(!setH(box,`<h2 class="mh">${ic('i-wallet')}Kasalar<span class="hsum">bugün ${nf(X?.day_sum||0,0)} / ${U(X?.daily_max||10000,0)}</span></h2>
+    <div class="card xf">${xKasalar(X)}
+      ${fold('gi','Fon ve İşlem',xGlobalIc(X))}
+    </div>
+    <div class="card xf xsend">
+      <div class="xlab">Nereden</div><div class="xpick">${XFROM.map(k=>chip(k,k===XF_FROM,'data-xf')).join('')}</div>
+      <div class="xlab">Nereye</div><div class="xpick">${Object.keys(dests).map(k=>chip(k,k===XF_TO,'data-xt')).join('')}</div>
+      <button type="button" class="btn primary xgo" data-xgo="${dir}">${ic('i-out')}${XSHORT[XF_FROM]} → ${XSHORT[XF_TO]}</button>
+      <p class="hint">${cold?(XF_FROM==='k'?'KASA\'nın anahtarı sistemde yok; gönderimi Trust Wallet\'ta sen onaylarsın.':'OKX TR zincire çekimi bottan yapılamaz; OKX TR uygulamasından yapılır.'):'Tutar bir sonraki adımda sorulur. Açık pozisyon ve coin satılmaz.'}${routeNote?` <span>${routeNote}</span>`:''}${X?.free_tl!=null?` <span>TR'de boşta ${tl(Math.max(0,X.free_tl),0)}.</span>`:''}</p>
+      <div class="xpre">
+        <button type="button" data-xpre="simya"><b>Hepsini Simya'ya aktar</b><small>Futures + Global boş USDT</small></button>
+        <button type="button" data-xpre="kasa"><b>KASA'ya çek</b><small>${wdOn?'soğuk cüzdan':'çekim izni kapalı'}</small></button>
+      </div>
+    </div>
+    ${fold('aj','Aktarımlar'+(jobs?'':' · yok'),jobs?`<div class="card xf" style="margin-top:8px"><div class="xj">${jobs}</div></div>`:'<p class="hint">Süren aktarım yok.</p>')}
+    ${fold('du','Küçük bakiyeler',`<div class="card xf" style="margin-top:8px"><div class="xt x2">${dustBtns}</div></div>`)}
+    ${logRows?fold('lg','Kayıt',`<div class="card xf xlogc" style="margin-top:8px">${logRows}</div>`):''}`))return;
+  box.querySelectorAll<HTMLElement>('[data-xf]').forEach(b=>b.onclick=()=>{XF_FROM=b.dataset.xf;const d=XPAIR[XF_FROM];if(!d[XF_TO])XF_TO=Object.keys(d)[0];renderXfer()});
+  box.querySelectorAll<HTMLElement>('[data-xt]').forEach(b=>b.onclick=()=>{XF_TO=b.dataset.xt;renderXfer()});
+  box.querySelectorAll<HTMLElement>('[data-xgo]').forEach(b=>b.onclick=()=>openXfer(b.dataset.xgo));
+  box.querySelectorAll<HTMLElement>('[data-xpre]').forEach(b=>b.onclick=()=>b.dataset.xpre==='simya'?openSimyaAll():openKasaCek());
+  box.querySelectorAll<HTMLElement>('[data-xopen]').forEach(b=>b.onclick=()=>{const k=b.dataset.xopen;XOPEN.has(k)?XOPEN.delete(k):XOPEN.add(k);renderXfer()});
   box.querySelectorAll<HTMLElement>('[data-xc]').forEach(b=>b.onclick=()=>cancelXfer(b.dataset.xc,b as HTMLButtonElement));
   box.querySelectorAll<HTMLElement>('[data-dust]').forEach(b=>b.onclick=()=>openDust(b.dataset.dust));
 }
@@ -1593,9 +1613,10 @@ function xGlobalIc(X: any): string {
 function xKasalar(X: any): string {
   const r=+(X?.usdtry||USDTTRY||0),o: any=S?.okx||{};
   const trUsd=X?.tr_total!=null?+X.tr_total:(o.total_tl&&r?o.total_tl/r:null),gUsd=X?.g_val!=null?+X.g_val:null,kUsd=X?.kasa?.usd!=null?+X.kasa.usd:null;
-  const all=[trUsd,gUsd,kUsd].every(v=>v!=null)?trUsd+gUsd+kUsd:null;
-  const cell=(k: string,u: number|null)=>`<div>${xEnd(k)}<span>${XEND[k][0]}</span><b>${u==null?'—':U(u,2)}</b><small>${u!=null&&r?tl(u*r,0):''}</small></div>`;
-  return `<div class="xk">${cell('tr',trUsd)}${cell('g',gUsd)}${cell('k',kUsd)}</div>${xGlobalIc(X)}
+  const mUsd=typeof mmLocked==='function'&&mmLocked()?null:(typeof mmVal==='function'?mmVal():null);
+  const all=[trUsd,gUsd,kUsd].every(v=>v!=null)?trUsd+gUsd+kUsd+(mUsd||0):null;
+  const cell=(k: string,u: number|null)=>`<div>${xEnd(k)}<span>${XSHORT[k]||XEND[k][0]}</span><b>${u==null?'—':U(u,2)}</b><small>${u!=null&&r?tl(u*r,0):''}</small></div>`;
+  return `<div class="xk xk4">${cell('tr',trUsd)}${cell('g',gUsd)}${cell('m',mUsd)}${cell('k',kUsd)}</div>
     ${all!=null?`<div class="xb"><span>Hepsi birlikte <b>${U(all,2)}</b>${r?` · <b>${tl(all*r,0)}</b>`:''}</span>${X?.kasa?`<span>KASA'da komisyon için <b>${nf(X.kasa.eth||0,4)} ETH</b></span>`:''}</div>`:''}`;
 }
 /** KASA'nın anahtarı sistemde yok: gönderimi Trust Wallet'ta sen onaylarsın. Bu sayfa tutarı ve adresi hazırlar. */
@@ -1640,6 +1661,68 @@ const OKX_TR_WD='https://tr.okx.com/balance/withdrawal/usdt';
 function xPending(dir: string): boolean {const X: any=(S as any)?.xfer;
   const j=(X?.jobs||[]).find((j: any)=>j.dir===dir&&!['done','failed'].includes(j.stage)&&Date.now()-(+j.ts||0)<3*3600_000);
   if(j){toast(`Bekleyen bir ${xjName(j).replace(/<[^>]+>/g,'')} aktarımı var (${U(+j.amt||0,2)}). Önce o bitsin; Aktarımlar'dan takip et.`);return true}return false}
+/** Futures ve Global spot'taki boş USDT'yi Fon'a, oradan Simya'ya alır. Açık pozisyon ve coin satılmaz.
+ *  KASA ve OKX TR bu düğmede gitmez (anahtar bizde yok / OKX TR zincire çekimi uygulamadan). */
+function openSimyaAll(){
+  const X: any=(S as any)?.xfer||{},R: any=(S as any)?.levr,G: any=(S as any)?.gspotr,st: any=orig||S?.settings||{};
+  const open_=((R?.positions||[]) as any[]).length>0;
+  const futAll=open_?0:Math.floor(Math.max(0,Math.min(+R?.funded||0,+R?.equity||0))*100)/100;
+  const gsAll=Math.floor(Math.max(0,+G?.cash||0)*100)/100;
+  const fund=Math.floor(Math.max(0,+X.g_fund||0)*100)/100;
+  const fut=futAll>=0.5?futAll:0,gs=gsAll>=1?gsAll:0; // bot bu altın altını zaten geri almaz
+  const dayLeft=Math.max(0,(+X.daily_max||10000)-(+X.day_sum||0));
+  const raw=Math.floor((fut+gs+fund)*100)/100,amt=Math.floor(Math.min(raw,dayLeft)*100)/100;
+  const q=document.getElementById('qsh');q.dataset.n='';qHead('i-bolt','Vazgeç');document.getElementById('qTitle').textContent='Hepsini Simya\'ya aktar';
+  const row=(k: string,v: string)=>`<div>${ic('i-coins')}<span>${k}</span><b>${v}</b></div>`;
+  const real=!!((st.meme||{}).real),wallet=!!((st.meme||{}).wallet);
+  let next=splitMode()!=='simya';
+  const id='sm'+Date.now().toString(36);
+  const draw=()=>{
+    document.getElementById('qText').innerHTML=`<div class="xfs">
+      <p class="xnote">Futures ve Global'deki <b>boş USDT</b> Fon'a geçer, oradan SOL olarak Simya'ya gider. Açık pozisyon ve Global spot coinleri satılmaz. OKX TR ve KASA bu düğmede gitmez.</p>
+      <div class="xinfo">
+        ${row('Futures boş',open_?'açık pozisyon var, teminat kalır':U(fut,2))}
+        ${row('Global spot boş',U(gs,2))}
+        ${row('Fon\'da boşta',U(fund,2))}
+        ${row('Simya\'ya gidecek',amt>=1?U(amt,2):'1 USDT yok')}
+      </div>
+      ${amt+0.005<raw?`<p class="hint">Günlük aktarım sınırı ${U(dayLeft,2)} bırakıyor; fazlası yerinde kalır.</p>`:''}
+      ${!wallet?`<p class="hint">Simya cüzdanı bağlı değil: boş USDT yalnız Fon'a alınır, Simya'ya gitmez. Cüzdanı bağlayınca Global → Simya ile gönder. İşlem açılmaz.</p>`:real?'':`<p class="hint">Simya gerçek masası kapalı. Aktarınca masa açılır; sinyal gelince cüzdandan alır.</p>`}
+      <div class="xbot">${swRow('smNext',next,'Bundan sonraki yeni yatırmalar da Simya\'ya gitsin',next?'Ayarlar › Yeni yatırılan para: Simya öncelikli':'Şimdiki bölüştürme ayarı değişmez')}</div>
+      <button class="btn primary xgo" id="smGo"${amt>=1?'':' disabled'}>${ic('i-bolt')}Simya'ya aktar</button></div>`;
+    const sw=document.getElementById('smNext');if(sw)sw.onclick=()=>{next=!next;draw()};
+    const go=document.getElementById('smGo') as HTMLButtonElement;if(!go)return;
+    go.onclick=async()=>{
+      if(xPending('g2m'))return;
+      if(!token){toast('Önce Ayarlar\'dan GitHub bağlantısını kur');return}
+      go.disabled=true;
+      const ok=await cloudPatch(o=>{
+        if(fut>=0.5){const l: any=(o as any).lev=(o as any).lev||{},a=splitAdd('fut',l);const fd=+R?.funded||0,b0=(+l.real_budget||0)+a||fd;
+          l.real_budget=Math.max(0,Math.round(((fd>0?Math.min(b0,fd):b0)-fut)*100)/100);if(a>0)splitFold(l,'fut');l.ret=Date.now()}
+        if(gs>=1){const g: any=(o as any).gspot=(o as any).gspot||{};g.budget=Math.max(0,Math.round((gsBudget()-gs)*100)/100);splitFold(g,'gs')}
+        if(next){(o as any).xfer={...((o as any).xfer||{}),auto_split:'simya'}}
+        if(wallet&&!real){(o as any).meme={...((o as any).meme||{}),on:true,real:true}}
+        if(wallet){const L: any[]=(o as any).xfer_req||[];
+          if(!L.some((r: any)=>r.id===id))(o as any).xfer_req=[...L.filter((r: any)=>Date.now()-(r.ts||0)<3600000),{id,ts:Date.now(),dir:'g2m',amt,src:'bos',wait:true,via:'masa'}]}
+      },`Hepsini Simya'ya: ${amt} USDT`);
+      if(ok){q.hidden=true;fastWatch();toast(wallet?`${U(amt,2)} Simya'ya geçiyor. Açık pozisyon ve coinler yerinde.`:`Boş USDT Fon'a alındı. Simya cüzdanı bağlı olmadığı için Simya'ya gitmedi.`)}
+      else{go.disabled=false;toast('Aktarılamadı, tekrar dene',patchWhy())}};
+  };
+  draw();q.hidden=false;
+}
+/** KASA'ya çekim: Global botla gider (çekim izni gerekir). OKX TR zincire çekimi yalnız OKX uygulamasından yapılır. */
+function openKasaCek(){
+  const wdOn=!!(((orig||S?.settings) as any)?.xfer?.wd_on);
+  const q=document.getElementById('qsh');q.dataset.n='';qHead('i-vault','Vazgeç');document.getElementById('qTitle').textContent='KASA\'ya çek';
+  document.getElementById('qText').innerHTML=`<div class="xfs">
+    <p class="xnote">KASA soğuk cüzdandır; bot oraya yalnız OKX Global'den USDT gönderebilir. OKX TR çekimi borsa uygulamasından yapılır, botun anahtarı zincire çıkamaz.</p>
+    <button class="btn primary xgo" id="kG"${wdOn?'':' disabled'}>${ic('i-out')}OKX Global'den çek</button>
+    ${wdOn?'':'<p class="hint">Çekim izni kapalı. Açmak için Ayarlar › Aktarım ve KASA › Çekim izni. Kapalıyken bot isteği reddeder.</p>'}
+    <button class="btn xgo" id="kT" style="margin-top:8px">${ic('i-bank')}OKX TR uygulamasından</button></div>`;
+  document.getElementById('kG').onclick=()=>{if(wdOn)openXfer('g2k')};
+  document.getElementById('kT').onclick=()=>openXfer('tr2k');
+  q.hidden=false;
+}
 function openXfer(dir: string){
   if(dir==='g2m'||dir==='m2g'){mmXfer(dir);return} // Simya (src/meme.ts): SOL ile, kendi penceresi
   if(dir.startsWith('k')){openKasaSend(dir);return}
@@ -2730,8 +2813,8 @@ const SECTIONS=[
   ['gspot.trend_filter_pct','Düşüş süzgeci','48 saatlik ortalama bundan fazla düşüyorsa yeni coin alınmaz; 0 kapalı','%',.5,0,50,1],
   ['gspot.vol_filter','Hacim süzgeci','Son mumun hacmi 24 saat ortalamasının bu katını aşarsa beklenir; 0 kapalı','kat',.5,0,50,1],
   ['gspot.coins','İzlenen coin','Hacmi en yüksek USDT pariteleri','adet',5,5,60,0]]},
- {t:'Aktarım ve KASA',i:'i-vault',xk:['xfer.auto_split'],sw:[['xfer.wd_on','Çekim izni','Açık: borsalardan KASA\'ya çekim yapılabilir (Kasalar › Çek). Kapalı: çekim isteği bot tarafından da reddedilir; borsalar arası aktarım etkilenmez'],['xfer.use_bot','Aktarımda botun parasını kullan','Açık: OKX TR\'de boş para yetmezse eksik kısım Spot botunun nakdinden gönderilir; botun bütçesi o kadar düşer (kâr/zarar sayılmaz). Kapalı: yalnız boştaki para gider'],['xfer.meme_on','Simya payı','Açık: OKX TR\'ye ya da OKX Global\'e dışarıdan yatırdığın her paranın aşağıdaki yüzdesi SOL\'a çevrilip Simya cüzdanına gider. Kapalı: pay ayrılmaz, birikim gönderilmez']],f:[
-  ['xfer.meme_pct','Simya payı oranı','Her yeni yatırmadan Simya\'ya ayrılan pay; birikim 10 USDT\'yi geçince tek seferde gönderilir (en çok %50)','%',1,0,50,0],
+ {t:'Aktarım ve KASA',i:'i-vault',xk:['xfer.auto_split'],sw:[['xfer.wd_on','Çekim izni','Açık: borsalardan KASA\'ya çekim yapılabilir (Kasalar › Çek). Kapalı: çekim isteği bot tarafından da reddedilir; borsalar arası aktarım etkilenmez'],['xfer.use_bot','Aktarımda botun parasını kullan','Açık: Kasalar\'daki aktarım penceresi masa parasıyla açılır. Penceredeki düğme kapatılırsa yalnız boştaki para gider; botun bütçesi düşmez. Kapalı: pencere yalnız boş parayla açılır'],['xfer.meme_on','Simya payı','Açık: OKX TR\'ye ya da OKX Global\'e dışarıdan yatırdığın her paranın aşağıdaki yüzdesi SOL\'a çevrilip Simya cüzdanına gider. Kapalı: pay ayrılmaz, birikim gönderilmez']],f:[
+  ['xfer.meme_pct','Simya payı oranı','Her yeni yatırmadan Simya\'ya ayrılan pay; birikim 1 USDT\'yi geçince tek seferde gönderilir. Borsanın en az SOL çekimi daha yüksekse o tutar yazılır ve birikim ona ulaşınca gider (en çok %50)','%',1,0,50,0],
   ['xfer.daily_max','Günlük aktarım sınırı','Bir günde borsalardan en fazla gönderilecek','USDT',500,10,10000,0],
   ['xfer.sweep_pct','Kâr süpürme oranı','Futures kârının bu kadarı KASA\'ya gider; Çekim izni açıkken çalışır, 0 kapalı','%',5,0,100,0],
   ['xfer.sweep_days','Süpürme aralığı','Bu kadar günde bir','gün',1,1,90,0],
@@ -3229,12 +3312,16 @@ function spotExtra(){const L: any=S?.strategies?.live;if(!L?.halted)return '';
   return `<div style="margin:4px 0 8px"><button class="btn xsync${set?' on':''}" type="button" id="spotReset">${ic('i-refresh')}${set?'Kaydedince yeniden başlar':'Acil freni kaldır, yeniden başlat'}</button>
     <p class="hint">Fren devrede: ${escH(String(L.halt_reason||''))}. OKX TR'ye para yatırdıysan bütçeyi (Kasa) yatırdığın tutara göre gir, sonra buna dokunup kaydet. Bot bu bütçeyle temiz başlar.</p></div>`}
 /** Ayarlar › Kasalar: OKX TR'ye yeni yatırılan paranın ne olacağı (karolarla seçilir) */
-const SPLIT_OPTS: [string,string,string,string][]=[['split','i-layers','Bölüştür','yarısı Futures · yarısı Global spot'],['off','i-bank','OKX TR\'de kalsın','elle aktarırsın']];
-function splitExtra(): string{const x: any=(draft as any).xfer||{},v=x.auto_split==='off'?'off':'split',sp: any=(S as any)?.xfer?.split,l=sp?.last;
+const SPLIT_OPTS: [string,string,string,string][]=[['simya','i-bolt','Simya öncelikli','yeni yatırma Simya\'ya'],['split','i-layers','Bölüştür','yarısı Futures · yarısı Global spot'],['off','i-bank','OKX TR\'de kalsın','elle aktarırsın']];
+function splitExtra(): string{const x: any=(draft as any).xfer||{},v=x.auto_split==='simya'?'simya':x.auto_split==='off'?'off':'split',sp: any=(S as any)?.xfer?.split,l=sp?.last;
   const pend=sp&&(+sp.pend_tl>0||+sp.pend_usdt>0)?[+sp.pend_tl>0?tl(+sp.pend_tl,0):'',+sp.pend_usdt>0?U(+sp.pend_usdt,2):''].filter(Boolean).join(' + '):'';
+  const body=v==='simya'?'Yatırma onaylanınca para OKX Global\'e geçer, oradan SOL olarak Simya cüzdanına gider. Futures ve Global spot bu yatırmadan pay almaz. Bölüştürme Spot botunun parasını almaz.'
+    :v==='split'?`Yatırma onaylanınca para OKX Global'e geçer. Simya payı açıksa önce o ayrılır; kalan yarısı Futures, yarısı Global spot bütçesine eklenir (kâr/zarar sayılmaz). Spot botunun parası alınmaz. ${nf(+sp?.min||10,0)} USDT altı bekler, biriktikçe gider.`
+    :'Yatırılan para OKX TR\'de boşta kalır; Kasalar\'dan kendin gönderirsin.';
+  const last=v==='simya'&&l?.simya?` <span>Son: Simya +${U(+l.simya,2)}.</span>`:v==='split'&&l?` <span>Son: Futures +${U(+l.fut||0,2)} · Global spot +${U(+l.gs||0,2)}.</span>`:'';
   return `<div class="field" style="border:0;padding-bottom:6px"><div class="lb"><b>Yeni yatırılan para</b><span class="h">Bankadan OKX TR'ye yatırdığın para</span></div></div>
-   <div class="tiles spl" data-g="asplit" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:8px">${SPLIT_OPTS.map(([k,i,n,sub])=>tile(v===k,k,i,n,sub)).join('')}</div>
-   <p class="hint" style="margin:0 2px 12px">${v==='split'?`Yatırma onaylanınca para OKX Global'e geçer; yarısı Futures, yarısı Global spot bütçesine eklenir (kâr/zarar sayılmaz). Bölüştürme yalnız yeni yatırılan parayı kullanır, Spot botunun parasını almaz. ${nf(+sp?.min||10,0)} USDT altı bekler, biriktikçe gider.`:'Yatırılan para OKX TR\'de boşta kalır; Kasalar › Aktar ile kendin gönderirsin.'}${pend?` <span>Bekleyen: ${pend}.</span>`:''}${v==='split'&&l?` <span>Son: Futures +${U(+l.fut||0,2)} · Global spot +${U(+l.gs||0,2)}.</span>`:''}</p>${mpayHint()}`}
+   <div class="tiles spl" data-g="asplit" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px">${SPLIT_OPTS.map(([k,i,n,sub])=>tile(v===k,k,i,n,sub)).join('')}</div>
+   <p class="hint" style="margin:0 2px 12px">${body}${pend?` <span>Bekleyen: ${pend}.</span>`:''}${last}</p>${mpayHint()}`}
 /** Simya payı (bot/transfer._mpay_step): birikim, yoldaki tutar ve gönderilmeme sebebi. Kayıt şifreli (kilit kapalıyken yok). */
 const mpayP=(): any=>{const m=(S as any)?.xfer?.mpay;return m&&typeof m==='object'?m:null};
 /** [birikim yazısı, sebep] */
