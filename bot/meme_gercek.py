@@ -46,7 +46,8 @@ JUPS = ("https://api.jup.ag/swap/v2", "https://lite-api.jup.ag/ultra/v1")
 JUP_PRICE = ("https://api.jup.ag/price/v3", "https://lite-api.jup.ag/price/v3")
 SOL = "So11111111111111111111111111111111111111112"
 TOKEN_PROGS = ("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb")
-RESERVE = 0.02  # SOL; işlem ücreti ve token hesabı kirası için hep kalır
+RESERVE = 0.02  # SOL; işlem ücreti ve token hesabı kirası için hep kalır (alıma dahil edilmez)
+MIN_TRADE = 1.0  # USDT: en küçük gerçek alım. 10 USDT duvarı yok. Pay bundan küçükse ve boş SOL yetiyorsa 1 USDT alınır.
 TP_RETRY = 20_000  # ms: başarısız kısmi satış en erken bu kadar sonra yeniden denenir
 DEFAULT = {"real": False, "wallet": "", "max_loss": 0.0, "max_slip": 3.0, "real_reset": 0}
 TITLE = "Simya"
@@ -81,6 +82,24 @@ def guard_limit(cfg):
 def size_pct(R, cfg):
     """Etkin giriş payı (%): ayardaki pay, bekçi küçülttüyse onun GUARD_CUT katı. Ayar değişmez."""
     return float(cfg["size_pct"]) * (GUARD_CUT if (R.get("guard") or {}).get("on") else 1.0)
+
+
+def entry_sol(free, px, pct):
+    """Otomatik giriş (SOL). free: ücret payı (RESERVE) düşülmüş boş SOL.
+    Pay 1 USDT ve üstündeyse o kadar. Pay daha küçükse ve boş SOL 1 USDT'ye yetiyorsa 1 USDT.
+    Boş SOL 1 USDT'den azsa 0: alım yok, ücret payına dokunulmaz. 10 USDT sınırı yok."""
+    try:
+        free, px, pct = float(free), float(px), float(pct)
+    except (TypeError, ValueError):
+        return 0.0
+    if not (free > 0 and px > 0 and pct > 0):
+        return 0.0
+    want = free * pct / 100.0
+    if want * px >= MIN_TRADE:
+        return min(want, free)
+    if free * px + 1e-9 >= MIN_TRADE:
+        return min(free, MIN_TRADE / px)
+    return 0.0
 
 
 def _guard(R, cfg, now=None):
@@ -650,9 +669,9 @@ def _buy(key, R, ev, cfg):
             return
         amt = min(usd / R["solpx"], max(0.0, free))  # en çok boş SOL − ücret payı
     else:
-        amt = free * size_pct(R, cfg) / 100  # bekçi küçülttüyse yarım pay
-    if not bad and amt * R["solpx"] < 1:
-        bad = f"boş SOL yetersiz ({max(0, free):.3f} SOL)"
+        amt = entry_sol(max(0.0, free), R.get("solpx") or 0, size_pct(R, cfg))  # bekçi küçülttüyse yarım pay
+    if not bad and (amt <= 0 or amt * (R.get("solpx") or 0) < MIN_TRADE - 1e-6):
+        bad = f"boş SOL 1 USDT'nin altında ({max(0, free):.4f} SOL, ücret payı {RESERVE:g} SOL kalır)"
     if not bad and not add and len(R["pos"]) >= cfg["max_pos"]:
         bad = f"en fazla {cfg['max_pos']} token"
     if bad:

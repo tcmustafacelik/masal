@@ -12,11 +12,13 @@ Akış (uygulamadaki istekler `xfer_req` listesinde gelir; her biri bir kez işl
   g2tr   Global → TR  : gelince USDT TL'ye çevrilip TR'de "Nakit"e (fon hesabı) konur; bankaya çekim kullanıcıdadır
   tr2k   TR → KASA     g2k   Global → KASA
 Kâr süpürme: Global'deki değer, Global'e giren net paranın üstüne çıkınca, belirlenen aralıkla kârın bir kısmı KASA'ya gider.
-Otomatik bölüştürme (xfer.auto_split = "split"): OKX TR'ye dışarıdan gelen yeni yatırma (bankadan TL, zincirden USDT)
-  aynı tr2g yoluyla Global'e gider; ulaşınca yarısı Futures, yarısı Global spot masasının bütçesine eklenir (bkz. _split_step).
-  Global spot gerçek masası kapalıysa (gspot.real false) tamamı Futures'a eklenir (1.152.0, kullanıcı kararı).
-Simya payı (xfer.meme_on + xfer.meme_pct, kullanıcı kararı 15.12): dışarıdan gelen her yeni yatırmanın yüzdesi Global
-  fon hesabında biriktirilir, MPAY_MIN'i geçince tek g2m işiyle SOL olarak Simya cüzdanına gider (bkz. _mpay_step).
+Otomatik bölüştürme (xfer.auto_split):
+  "split"  OKX TR'ye dışarıdan gelen yeni yatırma aynı tr2g yoluyla Global'e gider; ulaşınca yarısı Futures, yarısı
+           Global spot masasının bütçesine eklenir (bkz. _split_step). Global spot gerçek masası kapalıysa tamamı Futures'a.
+  "simya"  aynı yol; ulaşan tutarın tamamı tek g2m işiyle Simya'ya gider (Futures ve Global spot pay almaz).
+  "off"    yeni yatırma OKX TR'de kalır.
+Simya payı (xfer.meme_on + xfer.meme_pct): "split"te dışarıdan gelen her yeni yatırmanın yüzdesi Global fon hesabında
+  biriktirilir, MPAY_MIN'i (1 USDT) ya da borsanın en az SOL çekimini geçince tek g2m işiyle SOL olarak Simya'ya gider.
 """
 import base64
 import copy
@@ -59,7 +61,8 @@ DEFAULT = {"daily_max": 10000, "sweep_on": True, "sweep_pct": 50, "sweep_days": 
            "auto_split": "split"}
 SPLIT_MIN = 10.0   # USDT: bundan küçük yatırma bekletilir, biriktikçe birlikte gider
 SPLIT_TRIES = 3    # başarısız bölüştürme aktarımı en çok bu kadar denenir (aynı kimlikle; para olduğu yerde kalır)
-MPAY_MIN = 10.0    # USDT: Simya payı birikimi bunu geçince tek g2m işi açılır (SOL çekim ücreti tekrar tekrar ödenmesin)
+MPAY_MIN = 1.0     # USDT: Simya payı birikimi bunu geçince tek g2m işi açılır. Borsanın en az SOL çekimi daha yüksekse
+#                    o tutar kayda yazılır (mpay.min) ve birikim ona ulaşmadan SOL alınmaz (meme_aktar._g2m).
 MPAY_MAX_PCT = 50  # Simya payı yüzdesinin tavanı (ayarda daha büyüğü girilse de)
 MPAY_RETRY = 3600  # sn: gönderilemeyen pay bu kadar sonra yeniden denenir; art arda başarısızlıkta ikiye katlanır
 MPAY_RETRY_MAX = 86400  # sn: bekleme en çok bu kadar uzar (günde bir deneme)
@@ -516,24 +519,31 @@ def _poll(C, job, X, N):
 
 def _sweep(C, X, cfg, N, state):
     """Gerçek futures masasının fon hesabına aldığı kârın bir kısmını aralık dolunca KASA'ya gönderir.
-    Kâr = futures masasının fona aldığı kâr − daha önce süpürülen; dışarıdan yatırılan para kâr sayılmaz."""
-    if not cfg.get("sweep_on") or float(cfg.get("sweep_pct") or 0) <= 0 or not C["g"].ok:
+    Kâr = futures masasının fona aldığı kâr − daha önce süpürülen; dışarıdan yatırılan para kâr sayılmaz.
+    Ekrandaki kural (Ayarlar › Kâr süpürme oranı + Çekim izni) yeterlidir: eski sweep_on anahtarı arayüzde yoktur,
+    kapalı kalsa da oran artı ve çekim izni açıkken süpürme yapılır."""
+    if float(cfg.get("sweep_pct") or 0) <= 0 or not C["g"].ok:
         return
     if not cfg.get("wd_on"):  # süpürme de bir çekimdir: Çekim izni kapalıyken borsadan para çıkmaz, kâr işlemde kalır
         return
     now = time.time()
-    if now - X.get("sweep_at", 0) < cfg["sweep_days"] * 86400:
+    if now - X.get("sweep_at", 0) < float(cfg.get("sweep_days") or 7) * 86400:
         return
-    X["sweep_at"] = now
     LR = state.get("levr") or {}
     if LR.get("reset", 0) != X.get("lev_reset", 0):  # masa yeniden başlatıldı: süpürülen kâr sayacı da sıfırlanır
         X["lev_reset"], X["swept"] = LR.get("reset", 0), 0.0
     harvest = float(LR.get("harvest") or 0)
     profit = harvest - float(X.get("swept", 0))
-    if profit < cfg["sweep_min"]:
-        _note(X, f"Kâr süpürme: futures'tan fona alınan yeni kâr {usdt(max(0, profit))}; gönderilecek kâr yok")
+    if profit < float(cfg.get("sweep_min") or 0):
+        # Aralık burada ilerlemez: kâr eşiğe gelince bir sonraki tur dener. Not saatte bir (her turda yazılmaz).
+        if now - float(X.get("sweep_note") or 0) >= 3600:
+            X["sweep_note"] = now
+            _note(X, f"Kâr süpürme: futures'tan fona alınan yeni kâr {usdt(max(0, profit))}; en az {usdt(float(cfg.get('sweep_min') or 0))} olunca gönderilir")
         return
-    amt = math.floor(profit * cfg["sweep_pct"] / 100 * 100) / 100
+    amt = math.floor(profit * float(cfg["sweep_pct"]) / 100 * 100) / 100
+    if amt < 1:
+        return
+    X["sweep_at"] = now
     X["jobs"].append({"id": f"sweep{int(now)}", "dir": "g2k", "amt": amt, "src": "kar", "ts": int(now * 1000), "stage": "new", "msg": "kâr süpürme"})
     X["swept"] = round(float(X.get("swept", 0)) + profit, 4)  # kârın tamamı sayılır, yüzdesi gönderilir (aynı kâr iki kez süpürülmez)
 
@@ -690,7 +700,9 @@ def _run_jobs(X, C, cfg, state, N, now):
                         raise RuntimeError("3 gün içinde günlük sınır açılmadı")
                     continue
                 auto = job.get("src") == "split"  # otomatik bölüştürme: Spot botunun parasına hiçbir ayarda dokunulmaz
-                use_bot = not auto and bool(cfg.get("use_bot") or job["src"] == "bot")
+                # İstek "bos" derse ayar açık olsa da bu aktarımda masa parasına dokunulmaz (penceredeki düğme geçerli).
+                # "bot" derse ayar kapalı olsa da bu aktarımda kullanılır. Ayar, pencerenin ilk hâlidir.
+                use_bot = use_bot_money(job, auto)
                 if src == "tr" and use_bot and "bot_tl" not in job:
                     # Ayarlar → Aktarım → "Botun parasını kullan": boş para yetmezse eksik kısım Spot botunun nakdinden
                     # alınır; gönderilince botun bütçesi o kadar düşer (kâr/zarar sayılmaz)
@@ -855,15 +867,28 @@ def _split_take(sp, dep, X):
     return True
 
 
+def desk_split(rest, gs_live, mode):
+    """Yeni yatırmanın masalara dağılımı (USDT). "simya": tamamı Simya. "split": Global spot gerçek masası
+    kapalıysa tamamı Futures, değilse yarı yarıya. Simya payı bu işlevden önce ayrılır."""
+    rest = round(max(0.0, float(rest)), 2)
+    if mode == "simya":
+        return {"fut": 0.0, "gs": 0.0, "simya": rest}
+    if not gs_live:
+        return {"fut": rest, "gs": 0.0, "simya": 0.0}
+    fut = math.floor(rest * 50) / 100
+    return {"fut": fut, "gs": round(rest - fut, 2), "simya": 0.0}
+
+
 def _split_step(X, state, cfg, C, N, now, busy, S=None):
     """Yeni yatırmaları sıraya alır, sıradakini tr2g işi olarak açar, Global'e ulaşan işi iki masaya böler."""
     sp = _split(X)
-    on = cfg.get("auto_split") == "split"
+    on = cfg.get("auto_split") in ("split", "simya")
     mem = state.get("money") or {}
     deps = mem.pop("deps", None) or []
     if on and not sp.get("on_ts"):
         sp["on_ts"] = int(now * 1000)
-        _note(X, "Otomatik bölüştürme açık: bundan sonra OKX TR'ye yatırılan para yarı yarıya Futures ve Global spota gider")
+        _note(X, "Otomatik bölüştürme açık: bundan sonra OKX TR'ye yatırılan para "
+                 + ("Simya'ya gider" if cfg.get("auto_split") == "simya" else "yarı yarıya Futures ve Global spota gider"))
     elif not on and sp.get("on_ts"):
         sp.pop("on_ts", None)
         if sp["pend"]:
@@ -888,24 +913,32 @@ def _split_step(X, state, cfg, C, N, now, busy, S=None):
         got = float(job.get("got") or job["amt"])
         g = (S or {}).get("gspot") or {}
         gs_live = S is None or (g.get("on", True) is not False and bool(g.get("real")))
-        # Simya payı (açıksa): Global'e ulaşan tutarın yüzdesi önce ayrılır (birikime yazılır), kalan eskisi gibi bölünür.
-        # Aynı iş bir kez sayılır (sp["done"] + mpay ids).
-        pay = _mpay_take(X, cfg, got, "job:" + jid)
-        rest = round(got - pay, 2)
-        # 1.152.0 (kullanıcı kararı): Global spot gerçek masası kapalıysa yatırmanın tamamı Futures'a eklenir
-        fut = math.floor(rest * 50) / 100 if gs_live else rest
-        gs = round(rest - fut, 2)
+        mode = "simya" if cfg.get("auto_split") == "simya" else "split"
+        # Simya payı (açıksa, yalnız "split"): Global'e ulaşan tutarın yüzdesi önce ayrılır, kalan eskisi gibi bölünür.
+        # "simya"da tutarın tamamı Simya'ya gider; pay ayrıca ayrılmaz (aynı para iki kez gitmesin).
+        pay = 0.0 if mode == "simya" else _mpay_take(X, cfg, got, "job:" + jid)
+        parts = desk_split(round(got - pay, 2), gs_live, mode)
+        fut, gs, sim = parts["fut"], parts["gs"], parts["simya"]
         sp["fut"], sp["gs"] = round(sp["fut"] + fut, 2), round(sp["gs"] + gs, 2)
         sp["done"] = (sp["done"] + [jid])[-100:]
         sp["job"] = None
         dep = job.get("dep") or {}
         src = " + ".join(x for x in (f"{_fmt_tl(dep['tl'])} TL" if dep.get("tl") else "", f"{dep['usdt']:.2f} USDT" if dep.get("usdt") else "") if x) or f"{got:.2f} USDT"
-        text = f"{src} yatırıldı → Futures {fut:.2f} USDT, Global {gs:.2f} USDT" + (f", Simya payı {pay:.2f} USDT" if pay else "")
+        if mode == "simya":
+            text = f"{src} yatırıldı → Simya {sim:.2f} USDT"
+            job["msg"] = f"Simya'ya aktarılacak: {sim:.2f} USDT" if sim >= 1 else f"tutar 1 USDT'nin altında; Global fon hesabında kaldı ({sim:.2f})"
+        else:
+            text = f"{src} yatırıldı → Futures {fut:.2f} USDT, Global {gs:.2f} USDT" + (f", Simya payı {pay:.2f} USDT" if pay else "")
+            job["msg"] = f"bölüştürüldü: Futures {fut:.2f} · Global spot {gs:.2f} USDT" + (f" · Simya payı {pay:.2f} USDT" if pay else "")
         sp["hist"] = (sp["hist"] + [{"ts": int(now * 1000), "tl": dep.get("tl", 0), "usdt": dep.get("usdt", 0), "fut": fut, "gs": gs,
-                                     **({"mp": pay} if pay else {})}])[-10:]
-        job["msg"] = f"bölüştürüldü: Futures {fut:.2f} · Global spot {gs:.2f} USDT" + (f" · Simya payı {pay:.2f} USDT" if pay else "")
-        _note(X, "Bölüştürüldü: " + text)
-        N.add("money", "Yatırılan para bölüştürüldü", text + ". Masaların bütçesi o kadar arttı; kâr/zarar sayılmaz.", 4, ["moneybag"])
+                                     **({"mp": pay} if pay else {}), **({"simya": sim} if sim else {})}])[-10:]
+        _note(X, ("Simya'ya ayrıldı: " if mode == "simya" else "Bölüştürüldü: ") + text)
+        N.add("money", "Yatırılan para Simya'ya ayrıldı" if mode == "simya" else "Yatırılan para bölüştürüldü",
+              text + (". Global fon hesabından SOL olarak gidecek." if mode == "simya" else ". Masaların bütçesi o kadar arttı; kâr/zarar sayılmaz."), 4, ["moneybag"])
+        if sim >= 1 and not any(j.get("id") == jid + "m" for j in X["jobs"]):
+            # tr2g bu tutarı günlük sınıra zaten yazdı (link): aynı para ikinci kez sınırdan düşülerek bekletilmesin
+            X["jobs"].append({"id": jid + "m", "dir": "g2m", "amt": sim, "src": "bos", "link": True, "ts": int(now * 1000),
+                              "stage": "new", "msg": "sırada", "hold": 1})
     elif job and job["stage"] == "failed" and not busy:
         n = int(job.get("tries") or 1)
         if str(job.get("msg") or "").startswith("iptal edildi") or n >= SPLIT_TRIES or not on:
@@ -1005,6 +1038,22 @@ def _mpay(X):
         if not ok:
             mp[k] = [] if isinstance(v, list) else v
     return mp
+
+
+G2M_VIA = ("tr", "k", "masa")
+
+
+def use_bot_money(job, auto=False):
+    """Bu aktarımda masa parası kullanılır mı? Yalnız isteğin kendisi "bot" derse.
+    Ayarın açık olması yetmez: penceredeki düğme kapatıldıysa istek "bos" gelir ve boştaki para gider."""
+    return (not auto) and isinstance(job, dict) and job.get("src") == "bot"
+
+
+def g2m_wait(r):
+    """Global → Simya isteği bekleyerek mi gidecek? Dönüş: tr / k / masa, değilse boş."""
+    if isinstance(r, dict) and r.get("dir") == "g2m" and r.get("wait") and r.get("via") in G2M_VIA:
+        return r["via"]
+    return ""
 
 
 def mpay_cfg(cfg):
@@ -1169,7 +1218,8 @@ def _mpay_step(X, state, cfg, C, N, now, busy):
     elif mp.get("stop"):
         why = "gönderim iptal edildi; yeniden başlatmak için Simya payını kapatıp aç"
     elif amt < need:
-        mp["why"] = f"birikim {need:g} USDT'yi geçince gönderilir"
+        extra = ". OKX Global'in en az SOL çekimi bu kadar; para fon hesabında duruyor, SOL alınmadı" if need > MPAY_MIN + 0.01 else ""
+        mp["why"] = f"birikim {need:g} USDT'yi geçince gönderilir" + extra
         return
     elif not C["g"].ok:
         why = "OKX Global anahtarı tanımlı değil"
@@ -1250,10 +1300,13 @@ def step(state, S, N):
                 _note(X, "Simya → KASA yapılmadı: çekim izni kapalı (Ayarlar › Kasalar); para Global'de kalır")
             else:
                 job["then"] = r["then"]  # Global'e gelince satılıp KASA'ya / OKX TR'ye devam eder
-        if r["dir"] == "g2m" and r.get("wait") and r.get("via") in ("tr", "k"):
-            # TR'den (bot gönderir) ya da KASA'dan (kullanıcı Trust Wallet'tan Global'in yatırma adresine gönderir) gelen
-            # para Global'e ulaşınca Simya'ya geçer; 3 saat içinde gelmezse iş düşer
-            job.update(wait=True, via=r["via"], msg=f"{'OKX TR' if r['via'] == 'tr' else 'KASA'}'dan Global'e gelmesi bekleniyor")
+        via = g2m_wait(r)
+        if via:
+            # tr: önce TR → Global. k: kullanıcı Trust Wallet'tan yollar. masa: Futures/Global spot bütçesi düşürüldü,
+            # boş USDT Fon'a geçince (en çok 90 sn) Simya'ya gider; açık pozisyon ve coinlere dokunulmaz.
+            via_msg = {"tr": "OKX TR'den Global'e gelmesi bekleniyor", "k": "KASA'dan Global'e gelmesi bekleniyor",
+                       "masa": "Futures ve Global spot boştaki para Fon'a geçince Simya'ya gider"}
+            job.update(wait=True, via=via, msg=via_msg[via])
         X["jobs"].append(job)
         a, b = MEME_DIRS.get(r["dir"]) or (ROUTES[r["dir"]][0], ROUTES[r["dir"]][2])
         _note(X, f"İstek: {NAMES[a]} → {NAMES[b]} {amt:.2f} USDT")
@@ -1415,7 +1468,7 @@ def public(state, S=None):
 def _split_public(X, state, S, cfg):
     sp = X.get("split") or {}
     pend = sp.get("pend") or []
-    return {"mode": "split" if cfg.get("auto_split") == "split" else "off", "min": SPLIT_MIN,
+    return {"mode": cfg.get("auto_split") if cfg.get("auto_split") in ("split", "simya") else "off", "min": SPLIT_MIN,
             "fut": split_add(state, S, "fut"), "gs": split_add(state, S, "gs"),  # ayardaki bütçenin üstüne eklenen
             "fut_total": float(sp.get("fut") or 0), "gs_total": float(sp.get("gs") or 0),  # bugüne kadarki toplam (add_fold için)
             "pend_tl": round(sum(i["amt"] for i in pend if i.get("ccy") == "TRY"), 2),

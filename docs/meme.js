@@ -82,8 +82,12 @@ function mmState() {
         return ['Cüzdan bekleniyor', 'bot cüzdanı birkaç saniyede okur', false];
     if (!v.real)
         return ['Gerçek masa kapalı', 'sinyaller izleniyor, para kullanılmıyor', false];
-    if (mmVal() < 10)
-        return [mmVal() >= 0.01 ? 'Para yetersiz' : 'Para yok', mmVal() >= 0.01 ? `Cüzdanda ${U(mmVal(), 2)} var; işlem için en az 10 USDT gönder (Para gönder)` : 'Para gönder ile en az 10 USDT gönder', false];
+    const val = mmVal();
+    if (val < 1)
+        return [val >= 0.01 ? 'Para yetersiz' : 'Para yok', val >= 0.01 ? `Cüzdanda ${U(val, 2)} var; işlem için en az 1 USDT gönder (Para gönder)` : 'Para gönder ile en az 1 USDT gönder', false];
+    const px = +R.solpx || 0, freeUsd = px > 0 ? Math.max(0, (+R.sol || 0) - 0.02) * px : val;
+    if (freeUsd < 1)
+        return ['Giriş küçük', `Cüzdanda ${U(val, 2)} var; boş SOL 1 USDT'nin altında (0,02 SOL ücret payı kalır). Biraz daha gönder`, false];
     return [`${(R.positions || []).length} token elde`, 'Simya cüzdanında gerçek parayla', true];
 }
 function mmAgents() {
@@ -106,7 +110,7 @@ function mmAgents() {
             ln('Hacim', '≥ 2× ortalama') + ln('Alıcı/satıcı', `≥ ${nf(+v.min_ratio || 1.3, 1)}×`) +
                 ln('Son av', buys[0] ? `${mmSym(buys[0].sym, buys[0].mint)} · ${ago(buys[0].ts)}` : (ag.pump?.sym ? `${mmSym(ag.pump.sym)} · ${ago(+ag.pump.last)}` : '—'))],
         ['msize', 'i-wallet', 'Ölçücü', 'Cüzdandaki boş paranın payıyla girer; kâr masada büyür', st(real, 'GERÇEK PARA', on ? 'PARA KULLANMIYOR' : 'KAPALI'),
-            ln('Giriş payı', gd?.on ? `${mmPct(mmSize())} <span class="dn">yarım</span>` : mmPct(+v.size_pct || 0)) + ln('Sıradaki giriş', real && free ? U(free * mmSize() / 100, 2) : '—') + ln('En fazla', `${+v.max_pos || 0} token`) +
+            ln('Giriş payı', gd?.on ? `${mmPct(mmSize())} <span class="dn">yarım</span>` : mmPct(+v.size_pct || 0)) + ln('Sıradaki giriş', real && free ? U(free >= 1 ? Math.max(free * mmSize() / 100, 1) : free * mmSize() / 100, 2) : '—') + ln('En fazla', `${+v.max_pos || 0} token`) +
                 ln('Simya bekçisi', !gd ? '—' : gd.on ? `<span class="dn">payı küçülttü</span>` : 'izliyor') +
                 (gd?.on ? `<small class="arole">Son ${+gd.n || 10} satışın toplamı cüzdanın −${mmPct(+gd.loss || 0)} kadarı (eşik −${mmPct(+gd.lim || 0)}). Sonraki ${+gd.ok_n || 5} satış artıya dönünce pay ${mmPct(+v.size_pct || 0)} olur; ayarın değişmedi.</small>` : '')],
         ['mexit', 'i-pnl', 'Çıkışçı', 'Kâr alır, zirveden dönünce satar, zararı keser', st(pos.length > 0, 'KORUYOR', 'BEKLİYOR'),
@@ -496,7 +500,7 @@ function mmXfer(dir) {
         <div>${ic('i-link')}<span>Simya adresi</span><b>${escH(mmShort(String(R.addr)))}</b></div>
         <div>${ic('i-flag')}<span>Günlük sınır</span><b>${nf(X.day_sum || 0, 0)} / ${U(X.daily_max || 10000, 0)}</b></div>
       </div>
-      ${g2m ? '<p class="hint" style="margin:8px 2px 0">Simya adresi OKX Global adres defterinde doğrulanmış olmalı. Simya otomatik bölüştürmeden pay almaz; masanın parası yalnız buradan gönderdiğin kadardır.</p>'
+      ${g2m ? '<p class="hint" style="margin:8px 2px 0">Simya adresi OKX Global adres defterinde doğrulanmış olmalı. En az 1 USDT gider; borsanın SOL çekim alt sınırı daha yüksekse bot SOL almadan durur ve sebebi yazar.</p>'
             : '<p class="hint" style="margin:8px 2px 0">Aktarımlar kâr/zarar sayılmaz. Ücret payı için Simya\'da en az 0,02 SOL kalır.</p>'}
       <button class="btn primary xgo" id="mxGo">${ic(g2m ? 'i-in' : 'i-out')}Gönder</button></div>`;
         const inp = document.getElementById('mxAmt'), upd = () => { document.getElementById('mxEq').innerHTML = r && +inp.value ? '≈ ' + tl(+inp.value * r, 0) : '&nbsp;'; };

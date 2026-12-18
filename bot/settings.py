@@ -23,7 +23,7 @@ DEFAULTS = {
     "clear": 0,  # zaman damgası yeniyse eski kayıtlar (akış, aktarım geçmişi, masa günlükleri, bildirimler) temizlenir
     "clear_all": 0,  # zaman damgası yeniyse (clear ile birlikte) işlem geçmişleri de silinir
     "xfer": {"daily_max": 10000, "sweep_on": True, "sweep_pct": 50, "sweep_days": 7, "sweep_min": 10, "use_bot": False, "wd_on": False,
-             "auto_split": "split",  # para aktarımı ve kâr süpürme · auto_split: "off" | "split" (OKX TR'ye yeni yatırma yarı yarıya Futures + Global spot)
+             "auto_split": "split",  # "off" | "split" (yarı Futures, yarı Global spot) | "simya" (yeni yatırmanın tamamı Simya'ya)
              # Simya payı (transfer._mpay_step): dışarıdan gelen her yeni yatırmanın meme_pct yüzdesi SOL olarak Simya'ya gider
              "meme_on": True, "meme_pct": 10},
     "dust": [],
@@ -228,7 +228,7 @@ def load():
     else:
         _GOOD.pop("warn", None)
     _GOOD["d"] = data
-    if "xfer.auto_split" in bad or s["xfer"].get("auto_split") not in ("off", "split"):
+    if "xfer.auto_split" in bad or s["xfer"].get("auto_split") not in ("off", "split", "simya"):
         s["xfer"]["auto_split"] = "off"  # bozuk / tanınmayan değer: para aktarımı başlatan özellik kapalı sayılır
     mp = s["xfer"].get("meme_pct")
     if ("xfer.meme_on" in bad or "xfer.meme_pct" in bad or isinstance(mp, bool) or not isinstance(mp, (int, float))

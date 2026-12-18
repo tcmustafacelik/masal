@@ -1,11 +1,23 @@
 {
-  "version": "1.177.1",
+  "version": "1.177.2",
   "date": "2026-12-18",
   "notes": [
-    "Futures: gün içinde giren para günlük zarar sınırına yazılır; küçük başlangıç yanlış alarm vermez",
-    "Denetim: sinyal kaydı şifreli, Simya denemesi boşsa işlem gitmez, bildirim ve simge kaçışı, kayıt gönderiminde anahtar adreste durmaz"
+    "Simya alt sınırı 1 USDT oldu; borsa daha yüksek çekim isterse para harcanmadan sebep yazılır",
+    "Kasalar sadeleşti: nereden nereye, Hepsini Simya'ya aktar",
+    "Kâr süpürme ve aktarım düğmesi ekranda ne diyorsa onu yapar",
+    "Simya alımı en az 1 USDT; küçük kasada pay yetmezse 1 USDT alınır, 0,02 SOL ücret payı kalır"
   ],
   "history": [
+    {
+      "version": "1.177.2",
+      "date": "2026-12-18",
+      "notes": [
+        "Simya alt sınırı 1 USDT oldu; borsa daha yüksek çekim isterse para harcanmadan sebep yazılır",
+        "Kasalar sadeleşti: nereden nereye, Hepsini Simya'ya aktar",
+        "Kâr süpürme ve aktarım düğmesi ekranda ne diyorsa onu yapar",
+    "Simya alımı en az 1 USDT; küçük kasada pay yetmezse 1 USDT alınır, 0,02 SOL ücret payı kalır"
+      ]
+    },
     {
       "version": "1.177.1",
       "date": "2026-12-18",
@@ -104,13 +116,6 @@
       "date": "2026-12-16",
       "notes": [
         "Global: toplam sonucun dökümü (satışlar · açık coinler · işlem dışı)"
-      ]
-    },
-    {
-      "version": "1.175.4",
-      "date": "2026-12-16",
-      "notes": [
-        "Hisse zarar sınırı masadaki paraya göre, Spot'ta para yokken sınırlar boş, küçük bakiye kısmen çevrilince HATA yerine KISMEN"
       ]
     }
   ]
