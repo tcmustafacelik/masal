@@ -89,6 +89,47 @@ X = {"jobs": [], "log": [], "swept": 0}
 T._sweep({"g": type("E", (), {"ok": True})()}, X, cfg, N(), {"levr": {"harvest": 4, "reset": 0}})
 chk(not X["jobs"] and not X.get("sweep_at"), f"eşik altı aralığı yakmasın {X.get('sweep_at')} {X['jobs']}")
 
+# --- Simya alım/satım: 10 USDT duvarı yok; en küçük alım 1 USDT, 0,02 SOL ücret payı kalır ---
+from bot import meme_gercek as G
+
+chk(G.MIN_TRADE == 1.0 and G.RESERVE == 0.02, f"taban {G.MIN_TRADE} USDT, pay {G.RESERVE} SOL")
+chk(abs(G.entry_sol(0.05, 100, 15) * 100 - 1) < 1e-6, "5 USDT boşta yüzde 0,75 olsa da 1 USDT alınır")
+chk(G.entry_sol(0.004, 100, 15) == 0, "0,40 USDT boşta alım yok")
+chk(abs(G.entry_sol(0.20, 100, 15) * 100 - 3) < 1e-6, "20 USDT boşta pay yüzde 15 = 3 USDT")
+chk(abs(G.entry_sol(0.09, 100, 15) * 100 - 1.35) < 1e-6, "9 USDT boşta pay 1 USDT'yi geçtiği için pay kadar")
+
+
+def _buy_at(sol, px=100.0):
+    R = {"dead": "", "sol": sol, "solpx": px, "pos": {}, "log": [], "addr": "A", "trades": []}
+    hit = {"n": 0, "sol": 0.0}
+
+    def swap(key, addr, src, dst, lamports):
+        hit["n"] += 1
+        hit["sol"] = lamports / 1e9
+        return {"outAmount": "10", "priceImpact": 0.1}
+
+    G._swap, G._execute = swap, (lambda key, o: {"outputAmountResult": "10", "signature": "sig"})
+    G._buy("k", R, ("buy", "Mint111", "TOK", "sinyal"), {"size_pct": 15, "max_pos": 10, "max_slip": 50})
+    return R, hit
+
+
+R, hit = _buy_at(G.RESERVE + 0.05)  # 5 USDT boş SOL
+chk(hit["n"] == 1 and abs(hit["sol"] * 100 - 1) < 1e-6 and "Mint111" in R["pos"], f"küçük kasa alındı {hit} {R['pos'].keys()}")
+R, hit = _buy_at(G.RESERVE + 0.004)  # 0,40 USDT boş SOL
+chk(hit["n"] == 0 and "Mint111" not in R["pos"] and any("1 USDT" in str(x[2]) for x in R["log"]), f"1 USDT altı engel {R['log']}")
+
+# ~2 USDT pozisyon: kısmi satış kalanı 1 USDT'nin altına düşürecekse hepsi satılır, 10 USDT diye durmaz
+Rs = {"addr": "A", "solpx": 100, "sol": 0.05, "trades": [], "log": [],
+      "pos": {"m": {"sym": "T", "raw": 1000, "ts": 1, "cost": 1.8, "val": 1.8, "ui": 1, "sol_in": 0.018}}}
+sold = {}
+G._holdings = lambda addr: {"m": {"raw": 1000}}
+G._swap = lambda key, addr, src, dst, amt: sold.__setitem__("amt", amt) or {"outAmount": str(int(0.02 * 1e9))}
+G._execute = lambda key, o: {"outputAmountResult": o.get("outAmount"), "signature": "s"}
+G._sol = lambda addr: 0.05
+G.close_empty = lambda *a, **k: None
+G._sell("k", Rs, "m", "kâr al", {}, 0.5)
+chk(sold.get("amt") == 1000 and "m" not in Rs["pos"], f"küçük pozisyon satıldı {sold}")
+
 print("EKSİK", bad)
 print(f"SONUÇ {len(ok)} / {len(ok) + len(bad)}")
 sys.exit(1 if bad else 0)

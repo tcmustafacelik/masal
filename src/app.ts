@@ -2771,7 +2771,7 @@ const SECTIONS=[
   ['lev.sl_atr','Zarar durdur mesafesi','Saatlik oynaklığın (ATR) katı','kat',.5,1,12,1],
   ['lev.tp_atr','Kâr al mesafesi','Saatlik oynaklığın (ATR) katı','kat',.5,1,40,1]]},
  {t:'Simya',i:'i-bolt',sw:[['meme.on','Ajanlar','Açık: Gözcü, Bekçi, Pump avcısı ve Çıkışçı tokenleri izler, karar verir · gerçek alım-satım Simya sekmesindeki masa anahtarıyla'],['meme.real','Gerçek masa','Açık: kararlar Simya cüzdanında gerçek parayla uygulanır (cüzdan bağlı olmalı) · kapalıyken eldeki tokenler satılır']],f:[
-  ['meme.size_pct','Giriş payı','Her girişte cüzdandaki boş paranın; kâr masada kalır, kasa büyüdükçe girişler büyür','%',1,1,100,0],
+  ['meme.size_pct','Giriş payı','Her girişte cüzdandaki boş paranın. Pay 1 USDT altındaysa ve boş SOL yetiyorsa 1 USDT alınır. 0,02 SOL ücret payı kalır; 10 USDT sınırı yok','%',1,1,100,0],
   ['meme.max_pos','En fazla token','Aynı anda elde','adet',1,1,20,0],
   ['meme.tp_pct','Kâr al','Pump bu kadar yükselince ilk satış','%',5,5,1000,0],
   ['meme.tp_part','Kâr alda satılan','Kalanı iz süren stopla pump\'ı sürer; 100 = hepsi','%',5,10,100,0],

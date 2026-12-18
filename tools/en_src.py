@@ -1958,6 +1958,11 @@ for _s, _v in (
      "No free USDT reached Funding from Futures and Global spot; an open position or coins stayed put"),
     ("OKX TR alım-satım hesabında bota ait para yok; hata ya da zarar değil. Yeni yatırdığın para Simya'ya gider.",
      "There is no bot money in the {0} {1} trading account; this is not an error or a loss. New deposits go to Simya."),
+    ("Her girişte cüzdandaki boş paranın. Pay 1 USDT altındaysa ve boş SOL yetiyorsa 1 USDT alınır. 0,02 SOL ücret payı kalır; 10 USDT sınırı yok",
+     "Each entry uses this share of the free wallet. If the share is under {0} {1} and free {2} is enough, {3} {4} is bought. {5} {6} stays for fees; there is no {7} {8} floor"),
+    ("Cüzdanda 3,20 USDT var; boş SOL 1 USDT'nin altında (0,02 SOL ücret payı kalır). Biraz daha gönder",
+     "The wallet has {0} {1}; free {2} is under {3} {4} ({5} {6} stays for fees). Send a bit more"),
+    ("boş SOL 1 USDT'nin altında", "free {0} is under {1} {2}"),
 ):
     EN.setdefault(_key(_s), _v)
 
