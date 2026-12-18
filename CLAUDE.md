@@ -33,7 +33,7 @@ Kullanıcı kararları (masalar, risk, tasarım) hafızada zaten var; burada tek
 - Depo herkese açık: bakiye, adres, anahtar, işlem kaydı açık metin olarak commit'lenmez (vault ile şifreli).
 - Bot sürekli commit atar: göndermeden önce `git pull --rebase`.
 - Yeni ekran metni → `tools/en_src.py`'ye İngilizcesi eklenir, `python3 tools/en_src.py` çalıştırılır.
-- Sürüm: `python3 tools/surum.py X.Y.Z "Türkçe not"` (version.json, APP_VERSION, app.js, sw.js önbelleği, index.html hepsi birlikte). Commit: `X.Y.Z: kısa açıklama`.
+- Sürüm: `python3 tools/surum.py X.Y.Z "Türkçe not"` (version.json, APP_VERSION, BOT_VER, app.js, sw.js önbelleği, index.html hepsi birlikte). Commit: `X.Y.Z: kısa açıklama`.
 
 ## graphify
 

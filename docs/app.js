@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.177.0';
+const APP_VERSION = '1.177.1';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -311,19 +311,7 @@ async function openLive(s) {
         return;
     try {
         const o = await unsealLive(s, pw);
-        s.strategies.live = o.strategy;
-        s.okx = o.okx;
-        s.xfer = o.xfer;
-        s.levr = o.levr;
-        s.gspotr = o.gspotr;
-        s.memer = o.memer;
-        if (o.meme)
-            s.meme = o.meme;
-        if (o.gspot)
-            s.gspot = o.gspot;
-        s.etkin = o.etkin;
-        if (o.settings)
-            s.settings = o.settings;
+        applyBox(s, o);
     }
     catch (e) {
         if (pw && !pwOld) {
@@ -337,6 +325,23 @@ async function openLive(s) {
 }
 async function unsealLive(s, p) {
     return unseal(s.live_z, p);
+}
+function applyBox(s, o) {
+    s.strategies.live = o.strategy;
+    s.okx = o.okx;
+    s.xfer = o.xfer;
+    s.levr = o.levr;
+    s.gspotr = o.gspotr;
+    s.memer = o.memer;
+    if (o.lev)
+        s.lev = o.lev;
+    if (o.meme)
+        s.meme = o.meme;
+    if (o.gspot)
+        s.gspot = o.gspot;
+    s.etkin = o.etkin;
+    if (o.settings)
+        s.settings = o.settings;
 }
 async function tfetch(url, opt = {}, ms = 8000, retry = 1) {
     const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
@@ -695,19 +700,7 @@ function render() {
                     const o = await unsealLive(S, v);
                     pw = v;
                     localStore('masal_pw', v);
-                    S.strategies.live = o.strategy;
-                    S.okx = o.okx;
-                    S.xfer = o.xfer;
-                    S.levr = o.levr;
-                    S.gspotr = o.gspotr;
-                    S.memer = o.memer;
-                    if (o.meme)
-                        S.meme = o.meme;
-                    if (o.gspot)
-                        S.gspot = o.gspot;
-                    S.etkin = o.etkin;
-                    if (o.settings)
-                        S.settings = o.settings;
+                    applyBox(S, o);
                     render();
                     loadSettings();
                     toast('Kilit açıldı');
@@ -1938,7 +1931,7 @@ function openNotes() {
     <div class="seg ncat" id="nCat">${[['', 'i-bell', 'Tümü', all.length], ['r', 'i-rules', 'Kurallar', all.filter(nRule).length]].map(([k, i, n, c]) => `<button type="button" data-c="${k}" class="${k === nCat ? 'on' : ''}">${ic(i)}${n}<em>${c}</em></button>`).join('')}</div>`;
     document.getElementById('qText').innerHTML = bar + (list.length ? `<div class="nlist">${list.map(m => {
         const [i, c] = nKind(m.tags), d = new Date(m.time * 1000);
-        return `<div class="nrow${m.time > nSeen() ? ' new' : ''}"><span class="ni ${c}">${ic(i)}</span><div><b>${String(m.title).replace(/</g, '&lt;')}</b><p>${m.message.replace(/</g, '&lt;')}</p>${/^Bot (durdu|stopped)/.test(String(m.title)) && S?.updated && Date.now() - S.updated < 120000 ? `<p class="nok">${ic('i-check')}Bot şu an çalışıyor (son tur ${Math.max(1, Math.round((Date.now() - S.updated) / 1000))} sn önce). Bildirim servisi nabzı alamadığı için bu uyarı yanlış düşmüş olabilir.</p>` : ''}</div><time>${p(d.getHours())}:${p(d.getMinutes())}</time></div>`;
+        return `<div class="nrow${m.time > nSeen() ? ' new' : ''}"><span class="ni ${c}">${ic(i)}</span><div><b>${escH(m.title)}</b><p>${escH(m.message)}</p>${/^Bot (durdu|stopped)/.test(String(m.title)) && S?.updated && Date.now() - S.updated < 120000 ? `<p class="nok">${ic('i-check')}Bot şu an çalışıyor (son tur ${Math.max(1, Math.round((Date.now() - S.updated) / 1000))} sn önce). Bildirim servisi nabzı alamadığı için bu uyarı yanlış düşmüş olabilir.</p>` : ''}</div><time>${p(d.getHours())}:${p(d.getMinutes())}</time></div>`;
     }).join('')}</div>`
         : `<div class="empty">${ic('i-bell')}<div>${nCat ? `Son ${nHours} saatte kural bildirimi yok` : `Son ${nHours} saatte bildirim yok`}</div></div>`);
     q.hidden = false;
@@ -3332,11 +3325,15 @@ function renderOverview() {
 const ICON_BAD = new Set(), ICON_OK = new Set();
 function pq(inst) { const q = String(inst).split('-')[1] || ''; return q ? `<span class="pq q-${q}">${q}</span>` : ''; }
 function cico(inst, side, loss) {
-    const b = sym(inst), t = b.slice(0, 4), lc = b.toLowerCase();
-    const img = ICON_BAD.has(lc) ? '' : `<img class="${ICON_OK.has(lc) ? 'ok' : ''}" src="https://static.okx.com/cdn/oksupport/asset/currency/icon/${lc}.png" alt="" onload="ICON_OK.add('${lc}');this.classList.add('ok')" onerror="ICON_BAD.add('${lc}');this.remove()">`;
+    const raw = String(inst ?? ''), b = sym(raw), t = escH(b.slice(0, 4)), lc = b.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const img = !lc || ICON_BAD.has(lc) ? '' : `<img class="${ICON_OK.has(lc) ? 'ok' : ''}" src="https://static.okx.com/cdn/oksupport/asset/currency/icon/${lc}.png" alt="" data-ico="${lc}">`;
     const sd = side ? `<i class="sd ${side === 'SAT' ? 'sat' + (loss ? ' l' : '') : 'al'}">${side}</i>` : '';
-    return `<div class="coin${t.length > 3 ? ' sm' : ''}" data-coin="${inst}">${t}${img}${sd}</div>`;
+    return `<div class="coin${b.length > 3 ? ' sm' : ''}" data-coin="${escH(raw)}">${t}${img}${sd}</div>`;
 }
+document.addEventListener('load', ev => { const im = ev.target; if (!im?.dataset?.ico)
+    return; ICON_OK.add(im.dataset.ico); im.classList.add('ok'); }, true);
+document.addEventListener('error', ev => { const im = ev.target; if (!im?.dataset?.ico)
+    return; ICON_BAD.add(im.dataset.ico); im.remove(); }, true);
 const spotFav = (x) => (x?.coins || []).filter((c) => c.realized > 0.005).sort((a, b) => b.realized - a.realized).slice(0, 5).map((c) => c.inst);
 function renderCoins(x) {
     const box = document.getElementById('coins'), sumEl = document.getElementById('coinSum');
@@ -4391,8 +4388,13 @@ function homeChecks() {
         list = checks(st, st, false).filter(c => c.lv === 'bad' || c.lv === 'warn2');
     }
     catch (e) { }
-    setH(el, list.length ? `<section style="margin-top:12px"><div class="card chk">${list.map(c => `<div class="ck ${c.lv}"><span class="ci">${ic(c.lv === 'bad' ? 'i-stop' : 'i-info')}</span><div><b class="t">${c.t}</b><span class="d">${c.dsc}</span></div></div>`).join('')}
-    <button class="btn sm" style="margin:2px 0 10px" onclick="document.getElementById('openSet').click()">${ic('i-gear')}Ayarlara git</button></div></section>` : '');
+    const html = list.length ? `<section style="margin-top:12px"><div class="card chk">${list.map(c => `<div class="ck ${c.lv}"><span class="ci">${ic(c.lv === 'bad' ? 'i-stop' : 'i-info')}</span><div><b class="t">${c.t}</b><span class="d">${c.dsc}</span></div></div>`).join('')}
+    <button class="btn sm" id="homeSet" type="button" style="margin:2px 0 10px">${ic('i-gear')}Ayarlara git</button></div></section>` : '';
+    if (setH(el, html)) {
+        const b = document.getElementById('homeSet');
+        if (b)
+            b.onclick = () => document.getElementById('openSet').click();
+    }
 }
 const testPending = () => { const r = orig?.test_req; return !!r?.ts && Date.now() - r.ts < 27e5 && r.ts !== B?.custom?.ts && r.ts !== B?.lev?.ts; };
 function testInfo() {

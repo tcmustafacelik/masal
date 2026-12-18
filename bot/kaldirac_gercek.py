@@ -316,6 +316,37 @@ def _close_all(D, R, reason):
             _note(R, "risk", f"{c} kapatılamadı: {e}")
 
 
+def _align_in(R, eq, pl):
+    """Gün içi sayılmamış girişi gün başı tabanına (day_eq) ve masanın başlangıcına (funded) ekler.
+
+    Günlük zarar sınırı bugünkü işlem sonucunu (pl − day_pl) gün başı bakiyesinin yüzdesiyle ölçer.
+    Para gün içinde girerse (yatırma, elle aktarım) ve taban sabahki küçük bakiyede kalırsa sınır o
+    bakiyeye göre dolar: 18.12.2026'da gün başı 0,02 USDT idi, sonra hesap 8,02 USDT oldu, −0,01 USDT
+    zarar %10 sayıldı ve yeni açılan pozisyonlar kapandı. Çekim ayrıca düşülür. İşlem kârı/zararı giriş
+    değildir. Botun kendi fon aktarımı (fund_try) bu hesabın ardından day_eq'ye yazılır; o sırada burada
+    eklenmez (iki kez sayılmasın)."""
+    if R.get("day_pl") is None or not R.get("sync") or R.get("fund_try") or R.get("harv_try"):
+        return
+    base = eq - (pl - R["day_pl"])
+    deq = float(R.get("day_eq") or 0)
+    gap = base - deq
+    lim = max(0.5, 0.03 * max(abs(base), deq, 0.01))
+    upl = pl - float(R.get("realized") or 0)
+    explained = (float(R.get("funded") or 0) + float(R.get("realized") or 0)
+                 - float(R.get("harvest") or 0) - float(R.get("taken") or 0) + upl)
+    extra = eq - explained
+    told = 0.0
+    if gap > lim:
+        R["day_eq"] = round(deq + gap, 4)
+        told = gap
+    if extra > lim:
+        R["funded"] = round(float(R.get("funded") or 0) + extra, 4)
+        if extra > told:
+            told = extra
+    if told:
+        _note(R, "info", f"Hesaba {told:.2f} USDT girmiş (yatırma/aktarım); kâr sayılmadı")
+
+
 def _sync(D, R, cfg):
     R["err"] = ""  # bu eşitlemede yeniden oluşmayan eski uyarı kalmasın
     from . import gspot
@@ -492,6 +523,8 @@ def _sync(D, R, cfg):
         if R["day"] != _day():
             R["day"], R["day_eq"], R["halt"] = _day(), eq, ""
         R["day_pl"] = round(pl, 4)
+    # Sayılmamış yatırma/aktarım: taban sabahki bakiyede kalmasın (günlük zarar sınırı küçük bakiyeye göre dolmasın)
+    _align_in(R, eq, pl)
     # Günlük zarar sınırı bakiyeye değil işlemlerin bugünkü sonucuna bakar: hesaptan para çekmek sınırı doldurmaz
     if (R["pos"] and not R["halt"] and R["day_eq"] > 0
             and pl - R["day_pl"] <= -R["day_eq"] * cfg["daily_loss_pct"] / 100):
@@ -537,8 +570,13 @@ def _sync(D, R, cfg):
                 # Önceki bütçe aktarımının yanıtı ağda kaybolmuştu ama para işlem hesabına ulaşmış: ikinci kez gönderilmez
                 R["funded"] = round(ft["base"] + ft["amt"], 4)
                 _note(R, "info", f"{config.usdt(ft['amt'])} fon hesabından işlem hesabına geçmiş (doğrulandı; gerçek masa bütçesi {config.usdt(R['funded'])})")
-                if R["day_eq"]:
-                    R["day_eq"] += ft["amt"]
+                R["day_eq"] = round(float(R.get("day_eq") or 0) + ft["amt"], 4)
+                # Aynı anda hesaba ayrıca para girdiyse (doğrulanan aktarımın üstü) o da tabana yazılır
+                over = eq - (ft["eq"] + ft["amt"])
+                if over > max(0.5, 0.03 * max(eq, 0.01)):
+                    R["funded"] = round(R["funded"] + over, 4)
+                    R["day_eq"] = round(R["day_eq"] + over, 4)
+                    _note(R, "info", f"Hesaba {over:.2f} USDT girmiş (yatırma/aktarım); kâr sayılmadı")
             elif cfg.get("real") and not R["dead"] and R["funded"] < want:
                 from . import gspot
                 # Global spot'a ayrılan para ve Simya payı birikimi (transfer.MRES) futures bütçesine alınmaz
@@ -565,8 +603,8 @@ def _sync(D, R, cfg):
                     R["funded"] = round(R["funded"] + amt, 4)
                     _note(R, "info", f"{config.usdt(amt)} fon hesabından işlem hesabına geçti (gerçek masa bütçesi {config.usdt(R['funded'])})")
                     R["eq"], R["avail"] = round(eq + amt, 4), round(avail + amt, 4)
-                    if R["day_eq"]:
-                        R["day_eq"] += amt
+                    # gün başı 0 olsa da (boş hesap) giren bütçe günlük sınırın tabanıdır
+                    R["day_eq"] = round(float(R.get("day_eq") or 0) + amt, 4)
             elif (cfg.get("ret") and cfg["ret"] != R.get("ret") and not R["pos"] and not R.get("opening")
                   and R["funded"] > want + 0.5):
                 # 6: Futures → Global aktarımı: bütçe düşürüldü, fazlası (yalnız masanın kendi parası) fon hesabına döner

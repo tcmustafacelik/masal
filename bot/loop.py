@@ -23,10 +23,10 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 HEARTBEAT = 5  # sn: fiyatla değişen kâr/zarar en geç bu sürede ekrana gider (işlem olunca hemen gönderilir)
 
 
-def sh(*args, cwd=None, timeout=None):
+def sh(*args, cwd=None, timeout=None, env=None):
     """timeout: ağa çıkan git komutları (fetch/push) takılırsa iş parçacığı sonsuza kadar beklemesin."""
     try:
-        return subprocess.run(args, capture_output=True, text=True, cwd=cwd, timeout=timeout)
+        return subprocess.run(args, capture_output=True, text=True, cwd=cwd, timeout=timeout, env=env)
     except subprocess.TimeoutExpired:
         return subprocess.CompletedProcess(args, 124, "", "zaman aşımı")
 
@@ -219,18 +219,29 @@ def version_note():
 _PUSH = {"t": None, "ok": True, "fail": 0.0}
 
 
+def _push_cmd(repo):
+    """Kayıt dalına gönderim. Anahtar adresin içinde durmaz: git, ortamdaki GH_TOKEN'ı credential helper ile okur
+    (süreç listesinde ve hata metninde URL olarak görünmez)."""
+    helper = 'credential.helper=!f() { echo "username=x-access-token"; echo "password=$GH_TOKEN"; }; f'
+    return ["git", "-c", "credential.helper=", "-c", helper,
+            "push", "-q", "-f", f"https://github.com/{repo}.git", "data"]
+
+
 def _push_dir(d, token, repo, tries=3, timeout=90):
     """Arka plandaki gönderim tek kez ve kısa süre sınırıyla denenir (tries=1): takılan bir gönderim aynı eski kopyayı
     dakikalarca yeniden denemez; ana döngü birkaç saniye sonra güncel kayıtla yenisini başlatır.
     Oturum sonu / yeniden başlama öncesi son gönderim (bekleyerek) 3 kez denenir."""
     ok, r = False, None
+    env = os.environ.copy()
+    env["GH_TOKEN"] = token
+    env["GIT_TERMINAL_PROMPT"] = "0"  # helper çalışmazsa parola sormadan başarısız olsun
     try:
         sh("git", "init", "-q", "-b", "data", cwd=d)
         sh("git", "add", "-A", cwd=d)
         sh("git", "-c", "user.name=masal-bot", "-c", "user.email=masal-bot@users.noreply.github.com",
            "commit", "-qm", "Bot turu " + time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), cwd=d)
         for i in range(tries):
-            r = sh("git", "push", "-q", "-f", f"https://x-access-token:{token}@github.com/{repo}.git", "data", cwd=d, timeout=timeout)
+            r = sh(*_push_cmd(repo), cwd=d, timeout=timeout, env=env)
             if r.returncode == 0:
                 ok = True
                 break

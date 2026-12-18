@@ -1,4 +1,4 @@
-const APP_VERSION='1.177.0';
+const APP_VERSION='1.177.1';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -148,13 +148,17 @@ async function openLive(s: Summary){
   const pub = s.live_public || {armed: false, paused: false};
   s.strategies.live = {locked: true,name:'Gerçek hesap',live:true,armed:pub.armed,paused:pub.paused,pnl_pct:0};
   if(!pw)return;
-  try{const o=await unsealLive(s,pw);s.strategies.live=o.strategy;s.okx=o.okx;(s as any).xfer=o.xfer;(s as any).levr=o.levr;(s as any).gspotr=o.gspotr;(s as any).memer=o.memer;if(o.meme)(s as any).meme=o.meme;if(o.gspot)(s as any).gspot=o.gspot;(s as any).etkin=o.etkin;if(o.settings)s.settings=o.settings}
+  try{const o=await unsealLive(s,pw);applyBox(s,o)}
   catch(e){if(pw&&!pwOld){pwOld=pw;localStore('masal_pw_eski',pw)}pw='';localStorage.removeItem('masal_pw');toast('Şifre uyuşmadı, gerçek hesap kilitli kaldı')}
 }
 
 /** Gerçek hesap kutusu: bot sıkıştırılıp şifrelenmiş tek kutu (live_z) yazar */
 async function unsealLive(s: Summary, p: string): Promise<any> {
   return unseal(s.live_z,p)}
+/** Kutudaki gerçek hesap alanları. lev (sinyal çekirdeği) levr gibi şifrelidir; eski özette lev kutuda yoksa açık özet kalır. */
+function applyBox(s: Summary, o: any){
+  s.strategies.live=o.strategy;s.okx=o.okx;(s as any).xfer=o.xfer;(s as any).levr=o.levr;(s as any).gspotr=o.gspotr;(s as any).memer=o.memer;
+  if(o.lev)(s as any).lev=o.lev;if(o.meme)(s as any).meme=o.meme;if(o.gspot)(s as any).gspot=o.gspot;(s as any).etkin=o.etkin;if(o.settings)s.settings=o.settings}
 
 // Bot kayıtları ayrı "data" dalında tutulur (site her turda yeniden yayınlanmasın diye)
 /** Süre sınırlı istek: VPN ya da zayıf bağlantıda askıda kalan istek sonsuza kadar beklenmez. */
@@ -346,7 +350,7 @@ function render(){
       <p>Bakiye ve işlemlerin herkese açık sayfada şifreli duruyor. Görmek için veri şifreni gir (veri şifresi tanımlamadıysan OKX şifren). Şifre sadece bu cihazda saklanır.</p>
       <input class="inp" id="pwIn" type="password" placeholder="Veri şifresi" autocomplete="off"><button class="btn primary" id="pwBtn" style="width:100%">${ic('i-lock')}Kilidi aç</button></div>`))
     document.getElementById('pwBtn').onclick=async()=>{const v = (document.getElementById('pwIn') as HTMLInputElement).value;if(!v)return toast('Şifreyi gir');
-      try{const o=await unsealLive(S,v);pw=v;localStore('masal_pw',v);S.strategies.live=o.strategy;S.okx=o.okx;(S as any).xfer=o.xfer;(S as any).levr=o.levr;(S as any).gspotr=o.gspotr;(S as any).memer=o.memer;if(o.meme)(S as any).meme=o.meme;if(o.gspot)(S as any).gspot=o.gspot;(S as any).etkin=o.etkin;if(o.settings)S.settings=o.settings;render();loadSettings();toast('Kilit açıldı')}
+      try{const o=await unsealLive(S,v);pw=v;localStore('masal_pw',v);applyBox(S,o);render();loadSettings();toast('Kilit açıldı')}
       catch(e){toast('Şifre yanlış')}};
     setH(document.getElementById('alerts'),'');
     ['positions','trades','coins'].forEach(id=>setH(document.getElementById(id),`<div class="empty">${ic('i-lock')}<div>Kilitli</div></div>`));
@@ -1252,7 +1256,7 @@ function openNotes() {
     <button type="button" class="nclr" id="nClear"${all.length ? '' : ' disabled'}>${ic('i-trash')}Temizle</button></div>
     <div class="seg ncat" id="nCat">${[['', 'i-bell', 'Tümü', all.length], ['r', 'i-rules', 'Kurallar', all.filter(nRule).length]].map(([k, i, n, c]) => `<button type="button" data-c="${k}" class="${k === nCat ? 'on' : ''}">${ic(i as string)}${n}<em>${c}</em></button>`).join('')}</div>`;
   document.getElementById('qText').innerHTML = bar + (list.length ? `<div class="nlist">${list.map(m => {const [i, c] = nKind(m.tags), d = new Date(m.time * 1000);
-    return `<div class="nrow${m.time > nSeen() ? ' new' : ''}"><span class="ni ${c}">${ic(i)}</span><div><b>${String(m.title).replace(/</g, '&lt;')}</b><p>${m.message.replace(/</g, '&lt;')}</p>${/^Bot (durdu|stopped)/.test(String(m.title)) && S?.updated && Date.now() - S.updated < 120000 ? `<p class="nok">${ic('i-check')}Bot şu an çalışıyor (son tur ${Math.max(1, Math.round((Date.now() - S.updated) / 1000))} sn önce). Bildirim servisi nabzı alamadığı için bu uyarı yanlış düşmüş olabilir.</p>` : ''}</div><time>${p(d.getHours())}:${p(d.getMinutes())}</time></div>`}).join('')}</div>`
+    return `<div class="nrow${m.time > nSeen() ? ' new' : ''}"><span class="ni ${c}">${ic(i)}</span><div><b>${escH(m.title)}</b><p>${escH(m.message)}</p>${/^Bot (durdu|stopped)/.test(String(m.title)) && S?.updated && Date.now() - S.updated < 120000 ? `<p class="nok">${ic('i-check')}Bot şu an çalışıyor (son tur ${Math.max(1, Math.round((Date.now() - S.updated) / 1000))} sn önce). Bildirim servisi nabzı alamadığı için bu uyarı yanlış düşmüş olabilir.</p>` : ''}</div><time>${p(d.getHours())}:${p(d.getMinutes())}</time></div>`}).join('')}</div>`
     : `<div class="empty">${ic('i-bell')}<div>${nCat ? `Son ${nHours} saatte kural bildirimi yok` : `Son ${nHours} saatte bildirim yok`}</div></div>`);
   q.hidden = false;
   document.querySelectorAll<HTMLElement>('#nRange button').forEach(b => b.onclick = () => {nHours = +b.dataset.h; localStore('masal_nh', String(nHours)); openNotes()});
@@ -2075,10 +2079,14 @@ function renderOverview(){
 const ICON_BAD = new Set<string>(), ICON_OK = new Set<string>();
 // Coinin hangi paritede alınıp satıldığını gösteren küçük etiket (TRY, USDT, USDC, EUR)
 function pq(inst: string): string {const q=String(inst).split('-')[1]||'';return q?`<span class="pq q-${q}">${q}</span>`:''}
-function cico(inst: string, side?: Side, loss?: boolean): string {const b=sym(inst),t=b.slice(0,4),lc=b.toLowerCase();
-  const img=ICON_BAD.has(lc)?'':`<img class="${ICON_OK.has(lc)?'ok':''}" src="https://static.okx.com/cdn/oksupport/asset/currency/icon/${lc}.png" alt="" onload="ICON_OK.add('${lc}');this.classList.add('ok')" onerror="ICON_BAD.add('${lc}');this.remove()">`;
+function cico(inst: string, side?: Side, loss?: boolean): string {
+  const raw=String(inst??''),b=sym(raw),t=escH(b.slice(0,4)),lc=b.toLowerCase().replace(/[^a-z0-9]/g,'');
+  // Simge adresi ve olayı yalnız harf/rakam: kara liste veya dış veri satır içi koda dönüşemez
+  const img=!lc||ICON_BAD.has(lc)?'':`<img class="${ICON_OK.has(lc)?'ok':''}" src="https://static.okx.com/cdn/oksupport/asset/currency/icon/${lc}.png" alt="" data-ico="${lc}">`;
   const sd=side?`<i class="sd ${side==='SAT'?'sat'+(loss?' l':''):'al'}">${side}</i>`:'';
-  return `<div class="coin${t.length>3?' sm':''}" data-coin="${inst}">${t}${img}${sd}</div>`}
+  return `<div class="coin${b.length>3?' sm':''}" data-coin="${escH(raw)}">${t}${img}${sd}</div>`}
+document.addEventListener('load',ev=>{const im=ev.target as HTMLImageElement;if(!im?.dataset?.ico)return;ICON_OK.add(im.dataset.ico);im.classList.add('ok')},true);
+document.addEventListener('error',ev=>{const im=ev.target as HTMLImageElement;if(!im?.dataset?.ico)return;ICON_BAD.add(im.dataset.ico);im.remove()},true);
 /** Spot favorileri: kapanan satışlarda en çok kâr getiren 5 coin (yalnız toplamda kârda olanlar) */
 const spotFav=(x: any): string[]=>(x?.coins||[]).filter((c: any)=>c.realized>0.005).sort((a: any,b: any)=>b.realized-a.realized).slice(0,5).map((c: any)=>c.inst);
 function renderCoins(x){
@@ -2634,8 +2642,9 @@ function checks(d: Settings = draft, o: Settings = orig || ({} as Settings), dif
 function homeChecks(){const el=document.getElementById('homeChk');if(!el)return;const st=S?.settings;
   if(!st||!st.grid){setH(el,'');return}
   let list=[];try{list=checks(st,st,false).filter(c=>c.lv==='bad'||c.lv==='warn2')}catch(e){}
-  setH(el,list.length?`<section style="margin-top:12px"><div class="card chk">${list.map(c=>`<div class="ck ${c.lv}"><span class="ci">${ic(c.lv==='bad'?'i-stop':'i-info')}</span><div><b class="t">${c.t}</b><span class="d">${c.dsc}</span></div></div>`).join('')}
-    <button class="btn sm" style="margin:2px 0 10px" onclick="document.getElementById('openSet').click()">${ic('i-gear')}Ayarlara git</button></div></section>`:'')}
+  const html=list.length?`<section style="margin-top:12px"><div class="card chk">${list.map(c=>`<div class="ck ${c.lv}"><span class="ci">${ic(c.lv==='bad'?'i-stop':'i-info')}</span><div><b class="t">${c.t}</b><span class="d">${c.dsc}</span></div></div>`).join('')}
+    <button class="btn sm" id="homeSet" type="button" style="margin:2px 0 10px">${ic('i-gear')}Ayarlara git</button></div></section>`:'';
+  if(setH(el,html)){const b=document.getElementById('homeSet');if(b)b.onclick=()=>document.getElementById('openSet').click()}}
 /** Bekleyen test isteği var mı (45 dakikadan eski istek beklenmez): sonuç gelene kadar geçmiş test dosyası her yüklemede okunur. */
 const testPending=(): boolean=>{const r: any=orig?.test_req;return !!r?.ts&&Date.now()-r.ts<27e5&&r.ts!==B?.custom?.ts&&r.ts!==(B as any)?.lev?.ts};
 function testInfo(){const req: any=orig?.test_req,cu=B?.custom;

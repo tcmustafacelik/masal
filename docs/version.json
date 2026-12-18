@@ -1,11 +1,19 @@
 {
-  "version": "1.177.0",
-  "date": "2026-12-17",
+  "version": "1.177.1",
+  "date": "2026-12-18",
   "notes": [
-    "Futures gerçek masası: para yokken yanıltıcı \"payı dolu\" yerine gerçek sebep yazılır (bütçe aktarılamıyorsa bir kez bildirilir)",
-    "Kazanma oranı: bir pozisyonun kısmi satışları ve kapanışı tek işlem sayılır"
+    "Futures: gün içinde giren para günlük zarar sınırına yazılır; küçük başlangıç yanlış alarm vermez",
+    "Denetim: sinyal kaydı şifreli, Simya denemesi boşsa işlem gitmez, bildirim ve simge kaçışı, kayıt gönderiminde anahtar adreste durmaz"
   ],
   "history": [
+    {
+      "version": "1.177.1",
+      "date": "2026-12-18",
+      "notes": [
+        "Futures: gün içinde giren para günlük zarar sınırına yazılır; küçük başlangıç yanlış alarm vermez",
+        "Denetim: sinyal kaydı şifreli, Simya denemesi boşsa işlem gitmez, bildirim ve simge kaçışı, kayıt gönderiminde anahtar adreste durmaz"
+      ]
+    },
     {
       "version": "1.177.0",
       "date": "2026-12-17",
@@ -103,13 +111,6 @@
       "date": "2026-12-16",
       "notes": [
         "Hisse zarar sınırı masadaki paraya göre, Spot'ta para yokken sınırlar boş, küçük bakiye kısmen çevrilince HATA yerine KISMEN"
-      ]
-    },
-    {
-      "version": "1.175.3",
-      "date": "2026-12-16",
-      "notes": [
-        "Özet: sekmelerde küçük tutarlar ondalıklı, sıfır rozetinde ok yok, Simya ve KASA renkleri ayrıldı, Global bütçesinde masadaki para"
       ]
     }
   ]

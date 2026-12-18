@@ -351,8 +351,9 @@ def _sim_guard(signed, addr, o):
       * cüzdan hesabı başka programa devrediliyorsa (sahip System Program'dan çıkıyorsa),
       * cüzdanın token hesaplarında sahip / harcama yetkilisi / kapatma yetkilisi değişiyorsa ya da satılan token
         dışında bir token azalıyorsa (Jupiter'den bozuk / kötü niyetli işlem gelirse cüzdan boşaltılamasın),
-      * deneme hata veriyorsa (zincirde de başarısız olacak işlem gönderilmez).
-    Denemeye hiç ulaşılamazsa (RPC yanıtı yok / beklenmedik biçim) işlem eskisi gibi gider."""
+      * deneme hata veriyorsa (zincirde de başarısız olacak işlem gönderilmez),
+      * denemeye hiç ulaşılamazsa ya da deneme cüzdan hesabını döndürmezse (RPC yok / boş hesap):
+        işlem GÖNDERİLMEZ, sonraki tur yeniden dener (açık bırakılmaz)."""
     inp = o.get("_inp") or o.get("inputMint")
     spend = max(int(o.get("_amt") or 0), int(o.get("inAmount") or 0))
     try:
@@ -363,13 +364,15 @@ def _sim_guard(signed, addr, o):
                                                   "accounts": {"encoding": "base64", "addresses": [addr] + [t[0] for t in toks]}}])["value"]
     except Exception as e:
         print("Simya: işlem denemesi yapılamadı:", str(e)[:100])
-        return None
+        raise RuntimeError("işlem denemesi yapılamadı; gönderilmedi, sonra yeniden denenecek") from e
+    if not isinstance(v, dict):
+        raise RuntimeError("işlem denemesi hesap bilgisi vermedi; gönderilmedi, sonra yeniden denenecek")
     if v.get("err"):
         raise RuntimeError(f"işlem denemede başarısız ({str(v.get('err'))[:80]}); gönderilmedi")
     accs = v.get("accounts") or []
     acc = accs[0] if accs else None
-    if not acc or "lamports" not in acc:
-        return None  # deneme hesap bilgisi vermedi: karar zincire bırakılır
+    if not isinstance(acc, dict) or "lamports" not in acc:
+        raise RuntimeError("işlem denemesi hesap bilgisi vermedi; gönderilmedi, sonra yeniden denenecek")
     if acc.get("owner") and acc["owner"] != SYS_PROG:
         raise RuntimeError("güvenlik: işlem cüzdanı başka bir programa devrediyordu; imzalanan işlem gönderilmedi")
     loss = int(pre) - int(acc["lamports"])
