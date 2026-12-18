@@ -1885,6 +1885,9 @@ for _k, _v in {
     "Solana": "Solana", "{0} sa önce": "{0} h ago", "{0} dk önce": "{0} min ago", "{0} gün önce": "{0} d ago",
     # sekme kutusu başlığı dar (320 px'te 39 px): yere özel kısa karşılık (tx ctx '#deck')
     "Özet#deck": "Home", "Kasalar#deck": "Vaults",
+    "Hesaba {0} {1} girmiş (yatırma/aktarım); kâr sayılmadı": "{0} {1} entered the account (deposit/transfer); not counted as profit",
+    "işlem denemesi yapılamadı; gönderilmedi, sonra yeniden denenecek": "the transaction could not be simulated; it was not sent and will be retried",
+    "işlem denemesi hesap bilgisi vermedi; gönderilmedi, sonra yeniden denenecek": "the simulation returned no account data; it was not sent and will be retried",
 }.items():
     EN.setdefault(_k, _v)
 for _k, _v in list(EN.items()):

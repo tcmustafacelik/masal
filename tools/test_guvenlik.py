@@ -1,6 +1,7 @@
-"""Simya güvenlik denemesi (_sim_guard, 1.176.6): Jupiter işlemi cüzdandan beklenenden fazla SOL çıkarıyorsa, cüzdanı başka
+"""Simya güvenlik denemesi (_sim_guard): Jupiter işlemi cüzdandan beklenenden fazla SOL çıkarıyorsa, cüzdanı başka
 programa devrediyorsa, token hesaplarının sahibini / yetkililerini değiştiriyorsa ya da satılmayan token azalıyorsa
-gönderilmez; deneme hata verirse gönderilmez; denemeye ulaşılamazsa geçer. python3 tools/test_guvenlik.py"""
+gönderilmez; deneme hata verirse, denemeye ulaşılamazsa ya da hesap bilgisi dönmezse de gönderilmez (sonra yeniden denenir).
+python3 tools/test_guvenlik.py"""
 import base64, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from bot import meme_gercek as M
@@ -14,7 +15,7 @@ def tok(mint, amt, owner=ME, dele=False, cls=False):
     d += (b"\1\0\0\0" + M.b58d(EVIL)) if cls else b"\0" * 36
     return {"data": [base64.b64encode(d).decode(), "base64"], "lamports": 2039280}
 
-def run(name, want, post_sol, inp, amt, toks=(), posts=(), owner=M.SYS_PROG, err=None, boom=False, pre=10_000_000_000):
+def run(name, want, post_sol, inp, amt, toks=(), posts=(), owner=M.SYS_PROG, err=None, boom=False, empty=False, pre=10_000_000_000):
     global ok
     def rpc(m, p):
         if boom: raise RuntimeError("ağ yok")
@@ -22,6 +23,7 @@ def run(name, want, post_sol, inp, amt, toks=(), posts=(), owner=M.SYS_PROG, err
         if m == "getTokenAccountsByOwner":
             if p[1]["programId"] != M.TOKEN_PROGS[0]: return {"value": []}
             return {"value": [{"pubkey": f"acc{i}", "account": {"data": {"parsed": {"info": {"mint": mt, "tokenAmount": {"amount": str(a)}}}}}} for i, (mt, a) in enumerate(toks)]}
+        if empty: return {"value": {"err": None, "accounts": []}}
         return {"value": {"err": err, "accounts": [{"lamports": post_sol, "owner": owner, "data": ["", "base64"]}] + list(posts)}}
     M._rpc = rpc
     try:
@@ -35,7 +37,8 @@ run("alım: cüzdan boşaltılıyor", "RED", 0, S, 500_000_000)
 run("satış: SOL artıyor", "ok", 10_400_000_000, T1, 1000, [(T1, 1000)], [tok(T1, 0)])
 run("satış: 1 SOL çıkıyor", "RED", 9_000_000_000, T1, 1000, [(T1, 1000)], [tok(T1, 0)])
 run("deneme hata verdi", "RED", 10_000_000_000, S, 1, err={"InstructionError": [0, "x"]})
-run("denemeye ulaşılamadı", "ok", 0, S, 1, boom=True)
+run("denemeye ulaşılamadı", "RED", 0, S, 1, boom=True)
+run("deneme hesap bilgisi vermedi", "RED", 0, S, 1, empty=True)
 run("cüzdan başka programa devrediliyor", "RED", 9_995_000_000, S, 1, owner=EVIL)
 run("token hesabının sahibi değişiyor", "RED", 10_000_000_000, S, 1, [(T1, 50)], [tok(T1, 50, owner=EVIL)])
 run("token hesabına harcama yetkilisi", "RED", 10_000_000_000, S, 1, [(T1, 50)], [tok(T1, 50, dele=True)])

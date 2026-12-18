@@ -10,7 +10,7 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "summary.jso
 
 # Herkese açık özette gösterilmeyen ayarlar (para tutarları, cüzdan, kara liste, istekler): uygulama kilidi açınca
 # şifreli kutudaki tam ayarları kullanır
-BOT_VER = "1.176.6"
+BOT_VER = "1.177.1"
 _PRIVATE = {"budget", "kasa", "real_total", "target", "xfer", "ban", "fav", "notify", "sell", "buy", "convert", "liquidate",
             "xfer_req", "xfer_cancel", "dust", "desk_cmd", "kural_req", "test_req", "clear", "clear_all", "topup"}
 _PRIVATE_SUB = {"lev": ("real_budget", "max_loss", "real", "real_reset", "cross_ok", "ret", "add_fold"),
@@ -309,12 +309,17 @@ def build(state, S=None):
         # Simya sinyal kaydı (token adresi, saat, elle istekler) ve Global aday listesi (gerçek masanın lotları, hedef
         # fiyatlar) da şifreli kutuya: açıkta yalnız sayaçlar kalır (misafirin "Canlı" bölümü)
         mm_, gs_ = out.pop("meme", None), out.pop("gspot", None)
+        # Futures sinyal çekirdeği (kasa, pozisyon, işlem, izleme listesi) levr gibi şifreli. Açıkta yalnız tarama
+        # sayacı kalır; kilit açılınca uygulama kutudaki tam lev'i kullanır (eski özet: lev zaten açıktaysa kutu boş, ekran bozulmaz)
+        lev_ = out.pop("lev", None)
         if isinstance(mm_, dict):
             out["meme"] = {"stats": mm_.get("stats"), "golge": mm_.get("golge"), "liq": mm_.get("liq")}  # deneme sayacı: yalnız sayılar, token adı yok
         if isinstance(gs_, dict):
             out["gspot"] = {"warm": gs_.get("warm"), "uni": gs_.get("uni")}
+        if isinstance(lev_, dict):
+            out["lev"] = {"stats": lev_.get("stats") or {}, "updated": lev_.get("updated"), "err": lev_.get("err") or ""}
         # Sıkıştırılıp şifrelenen tam kutu (uygulama 1.82+ bunu okur): şifreli veri sıkışmadığı için önce sıkıştırılır
-        out["live_z"] = vault.seal({"strategy": lv, "okx": okx_, "xfer": xfer_, "levr": levr_, "gspotr": gsr_, "memer": memr_, "meme": mm_, "gspot": gs_,
+        out["live_z"] = vault.seal({"strategy": lv, "okx": okx_, "xfer": xfer_, "lev": lev_, "levr": levr_, "gspotr": gsr_, "memer": memr_, "meme": mm_, "gspot": gs_,
                                     "settings": _no_viop_secret(S), "etkin": _etkin(state, S)}, z=True, level=1)  # her turda yazılır: en hızlı sıkıştırma
         out["settings"] = public_settings(S)  # tam ayarlar şifreli kutuda; açıkta yalnız gizli olmayan alanlar
         # Eski biçimdeki yedek kutu (live_enc) artık yazılmıyor: uygulama 1.82'den beri sıkıştırılmış kutuyu okuyor; özet ~%30 küçüldü
