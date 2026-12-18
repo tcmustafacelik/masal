@@ -70,10 +70,18 @@ X = {"jobs": [{"id": "as1", "dir": "tr2g", "amt": 8.02, "got": 8.02, "stage": "d
      "log": [], "split": {"job": "as1", "fut": 0, "gs": 0, "pend": [], "ids": [], "sigs": [], "done": [], "hist": [], "on_ts": 1}}
 T._split_step(X, {"money": {}}, {"auto_split": "simya", "meme_on": True, "meme_pct": 10, "daily_max": 10000},
               {"g": type("E", (), {"ok": True})()}, N(), time.time(), False, {"gspot": {"on": True, "real": True}})
+# 1.178.0: Simya'ya giden yatırma tek kuyruğa (Simya birikimi) yazılır; 1 USDT ya da borsanın SOL alt sınırı gelince gider
 g2m = [j for j in X["jobs"] if j["dir"] == "g2m"]
-chk(len(g2m) == 1 and g2m[0]["amt"] == 8.02 and g2m[0].get("link") and g2m[0].get("hold"), f"simya işi {g2m}")
+chk(not g2m and X["mpay"]["acc"] == 8.02, f"simya: tamamı birikime {g2m} {X.get('mpay')}")
 chk(X["split"]["fut"] == 0 and X["split"]["gs"] == 0, "Futures ve Global spot pay almaz")
-chk(X["mpay"]["acc"] == 0 if isinstance(X.get("mpay"), dict) else True, "simya modunda pay ayrıca ayrılmaz")
+T._split_step(X, {"money": {}}, {"auto_split": "simya", "meme_on": True, "meme_pct": 10, "daily_max": 10000},
+              {"g": type("E", (), {"ok": True})()}, N(), time.time(), False, {"gspot": {"on": True, "real": True}})
+chk(X["mpay"]["acc"] == 8.02, "aynı yatırma iki kez yazılmaz; simya modunda pay ayrıca ayrılmaz")
+# Simya payı kapalı olsa da "simya" modunda birikim gönderilir
+X2 = {"jobs": [], "log": [], "day_sum": 0, "mpay": {"acc": 2.5, "sent": 0, "n": 0, "keys": ["s"], "ids": [], "hist": []}}
+T._mpay_step(X2, {"money": {}}, {"meme_on": False, "meme_pct": 10, "daily_max": 10000, "auto_split": "simya"},
+             {"g": type("E", (), {"ok": True})()}, N(), time.time(), False)
+chk(len([j for j in X2["jobs"] if j["dir"] == "g2m"]) == 1, f"simya modunda pay kapalıyken de gider {X2['mpay']}")
 
 chk(T.g2m_wait({"dir": "g2m", "wait": True, "via": "masa"}) == "masa", "masa beklemesi")
 chk(T.g2m_wait({"dir": "g2m", "wait": True, "via": "yok"}) == "", "bilinmeyen kaynak kabul edilmez")

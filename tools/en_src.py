@@ -1966,6 +1966,45 @@ for _s, _v in (
 ):
     EN.setdefault(_key(_s), _v)
 
+# 1.178.0 Kasalar: dört kasa, %25 / %50 / Hepsi
+for _s, _v in (
+    ("Dört kasa birlikte", "All four balances"),
+    ("nereye?", "to where?"),
+    ("Hepsi", "All"),
+    ("boşta", "free"),
+    ("boş SOL", "free SOL"),
+    ("boş yok", "nothing free"),
+    ("Tutar gir", "Enter amount"),
+    ("soğuk cüzdan", "cold wallet"),
+    ("pozisyonda", "in positions"),
+    ("bugün", "today"),
+    ("Aktarımlar", "Transfers"),
+    ("son işler", "recent"),
+    ("OKX Global'in içi", "Inside OKX Global"),
+    ("tek dokunuşla çevir", "convert in one tap"),
+    ("son olaylar", "recent events"),
+    ("Simya birikimi", "Simya pool"),
+    ("KASA'nın anahtarı sistemde yok: gönderimi Trust Wallet'ta sen onaylarsın; tutar ve adres hazır gelir.",
+     "The KASA key is not in the system: you approve the transfer in Trust Wallet; amount and address come ready."),
+    ("KASA'nın anahtarı sistemde yok: Trust Wallet'ta OKX Global'e gönderirsin, gelince bot Simya'ya geçirir.",
+     "The KASA key is not in the system: send to OKX Global in Trust Wallet; when it arrives the bot moves it to Simya."),
+    ("OKX TR'deki boş TL/USDT gider; Spot botunun parası ve coinleri kalır.", "Free TL/USDT on OKX TR is sent; the Spot bot's money and coins stay."),
+    ("OKX TR → OKX Global → SOL olarak Simya. Spot botunun parasına dokunulmaz.", "OKX TR → OKX Global → Simya as SOL. The Spot bot's money is untouched."),
+    ("OKX TR zincire çekim yapamıyor: para OKX Global üzerinden KASA'ya gider (ağ ücreti Global'den).",
+     "OKX TR cannot withdraw on-chain: money goes to KASA via OKX Global (network fee from Global)."),
+    ("Fon ve İşlem hesabındaki boş USDT; varınca TL'ye çevrilip Nakit'e konur.", "Free USDT in Funding and Trading; converted to TL on arrival."),
+    ("Fon ve İşlem hesabındaki boş USDT SOL'a çevrilip gider. Açık pozisyon teminatı kalır.", "Free USDT in Funding and Trading is converted to SOL and sent. Open position margin stays."),
+    ("Fon ve İşlem hesabındaki boş USDT, Arbitrum ağıyla KASA'ya.", "Free USDT in Funding and Trading, to KASA on Arbitrum."),
+    ("Simya'daki boş SOL satılıp USDT olur; tokenlere dokunulmaz.", "Free SOL in Simya is sold to USDT; tokens are untouched."),
+    ("Simya'daki boş SOL → OKX Global → TL olarak OKX TR.", "Free SOL in Simya → OKX Global → OKX TR as TL."),
+    ("Simya'daki boş SOL → OKX Global → USDT olarak KASA.", "Free SOL in Simya → OKX Global → KASA as USDT."),
+    ("Simya cüzdanı bağlı değil (Simya sekmesi).", "Simya wallet not connected (Simya tab)."),
+    ("Çekim izni kapalı: Ayarlar › Aktarım ve KASA › Çekim izni.", "Withdrawals are off: Settings › Transfers and KASA › Withdrawal permission."),
+    ("Yeni yatırılan para Simya'ya gider (1 USDT birikince).", "New deposits go to Simya (once 1 USDT accumulates)."),
+    ("Yeni yatırılan para OKX TR'de kalır.", "New deposits stay on OKX TR."),
+):
+    EN.setdefault(_key(_s), _v)
+
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with open(os.path.join(root, "docs", "en.json"), "w", encoding="utf-8") as f:

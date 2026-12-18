@@ -1,7 +1,8 @@
 """OKX Global ↔ Simya sıcak cüzdanı (Solana) para aktarımı. Tutarlar USDT karşılığıdır; aktarılan varlık SOL'dur.
 
-g2m: Global fon hesabındaki USDT ile SOL alınır, doğrulanmış Simya adresine (Solana ağı) çekilir.
-     Global'in işlem hesabındaki USDT (futures teminatı) kullanılmaz.
+g2m: Global'deki boş USDT ile SOL alınır, doğrulanmış Simya adresine (Solana ağı) çekilir. Önce Fon'daki boş USDT,
+     yetmezse İşlem hesabındaki boş USDT kullanılır (1.178.0; açık pozisyon teminatı ve Global spot'un nakdi hariç,
+     bkz. transfer.g_trade_free). Simya payı işi (src "pay") yalnız kendi ayrılmış fon parasını kullanır.
 m2g: Simya cüzdanından Global'in SOL yatırma adresine SOL gönderilir (bot imzalar); varınca SOL satılıp
      USDT fon hesabına konur. Ücretler için Simya'da en az 0.02 SOL hep kalır.
 """
@@ -30,10 +31,10 @@ def sol_floor(mn, fee, px):
     return (float(mn) + float(fee)) * float(px) * 1.05
 
 
-def sol_min_msg(usd, mn, need):
+def sol_min_msg(usd, mn, need, where="Global fon hesabında"):
     """1 USDT kuralı borsanın çekim alt sınırının altındaysa: para harcanmadı, sebep düz Türkçe."""
     return (f"OKX Global en az {mn:g} SOL çekiyor (ağ ücretiyle yaklaşık {math.ceil(need)} USDT). "
-            f"{float(usd):.2f} USDT gönderilmedi; para Global fon hesabında duruyor")
+            f"{float(usd):.2f} USDT gönderilmedi; para {where} duruyor")
 
 
 def _cu16(n):
@@ -67,34 +68,9 @@ def _g_sol_chain(g):
     raise RuntimeError("OKX Global'de SOL Solana ağı bulunamadı")
 
 
-def _cl(job, tag):
-    """İş başına sabit kimlik (emir / hesap içi aktarım): tekrar denemede aynı kimlik kullanılır."""
-    return tag + hashlib.md5(job["id"].encode()).hexdigest()[:30]
-
-
-def _move_once(g, job, tag, ccy, amt, frm, to):
-    """Hesaplar arası (fon ↔ işlem) aktarımı iş başına BİR KEZ yapar. Yanıt ağda kaybolursa bir sonraki denemede
-    aktarım körlemesine yinelenmez: önce kendi kimliğiyle borsaya sorulur, sonra fon hesabının bakiyesine bakılır
-    (aktarım gerçekleştiyse fon bakiyesi tutar kadar değişmiştir). İkinci kez aktarım, futures teminatından para
-    kaydırır ve gerçek masada zarar gibi görünürdü."""
-    mv = job.setdefault("mv", {})
-    rec = mv.get(tag)
-    if rec and rec.get("ok"):
-        return
-    cid = _cl(job, "v" + tag)
-    fund = g.funding(ccy, total=True)
-    if rec:  # önceki denemenin sonucu bilinmiyor
-        delta = (fund - rec["f0"]) * (1 if to == transfer.FUNDING else -1)
-        if g.moved(cid) or delta >= amt * 0.9:
-            rec["ok"] = True
-            return
-    mv[tag] = rec = {"f0": fund}
-    try:
-        g.move(ccy, amt, frm, to, cid)
-    except RuntimeError:
-        mv.pop(tag, None)  # borsa açıkça reddetti: aktarım olmadı
-        raise
-    rec["ok"] = True
+_cl = transfer.cl_id
+_move_once = transfer.move_once  # iş başına tek hesap içi aktarım (yanıt kaybolursa kimlikle sorulur)
+MASA_WAIT_MS = 60_000  # "Hepsini Simya'ya": Global spot bütçesi düşünce boş nakdini Fon'a bırakması için beklenir
 
 
 def _adj_start(usd, since=None):
@@ -103,17 +79,66 @@ def _adj_start(usd, since=None):
     G._ADJ.append((float(usd), since))
 
 
-def run(job, X, C, N, note):
+def run(job, X, C, N, note, state=None):
     g = C["g"]
     if not g.ok:
         raise RuntimeError("OKX Global anahtarı tanımlı değil")
     if job["dir"] == "g2m":
-        _g2m(g, job, X, N, note)
+        _g2m(g, job, X, N, note, state)
     else:
         _m2g(g, job, X, N, note)
 
 
-def _g2m(g, job, X, N, note):
+def _g2m_plan(g, job, X, mn, need, note):
+    """Global → Simya tutarı ve kaynağı (Fon / İşlem). None: bekleniyor (iş mesajı yazıldı). Hata: hiçbir şey harcanmadı."""
+    pay = job.get("src") == "pay"
+    via = job.get("via") if job.get("wait") else ""
+    age = time.time() * 1000 - float(job.get("ts") or 0)
+    if via == "masa" and age < MASA_WAIT_MS:
+        job["msg"] = "Global spot boştaki nakdini bırakınca Simya'ya gider"
+        return None
+    fund = transfer.g_fund_free(g, pay, own=pay or via in ("tr", "k"))
+    trade = 0.0 if (pay or via in ("tr", "k")) else transfer.g_trade_free(g)  # gelecek para beklenirken masaya dokunulmaz
+    pct = transfer.pct_of(job)
+    if pct and not job.get("pct_ok"):
+        job["amt"] = transfer.pct_amt(fund + trade, pct, job.get("cap"))
+        job["pct_ok"] = 1
+    usd = float(job["amt"])
+    if fund + trade < usd - 0.01:
+        if pay:
+            # Simya payı birikimi fon hesabında yok (kullanıcı elle aktarmış): hiçbir şey harcanmaz; _mpay_step birikimi
+            # fondaki gerçek tutara indirir (eski kuyruk temizlenir, boşuna yeniden denenmez)
+            job["have"] = math.floor(fund * 100) / 100
+            raise RuntimeError(f"Simya payı birikimi ({usd:.2f} USDT) Global fon hesabında yok (fonda {fund:.2f} USDT); "
+                               "para elle aktarılmış olabilir, birikim fondakine indirildi")
+        if via in ("tr", "k") and age < 3 * 3600_000:
+            who = {"k": "KASA", "tr": "OKX TR"}[via]
+            job["msg"] = f"{who}'den Global'e gelmesi bekleniyor ({fund:.2f} / {usd:.2f} USDT)"
+            return None
+        if via in ("masa", "tr", "k") or pct:
+            # gelen / boşta olan kadar gider; açık pozisyon teminatı ve coinler yerinde kalır. SOL henüz alınmadı.
+            have = math.floor((fund + trade) * 100) / 100
+            if have < 1:
+                raise RuntimeError("Global'de Simya'ya gidecek boş USDT yok. " + transfer.g_free_msg(fund, trade))
+            if have + 0.01 < usd:
+                note(X, f"Simya'ya boşta olan {have:.2f} USDT gidiyor; kalan {usd - have:.2f} USDT pozisyon ya da masada kaldı")
+            usd = job["amt"] = have
+        else:
+            raise RuntimeError(transfer.g_free_msg(fund, trade) + f"; {usd:.2f} USDT gönderilemedi")
+    if usd < 1:
+        raise RuntimeError("tutar 1 USDT'nin altında")
+    if usd < need:
+        # SOL almadan önce borsanın en az çekimi: yetmiyorsa hiçbir şey harcanmaz, iş bir kez düşer.
+        # Simya payında birikim bu tutara yazılır ve o kadar birikince yeniden denenir (need).
+        job["need"] = math.ceil(need)
+        raise RuntimeError(sol_min_msg(usd, mn, need, "Global fon hesabında" if pay else "OKX Global'de"))
+    f = round(min(usd, math.floor(fund * 100) / 100), 2)
+    t = round(max(0.0, usd - f), 2)
+    job["plan"] = {"f": f, "t": t}
+    return usd
+
+
+def _g2m(g, job, X, N, note, state=None):
     addr = (G._W.get("R") or {}).get("addr")
     if not addr:
         raise RuntimeError("Simya cüzdanı bağlı değil")
@@ -131,13 +156,12 @@ def _g2m(g, job, X, N, note):
             job["msg"] = "OKX Global'de SOL çekimi şu an kapalı; bekleniyor"
             return
         if not job.get("bought"):
-            usd = job["amt"]
             need = sol_floor(mn, fee, _px())
-            if not (job.get("moved") or job.get("ordId") or job.get("clOrd") or job.get("bought")) and usd < need:
-                # SOL almadan önce borsanın en az çekimi: yetmiyorsa hiçbir şey harcanmaz, iş bir kez düşer.
-                # Simya payında birikim bu tutara yazılır ve o kadar birikince yeniden denenir (need).
-                job["need"] = math.ceil(need)
-                raise RuntimeError(sol_min_msg(usd, mn, need))
+            if not (job.get("moved") or job.get("ordId") or job.get("clOrd") or (job.get("plan") and job.get("mv"))):
+                # plan bir kez kurulur: Fon → İşlem aktarımının sonucu bilinmiyorsa (ağ hatası) yeniden hesaplanmaz
+                if _g2m_plan(g, job, X, mn, need, note) is None:
+                    return
+            usd = float(job["amt"])
             if not job.get("ordId"):
                 cl = job.get("clOrd") or (_cl(job, "g") if job.get("moved") else None)  # kayıt kaybolsa da sabit kimlikle aranır
                 if cl:
@@ -150,42 +174,27 @@ def _g2m(g, job, X, N, note):
                     if o:
                         job["ordId"] = o["ordId"]
             if not job.get("ordId"):
+                plan = job.get("plan") or {"f": usd, "t": 0.0}  # eski kayıt: hepsi Fon'dan
                 if not job.get("moved"):
-                    from . import gspot
-                    # Global spot'a ayrılan para kullanılmaz; elle istek Simya payı birikimine de dokunmaz (pay işi kendi parasını kullanır)
-                    free = g.funding("USDT") - gspot.FUNDRES["v"] - (0.0 if job.get("src") == "pay" else transfer.MRES["v"])
-                    if free < usd - 0.01:
-                        wait_ms = 90_000 if job.get("via") == "masa" else 3 * 3600_000
-                        if job.get("wait") and time.time() * 1000 - job["ts"] < wait_ms:
-                            who = {"k": "KASA", "tr": "OKX TR", "masa": "Futures ve Global spot"}.get(job.get("via"), "kaynak")
-                            job["msg"] = f"{who} boştaki para Fon'a geçince Simya'ya gider ({max(0.0, free):.2f} / {usd:.2f} USDT)"
-                            return
-                        if job.get("via") == "masa":
-                            # Süre doldu: gelen kadar gider, gelmeyen (açık pozisyon, coin) yerinde kalır. SOL henüz alınmadı.
-                            usd = math.floor(max(0.0, free) * 100) / 100
-                            if usd < 1:
-                                raise RuntimeError("Futures ve Global spot'tan Fon'a boş USDT gelmedi; açık pozisyon ya da coin varsa yerinde kaldı")
-                            if usd + 0.01 < job["amt"]:
-                                note(X, f"Simya'ya Fon'da hazır olan {usd:.2f} USDT gidiyor; kalan {job['amt'] - usd:.2f} USDT masa ya da pozisyonda kaldı")
-                            job["amt"] = usd
-                            if usd < need:
-                                job["need"] = math.ceil(need)
-                                raise RuntimeError(sol_min_msg(usd, mn, need))
-                        else:
-                            raise RuntimeError(f"Global fon hesabında {usd:.2f} USDT yok (futures teminatına dokunulmaz)")
-                    _move_once(g, job, "u", "USDT", usd, transfer.FUNDING, transfer.TRADING)
+                    if plan["f"] >= 0.01:
+                        _move_once(g, job, "u", "USDT", plan["f"], transfer.FUNDING, transfer.TRADING)
+                    if plan["t"] >= 0.01 and not job.get("tpull"):
+                        # İşlem hesabındaki boş USDT yerinde kullanılır (taşınmaz); Futures masasına önceden bildirilir
+                        transfer.take_trade(job, plan["t"], X, state)
                     job["moved"] = True
                 job["clOrd"] = cl = _cl(job, "g")  # iş başına tek emir kimliği
                 try:
                     o = g.market("SOL-USDT", "buy", f"{usd:.2f}", quote=True, cl=cl)
                 except RuntimeError:
-                    # borsa emri açıkça reddetti (alım olmadı): para fona geri. Ağ hatasında geri alınmaz;
-                    # emir verilmiş olabilir, bir sonraki kontrolde clOrd ile aranır.
+                    # borsa emri açıkça reddetti (alım olmadı): Fon'dan gelen kısım fona geri, İşlem'deki kısım zaten yerinde.
+                    # Ağ hatasında geri alınmaz; emir verilmiş olabilir, bir sonraki kontrolde clOrd ile aranır.
                     job.pop("clOrd", None)
                     try:
-                        g.move("USDT", usd, transfer.TRADING, transfer.FUNDING)
-                        job.pop("moved", None)
+                        if plan["f"] >= 0.01:
+                            g.move("USDT", plan["f"], transfer.TRADING, transfer.FUNDING)
                         (job.get("mv") or {}).pop("u", None)
+                        transfer.untake_trade(job, float(job.get("tpull") or 0), X)
+                        job.pop("moved", None)
                     except Exception as e2:
                         print("Aktarım: USDT fona geri alınamadı:", str(e2)[:120])
                     raise
@@ -262,6 +271,9 @@ def _m2g(g, job, X, N, note):
                 return
             clean = job.get("all") and (W.get("sweep_done") or 0) >= job["sweep_ts"] and not W.get("sweep_left")
             free = G._sol(addr) - (0.002 if clean else G.RESERVE)  # tokenler bittiyse yalnız ağ ücreti payı; token kaldıysa (ya da Yalnız SOL) satış ücreti payı kalır
+            pct = transfer.pct_of(job)
+            if pct and pct < 100 and job.get("solall"):
+                free = free * pct / 100.0  # %25 / %50: boştaki SOL'un o kadarı (ücret payı yine kalır)
             if free * px < 1:
                 raise RuntimeError(f"Simya'da gönderilecek SOL kalmadı ({max(0, free):.4f} SOL)")
             cap = job.get("cap")

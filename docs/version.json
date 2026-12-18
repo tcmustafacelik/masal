@@ -1,13 +1,25 @@
 {
-  "version": "1.177.2",
+  "version": "1.178.0",
   "date": "2026-12-18",
   "notes": [
-    "Simya alt sınırı 1 USDT oldu; borsa daha yüksek çekim isterse para harcanmadan sebep yazılır",
-    "Kasalar sadeleşti: nereden nereye, Hepsini Simya'ya aktar",
-    "Kâr süpürme ve aktarım düğmesi ekranda ne diyorsa onu yapar",
-    "Simya alımı en az 1 USDT; küçük kasada pay yetmezse 1 USDT alınır, 0,02 SOL ücret payı kalır"
+    "Simya'ya ve diğer kasalara aktarımda Global'in İşlem hesabındaki boş USDT de gider; açık pozisyon teminatına dokunulmaz, Futures bütçesi o kadar düşer",
+    "Kasalar baştan: dört kasa; kaynağa dokun, hedefi seç, %25 / %50 / Hepsi tek dokunuşla. Tutarı bot canlı boş bakiyeden hesaplar",
+    "OKX TR → KASA artık OKX Global üzerinden; KASA'dan gönderim Trust Wallet'ta (anahtar sistemde yok)",
+    "Eski Simya payı birikimi fondaki parayla uzlaştırılır; yeni yatırma Simya'ya 1 USDT'den gider",
+    "Özet: tek özet kartı (bugün, toplam kâr/zarar, pozisyondaki pay) ve dört kasa kartı; aktarımlar 5 sn'de bir ilerler"
   ],
   "history": [
+    {
+      "version": "1.178.0",
+      "date": "2026-12-18",
+      "notes": [
+        "Simya'ya ve diğer kasalara aktarımda Global'in İşlem hesabındaki boş USDT de gider; açık pozisyon teminatına dokunulmaz, Futures bütçesi o kadar düşer",
+        "Kasalar baştan: dört kasa; kaynağa dokun, hedefi seç, %25 / %50 / Hepsi tek dokunuşla. Tutarı bot canlı boş bakiyeden hesaplar",
+        "OKX TR → KASA artık OKX Global üzerinden; KASA'dan gönderim Trust Wallet'ta (anahtar sistemde yok)",
+        "Eski Simya payı birikimi fondaki parayla uzlaştırılır; yeni yatırma Simya'ya 1 USDT'den gider",
+        "Özet: tek özet kartı (bugün, toplam kâr/zarar, pozisyondaki pay) ve dört kasa kartı; aktarımlar 5 sn'de bir ilerler"
+      ]
+    },
     {
       "version": "1.177.2",
       "date": "2026-12-18",
@@ -15,7 +27,7 @@
         "Simya alt sınırı 1 USDT oldu; borsa daha yüksek çekim isterse para harcanmadan sebep yazılır",
         "Kasalar sadeleşti: nereden nereye, Hepsini Simya'ya aktar",
         "Kâr süpürme ve aktarım düğmesi ekranda ne diyorsa onu yapar",
-    "Simya alımı en az 1 USDT; küçük kasada pay yetmezse 1 USDT alınır, 0,02 SOL ücret payı kalır"
+        "Simya alımı en az 1 USDT; küçük kasada pay yetmezse 1 USDT alınır, 0,02 SOL ücret payı kalır"
       ]
     },
     {
@@ -109,13 +121,6 @@
       "date": "2026-12-16",
       "notes": [
         "Ajan kartları tek düzen: etiket solda, değer sağda hizalı, satırlar ayrık; telefonda tek sütun"
-      ]
-    },
-    {
-      "version": "1.175.5",
-      "date": "2026-12-16",
-      "notes": [
-        "Global: toplam sonucun dökümü (satışlar · açık coinler · işlem dışı)"
       ]
     }
   ]

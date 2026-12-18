@@ -53,6 +53,30 @@ _W = {"t": None, "R": None, "cfg": {}}
 # Gerçek masanın açmadığı (engel / borsa reddi) girişler: sinyal motorundaki karşılıksız kayıt bir sonraki turda silinir,
 # yoksa motor o coini açık sayar, pozisyon hakkı tutar ve gerçekte olmayan pozisyonu "kapatır".
 _REJ = queue.Queue()
+# 1.178.0: aktarımın İşlem hesabından aldığı boş USDT (transfer.take_trade): para çıkmadan ÖNCE buraya yazılır,
+# masa bir sonraki eşitlemede başlangıcını (funded) ve gün başını o kadar düşürür; zarar ya da "hesaptan çıkmış"
+# sanılmaz, aynı çıkış iki kez düşülmez. Eksi değer: aktarım borsada reddedildi, para hesapta kaldı.
+_OUT = {"v": 0.0, "lock": threading.Lock()}
+
+
+def note_out(amt):
+    with _OUT["lock"]:
+        _OUT["v"] = round(_OUT["v"] + float(amt), 4)
+
+
+def _take_out(R, d):
+    """Masadan d USDT çıktı (çekim / aktarım): önce masada duran gerçekleşmiş kârdan sayılır (taken), kalanı
+    başlangıçtan (funded) düşer; gün başı da o kadar iner. Eksi d: geri giren (reddedilen aktarım)."""
+    if d > 0:
+        took = min(d, max(0.0, (R.get("eq") or 0.0) + d - R["funded"]),
+                   max(0.0, R.get("realized", 0.0) - R["harvest"] - R.get("taken", 0.0))) if R["funded"] > 0 else 0.0
+        if took > 0:
+            R["taken"] = round(R.get("taken", 0.0) + took, 4)
+        R["funded"] = round(max(0.0, R["funded"] - (d - took)), 4)
+        R["day_eq"] = max(0.0, float(R.get("day_eq") or 0) - d)
+    elif d < 0:
+        R["funded"] = round(R["funded"] - d, 4)
+        R["day_eq"] = round(float(R.get("day_eq") or 0) - d, 4)
 
 
 def _new(cfg):
@@ -375,6 +399,17 @@ def _sync(D, R, cfg):
         R["eq"] = round(prev, 4)
     if not stale:
         R["g_adj"] = g_adj
+    out_d = 0.0
+    if not stale:  # bayat okumada bekler: taban bu okumaya yazılırsa sonraki eşitleme aynı çıkışı ikinci kez düşerdi
+        with _OUT["lock"]:
+            out_d, _OUT["v"] = _OUT["v"], 0.0
+    if out_d and R.get("sync"):
+        # aktarım İşlem hesabından boş USDT aldı (önceden bildirildi): taban ve başlangıç o kadar iner
+        prev = max(0.0, prev - out_d)
+        R["eq"] = round(prev, 4)
+        _take_out(R, out_d)
+        if out_d > 0:
+            _note(R, "info", f"Aktarım İşlem hesabından {out_d:.2f} USDT boş parayı aldı; zarar sayılmadı, bütçe o kadar düştü")
     if (prev - eq > 0.5 and not R["pos"] and not live and not R.get("opening") and not R.get("fund_try")
             and not R.get("harv_try") and R.get("sync")):
         # Pozisyon yokken bakiye düştü: bu zarar değil, para hesaptan çıkmış (çekim / elle aktarım).
@@ -580,7 +615,7 @@ def _sync(D, R, cfg):
             elif cfg.get("real") and not R["dead"] and R["funded"] < want:
                 from . import gspot
                 # Global spot'a ayrılan para ve Simya payı birikimi (transfer.MRES) futures bütçesine alınmaz
-                free = max(0.0, D.ex.funding("USDT") - gspot.FUNDRES["v"] - transfer.MRES["v"])
+                free = max(0.0, D.ex.funding("USDT") - gspot.FUNDRES["v"] - transfer.MRES["v"] - transfer.HOLD["v"])
                 base = eq if R["funded"] <= 0 else R["funded"]
                 amt = min(max(0.0, want - base), free)
                 if R["funded"] <= 0 and amt < 1 and base >= 1:
@@ -1168,6 +1203,9 @@ def step(state, S, paper_cfg, N=None):
         finally:
             _LOCK.release()
     _with_add(cfg, transfer.split_add(state, S, "fut"))
+    cut = transfer.fut_cut(state, S)
+    if cut > 0:  # aktarımın İşlem hesabından aldığı para: masa onu fondan geri çekmesin (bütçe o kadar düşük)
+        cfg["real_budget"] = round(max(0.0, float(cfg["real_budget"] or 0) - cut), 2)
     cfg["_harvest"] = bool((S.get("xfer") or {}).get("wd_on"))  # Çekim izni kapalı: kâr masada kalır (bileşik)
     cfg["_held"] = list(L.get("positions") or {})
     cfg["_stops"] = {c: p.get("stop") for c, p in (L.get("positions") or {}).items()}
@@ -1277,7 +1315,9 @@ def public(state):
     wins = [v for v in pos_pnl if v > 0]
     upl = sum(p.get("upl", 0) for p in R["pos"].values())
     return {"on": R.get("on"), "equity": round(R["eq"], 2), "funded": R["funded"], "harvest": R["harvest"], "lev_cur": R.get("lev_cur"),
-            "pnl": round(R.get("realized", 0.0) + upl, 2), "upl": round(upl, 2), "loss_left": R.get("loss_left"), "loss_max": R.get("loss_max"),
+            "pnl": round(R.get("realized", 0.0) + upl, 2), "upl": round(upl, 2),
+            # bugünkü işlem sonucu (gün başından beri gerçekleşen + açık; para giriş/çıkışı sayılmaz): Özet'te "bugün"
+            "today": round(R.get("realized", 0.0) + upl - R["day_pl"], 2) if R.get("day_pl") is not None and R.get("day") == _day() else None, "loss_left": R.get("loss_left"), "loss_max": R.get("loss_max"),
             "halt": R["halt"], "dead": R["dead"], "err": R["err"], "sync": R.get("sync"),
             "positions": [{"sym": c, "side": "UZUN" if p["side"] > 0 else "KISA", "ts": p["ts"], "entry": p["entry"],
                            "now": p["now"], "stop": p["stop"], "tp": p["tp"], "liq": p["liq"], "margin": round(p["margin"], 4),

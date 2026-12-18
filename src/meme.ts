@@ -385,7 +385,7 @@ function mmXfer(dir: string) {
   const solFree = Math.max(0, (+R.sol || 0) - 0.02) * (+R.solpx || 0);
   const draw = () => {
     const cur = (document.getElementById('mxAmt') as HTMLInputElement)?.value || '';
-    const gMax = Math.max(0, (+X.g_fund || 0) - 0.1), tMax = r && X.free_tl != null ? Math.max(0, +X.free_tl / r * 0.99) : null;
+    const gMax = Math.max(0, (+X.g_fund || 0) + Math.max(0, +X.g_tfree || 0) - 0.1), tMax = r && X.free_tl != null ? Math.max(0, +X.free_tl / r * 0.99) : null;
     const mx = g2m ? (MMX.via === 'tr' ? tMax : MMX.via === 'k' ? null : gMax) : solFree;
     const opt = (k: string, on: boolean, n: string, d: string) => `<button type="button" class="mxo${on ? ' on' : ''}" data-mxo="${k}"><b>${n}</b><small>${d}</small></button>`;
     document.getElementById('qText').innerHTML = `<div class="xfs">
