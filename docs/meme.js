@@ -52,7 +52,7 @@ function mmRow(p, real) {
     const mk = pp.mk && typeof pp.mk === 'object' ? pp.mk : mmWhyMk(p.why);
     const why = String(p.why || ''), chip = (c, t) => `<em class="${c}${t.replace(/<[^>]+>/g, '').length > 14 ? ' w' : ''}">${t}</em>`;
     const chips = (sold > 0 ? chip('inf', `${mmPct(sold)} satıldı`) : p.part ? chip('inf', 'kâr alındı') : '')
-        + (p.man || pp.man ? chip('inf', 'elle') : '')
+        + (p.hand ? chip('inf', 'Masal\'dan alınmadı · soğuk cüzdandan alındı') : p.man || pp.man ? chip('inf', 'elle') : '')
         + (mk ? chip(+mk.v >= 2 ? 'up' : 'z', `Hacim ${nf(+mk.v || 0, 1)}×`) + chip(+mk.b > +mk.s ? 'up' : +mk.b < +mk.s ? 'dn' : 'z', `Alıcı ${+mk.b || 0}/${+mk.s || 0}`)
             + chip(cls(+mk.m5) || 'z', `5 dk ${spc(+mk.m5 || 0, 1)}`) + chip(cls(+mk.h1) || 'z', `1 sa ${spc(+mk.h1 || 0, 1)}`)
             : why && !/^elle /.test(why) ? chip('z', escH(mmNote(why).slice(0, 40))) : '');

@@ -2016,6 +2016,15 @@ for _s, _v in (
 ):
     EN.setdefault(_key(_s), _v)
 
+# 1.180 elle işlem eşitlemesi, toz dönüştürme
+for _s, _v in (
+    ("borsadan alındı", "bought on exchange"), ("Masal'dan alınmadı · soğuk cüzdandan alındı", "not bought by Masal · bought in cold wallet"),
+    ("Borsadaki elle işlemler", "Manual trades on the exchange"), ("Cüzdandaki elle işlemler", "Manual trades in the wallet"),
+    ("KASA'daki küçük bakiyeler burada çevrilemez: KASA'nın anahtarı sistemde yok, Trust Wallet'ta çevrilir.", "Small balances in KASA can't be converted here: the KASA key isn't in the system; convert them in Trust Wallet."),
+    ("3 hareket daha", "3 more moves"),
+):
+    EN.setdefault(_key(_s), _v)
+
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with open(os.path.join(root, "docs", "en.json"), "w", encoding="utf-8") as f:

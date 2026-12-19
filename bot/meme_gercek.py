@@ -48,8 +48,15 @@ SOL = "So11111111111111111111111111111111111111112"
 TOKEN_PROGS = ("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb")
 RESERVE = 0.02  # SOL; işlem ücreti ve token hesabı kirası için hep kalır (alıma dahil edilmez)
 MIN_TRADE = 1.0  # USDT: en küçük gerçek alım. 10 USDT duvarı yok. Pay bundan küçükse ve boş SOL yetiyorsa 1 USDT alınır.
+USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+USDT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"
+CBBTC = "cbbtcf3aa214zXHbiAZQwf4122FBYbraNdFqgw4iMij"  # Coinbase sarılı BTC (Solana): toz dönüştürmede "BTC" hedefi
+BASES = {SOL, USDC, USDT, CBBTC}  # nakit/ana coin: masaya pozisyon olarak katılmaz
+HAND_MIN = 1.0  # USDT: cüzdanda elle alınan (kayıtta olmayan) token bu değerin üstündeyse masaya katılır
+HAND_RECHECK = 600  # sn: küçük (katılmayan) tokenin fiyatı en erken bu kadar sonra yeniden sorulur
+_HAND_CK = {}
 TP_RETRY = 20_000  # ms: başarısız kısmi satış en erken bu kadar sonra yeniden denenir
-DEFAULT = {"real": False, "wallet": "", "max_loss": 0.0, "max_slip": 3.0, "real_reset": 0}
+DEFAULT = {"real": False, "wallet": "", "max_loss": 0.0, "max_slip": 3.0, "real_reset": 0, "hand_sync": True}
 TITLE = "Simya"
 SYNC = 10
 _A = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
@@ -508,8 +515,40 @@ def _note(R, kind, text):
     R["log"] = R["log"][-80:]
 
 
+_BTC = {"px": 0.0, "t": 0.0}
+
+
+def _btcpx():
+    if time.time() - _BTC["t"] > 60:
+        try:
+            _BTC["px"] = float(_get("https://www.okx.com/api/v5/market/ticker?instId=BTC-USDT")["data"][0]["last"])
+            _BTC["t"] = time.time()
+        except Exception:
+            pass
+    return _BTC["px"]
+
+
+def _bases(R, h):
+    """Cüzdandaki ana coinlerin (USDC, USDT, sarılı BTC) değeri: toz dönüştürmeyle gelen para masanın değerinde kalır.
+    İlk ölçümde (eski kayıt) var olan tutar kâr sayılmasın diye başlangıca bir kez eklenir."""
+    v = sum((h.get(m) or {}).get("ui", 0) for m in (USDC, USDT))
+    b = (h.get(CBBTC) or {}).get("ui", 0)
+    if b:
+        px = _btcpx() or float(R.get("btc_px") or 0)
+        if px:
+            R["btc_px"] = px
+        v += b * px
+    v = round(max(0.0, v), 4)
+    if not R.get("bases_on"):
+        R["bases_on"] = True
+        if R.get("start") and v > 0:
+            R["start"] = round(R["start"] + v, 2)
+    R["base_usd"] = v
+    return v
+
+
 def _value(R, prices):
-    v = R["sol"] * R["solpx"]
+    v = R["sol"] * R["solpx"] + float(R.get("base_usd") or 0)
     for m, p in R["pos"].items():
         px = prices.get(m) or p.get("px") or 0
         p["px"] = px
@@ -724,6 +763,58 @@ def _buy(key, R, ev, cfg):
 BUY_SETTLE = 600_000  # ms: alım / eklemeden sonra cüzdan okuması bu süre kısmi satış sayılmaz
 
 
+def _hand_sym(m):
+    try:
+        from . import meme
+        with meme._LOCK:
+            t = (((meme._SNAP.get("pairs") or {}).get(m) or {}).get("baseToken") or {}).get("symbol")
+        if t:
+            return str(t)[:12]
+    except Exception:
+        pass
+    return m[:4] + "…"
+
+
+def _hand_adopt(R, cfg, prices, h, sol_prev):
+    """Elle alım / dönüştürme / yatırma: cüzdanda olup kayıtta olmayan token (Trust Wallet'ta elle alındı, başka tokenden
+    çevrildi ya da dışarıdan geldi) değeri HAND_MIN'i geçiyorsa masaya katılır ve "elle" etiketiyle görünür; bot oradan
+    yedek kurallarla yönetir (zarar kes, başa baş, kâr al). Maliyet katıldığı andaki değerdir (kâr/zarar sıfırdan başlar).
+    Aynı anda SOL o kadar azalmadıysa token dışarıdan gelmiştir: masanın başlangıcı da o kadar artar (kâr sayılmaz).
+    Ana coinler (SOL, USDC, USDT, sarılı BTC) pozisyon sayılmaz. Ayar hand_sync kapalıysa hiçbir şey katılmaz."""
+    if not cfg.get("real") or cfg.get("hand_sync") is False or R.get("dead"):
+        return
+    now = time.time()
+    D = R.setdefault("dust", {})
+    for m in [m for m in D if m not in h or m in R["pos"]]:
+        D.pop(m, None)  # cüzdandan çıktı / masaya katıldı
+    recent = {t.get("mint") for t in R.get("trades", [])[-40:] if t.get("side") == "SAT" and (t.get("ts") or 0) > now * 1000 - 900_000}
+    new = [m for m in h if m not in R["pos"] and m not in BASES and m not in recent and now - _HAND_CK.get(m, 0) >= HAND_RECHECK]
+    if not new:
+        return
+    px = {m: prices.get(m, 0) for m in new}
+    need = [m for m in new if not px.get(m)]
+    if need:
+        px.update(_jup_prices(need[:50]))
+    drop = max(0.0, ((sol_prev or 0) - R.get("sol", 0)) * (R.get("solpx") or 0))  # bu eşitlemede SOL'dan çıkan değer
+    for m in new:
+        v = h[m]["ui"] * (px.get(m) or 0)
+        if v < HAND_MIN:
+            _HAND_CK[m] = now  # artık: toz bakiye listesinde kalır, her turda fiyat sorulmaz
+            D[m] = {"sym": _hand_sym(m), "amt": h[m]["ui"], "usd": round(v, 4)}
+            continue
+        sym, ts = _hand_sym(m), int(now * 1000)
+        dep = drop < v * 0.5  # SOL azalmadı: token dışarıdan geldi (yatırma / gönderim)
+        drop = max(0.0, drop - v)
+        R["pos"][m] = {"sym": sym, "ts": ts, "buy_ts": ts, "sol_in": 0, "cost": round(v, 4), "raw": h[m]["raw"], "ui": h[m]["ui"],
+                       "px": px[m], "val": round(v, 4), "why": "elle yatırıldı" if dep else "elle alındı", "hand": True}
+        if dep and R.get("start"):
+            R["start"] = round(R["start"] + v, 2)
+        R["trades"].append({"ts": ts, "sym": sym, "mint": m, "side": "AL", "usd": round(v, 2), "real": True, "hand": True,
+                            "reason": "elle yatırıldı (cüzdana geldi)" if dep else "elle alım (cüzdanda bulundu)"})
+        R["trades"] = R["trades"][-300:]
+        _note(R, "buy", f"GERÇEK AL {sym} ({config.usdt(v)}) · {'elle yatırıldı' if dep else 'elle alındı'}; masa yönetimine alındı")
+
+
 def _sync(R, cfg, prices, held_paper, key):
     try:
         R["solpx"] = _solpx()
@@ -773,8 +864,10 @@ def _sync(R, cfg, prices, held_paper, key):
             R["pos"][m] = {"sym": m[:4] + "…", "ts": int(time.time() * 1000), "sol_in": 0, "cost": h[m]["ui"] * px,
                            "raw": h[m]["raw"], "ui": h[m]["ui"], "px": px, "val": 0.0, "why": "cüzdanda bulundu"}
             _note(R, "info", f"{m[:6]}… tokeni cüzdanda bulundu; masa yönetimine alındı")
+    _bases(R, h)
+    _hand_adopt(R, cfg, prices, h, sol_prev)
     for m, p in list(R["pos"].items()):  # deneme masası çalışmasa bile en uzun tutma süresi aşılırsa satılır
-        if (time.time() * 1000 - p["ts"] > cfg.get("max_hold_h", 4) * 3600_000 + 600_000 and not p.get("part")
+        if (time.time() * 1000 - p["ts"] > cfg.get("max_hold_h", 4) * 3600_000 + 600_000 and not p.get("part") and not p.get("hand")
                 and not (p.get("val") and p.get("cost") and p["val"] > p["cost"] * (1 + cfg.get("trail_from", 30) / 100))):
             # yedek süre sınırı yalnız yükselmeyen tokende (ay torbası ve kârdaki token süresiz tutulur)
             p["closing"] = "süre doldu (yedek)"
@@ -793,15 +886,18 @@ def _sync(R, cfg, prices, held_paper, key):
                 tp_part = meme.tp_part_of(cfg)
             except Exception:
                 lad, tp_part = {"on": False, "be": 15.0}, 50.0
-            if lad["on"] and g >= lad["be"] + 5:
-                p["be"] = True  # yedek başa baş stopu: sinyal masasının eşiğinden 5 puan geç kurulur, 5 puan aşağıda çalışır
-            if g <= -(cfg.get("sl_pct", 15) + 5):
-                p["closing"] = f"zarar kes (yedek, %{g:+.0f})"
+            # elle alınan token (hand) deneme masasında yok: bot kuralları doğrudan uygulanır (pay yok); diğerlerinde yedek
+            # kurallar sinyal masasının eşiklerinden biraz geç çalışır
+            o5, o20, tag = (0, 0, "") if p.get("hand") else (5, 20, "yedek, ")
+            if lad["on"] and g >= lad["be"] + o5:
+                p["be"] = True  # başa baş stopu (yedekte sinyal masasının eşiğinden 5 puan geç kurulur, 5 puan aşağıda çalışır)
+            if g <= -(cfg.get("sl_pct", 15) + o5):
+                p["closing"] = f"zarar kes ({tag}%{g:+.0f})"
                 held_paper = set(held_paper) - {m}
-            elif lad["on"] and p.get("be") and g <= -5:
-                p["closing"] = f"başa baş stopu (yedek, %{g:+.0f})"
+            elif lad["on"] and p.get("be") and g <= -max(1, o5):
+                p["closing"] = f"başa baş stopu ({tag}%{g:+.0f})"
                 held_paper = set(held_paper) - {m}
-            elif g >= cfg.get("tp_pct", 100) + 20 and _sold(p) < tp_part - 0.01 and not p.get("tp_due"):
+            elif g >= cfg.get("tp_pct", 100) + o20 and _sold(p) < tp_part - 0.01 and not p.get("tp_due"):
                 # yedek kâr al da kademeli: satılan toplam tp_part'a tamamlanır (kademelerle satılmışsa ikinci kez satılmaz),
                 # kalan ay torbası tutulur (tavan yok)
                 p["tp_due"] = max(0.01, min(1.0, (tp_part - _sold(p)) / (100 - _sold(p))))
@@ -822,7 +918,8 @@ def _sync(R, cfg, prices, held_paper, key):
                 R["err"] = f"{p['sym']} kısmi satış: {e}"[:160]
     # deneme masasının tutmadığı ama gerçekte kalan token: satış yeniden denenir
     for m in list(R["pos"]):
-        if (m not in held_paper or R["pos"][m].get("closing")) and time.time() * 1000 - R["pos"][m]["ts"] > 60000:
+        if ((m not in held_paper and not R["pos"][m].get("hand")) or R["pos"][m].get("closing")) and time.time() * 1000 - R["pos"][m]["ts"] > 60000:
+            # elle alınan token (hand) deneme masasında yok: satış kararını yedek kurallar verir (zarar kes, başa baş, kâr al)
             try:
                 _sell(key, R, m, R["pos"][m].get("closing") or "deneme masası sattı", cfg)
             except Exception as e:
@@ -840,14 +937,20 @@ def _sync(R, cfg, prices, held_paper, key):
         R["equity"] = R["equity"][-700:]
 
 
-def _dust(key, R, only=None):
-    """Masanın tutmadığı token artıklarını SOL'a satar (çok küçükse Jupiter yol bulamaz; atlanır)."""
+DUST_TO = {"SOL": SOL, "USDT": USDT, "USDC": USDC, "BTC": CBBTC}
+
+
+def _dust(key, R, only=None, to="SOL"):
+    """Masanın tutmadığı token artıklarını seçilen ana coine (SOL, USDT, USDC ya da sarılı BTC) çevirir
+    (çok küçükse Jupiter yol bulamaz; atlanır). Ana coinlerin kendisi ve masanın tokenleri çevrilmez."""
     n = 0
+    dst = DUST_TO.get(str(to or "SOL").upper(), SOL)
     for m, h in _holdings(R["addr"]).items():
-        if m in R["pos"] or m == SOL or (only is not None and m not in only):
+        if m in R["pos"] or m in BASES or (only is not None and m not in only):
             continue
         try:
-            _execute(key, _swap(key, R["addr"], m, SOL, h["raw"]))
+            _execute(key, _swap(key, R["addr"], m, dst, h["raw"]))
+            (R.get("dust") or {}).pop(m, None)
             n += 1
         except Exception as e:
             _note(R, "info", f"Artık {m[:4]}… satılamadı: {str(e)[:60]}")
@@ -856,7 +959,7 @@ def _dust(key, R, only=None):
         k = close_empty(key, R["addr"])
     except Exception:
         k = 0
-    t = f"Küçük token artıkları: {n} tanesi SOL'a çevrildi" + (f"; {k} boş hesap kapatılıp kirası geri alındı" if k else "")
+    t = f"Küçük token artıkları: {n} tanesi {next((k for k, v in DUST_TO.items() if v == dst), 'SOL')}'ye çevrildi" + (f"; {k} boş hesap kapatılıp kirası geri alındı" if k else "")
     _note(R, "info", t)
     R.setdefault("out", []).append(["dust", t])
 
@@ -895,7 +998,7 @@ def _loop():
                 elif ev and ev[0] == "sweep":
                     _sweep(key, R, cfg)
                 elif ev and ev[0] == "dust":
-                    _dust(key, R, set(ev[1]) if len(ev) > 1 else None)
+                    _dust(key, R, set(ev[1]) if len(ev) > 1 and ev[1] is not None else None, ev[2] if len(ev) > 2 else "SOL")
                 elif ev and ev[0] == "kill":
                     for m in list(R["pos"]):  # önce hepsi işaretlenir: biri satılamazsa kalanlar da eşitlemede yeniden denenir
                         R["pos"][m]["closing"] = "masa kapatıldı"
@@ -1118,10 +1221,12 @@ def public(state):
             "start": R["start"], "pnl": round(R["value"] - R["start"], 2) if R["start"] else 0, "dead": R["dead"], "err": R["err"],
             "sync": R.get("sync"), "positions": [{"mint": m, "sym": p["sym"], "ts": p["ts"], "cost": round(p["cost"], 2),
                                                   "val": p.get("val", 0), "why": p["why"], "part": bool(p.get("part")),
-                                                  "sold": round(_sold(p), 1), "man": bool(p.get("man"))} for m, p in R["pos"].items()],
+                                                  "sold": round(_sold(p), 1), "man": bool(p.get("man")), "hand": bool(p.get("hand"))} for m, p in R["pos"].items()],
             "trades": R["trades"][-40:][::-1], "log": R["log"][-40:][::-1], "equity_series": R["equity"][-200:], "fav": config.top_earners(R["trades"]),
             "sells": len(sells), "win_rate": round(len(wins) / len(sells) * 100) if sells else None, "coins": _coins(R["trades"]),
-            "guard": guard_public(state)}
+            "guard": guard_public(state), "base_usd": R.get("base_usd") or 0,
+            "dust": sorted(({"ccy": m, "sym": d.get("sym"), "amt": d.get("amt"), "usd": round(float(d.get("usd") or 0), 2)}
+                            for m, d in (R.get("dust") or {}).items()), key=lambda x: -x["usd"])[:30]}
 
 
 def guard_public(state):
@@ -1161,6 +1266,11 @@ def status():
 def request_sweep():
     """Simya'dan hepsini çek: masa işçisi tokenleri satıp kayıt dışı tokenleri SOL'a çevirir (bot.meme_aktar bekler)."""
     _Q.put(["sweep"])
+
+
+def request_dust(ccys, to):
+    """Uygulamadan toz dönüştürme (Kasalar › Küçük bakiyeler › Simya): seçilen artıklar ana coine çevrilir."""
+    _Q.put(("dust", [str(c) for c in (ccys or [])][:100] or None, str(to or "SOL")))
 
 
 def request_sync():

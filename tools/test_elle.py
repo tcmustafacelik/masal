@@ -1,0 +1,138 @@
+"""Elle (borsa / soğuk cüzdan tarafı) işlem eşitlemesi (1.180): borsada ya da Simya cüzdanında elle alınan coin
+masaya "borsadan / cüzdandan alındı" etiketiyle katılır, elle satılan coin satış olarak yazılır ve para masada kalır;
+geçişteki aktarım parası, botun az önce sattığı coin ve ana coinler katılmaz. Çalıştır: python3 tools/test_elle.py"""
+import os, sys, time
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from bot import gspot as G, live as Lv, meme_gercek as M, okx
+
+ok, bad = 0, []
+
+
+def chk(c, n):
+    global ok
+    ok += 1 if c else 0
+    if not c:
+        bad.append(n)
+
+
+ts = int(time.time() * 1000)
+
+# ---------- OKX Global (gspot) ----------
+def gR(**k):
+    R = {"phys": 20.0, "cash": 30.0, "start": 50.0, "eq": 50.0, "pending": {}, "log": [], "guard": {}, "positions": {},
+         "trades": [], "stats": {"buys": 0, "sells": 0}, "rpnl": 0.0, "halt": ""}
+    R.update(k)
+    return R
+
+G.HAND["busy"], G.HAND["off"] = False, False
+R = gR()
+out = G._hand_adopt(R, {"XRP": 10.0, "USDT": 20.0, "PEPE": 1000.0}, {"XRP": 2.0, "PEPE": 0.000001}, 20.0, ts)
+p = R["positions"].get("XRP-USDT")
+chk(p and p["lots"][0]["hand"] and abs(p["lots"][0]["cost"] - 20.0) < 1e-9, f"XRP katıldı {R['positions']}")
+chk("PEPE-USDT" not in R["positions"], "5 USDT altı (toz) katılmaz")
+chk(abs(R["start"] - 70.0) < 1e-6 and abs(R["cash"] - 30.0) < 1e-6, f"dışarıdan geldi: başlangıç arttı, nakit aynı {R['start']} {R['cash']}")
+chk(R["trades"][-1]["hand"] and "borsadan alındı" in R["trades"][-1]["reason"], "işlem satırı etiketli")
+# masanın parasıyla alındı: phys 20 ama işlem hesabında 8 USDT var (12 USDT alıma gitti)
+R = gR()
+G._hand_adopt(R, {"ADA": 30.0}, {"ADA": 0.4}, 8.0, ts)
+chk(abs(R["phys"] - 8.0) < 1e-6 and abs(R["cash"] - 18.0) < 1e-6 and abs(R["start"] - 50.0) < 1e-6, f"masanın parası kullanıldı {R}")
+# elde olan coine elle ekleme: yalnız fazlası yeni kademe
+R = gR(positions={"XRP-USDT": {"lots": [{"qty": 5.0, "cost": 10.0, "entry": 2.0, "ts": ts}], "ts": ts}})
+G._hand_adopt(R, {"XRP": 9.0}, {"XRP": 2.0}, 20.0, ts)
+L_ = R["positions"]["XRP-USDT"]["lots"]
+chk(len(L_) == 2 and abs(L_[1]["qty"] - 4.0) < 1e-6 and L_[1]["hand"], f"Global: fazla 4 XRP ayrı kademe {L_}")
+R = gR(positions={"XRP-USDT": {"lots": [{"qty": 5.0, "cost": 10.0, "entry": 2.0, "ts": ts}], "ts": ts}})
+G._hand_adopt(R, {"XRP": 5.01}, {"XRP": 2.0}, 20.0, ts)
+chk(len(R["positions"]["XRP-USDT"]["lots"]) == 1, "Global: küçük fark (ücret yuvarlaması) katılmaz")
+# aktarım sürüyor: katılmaz
+R = gR(); G.HAND["busy"] = True
+chk(not G._hand_adopt(R, {"SOL": 1.0}, {"SOL": 150.0}, 20.0, ts) and not R["positions"], "aktarım sürerken SOL katılmaz")
+G.HAND["busy"] = False
+# az önce bot sattı: katılmaz
+R = gR(trades=[{"ts": ts - 60_000, "inst": "XRP-USDT", "side": "SAT", "pnl": 0.1}])
+G._hand_adopt(R, {"XRP": 10.0}, {"XRP": 2.0}, 20.0, ts)
+chk(not R["positions"], "botun az önce sattığı coin (eski bakiye) katılmaz")
+# elle satış: 5 XRP (maliyet 10) satıldı, işlem hesabında USDT arttı
+G._SNAP["bid"]["XRP-USDT"] = 2.2
+R = gR(positions={"XRP-USDT": {"lots": [{"qty": 5.0, "cost": 10.0, "entry": 2.0, "ts": ts}], "ts": ts}})
+r = G._hand_sale(R, "XRP-USDT", R["positions"]["XRP-USDT"], 5.0, 0.0, 31.0, ts)
+chk(r and "XRP-USDT" not in R["positions"] and abs(R["cash"] - 41.0) < 1e-6 and abs(R["phys"] - 31.0) < 1e-6, f"elle satış kayda geçti {R}")
+chk(R["trades"][-1]["hand"] and abs(R["trades"][-1]["pnl"] - 1.0) < 1e-6 and abs(R["rpnl"] - 1.0) < 1e-6, "sonuç kâr/zarara girdi")
+# USDT artmadı (coin çekildi): satış sayılmaz
+R = gR(positions={"XRP-USDT": {"lots": [{"qty": 5.0, "cost": 10.0, "entry": 2.0, "ts": ts}], "ts": ts}})
+chk(not G._hand_sale(R, "XRP-USDT", R["positions"]["XRP-USDT"], 5.0, 0.0, 20.0, ts), "USDT artmadıysa eski yol")
+# kısmi elle satış
+R = gR(positions={"XRP-USDT": {"lots": [{"qty": 10.0, "cost": 20.0, "entry": 2.0, "ts": ts}], "ts": ts}})
+G._hand_sale(R, "XRP-USDT", R["positions"]["XRP-USDT"], 10.0, 6.0, 40.0, ts)
+l = R["positions"]["XRP-USDT"]["lots"][0]
+chk(abs(l["qty"] - 6.0) < 1e-6 and abs(l["cost"] - 12.0) < 1e-6 and abs(R["cash"] - 38.8) < 1e-6, f"kısmi: kalan 6 {l} {R['cash']}")
+
+# ---------- OKX TR (live) ----------
+class Api:
+    def __init__(s, px):
+        s.px = px
+    def _req(s, m, path, *a):
+        inst = path.split("instId=")[-1]
+        return [{"bidPx": str(s.px.get(inst, 0)), "last": str(s.px.get(inst, 0))}]
+
+
+def lp(px, **k):
+    o = Lv.LivePortfolio.__new__(Lv.LivePortfolio)
+    o.s = {"cash": 1000.0, "start_cash": 2000.0, "positions": {}, "trades": [], "log": [], "last_prices": {}, "day": {"start_equity": 2000.0}}
+    o.s.update(k)
+    o.armed, o.cfg, o.api = True, {}, Api(px)
+    o.prot = []
+    o._protect = lambda ts, inst, lot: o.prot.append(inst)
+    o._emit = lambda *a, **kk: None
+    o._note = lambda ts, t: o.s["log"].append(t)
+    return o
+
+okx_rate = okx.rate
+okx.rate = lambda q: 1.0 if q == "TRY" else 35.0
+o = lp({"AVAX-TRY": 1000.0})
+n = o.adopt_hand({"AVAX": 0.5, "TRY": 1000.0, "SHIB": 10.0}, free=1000.0, quote="TRY")
+pos = o.s["positions"].get("AVAX-TRY")
+chk(n == 1 and pos and pos["lots"][0]["hand"] and abs(pos["lots"][0]["cost"] - 500.0) < 1e-6 and o.prot == ["AVAX-TRY"], f"TR: AVAX katıldı, koruma kuruldu {o.s['positions']}")
+chk(abs(o.s["start_cash"] - 2500.0) < 1e-6 and abs(o.s["cash"] - 1000.0) < 1e-6, "TR: nakit borsadakiyle aynı: dışarıdan geldi, başlangıç arttı")
+o = lp({"AVAX-TRY": 1000.0})
+o.adopt_hand({"AVAX": 0.5}, free=600.0, quote="TRY")
+chk(abs(o.s["cash"] - 600.0) < 1e-6 and abs(o.s["start_cash"] - 2100.0) < 1e-6, f"TR: 400 TL masanın parasıyla {o.s['cash']} {o.s['start_cash']}")
+o = lp({"AVAX-TRY": 1000.0}, trades=[{"ts": ts, "inst": "AVAX-TRY", "side": "SAT"}])
+chk(o.adopt_hand({"AVAX": 0.5}, free=1000.0, quote="TRY", snap_ts=ts) == 0, "TR: botun az önce sattığı coin katılmaz")
+o = lp({"AVAX-TRY": 1000.0}, positions={"AVAX-TRY": {"lots": [{"qty": 0.5, "cost": 480.0, "entry": 960.0, "ts": ts}]}})
+o.adopt_hand({"AVAX": 0.8}, free=1000.0, quote="USDT")
+L_ = o.s["positions"]["AVAX-TRY"]["lots"]
+chk(len(L_) == 2 and abs(L_[1]["qty"] - 0.3) < 1e-6 and "AVAX-USDT" not in o.s["positions"], f"TR: elle eklenen 0,3 AVAX aynı pariteye kademe {o.s['positions']}")
+o = lp({}); o.cfg = {"hand_sync": False}
+chk(o.adopt_hand({"AVAX": 0.5}, free=1000.0) == 0, "TR: ayar kapalıysa katılmaz")
+okx.rate = okx_rate
+
+# ---------- Simya cüzdanı (meme_gercek) ----------
+M._HAND_CK.clear()
+R = {"pos": {}, "trades": [], "log": [], "sol": 1.0, "solpx": 100.0, "start": 50.0, "dead": ""}
+h = {"MintA": {"ui": 100.0, "raw": 100, "dec": 0}, M.USDC: {"ui": 5.0, "raw": 5, "dec": 6}, "Tiny": {"ui": 1.0, "raw": 1, "dec": 0}}
+M._jup_prices = lambda ms: {}
+M._hand_adopt(R, {"real": True}, {"MintA": 0.2, "Tiny": 0.1}, h, 1.2)  # SOL 0,2 düştü (20 USDT): elle alım
+p = R["pos"].get("MintA")
+chk(p and p["hand"] and abs(p["cost"] - 20.0) < 1e-6 and R["start"] == 50.0, f"Simya: elle alım katıldı, başlangıç aynı {R}")
+chk(M.USDC not in R["pos"] and "Tiny" not in R["pos"] and "Tiny" in R.get("dust", {}), "Simya: ana coin katılmaz, küçük token toz listesinde")
+R2 = {"pos": {}, "trades": [], "log": [], "sol": 1.0, "solpx": 100.0, "start": 50.0, "dead": ""}
+M._HAND_CK.clear()
+M._hand_adopt(R2, {"real": True}, {"MintA": 0.2}, {"MintA": {"ui": 100.0, "raw": 100, "dec": 0}}, 1.0)  # SOL düşmedi
+chk(abs(R2["start"] - 70.0) < 1e-6 and R2["pos"]["MintA"]["why"] == "elle yatırıldı", "Simya: dışarıdan gelen token kâr sayılmaz")
+R3 = {"pos": {}, "trades": [], "log": [], "sol": 1.0, "solpx": 100.0, "start": 50.0, "dead": ""}
+M._HAND_CK.clear()
+M._hand_adopt(R3, {"real": False}, {"MintA": 0.2}, {"MintA": {"ui": 100.0, "raw": 100, "dec": 0}}, 1.2)
+chk(not R3["pos"], "Simya: gerçek masa kapalıyken katılmaz")
+# ana coin değeri: ilk ölçümde başlangıca eklenir (kâr görünmez)
+R4 = {"start": 50.0}
+M._btcpx = lambda: 100000.0
+v = M._bases(R4, {M.USDT: {"ui": 3.0}, M.CBBTC: {"ui": 0.0001}})
+chk(abs(v - 13.0) < 1e-6 and abs(R4["start"] - 63.0) < 1e-6, f"Simya: USDT + BTC değeri masada {v} {R4}")
+v = M._bases(R4, {M.USDT: {"ui": 4.0}, M.CBBTC: {"ui": 0.0001}})
+chk(abs(R4["start"] - 63.0) < 1e-6, "Simya: sonraki ölçümde başlangıç değişmez")
+
+print(f"SONUÇ {ok} / {ok + len(bad)}")
+for b in bad:
+    print("HATA:", b)
+sys.exit(1 if bad else 0)

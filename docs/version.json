@@ -1,10 +1,17 @@
 {
-  "version": "1.179.0",
+  "version": "1.180.0",
   "date": "2026-12-19",
   "notes": [
-    "Yeni tasarım: her masanın üstünde tek büyük özet kartı (değer, bugün, toplam, pozisyondaki pay, nakit/pozisyon çubuğu) ve dört pastel küçük kart (açık pozisyon, kazanma, son 7 gün, günlük çubuklar); Özet'te pastel masa kartları, son hareketler üç satır ve tek dokunuşla açılır, ekran geçişleri hafif"
+    "Elle işlemler eşitlenir: OKX TR, OKX Global ve Simya cüzdanında elle alınan, satılan, dönüştürülen ya da gelen coin masaya katılır, 'borsadan alındı' / 'soğuk cüzdandan alındı' yazar ve botun kurallarıyla yönetilir (Ayarlar'dan kapatılabilir). Küçük bakiyeler USDT, BTC, SOL'a çevrilir (Simya cüzdanı dahil). Uzun açıklamalar iki satır, dokununca açılır; tekrarlar kaldırıldı"
   ],
   "history": [
+    {
+      "version": "1.180.0",
+      "date": "2026-12-19",
+      "notes": [
+        "Elle işlemler eşitlenir: OKX TR, OKX Global ve Simya cüzdanında elle alınan, satılan, dönüştürülen ya da gelen coin masaya katılır, 'borsadan alındı' / 'soğuk cüzdandan alındı' yazar ve botun kurallarıyla yönetilir (Ayarlar'dan kapatılabilir). Küçük bakiyeler USDT, BTC, SOL'a çevrilir (Simya cüzdanı dahil). Uzun açıklamalar iki satır, dokununca açılır; tekrarlar kaldırıldı"
+      ]
+    },
     {
       "version": "1.179.0",
       "date": "2026-12-19",
@@ -110,13 +117,6 @@
       "date": "2026-12-16",
       "notes": [
         "Global eşleştirme farkı testi eklendi, kullanılmayan alan kaldırıldı"
-      ]
-    },
-    {
-      "version": "1.175.7",
-      "date": "2026-12-16",
-      "notes": [
-        "Global sonuç dökümü: eşleştirme farkı bundan sonra ayrı sayılır, öncesi önceki kayıt olarak görünür"
       ]
     }
   ]

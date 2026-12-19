@@ -767,13 +767,21 @@ def _work():
             elif job.get("act") == "recon":
                 # Borsayla eşleştirme: masadaki coinlerin işlem hesabındaki gerçek miktarı + USDT (işlem / fon)
                 bal = {}
-                ccys = ",".join(sorted({i.split("-")[0] for i in job["insts"]} | {"USDT"}))
-                d = ex.req("GET", f"/api/v5/account/balance?ccy={ccys}")
+                # bütün coinler okunur: borsada elle alınan / dönüştürülen coin de görülsün (masaya katılır)
+                d = ex.req("GET", "/api/v5/account/balance")
                 if not d or "details" not in d[0]:
                     raise RuntimeError("borsa bakiye yanıtı boş")
                 for x in d[0]["details"]:
                     bal[x["ccy"]] = float(x.get("cashBal") or x.get("availBal") or 0)
                 res.update(ok=True, bal=bal, fund=ex.funding("USDT"))
+                extra = [c for c, q in bal.items() if q > 0 and c not in HAND_CASH]  # elde olan coin de: fazlası elle eklenmiş olabilir
+                if extra:
+                    try:
+                        tk = ex.req("GET", "/api/v5/market/tickers?instType=SPOT")
+                        px = {t["instId"].split("-")[0]: float(t.get("bidPx") or t.get("last") or 0) for t in tk or [] if t.get("instId", "").endswith("-USDT")}
+                        res["hpx"] = {c: px.get(c, 0.0) for c in extra}
+                    except Exception as e:
+                        print("Global spot: elle alım fiyatı okunamadı:", e)
                 # borsa stopları: tetiklenen (bot kapalıyken satılan) coin kayda satış olarak geçer
                 fired, gone = {}, []
                 for gi, g in (job.get("guards") or {}).items():
@@ -887,7 +895,7 @@ def recon(R, force=False):
     with _LOCK:
         bid = dict(_SNAP["bid"])
     hit = any(g.get("id") and bid.get(i) and bid[i] <= g["px"] for i, g in (R.get("guard") or {}).items())
-    if not force and not boot and now - last / 1000 < (60 if hit else 600):
+    if not force and not boot and now - last / 1000 < (60 if hit else 120):  # 2 dk: borsada elle yapılan işlem çabuk yansısın
         return
     R.setdefault("recon", {})["ts"] = int(now * 1000)
     _start_worker()
@@ -941,7 +949,9 @@ def _recon_apply(R, r, ts):
         mine = sum(l["qty"] for l in pos["lots"])
         ex = bal.get(b, 0.0)
         items.append({"sym": b, "bot": mine, "ex": ex})
-        if fix and mine > 0 and ex < mine * 0.98:
+        if fix and mine > 0 and ex < mine * 0.98 and _hand_sale(R, inst, pos, mine, ex, usdt, ts):
+            fixed.append(f"{b} borsada elle satıldı")
+        elif fix and mine > 0 and ex < mine * 0.98:
             k = max(0.0, ex / mine)
             # coin borsadan elle satıldı / çekildi: masadan çıkan değer kâr/zarar sayılmaz, başlangıç o kadar düşer
             # (o ana kadarki kâr/zarar korunur: çıkan miktar şimdiki fiyatla değerlenir, fiyat yoksa maliyetle)
@@ -977,12 +987,83 @@ def _recon_apply(R, r, ts):
             R["eq"] = round(R.get("eq", 0.0) - d, 2)
             _out(R, ts, d, "USDT borsadaki hesaplarda yok")
             fixed.append(f"boştaki para {cash1 + d:.2f} → {cash1:.2f} USDT")
+    for f_ in _hand_adopt(R, bal, r.get("hpx") or {}, usdt, ts):
+        fixed.append(f_)
     free = max(0.0, fund - max(0.0, R["cash"] - R.get("phys", 0.0)))  # fon hesabında hiçbir masaya ayrılmamış USDT
     R["recon"] = {"ts": ts, "items": items, "usdt": round(usdt, 2), "fund": round(fund, 2), "free": round(free, 2), "fixed": fixed, "force": bool(r.get("force"))}
     if fixed:
         _note(R, "info", ("Borsayla eşleştirildi: " if r.get("force") else "Kayıt borsaya göre düzeltildi (para/coin borsadan çıkmış): ") + "; ".join(fixed), ts)
     elif r.get("force"):
         _note(R, "info", "Borsayla eşleştirildi: kayıt borsayla aynı", ts)
+
+
+def _hand_sale(R, inst, pos, mine, ex, usdt, ts):
+    """Borsada elle satış / dönüştürme: coin kayıttakinden az ve işlem hesabındaki USDT masanın payından en az satışın
+    değeri kadar fazlaysa coin satılmıştır: satış "borsadan satıldı" etiketiyle kayda geçer (sonuç kâr/zarara girer),
+    para masada kalır ve bot onunla devam eder. USDT artmadıysa False (eski yol: coin masadan çıkmış sayılır)."""
+    with _LOCK:
+        px = (_SNAP.get("bid") or {}).get(inst) or 0.0
+    gone_q = mine - max(0.0, ex)
+    got = gone_q * px
+    if px <= 0 or got < 0.5 or usdt - R.get("phys", 0.0) < got * 0.8:
+        return False
+    share = min(1.0, gone_q / mine)
+    lots = list(pos["lots"])
+    if share >= 0.98:
+        _book_sell(R, inst, lots, got, px, "borsadan satıldı (Masal'dan satılmadı)", ts)
+    else:
+        cost = sum(l["cost"] for l in lots) * share
+        pnl = got - cost
+        _rp(R, pnl)
+        R["cash"] = round(R["cash"] + got, 6)
+        R["stats"]["sells"] += 1
+        for l in lots:
+            l["qty"] *= 1 - share
+            l["cost"] *= 1 - share
+        R["trades"].append({"ts": ts, "inst": inst, "sym": inst.split("-")[0], "side": "SAT", "price": px, "usd": round(got, 2),
+                            "pnl": round(pnl, 2), "pct": round(pnl / cost * 100, 1) if cost else 0,
+                            "reason": f"borsadan kısmen satıldı (%{share * 100:.0f}, Masal'dan satılmadı)"})
+        R["trades"] = R["trades"][-300:]
+        _note(R, "exit", f"SAT {inst.split('-')[0]} %{share * 100:.0f} {config.usdt(got)} · {config.usdt(pnl, True)} · borsadan satıldı", ts)
+    t = R["trades"][-1]
+    t["hand"], t["est"] = True, True
+    R["phys"] = round(R.get("phys", 0.0) + got, 6)  # satış parası işlem hesabında: masanın payı
+    return True
+
+
+def _hand_adopt(R, bal, hpx, usdt, ts):
+    """Borsada elle alınan / dönüştürülen coin (işlem hesabında olup kayıtta olmayan) masaya katılır: "borsadan alındı"
+    etiketiyle kademe olarak yazılır, borsa stopu kurulur ve bot kendi kuralıyla yönetir. Maliyet katıldığı andaki
+    değerdir. Masanın payı (phys) işlem hesabındaki USDT'den fazlaysa alım masanın parasıyla yapılmıştır (nakit o kadar
+    düşer); kalanı dışarıdan gelmiştir (başlangıç artar, kâr sayılmaz). Aktarım sürerken ya da hand_sync kapalıyken yok."""
+    out = []
+    if HAND["busy"] or HAND.get("off") or R.get("halt") or not hpx:
+        return out
+    recent = {t.get("inst") for t in R.get("trades", [])[-40:] if (t.get("ts") or 0) >= ts - 900_000}
+    for b, px in hpx.items():
+        inst = f"{b}-USDT"
+        q = float(bal.get(b) or 0)
+        v = q * float(px or 0)
+        if inst in R["positions"]:
+            q -= sum(l["qty"] for l in R["positions"][inst]["lots"])  # elde olan coine elle ekleme: yalnız fazlası
+            v = q * float(px or 0)
+        if v < HAND_MIN or inst in (R.get("pending") or {}) or inst in recent:
+            continue
+        use = min(v, max(0.0, R.get("phys", 0.0) - usdt))  # masanın payı borsadakini aşıyor: alım bu parayla yapıldı
+        R["phys"] = round(R.get("phys", 0.0) - use, 6)
+        R["cash"] = round(R["cash"] - use, 6)
+        if v - use > 0.01:
+            R["start"] = round(R["start"] + v - use, 2)
+            R["eq"] = round(R.get("eq", 0.0) + v - use, 2)
+        pos = R["positions"].setdefault(inst, {"lots": [], "ts": ts})
+        pos["lots"].append({"qty": q, "entry": px, "cost": round(v, 6), "ts": ts, "hand": True})
+        pos["hand"] = True
+        R["trades"].append({"ts": ts, "inst": inst, "sym": b, "side": "AL", "price": px, "qty": q, "usd": round(v, 2),
+                            "reason": "borsadan alındı (Masal'dan alınmadı)", "hand": True})
+        R["trades"] = R["trades"][-300:]
+        _note(R, "buy", f"AL {b} {config.usdt(v)} · borsadan alındı; masaya katıldı, bot kendi kuralıyla yönetir", ts)
+        out.append(f"{b} borsadan alınmış, masaya katıldı")
+    return out
 
 
 def _book_fired(R, inst, f, ts):
@@ -1183,6 +1264,9 @@ def _apply_results(R):
 # v henüz düşmemiştir); futures masası o sırada okuduğu bakiyeyi kullanmaz. n her yeni emirde artar (okuma sırasında
 # başlayıp biten emir de fark edilsin).
 PHYS = {"v": 0.0, "busy": False, "n": 0, "adj": 0.0}
+HAND_CASH = {"USDT", "USDC", "TRY", "EUR", "USD"}
+HAND_MIN = 5.0  # USDT: işlem hesabında olup kayıtta olmayan coin bu değerin üstündeyse masaya katılır
+HAND = {"busy": False}  # aktarım sürüyor (SOL / USDT geçişte): elle alım katılmaz, geçişteki para masaya alınmasın
 # adj: borsa stopunun sattığı ve sonradan kayda geçen USDT (toplam). Tetiklenmeyle kayda geçiş arasında bu para işlem
 # hesabında sahipsiz durur; kayda geçince futures'ın bakiyesi o kadar düşer. Futures bu düşüşü "hesaptan para çıktı"
 # sanmasın diye farkı adj ile ayırır.
@@ -1304,6 +1388,10 @@ def step(state, S, N=None):
     c = _with_add(cfg_of(S), S, transfer.split_add(state, S, "gs"))
     P = state.get("gspot")
     R = state.get("gspotr")
+    X0 = state.get("xfer") or {}
+    lastx = max([l[0] for l in (X0.get("log") or [])[-5:] if isinstance(l, (list, tuple)) and l] + [0])
+    HAND["busy"] = bool(X0.get("jobs")) or time.time() * 1000 - float(lastx or 0) < 600_000  # aktarım bitti mi (10 dk pay)
+    HAND["off"] = (S.get("gspot") or {}).get("hand_sync") is False
     PHYS["v"] = max(0.0, (R or {}).get("phys", 0.0))  # futures masası her eşitlemede bunu kendi bakiyesinden düşer
     PHYS["busy"] = bool((R or {}).get("pending") or _ret_live(R or {}))
     # gerçek masa açıkken fon hesabında onun için ayrılan: boştaki nakdi − işlem hesabına geçirdiği
@@ -1525,7 +1613,7 @@ def public(G):
         b = bid.get(inst) or p["lots"][-1]["entry"]
         pos.append({"inst": inst, "sym": inst.split("-")[0], "lots": len(p["lots"]), "qty": qty, "cost": round(cost, 2),
                     "val": round(qty * b, 2), "pnl": round(qty * b - cost, 2), "avg": cost / qty if qty else 0, "px": b,
-                    "pending": inst in G["pending"], "ts": p.get("ts"), "trend": bool(p.get("trend")),
+                    "pending": inst in G["pending"], "ts": p.get("ts"), "trend": bool(p.get("trend")), "hand": any(l.get("hand") for l in p["lots"]),
                     "gs": ((G.get("guard") or {}).get(inst) or {}).get("px") if ((G.get("guard") or {}).get(inst) or {}).get("id") else None})
     sells = [t for t in G["trades"] if t["side"] == "SAT"]
     wins = [t for t in sells if t["pnl"] > 0]

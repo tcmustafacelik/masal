@@ -1,8 +1,9 @@
 """Küçük bakiyeler: listeleme (dakikada bir, Kasalar ekranında) ve seçilenleri tek dokunuşla çevirme.
 
 Uygulamadan istek: ayarlar.json → "dust": [{id, ts, ex: tr|g, ccys: [...]}]
-  tr: OKX TR'deki seçilen artıklar TRY'ye (olmazsa USDT'ye) çevrilir (OKX Convert: ücretsiz, en az tutar ~0)
-  g:  OKX Global'deki seçilen artıklar USDT'ye çevrilir
+  tr: OKX TR'deki seçilen artıklar seçilen hedefe (TRY, USDT, BTC, SOL; olmazsa TRY/USDT) çevrilir (OKX Convert)
+  g:  OKX Global'deki seçilen artıklar seçilen hedefe (USDT, USDC, BTC, SOL; olmazsa USDT/USDC) çevrilir
+  m:  Simya cüzdanındaki (Solana) masa dışı token artıkları SOL, USDT, USDC ya da sarılı BTC'ye (Jupiter, meme_gercek)
 Botun açık coinleri ve nakit (TRY/USDT/USDC/EUR) listelenmez, çevrilmez. Tek istekte en fazla MAX coin.
 """
 import threading
@@ -117,8 +118,9 @@ def _run(req, X):
             try:
                 lst = ex.req("GET", "/api/v5/trade/easy-convert-currency-list")[0]
                 tos = lst.get("toCcy") or []
-                to = want if want in tos else ("USDT" if "USDT" in tos else (tos[0] if tos else None))
-                easy = [c for c in todo if c in {d["fromCcy"] for d in lst.get("fromData") or []}]
+                # hedef kolay çevirmede yoksa (ör. SOL) kolay çevirme atlanır: hepsi aşağıda seçilen hedefe fiyat teklifiyle gider
+                to = want if want in tos else None
+                easy = [c for c in todo if c in {d["fromCcy"] for d in lst.get("fromData") or []}] if to else []
                 for i in range(0, len(easy), 5):
                     part = easy[i:i + 5]
                     try:
@@ -203,6 +205,11 @@ def step(state, S, N=None):
         seen.add(rid)
         seen_l.append(rid)
         X["dust_seen"] = seen_l[-50:]
+        if r.get("ex") == "m":  # Simya cüzdanı: Jupiter ile (anahtar Simya masasında), sonuç Simya kaydına yazılır
+            from . import meme_gercek
+            meme_gercek.request_dust(r.get("ccys"), r.get("to") or "SOL")
+            transfer._note(X, f"Simya küçük bakiyeleri {str(r.get('to') or 'SOL')}'ye çevriliyor")
+            continue
         _TH["t"] = threading.Thread(target=_run, args=(r, X), daemon=True)
         _TH["t"].start()
 

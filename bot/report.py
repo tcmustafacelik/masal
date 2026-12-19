@@ -10,7 +10,7 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "summary.jso
 
 # Herkese açık özette gösterilmeyen ayarlar (para tutarları, cüzdan, kara liste, istekler): uygulama kilidi açınca
 # şifreli kutudaki tam ayarları kullanır
-BOT_VER = "1.179.0"
+BOT_VER = "1.180.0"
 _PRIVATE = {"budget", "kasa", "real_total", "target", "xfer", "ban", "fav", "notify", "sell", "buy", "convert", "liquidate",
             "xfer_req", "xfer_cancel", "dust", "desk_cmd", "kural_req", "test_req", "clear", "clear_all", "topup"}
 _PRIVATE_SUB = {"lev": ("real_budget", "max_loss", "real", "real_reset", "cross_ok", "ret", "add_fold"),
@@ -244,6 +244,7 @@ def build(state, S=None):
                 "tp": pos["lots"][0].get("tp"), "sl": pos["lots"][0].get("sl"),
                 "protected": all(l.get("algo") for l in pos["lots"]) if s.get("armed") else None,
                 "trend": bool(pos.get("trend")),  # trend avcısının aldığı coin (iz süren stopla yönetilir)
+                "hand": any(l.get("hand") for l in pos["lots"]),  # borsada elle alınıp masaya katılan (bot kuralları geçerli)
                 "tpk": pos.get("tpk") if pos.get("trend") else None,
             })
         coins = {k: dict(v) for k, v in s.get("coin_arch", {}).items()}

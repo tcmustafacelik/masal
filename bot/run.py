@@ -211,6 +211,7 @@ def setup_live(state, S):
     if bool(L.get("yen_hold", False)) != hold:
         note(L, "Spot yenileyici: yeni alım kapalı (eldeki coinler kurallarıyla satılır)" if hold else "Spot yenileyici: yeni alım açık")
     L["yen_hold"] = hold
+    L["hand_sync"] = (S.get("spot") or {}).get("hand_sync") is not False if isinstance(S.get("spot"), dict) else True  # borsadaki elle işlemler masaya katılsın mı
     L["kasa"], L["armed"] = float(S["kasa"]), armed
     L["budget_set"] = raw_budget
     sync_cash(state, L)
@@ -731,7 +732,12 @@ def _spot_sync(live):
     live.reconcile(snap=snap or {})  # borsada tetiklenen korumaları kayda geçir
     if snap and snap.get("have") is not None:
         try:
-            live.check_holdings(have=snap["have"], base=snap.get("qty"), pending=snap.get("pending"))  # kayıttaki coin miktarı OKX'tekiyle aynı mı
+            o = state.get("okx") or {}
+            free = None
+            if L.get("hand_sync") is not False and o.get("ok") and o.get("try") is not None and time.time() * 1000 - (o.get("ts") or 0) <= 300_000:
+                free = float(o.get("cash_tl") if o.get("cash_tl") is not None else (o.get("try") or 0) + (o.get("usdt_tl") or 0))
+            live.check_holdings(have=snap["have"], base=snap.get("qty"), pending=snap.get("pending"), free=free)  # kayıttaki coin miktarı OKX'tekiyle aynı mı
+            live.adopt_hand(snap["have"], free, config.QUOTE, snap.get("ts"))  # borsada elle alınan coin masaya katılır (bot kuralları geçerli)
         except Exception as e:
             print("Bakiye eşleştirme yapılamadı:", e)
     if snap and snap.get("own"):
@@ -744,7 +750,7 @@ def _spot_sync(live):
         return
     now = int(time.time() * 1000)
     algos = [(inst, l["algo"]) for inst, p in L["positions"].items() for l in p["lots"] if l.get("algo")]
-    due = bool(L["positions"]) and now - L.get("hold_ck", 0) >= 60_000  # bakiye eşleştirme dakikada bir
+    due = now - L.get("hold_ck", 0) >= 60_000  # bakiye eşleştirme dakikada bir (coin yokken de: elle alım masaya katılsın)
     # Coin kalmasa da (hepsi satıldı) dakikada bir bekleyen korumalara bakılır: sahipsiz emir kaldıysa iptal edilir
     orphan_due = not algos and now - _SPOT.get("orph", 0) >= 60_000
     if not algos and not due and not orphan_due:
@@ -753,7 +759,7 @@ def _spot_sync(live):
     ccys = None
     if due:
         L["hold_ck"] = now
-        ccys = sorted({i.split("-")[0] for i in L["positions"]})
+        ccys = "*"  # bütün bakiyeler: masadakiler + borsada elle alınanlar
     qty = {inst: sum(l["qty"] for l in p["lots"]) for inst, p in L["positions"].items()}
     api = live.api
 

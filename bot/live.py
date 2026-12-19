@@ -179,7 +179,8 @@ def spot_snapshot(api, algos, ccys=None):
     # Önce bakiye, sonra korumalar: arada tetiklenen koruma "coin eksik" sanılmaz (bakiye tam, koruma tetiklenmiş görünür)
     if ccys:
         try:
-            rows = api._req("GET", "/api/v5/account/balance?ccy=" + ",".join(ccys))
+            # "*": hesaptaki bütün coinler (elle / borsa tarafında alınan coin masaya katılabilsin diye)
+            rows = api._req("GET", "/api/v5/account/balance" + ("" if ccys == "*" else "?ccy=" + ",".join(ccys)))
             snap["have"] = {d["ccy"]: float(d.get("cashBal") or d.get("eq") or 0) for d in (rows[0].get("details", []) if rows else [])}
         except Exception as e:
             print("Bakiye eşleştirme yapılamadı:", e)
@@ -573,7 +574,7 @@ class LivePortfolio(Portfolio):
                 self._emit("alerts", "Borsa koruması kurulamadı", f"{inst}: {tr_err(e)}. Bot her kontrolde yeniden dener.",
                            4, ["warning"])
 
-    def check_holdings(self, every=60, have=None, base=None, pending=None):
+    def check_holdings(self, every=60, have=None, base=None, pending=None, free=None):
         """Kayıttaki coin miktarını OKX'teki gerçek miktarla karşılaştırır (dakikada bir).
         OKX'te daha az coin varsa (ör. elle satıldıysa) kayıt düzeltilir; bot hiçbir şey satmaz.
         have: arka planda okunmuş bakiyeler (spot_snapshot); verilirse burada borsaya istek atılmaz.
@@ -621,6 +622,27 @@ class LivePortfolio(Portfolio):
                 continue  # ilk görüşte bekle: borsadaki emir henüz sonuçlanmamış olabilir
             miss.pop(inst, None)
             ratio = max(0.0, got / rec)
+            # Elle satış / borsada dönüştürme: borsadaki boş nakit botun kaydından en az satışın değeri kadar fazlaysa
+            # coin satılmıştır (çekilmemiştir): satış "borsadan satıldı" etiketiyle kayda geçer, para masada kalır, bot
+            # o parayla kendi kuralıyla devam eder. Nakit artmadıysa eski yol: coin masadan çıkmış sayılır (kâr/zarar değil).
+            px = float(self.s.get("last_prices", {}).get(inst) or 0)
+            gone_q = rec - max(0.0, got) if ratio >= 0.05 else rec
+            est = gone_q * px
+            if free is not None and px > 0 and est >= 1 and free - self.s["cash"] >= est * 0.8:
+                share = gone_q / rec
+                cost = sum(l["cost"] for l in pos["lots"]) * share
+                pnl = est - cost
+                book_pnl(self.s, pnl)
+                self.s["cash"] += est
+                self.s["trades"].append({"ts": now, "inst": inst, "side": "SAT", "price": px, "qty": gone_q, "amount": round(est, 2),
+                                         "pnl": round(pnl, 2), "pnl_pct": round(pnl / cost * 100, 2) if cost else 0,
+                                         "reason": "borsadan satıldı (Masal'dan satılmadı)", "real": True, "hand": True, "est": True})
+                for l in pos["lots"]:
+                    l["cost"] *= 1 - share  # satılan kısmın maliyeti satış satırına geçti (aşağıda miktar da inecek)
+                    l["qty"] *= 1 - share
+                rec = sum(l["qty"] for l in pos["lots"]) or rec
+                ratio = 1.0 if ratio >= 0.05 else 0.0
+                self._note(now, f"{base_ccy} borsada elle satıldı: {para(est)} TL · sonuç {'+' if pnl >= 0 else '−'}{para(abs(pnl))} TL (tahmini, son fiyatla)")
             items = [(l["algo"], inst) for l in pos["lots"] if l.get("algo")]
             try:
                 if items:
@@ -637,8 +659,72 @@ class LivePortfolio(Portfolio):
                     l["algo"] = None
                     self._protect(now, inst, l)
                 msg = f"OKX'te {base_ccy} {got:.6g}, kayıtta {rec:.6g} görünüyordu; kayıt OKX'e göre düzeltildi ve korumalar yeniden kuruldu."
+            if ratio == 0.0 and inst in self.s["positions"]:
+                del self.s["positions"][inst]
             self._note(now, msg)
             self._emit("alerts", f"Kayıt düzeltildi: {base_ccy}", msg + " Elle işlem yaptıysan bu normaldir.", 4, ["mag"])
+
+    HAND_MIN = 100.0  # TL: hesapta olup kayıtta olmayan coin bu değerin üstündeyse masaya katılır
+    CASH = {"TRY", "USDT", "USDC", "EUR", "USD"}
+
+    def adopt_hand(self, have, free=None, quote="TRY", snap_ts=None):
+        """Borsada elle alınan / dönüştürülen / yatırılan coin (OKX TR'de olup botun kaydında olmayan) masaya katılır:
+        "borsadan alındı" etiketiyle kademe olarak yazılır, borsa koruması kurulur ve bot onu kendi kuralıyla yönetir
+        (kâr al, zarar durdur, kademe). Maliyet katıldığı andaki değerdir. Botun nakdi borsadakinden fazla görünüyorsa
+        alım masanın parasıyla yapılmıştır (nakit o kadar düşer); kalanı dışarıdan gelmiştir (başlangıç artar, kâr sayılmaz).
+        Ayarlarda hand_sync kapalıysa hiçbir şey katılmaz. Dönüş: katılan coin sayısı."""
+        if not self.armed or not have or self.cfg.get("hand_sync") is False or self.s.get("hand_sync") is False:
+            return 0
+        now = int(time.time() * 1000)
+        pos_of = {i.split("-")[0]: i for i in self.s["positions"]}  # elde olan coine elle ekleme: fazlası ayrı kademe olur
+        held = {str(u.get("inst") or "").split("-")[0] for u in self.s.get("unsure") or []}
+        skip = self.s.setdefault("hand_skip", {})
+        for c in [c for c, t in skip.items() if now - t > 86_400_000]:
+            skip.pop(c, None)
+        # okumadan sonra (ya da hemen önce) botun kendisinin alıp sattığı coin katılmaz: okuma eski bakiyeyi görmüş olabilir
+        t0 = (snap_ts or now) - 180_000
+        held |= {str(t.get("inst") or "").split("-")[0] for t in self.s.get("trades", [])[-40:] if (t.get("ts") or 0) >= t0}
+        n = 0
+        for ccy, q in sorted(have.items()):
+            if ccy in self.CASH or ccy in held or q <= 0 or now - skip.get(ccy, 0) < 600_000:
+                continue
+            inst = pos_of.get(ccy) or f"{ccy}-{quote}"
+            if ccy in pos_of:
+                q -= sum(l["qty"] for l in self.s["positions"][inst]["lots"])  # yalnız kayıttakinden fazlası (elle eklenen)
+                if q <= 0:
+                    continue
+            if inst in (self.s.get("blocked") or {}):
+                continue
+            try:
+                t = self.api._req("GET", f"/api/v5/market/ticker?instId={inst}")
+                px_q = float((t[0] if t else {}).get("bidPx") or (t[0] if t else {}).get("last") or 0)
+            except Exception:
+                px_q = 0.0
+            k = okx.tl_factor(inst)
+            px = px_q * k
+            v = q * px
+            if px <= 0 or v < self.HAND_MIN:
+                skip[ccy] = now  # küçük bakiye ya da paritesi yok: 10 dk sonra yeniden bakılır (toz listesinde kalır)
+                continue
+            use = 0.0
+            if free is not None:
+                use = min(v, max(0.0, self.s["cash"] - free))  # botun gördüğü fazladan nakit: alım masanın parasıyla yapıldı
+            self.s["cash"] -= use
+            if v - use > 0.01:
+                self.s["start_cash"] = round(self.s["start_cash"] + v - use, 2)
+                if self.s.get("day"):
+                    self.s["day"]["start_equity"] = round(self.s["day"].get("start_equity", 0) + v - use, 2)
+            pos = self.s["positions"].setdefault(inst, {"lots": [], "peak": px, "bars": 0})
+            lot = {"qty": q, "entry": px, "entry_q": px_q, "cost": v, "ts": now, "hand": True}
+            pos["lots"].append(lot)
+            self.s["last_prices"][inst] = px
+            self.s["trades"].append({"ts": now, "inst": inst, "side": "AL", "price": px, "qty": q, "amount": round(v, 2),
+                                     "reason": "borsadan alındı (Masal'dan alınmadı)", "real": True, "hand": True})
+            self._note(now, f"{ccy} borsada elle alınmış: {para(v)} TL masaya katıldı; bot kendi kuralıyla yönetir")
+            self._protect(now, inst, lot)
+            self._emit("trades", f"Masaya katıldı: {ccy}", f"Borsadan alınan {para(v)} TL'lik {ccy} artık botun kurallarıyla yönetiliyor.", 3, ["inbox_tray"])
+            n += 1
+        return n
 
     def cancel_items(self, items):
         self.api.cancel_algos(items)

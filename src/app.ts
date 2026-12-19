@@ -1,4 +1,4 @@
-const APP_VERSION='1.179.0';
+const APP_VERSION='1.180.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -906,6 +906,8 @@ const banKey = (x: string) => {x = String(x || '').trim(); return x.replace(/[İ
  * Yarım saniye basılı tutunca alttan menü açılır: Favori · Kara liste · Grafik · Elle al/aç. Değişiklik buluta hemen yazılır.
  * Favoriler ve kara listedekiler bütün listelerde işaretlenir (coin simgesinde yıldız / kırmızı çizgi). */
 const LPD: Record<string,string>={mainv:'spot',gspotv:'gspot',futv:'lev'};
+/** Ayar anahtarı: "hand_sync" (elle işlem eşitlemesi) kayıtta yoksa açık sayılır (bot da öyle okur) */
+const swOn=(k: string): boolean=>/\.hand_sync$/.test(k)?P(draft,k)!==false:!!P(draft,k);
 const LPN: Record<string,string>={spot:'Spot · OKX TR',gspot:'Global spot',lev:'Futures'};
 function lpRow(t: EventTarget|null): [HTMLElement,string,string]|null{
   const e=t as HTMLElement;if(!e?.closest||e.closest('button,a,input,.swb,.more,.mset'))return null;
@@ -1106,7 +1108,7 @@ function renderGspot(part?: boolean): string {
   const pos = (G.positions || []).map((p: any) => {const g = p.cost ? p.pnl / p.cost * 100 : 0, sl = p.avg * (1 - slP), tpx = p.avg * (1 + tpP);
     const k = (v: number) => Math.max(0, Math.min(100, (v - sl) / (tpx - sl) * 100)), busy = p.pending || (DESK_BUSY[desk + ':' + p.inst] && Date.now() - DESK_BUSY[desk + ':' + p.inst] < 60000);
     const row = `<div class="row pos swc">${cico(p.inst)}
-      <div class="mid"><b><span class="sy">${esc(p.sym)}</span>${pq(p.inst)}${p.lots > 1 ? `<i class="kd">${p.lots} kademe</i>` : ''}</b><span>Alış ${pf(p.avg)} → şimdi ${pf(p.px)}<br>${ago(p.ts)} alındı · maliyet ${usd(p.cost)}${p.gs ? `<br><i class="gst">${ic('i-shield')}Borsada stop ${pf(p.gs)}</i>` : ''}</span>
+      <div class="mid"><b><span class="sy">${esc(p.sym)}</span>${pq(p.inst)}${p.lots > 1 ? `<i class="kd">${p.lots} kademe</i>` : ''}${p.hand ? `<i class="kd hd">borsadan alındı</i>` : ''}</b><span>Alış ${pf(p.avg)} → şimdi ${pf(p.px)}<br>${ago(p.ts)} alındı · maliyet ${usd(p.cost)}${p.gs ? `<br><i class="gst">${ic('i-shield')}Borsada stop ${pf(p.gs)}</i>` : ''}</span>
         <div class="rng"><i class="av" style="left:${k(p.avg).toFixed(1)}%"></i><i class="mk ${cls(p.pnl)}" style="left:${k(p.px).toFixed(1)}%"></i></div>
         <div class="rngl"><em class="dn">Zarar sınırı ${pf(sl)}</em><em class="up">Kâr al ${pf(tpx)}</em></div></div>
       <div class="end"><b>${usd(p.val)}</b><small class="etl">${usdTL(p.val)}</small>${busy ? `<span class="sellst"><i class="spn"></i>Satılıyor</span>` : `<span class="pill ${cls(p.pnl) || 'z'}"><i>${p.pnl >= 0 ? '▲' : '▼'}</i>${usd(Math.abs(p.pnl))}</span><span class="est ${cls(p.pnl)}">${spc(g, 1)}${pTL(p.pnl)}</span><button type="button" class="ladd" data-g="${esc(p.inst)}">${ic('i-plus')}Ekle</button>`}</div></div>`;
@@ -1625,7 +1627,7 @@ function renderXfer(){
     const [c,lb]: [string,string]=/^İptal/i.test(m)?['wn','İPTAL']:/çevrildi.*çevrilemedi/i.test(m)?['wn','KISMEN']:/başarısız|hata|reddetti|yapılamadı|ulaşmadı|çevrilemedi/i.test(m)?['dn','HATA']:/uzlaştırıldı|silindi/i.test(m)?['ac','TEMİZ']:/alınamadı|edilemedi|edilecek/i.test(m)?['wn','BEKLE']:/ulaştı|tamamlandı/i.test(m)?['up','ULAŞTI']:/gönderildi|aktarıldı/i.test(m)?['b','GÖNDER']
       :/çevrildi|satıldı|alındı/i.test(m)?['ac','ÇEVİR']:/bekle|sınır|iptal/i.test(m)?['wn','BEKLE']:['z','BİLGİ'];
     return `<div class="xl lg"><time>${masaClock(t)}</time><em class="lk ${c}">${lb}</em><div><b>${parts[0]}</b>${parts.length>1?`<small>${parts.slice(1).join(' · ')}</small>`:''}</div></div>`}).join('');
-  const dustBtns=DUST.map(([k,f,to])=>{const l=(X?.dust||{})[k]||[],u=l.reduce((a: number,x: any)=>a+(+x.usd||0),0);
+  const dustBtns=DUST.map(([k,f,to])=>{const l=dustList(k),u=l.reduce((a: number,x: any)=>a+(+x.usd||0),0);
     return `<button data-dust="${k}"><span class="xrt">${xEnd(f)}${ic('i-chev')}<span class="xe e5">${to}</span></span><b>${XEND[f][0]}</b><small>${l.length?`${l.length} coin · ${U(u,2)}`:'artık yok'}</small></button>`}).join('');
   const desk=['g2f','f2g','gs2g','gs2f'].map(k=>{const [f,t,sub]=XDIR[k],sh=(e: string)=>e==='g'?'Fon':XEND[e][0];return `<button data-x="${k}"><span class="xrt">${xEnd(f)}${ic('i-chev')}${xEnd(t)}</span><b>${sh(f)} → ${sh(t)}</b><small>${sub}</small></button>`}).join('');
   const sm=X?.split?.mode,mp: any=X?.mpay||{};
@@ -1648,7 +1650,7 @@ function renderXfer(){
     ${acc>=0.01||busyAmt||+mp.drop>0?`<div class="kvmp">${ic('i-bolt')}<span>Simya birikimi <b>${U(acc,2)}</b>${busyAmt?` · gönderiliyor ${U(busyAmt,2)}`:''}${mp.why?` · ${escH(String(mp.why))}`:''}</span></div>`:''}
     ${fold('aj','Aktarımlar',jobs?(live?`${live} süren`:'son işler'):'yok',jobs?`<div class="xj">${jobs}</div>`:'<p class="hint">Süren aktarım yok.</p>','f1')}
     ${fold('gi','OKX Global\'in içi','Fon · İşlem',xGlobalIc(X)+`<div class="xt x2" style="margin-top:8px">${desk}</div><p class="hint">Masa bütçesi aktarımları: Futures ve Global spot'a para ayırmak ya da geri almak için.</p>`,'f2')}
-    ${fold('du','Küçük bakiyeler','tek dokunuşla çevir',`<div class="xt x2">${dustBtns}</div>`,'f3')}
+    ${fold('du','Küçük bakiyeler','tek dokunuşla çevir',`<div class="xt x2">${dustBtns}</div><p class="hint">${ic('i-info')} KASA'daki küçük bakiyeler burada çevrilemez: KASA'nın anahtarı sistemde yok, Trust Wallet'ta çevrilir.</p>`,'f3')}
     ${logRows?fold('lg','Kayıt','son olaylar',`<div class="xlogc">${logRows}</div>`,'f4'):''}`))return;
   box.querySelectorAll<HTMLElement>('[data-kvf]').forEach(b=>b.onclick=()=>{KV_FROM=b.dataset.kvf;if(KV_TO===KV_FROM)KV_TO=KVS.find(k=>k!==KV_FROM&&k!=='k')||'g';renderXfer()});
   box.querySelectorAll<HTMLElement>('[data-kvt]').forEach(b=>b.onclick=()=>{KV_TO=b.dataset.kvt;renderXfer()});
@@ -1659,13 +1661,15 @@ function renderXfer(){
   box.querySelectorAll<HTMLElement>('[data-xc]').forEach(b=>b.onclick=()=>cancelXfer(b.dataset.xc,b as HTMLButtonElement));
   box.querySelectorAll<HTMLElement>('[data-dust]').forEach(b=>b.onclick=()=>openDust(b.dataset.dust));
 }
-const DUST: [string,string,string][]=[['tr','tr','TL'],['g','g','USDT']],DUST_MAX=100;
+const DUST: [string,string,string][]=[['tr','tr','TL'],['g','g','USDT'],['m','m','SOL']],DUST_MAX=100;
+/** Küçük bakiye listesi: OKX TR ve Global'de Kasalar okuması, Simya'da cüzdan okuması (masa dışı tokenler) */
+const dustList=(k: string): any[]=>k==='m'?(((S as any)?.memer?.dust)||[]):((((S as any)?.xfer||{}).dust||{})[k]||[]);
 /** Küçük bakiyeler: tek tek ya da hepsi seçilir; tek seferde en fazla DUST_MAX coin çevrilir (fazlası uyarılır). */
 function openDust(k: string){
-  const X: any=(S as any)?.xfer||{},d=DUST.find(x=>x[0]===k),list: any[]=(X.dust||{})[k]||[],q=document.getElementById('qsh');
+  const d=DUST.find(x=>x[0]===k),list: any[]=dustList(k),q=document.getElementById('qsh');
   q.dataset.n='';qHead(XEND[d[1]][1],'Vazgeç');document.getElementById('qTitle').textContent=`${XEND[d[1]][0]} · küçük bakiyeler`;
-  const pick=new Set<string>(list.map(x=>x.ccy));let to=k==='tr'?(localStore('masal_dust_to')||'TRY'):'USDT';
-  const TOS: Record<string,[string,string][]>={tr:[['TRY','TL'],['USDT','USDT']],g:[['USDT','USDT'],['USDC','USDC']]};
+  const TOS: Record<string,[string,string][]>={tr:[['TRY','TL'],['USDT','USDT'],['BTC','BTC'],['SOL','SOL']],g:[['USDT','USDT'],['BTC','BTC'],['SOL','SOL'],['USDC','USDC']],m:[['SOL','SOL'],['USDT','USDT'],['BTC','BTC'],['USDC','USDC']]};
+  const pick=new Set<string>(list.map(x=>x.ccy));let to=localStore('masal_dust_to_'+k)||TOS[k][0][0];if(!TOS[k].some(x=>x[0]===to))to=TOS[k][0][0];
   const usd=(v: number)=>v>0&&v<0.01?'<0,01\u00a0USDT':U(v,2);
   const draw=()=>{const all=list.length&&pick.size===list.length,sum=list.filter(x=>pick.has(x.ccy)).reduce((a,x)=>a+(+x.usd||0),0);
     document.getElementById('qText').innerHTML=list.length?`<div class="dsh">
@@ -1673,12 +1677,12 @@ function openDust(k: string){
       <div class="dtop"><span>${list.length} coin · ${usd(list.reduce((a,x)=>a+(+x.usd||0),0))}</span><button class="dall" type="button">${all?'Hiçbiri':'Tümünü seç'}</button></div>
       <div class="dlist">${list.map(x=>`<button type="button" class="drow${pick.has(x.ccy)?' on':''}" data-dc="${x.ccy}"><span class="dck">${ic('i-check')}</span><b>${String(x.sym||x.ccy).replace(/</g,'&lt;')}</b><small>${nf(+x.amt,+x.amt>=1?2:6)}</small><em>${usd(+x.usd)}</em></button>`).join('')}</div>
       ${pick.size>DUST_MAX?`<div class="warn">${ic('i-info')}<div>Tek seferde en fazla <b>${DUST_MAX}</b> coin çevrilir. <b>${pick.size}</b> seçtin: ilk ${DUST_MAX} tanesi şimdi, kalan <b>${pick.size-DUST_MAX}</b> tanesi için bir kez daha dokun.</div></div>`:''}
-      <p class="hint">Botun elindeki coinler ve nakit listede yoktur; dokunulmaz. Borsanın en az çevirme tutarının altındaki çok küçük artıklar çevrilemeyebilir; sonuç aşağıda yazar.</p>
+      <p class="hint">${k==='m'?'Simya\'nın tokenleri ve ana coinler (SOL, USDT, USDC, BTC) listede yoktur; dokunulmaz. BTC, Solana üzerindeki sarılı BTC\'dir (cbBTC).':'Botun elindeki coinler ve nakit listede yoktur; dokunulmaz.'} Borsanın en az çevirme tutarının altındaki çok küçük artıklar çevrilemeyebilir; sonuç aşağıda yazar.</p>
       <button class="btn primary xgo" id="dGo" ${pick.size?'':'disabled'}>${ic('i-refresh')}${Math.min(pick.size,DUST_MAX)} coini ${(TOS[k].find(x=>x[0]===to)||[to,to])[1]}'ye çevir · ${usd(sum)}</button></div>`
       :`<div class="empty">${ic('i-check')}<div>Çevrilecek küçük bakiye yok</div></div>`;
     const t=document.getElementById('qText');
     t.querySelectorAll<HTMLElement>('[data-dc]').forEach(b=>b.onclick=()=>{const c=b.dataset.dc;pick.has(c)?pick.delete(c):pick.add(c);draw()});
-    t.querySelectorAll<HTMLElement>('[data-to]').forEach(b=>b.onclick=()=>{to=b.dataset.to;if(k==='tr')localStore('masal_dust_to',to);draw()});
+    t.querySelectorAll<HTMLElement>('[data-to]').forEach(b=>b.onclick=()=>{to=b.dataset.to;localStore('masal_dust_to_'+k,to);draw()});
     const da=t.querySelector<HTMLElement>('.dall');if(da)da.onclick=()=>{if(all)pick.clear();else list.forEach(x=>pick.add(x.ccy));draw()};
     const go=document.getElementById('dGo') as HTMLButtonElement;if(go)go.onclick=async()=>{
       if(!token){toast('Önce Ayarlar\'dan GitHub bağlantısını kur');return}
@@ -2078,7 +2082,7 @@ function dkTxt(t: string): string {t=String(t);if(t.includes('\n'))return t;
 function dkNum(n: string): string {
   const mm=n.match(/^([+\-−]?)([$€₺]?\s?)(\d[\d.,]*)$/);if(!mm)return n;
   const v=parseFloat(mm[3].replace(/\./g,'').replace(',','.'));if(!isFinite(v))return n;
-  const k=v>=1e6?nf(v/1e6,v>=1e7?0:1)+'M':v>=1e4?nf(v/1e3,v>=1e5?0:1)+'B':v>=100?nf(v,0):mm[3];
+  const k=v>=1e6?nf(v/1e6,v>=1e7?0:1)+'M':v>=1e4?nf(v/1e3,v>=1e5?0:1)+'B':v>=10?nf(v,0):mm[3]; // 10 ve üstünde kuruş yok: kutular aynı genişlikte, yazı sıkışmaz
   return mm[1]+mm[2]+k} // tutar olmayan yazıda da iki satır: bütün çerçeveler aynı boyda
 function deckTabs(){
   if(!S||isGuest())return;const X: any=(S as any).xfer,sp=S.strategies?.live;
@@ -2141,6 +2145,12 @@ function renderHome(){
   setH(box,h);
 }
 document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest?.('[data-goto]') as HTMLElement;if(b)showView(b.dataset.goto)});
+/** Uzun açıklamalar iki satır görünür; dokununca açılır. Ekran her yenilendiğinde açık olanlar açık kalır (metnin başıyla tanınır). */
+const NOPEN=new Set<string>(),NSEL='main .mnote,main .hint,main .catt .car small,main .warn>div,main #nowSec p,main .xw';
+const noteKey=(e: Element)=>(e.textContent||'').trim().slice(0,40);
+document.addEventListener('click',e=>{const t=e.target as HTMLElement;if(t.closest('button,a,input,label'))return;const n=t.closest?.(NSEL) as HTMLElement;if(!n)return;
+  const k=noteKey(n);if(n.classList.toggle('nopen'))NOPEN.add(k);else NOPEN.delete(k)});
+new MutationObserver(()=>{if(!NOPEN.size)return;document.querySelectorAll(NSEL).forEach(e=>{if(!e.classList.contains('nopen')&&NOPEN.has(noteKey(e)))e.classList.add('nopen')})}).observe(document.body,{childList:true,subtree:true});
 /** Son hareketler yığını: ilk üç satır görünür, düğmeyle tamamı açılır (cihazda oturum boyunca kalır) */
 let HF_OPEN=false;
 document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest?.('[data-hmore]') as HTMLElement;if(b){HF_OPEN=!HF_OPEN;renderHome()}});
@@ -2243,7 +2253,7 @@ function renderPositions(x){
       rng=`<div class="rng"><i class="av" style="left:${k(p.avg).toFixed(1)}%"></i><i class="mk ${cls(pl)}" style="left:${k(cur).toFixed(1)}%"></i></div>
         <div class="rngl"><em class="dn">${lg?'Zarar':'Zarar durdur'} ${px(p.sl)}</em><em class="up">${lg?'Kâr':'Kâr al'} ${px(p.tp)}</em></div>`}
     const row=`<div class="row pos${canSell?' swc':''}">${cico(p.inst)}
-      <div class="mid"><b><span class="sy">${sym(p.inst)}</span>${pq(p.inst)}${prot}${p.lots>1?`<i class="kd">${p.lots} kademe</i>`:''}</b><span>Alış ${px(p.avg)} → satış ${px(cur)}<br>${ago(p.since)} alındı${volTxt(p.inst)?` · hacim ${volTxt(p.inst)}`:''}</span>${rng}</div>
+      <div class="mid"><b><span class="sy">${sym(p.inst)}</span>${pq(p.inst)}${prot}${p.lots>1?`<i class="kd">${p.lots} kademe</i>`:''}${(p as any).hand?`<i class="kd hd">borsadan alındı</i>`:''}</b><span>Alış ${px(p.avg)} → satış ${px(cur)}<br>${ago(p.since)} alındı${volTxt(p.inst)?` · hacim ${volTxt(p.inst)}`:''}</span>${rng}</div>
       <div class="end"><b>${tl(val,0)}</b>${SELLING[p.inst]?`<span class="sellst"><i class="spn"></i>Satılıyor</span>`:`<span class="pill ${cls(pl)||'z'}"><i>${pl>=0?'▲':'▼'}</i>${nf(Math.abs(pl))} TL</span><span class="est ${cls(pl)}">${spc(plp)}</span>`}</div></div>`;
     return canSell?`<div class="swr${swOpen===p.inst?' open':''}${SELLING[p.inst]?' busy':''}" data-i="${p.inst}"><button class="swb" data-sell="${p.inst}">${ic('i-sell')}${SELLING[p.inst]?'Satılıyor':'Sat'}</button>${row}</div>`:row}).join('')
     :`<div class="empty">${ic('i-box')}<div>Şu an açık pozisyon yok</div></div>`);
@@ -2792,7 +2802,7 @@ const SECTIONS=[
   ['topup.amount','Ekleme tutarı','Her kâr hedefinde kasadan','TL',100,0,1e7,0],
   ['topup.profit_pct','Kâr hedefi','Son eklemeden beri','%',.5,.5,100,1],
   ['topup.days','Bekleme süresi','İki ekleme arasında en az','gün',1,0,365,0]]},
- {t:'Koruma',i:'i-shield',f:[
+ {t:'Koruma',i:'i-shield',sw:[['spot.hand_sync','Borsadaki elle işlemler','Açık: OKX TR\'de elle alınan, satılan ya da dönüştürülen coin masaya katılır ("borsadan alındı" yazar), bot kendi kuralıyla yönetir']],f:[
   ['risk.stop_pct','Zarar sınırı','Bu zararda otomatik satılır','%',.5,.5,50,1],
   ['risk.daily_loss_pct','Günlük kayıp sınırı',()=>`Şu an ${pctTL(draft.risk.daily_loss_pct)}; aşılırsa o gün alım yok`,'%',.5,.5,50,1],
   ['risk.kill_pct','Acil fren',()=>`${tl(draft.budget*(1-draft.risk.kill_pct/100),0)} altında her şey satılır`,'%',1,1,90,0],
@@ -2811,7 +2821,7 @@ const SECTIONS=[
   ['lev.daily_loss_pct','Günlük zarar sınırı','Aşılırsa pozisyonlar kapanır, o gün işlem yok','%',1,1,20,0],
   ['lev.sl_atr','Zarar durdur mesafesi','Saatlik oynaklığın (ATR) katı','kat',.5,1,12,1],
   ['lev.tp_atr','Kâr al mesafesi','Saatlik oynaklığın (ATR) katı','kat',.5,1,40,1]]},
- {t:'Simya',i:'i-bolt',sw:[['meme.on','Ajanlar','Açık: Gözcü, Bekçi, Pump avcısı ve Çıkışçı tokenleri izler, karar verir · gerçek alım-satım Simya sekmesindeki masa anahtarıyla'],['meme.real','Gerçek masa','Açık: kararlar Simya cüzdanında gerçek parayla uygulanır (cüzdan bağlı olmalı) · kapalıyken eldeki tokenler satılır']],f:[
+ {t:'Simya',i:'i-bolt',sw:[['meme.on','Ajanlar','Açık: Gözcü, Bekçi, Pump avcısı ve Çıkışçı tokenleri izler, karar verir · gerçek alım-satım Simya sekmesindeki masa anahtarıyla'],['meme.real','Gerçek masa','Açık: kararlar Simya cüzdanında gerçek parayla uygulanır (cüzdan bağlı olmalı) · kapalıyken eldeki tokenler satılır'],['meme.hand_sync','Cüzdandaki elle işlemler','Açık: Simya cüzdanında elle alınan ya da gelen token masaya katılır ("cüzdandan alındı" yazar), bot kendi kuralıyla yönetir']],f:[
   ['meme.size_pct','Giriş payı','Her girişte cüzdandaki boş paranın. Pay 1 USDT altındaysa ve boş SOL yetiyorsa 1 USDT alınır. 0,02 SOL ücret payı kalır; 10 USDT sınırı yok','%',1,1,100,0],
   ['meme.max_pos','En fazla token','Aynı anda elde','adet',1,1,20,0],
   ['meme.tp_pct','Kâr al','Pump bu kadar yükselince ilk satış','%',5,5,1000,0],
@@ -2837,7 +2847,7 @@ const SECTIONS=[
  {t:'Bekçi kontrolleri',i:'i-shield',sw:[['meme.need_lp_lock','Havuz kilidi şart','Açık: likidite havuzunun en az %80\'i kilitli ya da yakılmış değilse girmez (halı çekme)'],
    ['meme.no_authority','Yetkisi açık tokene girme','Açık: mint (yeni token basma) ya da dondurma yetkisi duruyorsa girmez']],f:[
   ['meme.max_top10','İlk 10 cüzdan sınırı',()=>+((draft as any).meme?.max_top10)>0?'En büyük 10 cüzdanın payı bunu geçiyorsa girmez (havuz adresleri sayılmaz)':'Kapalı (0): cüzdan dağılımına bakılmaz','%',5,0,100,0]]},
- {t:'Global spot',i:'i-globe',sw:[['gspot.yen','Yenileyici yönetsin','Açık: Global\'i yeni alıma haftalık test açar ya da kapalı tutar (Ajan masası › Global yenileyici) · kapalı: masa kendi ayarınla açık kalır'],['gspot.instant','Anlık alım','Açık: fiyat değince hemen alır · kapalı: 15 dk mum kapanışını bekler. Satış her zaman anlık'],['gspot.trail','Kârı izleyen stop','Kademe hedefin yarısına gelince stop alışa çekilir; hedefte hemen satılmaz, zirveden hedefin yarısı kadar dönünce satar'],['gspot.auto','Zarar sınırı bütçeyle büyüsün','Açık: En fazla kayıp, bütçenin %30\'undan küçük kalmaz; para ekleyince elle artırmak gerekmez']],f:[
+ {t:'Global spot',i:'i-globe',sw:[['gspot.yen','Yenileyici yönetsin','Açık: Global\'i yeni alıma haftalık test açar ya da kapalı tutar (Ajan masası › Global yenileyici) · kapalı: masa kendi ayarınla açık kalır'],['gspot.hand_sync','Borsadaki elle işlemler','Açık: OKX Global\'de elle alınan, satılan ya da dönüştürülen coin masaya katılır ("borsadan alındı" yazar), bot kendi kuralıyla yönetir'],['gspot.instant','Anlık alım','Açık: fiyat değince hemen alır · kapalı: 15 dk mum kapanışını bekler. Satış her zaman anlık'],['gspot.trail','Kârı izleyen stop','Kademe hedefin yarısına gelince stop alışa çekilir; hedefte hemen satılmaz, zirveden hedefin yarısı kadar dönünce satar'],['gspot.auto','Zarar sınırı bütçeyle büyüsün','Açık: En fazla kayıp, bütçenin %30\'undan küçük kalmaz; para ekleyince elle artırmak gerekmez']],f:[
   ['gspot.budget','Bütçe',()=>budgetHint('gs','Gerçek masanın kullanacağı en fazla para; alım anında Global fon hesabından işlem hesabına geçer'),'USDT',10,0,100000,0],
   ['gspot.max_loss','En fazla kayıp',()=>{const g=(draft as any).gspot||{},e=gsEff(g);return g.auto!==false&&+e.max_loss>(+g.max_loss||0)?`Otomatik: şu an ${U(e.max_loss,0)} (bütçeyle büyür)`:+e.max_loss>(+g.max_loss||0)?`Eklenen parayla şu an ${U(e.max_loss,0)} (bütçeyle aynı oranda büyür)`:'Toplam zarar buna ulaşınca yeni alım durur, elle yeniden başlatılır; eldeki coinler kurallarıyla satılır'},'USDT',5,1,100000,0],
   ['gspot.lot_pct','1. kademe','Bütçenin; en az 5 USDT olmalı','%',1,1,100,0],
@@ -3216,7 +3226,7 @@ function renderForm(){
   for(const sec of SECTIONS){if(SEC_TAB[sec.t]!==STAB)continue;if(STAB!=='spot'&&!AUTO_OPEN.has(sec.t)){AUTO_OPEN.add(sec.t);OPEN.add(sec.t)}const tg=sec.t==='Kâr hedefi',ff=tg&&draft.target.mode==='total'?[TGT_TOTAL]:secFields(sec);
     h+=accOpen(sec.t,sec.t,sec.i,SEC_C[sec.t],SUMS[sec.t](),secDirty([...ff.map(x=>x[0]),...(tg?['target.on','target.mode']:[]),...(sec.t==='Futures'?['lev.kural','lev.kural_on']:[]),...((sec as any).xk||[]),...((sec as any).sw||[]).map(x=>x[0])]))+`<div class="card">`
       +(sec.t==='Aktarım ve KASA'?splitExtra():'')
-      +((sec as any).sw||[]).map(([k,a,b])=>`<div style="margin-bottom:8px">${swRow('sw_'+k.replace('.','_'),!!P(draft,k),a,b)}</div>`).join('')
+      +((sec as any).sw||[]).map(([k,a,b])=>`<div style="margin-bottom:8px">${swRow('sw_'+k.replace('.','_'),swOn(k),a,b)}</div>`).join('')
       +(sec.t==='Futures'?futExtra()+kuralLev():'')
       +(sec.t==='Koruma'?spotExtra():'')
       +(sec.t==='Global spot'?gspotExtra():'')
@@ -3252,7 +3262,7 @@ function renderForm(){
   on('tgtSw',()=>{draft.target.on=!draft.target.on;renderForm()});
   document.querySelectorAll<HTMLElement>('#tgtMode button').forEach(b=>b.onclick=()=>{draft.target.mode=b.dataset.m;renderForm()});
   for(const sec of SECTIONS)for(const [k] of ((sec as any).sw||[])){const b=document.getElementById('sw_'+k.replace('.','_'));
-    if(b)b.onclick=()=>{SETP(draft,k,!P(draft,k));renderForm()}}
+    if(b)b.onclick=()=>{SETP(draft,k,!swOn(k));renderForm()}}
   const grs=document.getElementById('gsReset');if(grs)grs.onclick=()=>{SETP(draft,'gspot.reset',Date.now());renderForm()};
   const rst=document.getElementById('levReset');if(rst)rst.onclick=()=>{SETP(draft,'lev.real_reset',Date.now());renderForm()};
   const srs=document.getElementById('spotReset');if(srs)srs.onclick=()=>{(draft as any).live_reset=Date.now();renderForm()};

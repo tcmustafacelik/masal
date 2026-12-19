@@ -27,7 +27,7 @@ DEFAULTS = {
              # Simya payı (transfer._mpay_step): dışarıdan gelen her yeni yatırmanın meme_pct yüzdesi SOL olarak Simya'ya gider
              "meme_on": True, "meme_pct": 10},
     "dust": [],
-    "gspot": {"on": True, "real": False, "yen": True, "auto": True, "trail": False, "preset": 0, "budget": 50.0, "max_loss": 15.0, "lot_pct": 10.0, "lot2_pct": 45.0,
+    "gspot": {"hand_sync": True, "on": True, "real": False, "yen": True, "auto": True, "trail": False, "preset": 0, "budget": 50.0, "max_loss": 15.0, "lot_pct": 10.0, "lot2_pct": 45.0,
               "lot3_pct": 77.0, "step_pct": 3.3, "step3_pct": 6.6, "lot_tp_pct": 3.5, "stop_pct": 10.0, "max_lots": 5,
               "max_coins": 5, "use_pct": 85.0, "sma_hours": 72, "trend_filter_pct": 5.0, "vol_filter": 4.0, "coins": 30, "instant": True,
               "reset": 0,  # zaman damgası değişince zarar sınırında durmuş masa yeniden başlar (gspot.step; eskiden burada yoktu, _merge atıyordu)
@@ -39,7 +39,7 @@ DEFAULTS = {
     "kural_req": [],  # Kurallar menüsü istekleri (bot.kurallar): elle test, öneriyi uygula / reddet, yedek al / geri dön / sil
     # Simya masası (Solana, Simya cüzdanı): otomatik bölüştürmeden pay almaz; bütçe cüzdandaki tutardır, kâr masada kalır.
     # on: sinyal motoru (ajanlar) · real: gerçek alım-satım (uygulamadaki masa anahtarı) · max_loss 0 = toplam zarar freni kapalı
-    "meme": {"on": True, "real": False, "wallet": "", "size_pct": 15, "max_pos": 10, "min_liq": 10000, "liq_auto": True, "max_fdv": 20000000,
+    "meme": {"hand_sync": True, "on": True, "real": False, "wallet": "", "size_pct": 15, "max_pos": 10, "min_liq": 10000, "liq_auto": True, "max_fdv": 20000000,
              "min_age_min": 5, "max_age_h": 168, "tp_pct": 100, "tp_part": 50, "trail_from": 30, "trail_pct": 18, "sl_pct": 15,
              "max_hold_h": 6, "max_m5": 20, "min_ratio": 1.2, "min_buys": 6, "max_h1": 0, "max_slip": 3.0, "max_loss": 0.0,
              "real_reset": 0,
@@ -75,7 +75,7 @@ DEFAULTS = {
     "hisse": {"on": False, "auto": True, "list": [], "pct": 50, "max_pos": 5, "kripto_max": 5},  # pct: Futures parasının hisseye ayrılan yüzdesi (10–90; 0 = ortak)
     # Spot yenileyici (bot.spot_yen): yen açıkken (varsayılan) Spot'un yeni alım kapısını ve dört kademe kuralını haftalık
     # test yönetir (yalnız Kademeli stratejide, TL ya da USDT paritesinde); kapalıysa masa kullanıcının kendi ayarıyla çalışır
-    "spot": {"yen": True},
+    "spot": {"yen": True, "hand_sync": True},
     "kural": {"long_in": [], "long_out": []},  # kendi kuralım (şema: config.STRATEGIES["kural"]); boş liste = varsayılan örnek
     "notify": {"enabled": False, "topic": "", "trades": True, "alerts": True, "daily": True, "money": True, "rules": True, "daily_hour": 21, "cleared": 0},
 }
