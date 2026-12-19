@@ -2025,6 +2025,15 @@ for _s, _v in (
 ):
     EN.setdefault(_key(_s), _v)
 
+# 1.180.1 tek kasa sistemi, tek satır açıklamalar
+for _s, _v in (
+    ("Bütçe cüzdandaki gerçek para; kâr masada kalır.", "The budget is the real money in the wallet; profit stays on the desk."),
+    ("Yatırdığın her paranın %10 kadarı buraya gelir.", "%10 of every deposit comes here."), ("Para yalnız senin gönderdiğin kadardır.", "Money is only what you send."),
+    ("Yeni yatırılan para Simya'ya gider.", "New deposits go to Simya."), ("Yeni yatırılan para yarı Futures, yarı Global.", "New deposits go half to Futures, half to Global."),
+    ("Para gönder", "Send money"), ("Geri al", "Take back"),
+):
+    EN.setdefault(_key(_s), _v)
+
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with open(os.path.join(root, "docs", "en.json"), "w", encoding="utf-8") as f:

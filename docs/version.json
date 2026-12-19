@@ -1,10 +1,17 @@
 {
-  "version": "1.180.0",
+  "version": "1.180.1",
   "date": "2026-12-19",
   "notes": [
-    "Elle işlemler eşitlenir: OKX TR, OKX Global ve Simya cüzdanında elle alınan, satılan, dönüştürülen ya da gelen coin masaya katılır, 'borsadan alındı' / 'soğuk cüzdandan alındı' yazar ve botun kurallarıyla yönetilir (Ayarlar'dan kapatılabilir). Küçük bakiyeler USDT, BTC, SOL'a çevrilir (Simya cüzdanı dahil). Uzun açıklamalar iki satır, dokununca açılır; tekrarlar kaldırıldı"
+    "Tek kasa sistemi: Simya'daki Para gönder / Geri al artık Kasalar'ı kaynak ve hedef seçili açar (ayrı aktarım penceresi yok). Uzun açıklamalar tek satır ve sonunda küçük i; dokununca tamamı açılır, yarım satır görünmez. Kasalar altındaki Tutar gir düğmesi ve not kesilmez"
   ],
   "history": [
+    {
+      "version": "1.180.1",
+      "date": "2026-12-19",
+      "notes": [
+        "Tek kasa sistemi: Simya'daki Para gönder / Geri al artık Kasalar'ı kaynak ve hedef seçili açar (ayrı aktarım penceresi yok). Uzun açıklamalar tek satır ve sonunda küçük i; dokununca tamamı açılır, yarım satır görünmez. Kasalar altındaki Tutar gir düğmesi ve not kesilmez"
+      ]
+    },
     {
       "version": "1.180.0",
       "date": "2026-12-19",
@@ -110,13 +117,6 @@
       "date": "2026-12-17",
       "notes": [
         "Simya boş cüzdan engeli 6 saatte bir yazılır; Spot boşken boş kartlar gizli"
-      ]
-    },
-    {
-      "version": "1.175.8",
-      "date": "2026-12-16",
-      "notes": [
-        "Global eşleştirme farkı testi eklendi, kullanılmayan alan kaldırıldı"
       ]
     }
   ]

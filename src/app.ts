@@ -1,4 +1,4 @@
-const APP_VERSION='1.180.0';
+const APP_VERSION='1.180.1';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -1631,7 +1631,7 @@ function renderXfer(){
     return `<button data-dust="${k}"><span class="xrt">${xEnd(f)}${ic('i-chev')}<span class="xe e5">${to}</span></span><b>${XEND[f][0]}</b><small>${l.length?`${l.length} coin · ${U(u,2)}`:'artık yok'}</small></button>`}).join('');
   const desk=['g2f','f2g','gs2g','gs2f'].map(k=>{const [f,t,sub]=XDIR[k],sh=(e: string)=>e==='g'?'Fon':XEND[e][0];return `<button data-x="${k}"><span class="xrt">${xEnd(f)}${ic('i-chev')}${xEnd(t)}</span><b>${sh(f)} → ${sh(t)}</b><small>${sub}</small></button>`}).join('');
   const sm=X?.split?.mode,mp: any=X?.mpay||{};
-  const auto=sm==='simya'?'Yeni yatırılan para Simya\'ya gider (1 USDT birikince).':sm==='split'?'Yeni yatırılan para yarı Futures, yarı Global spot'+(mp.on?'; önce Simya payı ayrılır':'')+'.':'Yeni yatırılan para OKX TR\'de kalır.';
+  const auto=sm==='simya'?'Yeni yatırılan para Simya\'ya gider.':sm==='split'?'Yeni yatırılan para yarı Futures, yarı Global.':'Yeni yatırılan para OKX TR\'de kalır.';
   const acc=+mp.acc||0,busyAmt=+mp.busy||0;
   const fold=(id: string,title: string,sub: string,body: string,c='')=>`<div class="kvfold${XOPEN.has(id)?' on':''}"><button type="button" class="kvfh ${c}" data-xopen="${id}"><span class="kvfi">${ic('i-chev')}</span><b>${title}</b><small>${sub}</small></button>${XOPEN.has(id)?`<div class="kvfb xf">${body}</div>`:''}</div>`;
   const pBtn=(p: number)=>{const e=kvEst(KV_FROM,KV_TO,p),off=kind==='off'||e==null||e<1;
@@ -2145,12 +2145,22 @@ function renderHome(){
   setH(box,h);
 }
 document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest?.('[data-goto]') as HTMLElement;if(b)showView(b.dataset.goto)});
+/** Tek kasa sistemi: masaların "Para gönder / Geri al" düğmeleri Kasalar'ı kaynak ve hedef seçili açar */
+function kvGo(f: string,t: string){KV_FROM=f;KV_TO=t;showView('kasa');setTimeout(()=>{const p=document.querySelector('#kasav .kvx');if(p)p.scrollIntoView({block:'start',behavior:'auto'})},60)}
+document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest?.('[data-kvgo]') as HTMLElement;if(!b)return;const [f,t]=String(b.dataset.kvgo).split('>');kvGo(f,t)});
 /** Uzun açıklamalar iki satır görünür; dokununca açılır. Ekran her yenilendiğinde açık olanlar açık kalır (metnin başıyla tanınır). */
 const NOPEN=new Set<string>(),NSEL='main .mnote,main .hint,main .catt .car small,main .warn>div,main #nowSec p,main .xw';
 const noteKey=(e: Element)=>(e.textContent||'').trim().slice(0,40);
-document.addEventListener('click',e=>{const t=e.target as HTMLElement;if(t.closest('button,a,input,label'))return;const n=t.closest?.(NSEL) as HTMLElement;if(!n)return;
-  const k=noteKey(n);if(n.classList.toggle('nopen'))NOPEN.add(k);else NOPEN.delete(k)});
-new MutationObserver(()=>{if(!NOPEN.size)return;document.querySelectorAll(NSEL).forEach(e=>{if(!e.classList.contains('nopen')&&NOPEN.has(noteKey(e)))e.classList.add('nopen')})}).observe(document.body,{childList:true,subtree:true});
+/** Uzun açıklama: tek satır görünür (yarım satır hiç görünmez), sonunda küçük "i"; dokununca tamamı açılır, yeniden dokununca kapanır.
+ *  Ekran yenilense de açık olan açık kalır (metnin başıyla tanınır). Düğme ya da bağlantı içeren açıklamaya dokunulmaz. */
+function noteWrap(){document.querySelectorAll<HTMLElement>(NSEL).forEach(e=>{
+  if(e.dataset.nw||e.querySelector('button,a,input,.ncl'))return;const t=(e.textContent||'').trim();if(t.length<64)return;
+  (e as any)._o=e.innerHTML;e.dataset.nw='1';const sp=document.createElement('span');sp.className='ncl';while(e.firstChild)sp.appendChild(e.firstChild);
+  e.appendChild(sp);const b=document.createElement('button');b.type='button';b.className='ni';b.setAttribute('aria-label','Ayrıntı');b.textContent='i';e.appendChild(b);
+  e.classList.add('nwr');if(NOPEN.has(noteKey(e)))e.classList.add('nopen')})}
+document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest?.('.nwr') as HTMLElement;if(!b)return;
+  if((e.target as HTMLElement).closest('button:not(.ni),a,input'))return;const k=noteKey(b);if(b.classList.toggle('nopen'))NOPEN.add(k);else NOPEN.delete(k)});
+let NWT=0;new MutationObserver(()=>{if(NWT)return;NWT=requestAnimationFrame(()=>{NWT=0;noteWrap()})}).observe(document.body,{childList:true,subtree:true});
 /** Son hareketler yığını: ilk üç satır görünür, düğmeyle tamamı açılır (cihazda oturum boyunca kalır) */
 let HF_OPEN=false;
 document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest?.('[data-hmore]') as HTMLElement;if(b){HF_OPEN=!HF_OPEN;renderHome()}});
@@ -2572,6 +2582,7 @@ const lvTpl=document.createElement('template');
 function morph(el: HTMLElement,h: string){if(!el||(el as any)._m===h)return;(el as any)._m=h;lvTpl.innerHTML=h;if(!morphN(el,lvTpl.content))el.innerHTML=h}
 function morphN(a: Node,b: Node): boolean{const x=a.childNodes,y=b.childNodes;if(x.length!==y.length)return false;
   for(let i=0;i<x.length;i++){const m=x[i] as any,n=y[i];if(m.nodeType!==n.nodeType||m.nodeName!==n.nodeName)return false;
+    if(m.nodeType===1&&m.dataset?.nw){if(m._o===(n as Element).innerHTML)continue;return false} // tek satıra sarılmış açıklama: metni aynıysa dokunulmaz
     if(m.nodeType===1){for(const at of (n as Element).attributes){if(at.name==='aria-label'||at.name==='title'||at.name==='placeholder')continue;if(m.getAttribute(at.name)!==at.value)m.setAttribute(at.name,at.value)}
       if(!morphN(m,n))return false}
     else if((m._s??m.nodeValue)!==n.nodeValue){m.nodeValue=n.nodeValue;m._s=n.nodeValue}}

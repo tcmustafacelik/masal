@@ -199,10 +199,11 @@ function renderMeme(): string {
       ${mp ? `<div>${ic('i-in')}<span>Simya payı birikimi</span><b>${mpT}</b></div>` : ''}
       <div>${ic('i-stop')}<span>Toplam zarar sınırı</span><b>${+v.max_loss > 0 ? U(+v.max_loss, 0) : 'kapalı'}</b></div></div></div>`;
   const acts = `<div class="mmacts">
-      <button type="button" class="btn" data-mmx="g2m">${ic('i-in')}Para gönder<small>Global → Simya</small></button>
-      <button type="button" class="btn" data-mmx="m2g">${ic('i-out')}Geri al<small>Simya → Global</small></button>
-      <button type="button" class="btn" id="mmSync">${ic('i-refresh')}Eşleştir<small>${real && R.sync ? ago(+R.sync) : 'cüzdanı oku'}</small></button>
-      <button type="button" class="btn" data-sett="meme">${ic('i-gear')}Ayarlar<small>kurallar</small></button></div>`;
+      <button type="button" class="btn" data-kvgo="g>m">${ic('i-in')}Para gönder</button>
+      <button type="button" class="btn" data-kvgo="m>g">${ic('i-out')}Geri al</button>
+      <button type="button" class="btn" id="mmSync">${ic('i-refresh')}Eşleştir</button>
+      <button type="button" class="btn" data-sett="meme">${ic('i-gear')}Ayarlar</button></div>`;
+  // Para gönder / Geri al: tek kasa sistemi (Kasalar) açılır, kaynak ve hedef seçili gelir; Simya'nın ayrı aktarım penceresi yok
   // elde tokenler: gerçek masa (kilit açıkken) ya da sinyal motoru
   const pos: any[] = (real ? R.positions : M.positions) || [];
   const prow = pos.map((p: any) => mmRow(p, !!real)).join('');
@@ -222,8 +223,8 @@ function renderMeme(): string {
       <div class="vihd"><b>${escH(st)}</b><em class="${live ? 'on' : ''}">${live ? 'CANLI' : v.real ? 'BEKLİYOR' : 'KAPALI'}</em></div>
       <p class="mmsd">${escH(sd)}</p>
       ${bind}<div class="visteps">${steps}</div>${info}${acts}
-      ${mp && mpWhy ? `<p class="mnote">${ic('i-info')}<span>Simya payı bekliyor:</span> <span>${escH(typeof noteNum === 'function' ? noteNum(mpWhy) : mpWhy)}</span></p>` : ''}
-      <p class="mnote">${ic('i-shield')}Bütçe sabit değil: Simya cüzdanındaki gerçek para; kâr masada kalır ve büyür. ${mp?.on ? `Simya payı açık: dışarıdan yatırdığın her paranın ${mmPct(+mp.pct || 0)} kadarı SOL olarak buraya gelir (Ayarlar › Aktarım ve KASA).` : 'Simya payı kapalı: para yalnız senin gönderdiğin kadardır.'}</p></div>
+      ${mp && mpWhy ? `<p class="mnote">${ic('i-info')}Simya payı bekliyor: ${escH(typeof noteNum === 'function' ? noteNum(mpWhy) : mpWhy)}</p>` : ''}
+      <p class="mnote">${ic('i-shield')}Bütçe cüzdandaki gerçek para; kâr masada kalır. ${mp?.on ? `Yatırdığın her paranın ${mmPct(+mp.pct || 0)} kadarı buraya gelir.` : 'Para yalnız senin gönderdiğin kadardır.'}</p></div>
     <h2 class="mh">${ic('i-spark')}Ajanlar<span class="hsum">${wr == null ? 'henüz satış yok' : 'kazanma %' + nf(+wr, 0)}</span></h2>
     ${mmFlow()}<div class="agrid">${mmAgentCards()}</div>
     <h2 class="mh">${ic('i-coins')}Elde tokenler<span class="hsum">${pos.length} token${real ? '' : lk ? ' · sinyal masası (kilitli)' : ' · sinyal masası'}</span><button class="mset" type="button" id="mmBuyBtn">${ic('i-buy')}Elle al</button></h2>

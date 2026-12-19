@@ -1697,7 +1697,7 @@ body.spot-bos section:has(>#positions),body.spot-bos section:has(>#trades),body.
 .kvnote{display:flex;gap:7px;align-items:flex-start;margin:10px 2px 0;font-size:11.5px;line-height:1.45;color:var(--muted)}
 .kvnote svg{width:14px;height:14px;flex:none;margin-top:1px;color:var(--green)}.kvnote.tw svg{color:var(--violet)}.kvnote.off svg{color:var(--amber)}.kvnote.off span{color:var(--amber-ink)}
 .kvfoot{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:9px;border-top:1px solid var(--line2)}
-.kvfoot span{font-size:11px;color:var(--faint);line-height:1.35;min-width:0}
+.kvfoot span{font-size:11px;color:var(--faint);line-height:1.35;min-width:0;flex:1}.kvfoot .kvcu{flex:none;white-space:nowrap}
 .kvcu{flex:none;display:flex;align-items:center;gap:5px;padding:6px 10px;border-radius:9px;border:1px solid var(--line2);background:transparent;color:var(--text);font:inherit;font-size:12px;font-weight:650;cursor:pointer;-webkit-tap-highlight-color:transparent;outline:none}
 .kvcu svg{width:13px;height:13px;color:var(--acc)}
 .kvmp{display:flex;gap:7px;align-items:flex-start;margin-top:10px;padding:9px 11px;border-radius:12px;background:color-mix(in srgb,#E2703A 8%,var(--surface));border:1px solid color-mix(in srgb,#E2703A 25%,var(--line));font-size:11.5px;color:var(--muted);line-height:1.4}
@@ -1773,10 +1773,13 @@ main:has(.db) .lvh .drisk{margin-top:0}
 /* borsada / soğuk cüzdanda elle alınıp masaya katılan pozisyon: küçük ibare (bot kuralları yine geçerli) */
 .kd.hd{background:var(--amber-bg)!important;color:var(--amber-ink,var(--amber))!important;border-color:color-mix(in srgb,var(--amber) 30%,transparent)!important}
 /* 1.180 uzun açıklamalar: iki satır, dokununca tamamı (her ekranda aynı); aynı bilgi iki kez yazılmaz; ince düğmeler */
-main .mnote:not(:has(button,a,input)),main .hint:not(:has(button,a,input)),main .catt .car small,main .warn>div:not(:has(button,a,input)),main #nowSec p,main .xw:not(:has(button,a,input)){
-  display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent}
-main .nopen{-webkit-line-clamp:unset!important;line-clamp:unset!important;display:block!important}
-main .mdesk .mnote:not(:has(button,a,input)){display:-webkit-box}
+main .nwr{display:flex!important;align-items:flex-start;gap:6px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+main .nwr>.ncl{flex:1;min-width:0;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main .nwr>.ncl>svg{display:inline-block;width:12px;height:12px;vertical-align:-2px;margin-right:5px}
+main .nwr.nopen>.ncl{white-space:normal;overflow:visible}
+main .nwr>.ni{flex:none;width:17px;height:17px;margin-top:1px;border-radius:5px;border:1px solid color-mix(in srgb,var(--acc) 30%,var(--line2));background:color-mix(in srgb,var(--acc) 10%,var(--surface));
+  color:var(--acc-ink,var(--acc));font:italic 700 10.5px/15px Georgia,serif;padding:0;display:grid;place-items:center;-webkit-tap-highlight-color:transparent;user-select:none}
+main .nwr.nopen>.ni{background:var(--acc);color:#fff;border-color:var(--acc)}
 em:has(+ .xsync.ok){display:none}
 .masaGo{min-height:0!important;padding:8px 12px!important;font-size:12.5px!important;border-radius:11px!important}
 .mmacts button{padding:7px 4px!important;min-height:0!important;gap:2px!important}.mmacts button small{display:none}
@@ -1998,9 +2001,9 @@ em:has(+ .xsync.ok){display:none}
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script src="hisse.js?v=1.180.0"></script>
-<script src="meme.js?v=1.180.0"></script>
-<script src="kurallar.js?v=1.180.0"></script>
-<script src="app.js?v=1.180.0"></script>
+<script src="hisse.js?v=1.180.1"></script>
+<script src="meme.js?v=1.180.1"></script>
+<script src="kurallar.js?v=1.180.1"></script>
+<script src="app.js?v=1.180.1"></script>
 </body>
 </html>

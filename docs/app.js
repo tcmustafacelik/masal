@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.180.0';
+const APP_VERSION = '1.180.1';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -2519,7 +2519,7 @@ function renderXfer() {
     }).join('');
     const desk = ['g2f', 'f2g', 'gs2g', 'gs2f'].map(k => { const [f, t, sub] = XDIR[k], sh = (e) => e === 'g' ? 'Fon' : XEND[e][0]; return `<button data-x="${k}"><span class="xrt">${xEnd(f)}${ic('i-chev')}${xEnd(t)}</span><b>${sh(f)} → ${sh(t)}</b><small>${sub}</small></button>`; }).join('');
     const sm = X?.split?.mode, mp = X?.mpay || {};
-    const auto = sm === 'simya' ? 'Yeni yatırılan para Simya\'ya gider (1 USDT birikince).' : sm === 'split' ? 'Yeni yatırılan para yarı Futures, yarı Global spot' + (mp.on ? '; önce Simya payı ayrılır' : '') + '.' : 'Yeni yatırılan para OKX TR\'de kalır.';
+    const auto = sm === 'simya' ? 'Yeni yatırılan para Simya\'ya gider.' : sm === 'split' ? 'Yeni yatırılan para yarı Futures, yarı Global.' : 'Yeni yatırılan para OKX TR\'de kalır.';
     const acc = +mp.acc || 0, busyAmt = +mp.busy || 0;
     const fold = (id, title, sub, body, c = '') => `<div class="kvfold${XOPEN.has(id) ? ' on' : ''}"><button type="button" class="kvfh ${c}" data-xopen="${id}"><span class="kvfi">${ic('i-chev')}</span><b>${title}</b><small>${sub}</small></button>${XOPEN.has(id) ? `<div class="kvfb xf">${body}</div>` : ''}</div>`;
     const pBtn = (p) => {
@@ -3434,24 +3434,52 @@ function renderHome() {
 }
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-goto]'); if (b)
     showView(b.dataset.goto); });
+function kvGo(f, t) { KV_FROM = f; KV_TO = t; showView('kasa'); setTimeout(() => { const p = document.querySelector('#kasav .kvx'); if (p)
+    p.scrollIntoView({ block: 'start', behavior: 'auto' }); }, 60); }
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-kvgo]'); if (!b)
+    return; const [f, t] = String(b.dataset.kvgo).split('>'); kvGo(f, t); });
 const NOPEN = new Set(), NSEL = 'main .mnote,main .hint,main .catt .car small,main .warn>div,main #nowSec p,main .xw';
 const noteKey = (e) => (e.textContent || '').trim().slice(0, 40);
+function noteWrap() {
+    document.querySelectorAll(NSEL).forEach(e => {
+        if (e.dataset.nw || e.querySelector('button,a,input,.ncl'))
+            return;
+        const t = (e.textContent || '').trim();
+        if (t.length < 64)
+            return;
+        e._o = e.innerHTML;
+        e.dataset.nw = '1';
+        const sp = document.createElement('span');
+        sp.className = 'ncl';
+        while (e.firstChild)
+            sp.appendChild(e.firstChild);
+        e.appendChild(sp);
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ni';
+        b.setAttribute('aria-label', 'Ayrıntı');
+        b.textContent = 'i';
+        e.appendChild(b);
+        e.classList.add('nwr');
+        if (NOPEN.has(noteKey(e)))
+            e.classList.add('nopen');
+    });
+}
 document.addEventListener('click', e => {
-    const t = e.target;
-    if (t.closest('button,a,input,label'))
+    const b = e.target.closest?.('.nwr');
+    if (!b)
         return;
-    const n = t.closest?.(NSEL);
-    if (!n)
+    if (e.target.closest('button:not(.ni),a,input'))
         return;
-    const k = noteKey(n);
-    if (n.classList.toggle('nopen'))
+    const k = noteKey(b);
+    if (b.classList.toggle('nopen'))
         NOPEN.add(k);
     else
         NOPEN.delete(k);
 });
-new MutationObserver(() => { if (!NOPEN.size)
-    return; document.querySelectorAll(NSEL).forEach(e => { if (!e.classList.contains('nopen') && NOPEN.has(noteKey(e)))
-    e.classList.add('nopen'); }); }).observe(document.body, { childList: true, subtree: true });
+let NWT = 0;
+new MutationObserver(() => { if (NWT)
+    return; NWT = requestAnimationFrame(() => { NWT = 0; noteWrap(); }); }).observe(document.body, { childList: true, subtree: true });
 let HF_OPEN = false;
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-hmore]'); if (b) {
     HF_OPEN = !HF_OPEN;
@@ -4256,6 +4284,11 @@ function morphN(a, b) {
         const m = x[i], n = y[i];
         if (m.nodeType !== n.nodeType || m.nodeName !== n.nodeName)
             return false;
+        if (m.nodeType === 1 && m.dataset?.nw) {
+            if (m._o === n.innerHTML)
+                continue;
+            return false;
+        }
         if (m.nodeType === 1) {
             for (const at of n.attributes) {
                 if (at.name === 'aria-label' || at.name === 'title' || at.name === 'placeholder')
