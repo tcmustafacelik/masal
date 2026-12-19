@@ -146,7 +146,7 @@ function mmNobet(): [string, string, string, string, string][] {
 }
 
 /** Simya komuta özeti: dikkat kartı + kutular (Özet'teki cmdH ile aynı biçim) */
-function mmCmd(only?: boolean): string {
+function mmCmd(only?: boolean, raw?: boolean): string {
   const R = mmR(), M = mmP() || {}, lk = mmLocked(), day0 = new Date().setHours(0, 0, 0, 0);
   const tr: any[] = (R && !lk ? R.trades : M.trades) || [], pos: any[] = (R && !lk ? R.positions : M.positions) || [];
   const dP = tr.filter((t: any) => t.ts >= day0 && t.side === 'SAT').reduce((a: number, t: any) => a + (+t.pnl || 0), 0);
@@ -155,13 +155,15 @@ function mmCmd(only?: boolean): string {
   const pn = tr.filter((t: any) => t.side === 'SAT').slice(0, 14).map((t: any) => +t.pnl || 0).reverse();
   const tiles = tile('mm', 'i-bolt', 'Simya', R && !lk ? U(mmVal(), 2) : '—', arrow(dP), dotsH(pn))
     + tile('ps', 'i-layers', 'Elde token', String(pos.length) + kzd(pos.map((p: any) => (+p.val || +p.value || 0) - (+p.cost || 0))), '', dotsH(pos.map((p: any) => (+p.val || +p.value || 0) - (+p.cost || 0))));
-  if (only) return tiles;
+  if (raw) return tiles;
+  const bento = typeof deskBento === 'function' ? deskBento('mm') : '';
+  if (only) return bento || tiles;
   const att = mmNobet().filter(r => r[3] !== 'sakin');
   const tone = (x: string) => x === 'devrede' ? 'bad' : 'wn';
-  return `<div class="card catt"><div class="cah"><b>${att.length ? `${att.length} konu dikkat istiyor` : 'Her şey sakin'}</b><span>riske göre sıralı</span></div>
+  return `${bento ? `<div class="ctg dbx">${bento}</div>` : ''}<div class="card catt"><div class="cah"><b>${att.length ? `${att.length} konu dikkat istiyor` : 'Her şey sakin'}</b><span>riske göre sıralı</span></div>
     ${att.length ? att.map(([, , n, x, d], j) => `<div class="car"><em class="crk ${tone(x)}">${j + 1}</em><div><b>${n} · ${x}</b><small>${d}</small></div></div>`).join('')
       : `<div class="car"><em class="crk ok">${ic('i-check')}</em><div><b>Cüzdan, fren ve veri temiz</b><small>Ajanlar kendi kuralıyla çalışıyor</small></div></div>`}</div>
-    <div class="ctg">${tiles}</div>
+    ${bento ? '' : `<div class="ctg">${tiles}</div>`}
     <button type="button" class="btn masaGo" style="width:100%;margin:8px 0">${ic('i-grid')}Ajan masası: tüm masalar, bot ne yapıyor</button>`;
 }
 

@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.178.0';
+const APP_VERSION = '1.179.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -3422,7 +3422,7 @@ function renderHome() {
         }
     }
     fd.sort((a, b) => b[0] - a[0]);
-    h += `<h2 class="mh">${ic('i-list')}Son hareketler<span class="hsum">bütün masalar</span></h2><div class="card hfeed">${fd.length ? fd.slice(0, 8).map(([ts, c, i, t, sub, x]) => `<div class="hr"><span class="hk hi ${c}">${ic(i)}</span><div class="hm"><b>${String(t).replace(/</g, '&lt;')}</b><small>${ago(ts)} · ${hcut(String(sub)).replace(/</g, '&lt;')}</small></div>${x}</div>`).join('') : `<div class="empty">${ic('i-clock')}<div>Henüz hareket yok</div></div>`}</div>`;
+    h += `<h2 class="mh">${ic('i-list')}Son hareketler<span class="hsum">bütün masalar</span></h2><div class="card hfeed${HF_OPEN ? ' open' : ''}">${fd.length ? fd.slice(0, 8).map(([ts, c, i, t, sub, x]) => `<div class="hr"><span class="hk hi ${c}">${ic(i)}</span><div class="hm"><b>${String(t).replace(/</g, '&lt;')}</b><small>${ago(ts)} · ${hcut(String(sub)).replace(/</g, '&lt;')}</small></div>${x}</div>`).join('') + (Math.min(8, fd.length) > 3 ? `<button type="button" class="hmore" data-hmore="1">${HF_OPEN ? 'Daha az göster' : `${Math.min(8, fd.length) - 3} hareket daha`}${ic('i-chev')}</button>` : '') : `<div class="empty">${ic('i-clock')}<div>Henüz hareket yok</div></div>`}</div>`;
     {
         const nw = !!(remoteVer && vcmp(remoteVer.version, APP_VERSION) > 0);
         h += `<button type="button" class="fv3${nw ? ' nw' : ''}" data-sett="app"><b>Masal</b> v${APP_VERSION} · ${nw ? 'yeni sürüm hazır: ' + remoteVer.version : 'güncel' + (remoteVer?.date ? ' · ' + remoteVer.date.split('-').reverse().join('.') : '')}</button>`;
@@ -3431,6 +3431,11 @@ function renderHome() {
 }
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-goto]'); if (b)
     showView(b.dataset.goto); });
+let HF_OPEN = false;
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-hmore]'); if (b) {
+    HF_OPEN = !HF_OPEN;
+    renderHome();
+} });
 let OV_CUR = localStore('masal-ovcur') || 'usd', OV_HIDE = localStore('masal-ovhide') === '1';
 document.addEventListener('click', e => {
     const t = e.target.closest?.('[data-ovc],[data-ovh]');
@@ -6716,6 +6721,86 @@ function dotsH(vals, cols = 14, rows = 5) {
     }
     return `<div class="dm">${h}</div>`;
 }
+function deskData(sc) {
+    const day = (a, f = () => true) => (a || []).filter((t) => t && isFinite(+t.pnl) && f(t)).map((t) => [+t.ts || 0, +t.pnl || 0]);
+    const win = (a) => a.length ? a.filter(t => t[1] > 0).length / a.length * 100 : null;
+    if (sc === 'sp') {
+        const x = S?.strategies?.live;
+        if (!x || x.locked)
+            return null;
+        const eq = liveEquity(x);
+        const tr = (x.dlog || []).length ? x.dlog.map((d) => [new Date(d.day + 'T12:00:00').getTime(), +d.net || 0]) : day(x.recent, (t) => t.side === 'SAT');
+        return { k: 'sp', n: 'Spot', i: 'i-coins', val: eq, cur: 'tl', today: (+x.today_pnl || 0) + (eq - (+x.equity || eq)), total: eq - spotBase(x), inPos: (x.positions || []).reduce((a, p) => a + (+p.value || 0), 0),
+            pos: (x.positions || []).map((p) => +p.pnl || 0), tr, win: x.win_rate ?? win(day(x.recent, (t) => t.side === 'SAT')), st: x.halted ? 'durdu' : x.paused ? 'beklemede' : spotEmpty(x) ? 'para yok' : 'çalışıyor', on: !x.halted && !x.paused && !spotEmpty(x) };
+    }
+    if (sc === 'gl') {
+        const G = liveG(S?.gspotr), gs = S?.settings?.gspot || {};
+        if (!G)
+            return null;
+        const tr = day(G.trades, (t) => t.side === 'SAT'), d0 = new Date().setHours(0, 0, 0, 0);
+        return { k: 'gl', n: 'Global', i: 'i-globe', val: Math.max(0, gReal(G)), cur: 'usd', today: tr.filter(t => t[0] >= d0).reduce((a, t) => a + t[1], 0), total: +G.pnl || 0,
+            inPos: (G.positions || []).reduce((a, p) => a + (+p.val || 0), 0), pos: (G.positions || []).map((p) => +p.pnl || 0), tr, win: G.win_rate ?? win(tr),
+            st: gs.on === false ? 'kapalı' : gyHold() ? 'yeni alım kapalı' : 'çalışıyor', on: gs.on !== false && !gyHold() };
+    }
+    if (sc === 'ft' || sc === 'hs') {
+        const F = liveF(S?.levr);
+        if (!F || !(F.on || F.funded))
+            return null;
+        const hs = sc === 'hs', f = (s) => hs ? isStk(s) : !isStk(s), P = (F.positions || []).filter((p) => f(p.sym)), tr = day(F.trades, (t) => f(t.sym));
+        const fs = futSplit(), fp = futPnlSplit(), hsOn = typeof hsPct === 'function' && hsPct() > 0, d0 = new Date().setHours(0, 0, 0, 0);
+        if (hs && !hsOn && !P.length && !(typeof hsSet === 'function' && hsSet().on))
+            return null;
+        return { k: sc, n: hs ? 'Hisse' : 'Futures', i: hs ? 'i-trend' : 'i-layers', val: hs ? fs[1] : hsOn ? fs[0] : +F.equity || 0, cur: 'usd', today: tr.filter(t => t[0] >= d0).reduce((a, t) => a + t[1], 0),
+            total: hs ? fp[1] : fp[0], inPos: P.reduce((a, p) => a + (+p.margin || 0) + (+p.pnl || 0), 0), pos: P.map((p) => +p.pnl || 0), tr, win: win(tr),
+            st: F.dead ? 'durdu' : F.on ? 'çalışıyor' : 'kapalı', on: !!F.on && !F.dead };
+    }
+    if (sc === 'mm') {
+        if (typeof mmR !== 'function' || (typeof mmLocked === 'function' && mmLocked()))
+            return null;
+        const R = mmR(), v = mmSet();
+        if (!R)
+            return null;
+        const tr = day(R.trades, (t) => t.side === 'SAT'), d0 = new Date().setHours(0, 0, 0, 0), P = R.positions || [];
+        return { k: 'mm', n: 'Simya', i: 'i-bolt', val: +R.value || 0, cur: 'usd', today: tr.filter(t => t[0] >= d0).reduce((a, t) => a + t[1], 0), total: R.start ? +R.pnl || 0 : 0,
+            inPos: P.reduce((a, p) => a + (+p.val || +p.value || 0), 0), pos: P.map((p) => (+p.val || +p.value || 0) - (+p.cost || 0)), tr, win: R.win_rate ?? win(tr),
+            st: !v.on ? 'kapalı' : !v.wallet ? 'cüzdanı bağla' : v.real ? 'ajanlar avda' : 'gerçek masa kapalı', on: !!(v.on && v.wallet && v.real) };
+    }
+    return null;
+}
+function weekBars(tr, cur) {
+    const d0 = new Date().setHours(0, 0, 0, 0), b = Array(7).fill(0);
+    for (const [ts, p] of tr) {
+        const i = 6 - Math.floor((d0 - new Date(ts).setHours(0, 0, 0, 0)) / 864e5);
+        if (i >= 0 && i < 7)
+            b[i] += p;
+    }
+    const mx = Math.max(1e-9, ...b.map(Math.abs)), sum = b.reduce((a, v) => a + v, 0), dn = ['Pz', 'Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct'];
+    return [`<span class="wkb">${b.map((v, i) => {
+            const d = new Date(d0 - (6 - i) * 864e5).getDay();
+            return `<span class="wk"><i class="${v > 0.004 ? 'up' : v < -0.004 ? 'dn' : 'z'}" style="height:${Math.max(8, Math.abs(v) / mx * 100).toFixed(0)}%" title="${cur === 'tl' ? tl(v, 0) : U(v, 2)}"></i><small>${dn[d]}</small></span>`;
+        }).join('')}</span>`, sum];
+}
+function deskBento(sc) {
+    const d = deskData(sc);
+    if (!d)
+        return '';
+    const fm = (v, dd) => d.cur === 'tl' ? tl(v, dd ?? 0) : U(v, dd ?? 2), sg = (v) => (v > 0.004 ? '▲ ' : v < -0.004 ? '▼ ' : '') + fm(Math.abs(v));
+    const sub = d.cur === 'usd' ? usdTL(d.val) : (() => { const r = +(S?.xfer?.usdtry || USDTTRY || 0); return r ? U(d.val / r, 2) : ''; })();
+    const rk = d.val > 0 ? Math.max(0, Math.min(100, d.inPos / d.val * 100)) : 0, C = 2 * Math.PI * 16, rc = rk < 40 ? 'lo' : rk < 70 ? 'md' : 'hi';
+    const up = d.pos.filter(v => v >= 0.005).length, dn = d.pos.filter(v => v <= -0.005).length;
+    const [wk, ws] = weekBars(d.tr, d.cur), d7 = new Date().setHours(0, 0, 0, 0) - 6 * 864e5, n7 = d.tr.filter(t => t[0] >= d7).length;
+    const mini = (k, i, n, big, small) => `<div class="dbm dbm-${k}"><span class="dbh"><i>${ic(i)}</i>${n}</span><b>${big}</b><small>${small}</small></div>`;
+    return `<div class="db db-${d.k}"><div class="dbt"><span class="dbi">${ic(d.i)}</span><b>${d.n}</b><em class="dbs${d.on ? ' on' : ''}"><i></i>${d.st}</em></div>
+    <div class="dbr"><div class="dbv"><strong>${fm(d.val)}</strong><small>${sub}</small></div>
+      <div class="ring"><svg viewBox="0 0 40 40"><circle class="bg" cx="20" cy="20" r="16"/><circle class="fg ${rc}" cx="20" cy="20" r="16" stroke-dasharray="${(rk / 100 * C).toFixed(1)} ${C.toFixed(1)}"/></svg><span>%${nf(rk, 0)}<small>pozisyonda</small></span></div></div>
+    <div class="dbp"><span class="ov2p ${cls(d.today)}">${sg(d.today)}<small>bugün</small></span><span class="ov2p ${cls(d.total)}">${sg(d.total)}<small>toplam kâr/zarar</small></span></div>
+    <div class="dbbar" title="nakit / pozisyonda"><i class="np" style="flex:${rk.toFixed(1)} 1 0"></i><i class="nc" style="flex:${(100 - rk).toFixed(1)} 1 0"></i></div>
+    <div class="dbl"><span><i class="np"></i>pozisyonda ${fm(d.inPos)}</span><span><i class="nc"></i>boşta ${fm(Math.max(0, d.val - d.inPos))}</span></div></div>
+  <div class="dbg">${mini('a', 'i-target', 'Açık pozisyon', String(d.pos.length), d.pos.length ? [up ? up + ' kârda' : '', dn ? dn + ' zararda' : ''].filter(Boolean).join(' · ') || 'başa baş' : 'şu an yok')}
+    ${mini('b', 'i-check', 'Kazanma', d.win == null ? '—' : '%' + nf(d.win, 0), d.tr.length ? d.tr.length + ' kapanış' : 'henüz kapanış yok')}
+    ${mini('c', 'i-clock', 'Son 7 gün', `<span class="${cls(ws)}">${(ws > 0.004 ? '+' : ws < -0.004 ? '−' : '') + fm(Math.abs(ws))}</span>`, n7 + ' kapanış')}
+    <div class="dbm dbm-d"><span class="dbh"><i>${ic('i-chart')}</i>Günlük</span>${wk}</div></div>`;
+}
 function cmdH(x, eq, today, feed, sc = 'all', only) {
     const A = sc === 'all';
     let F = A || sc === 'ft' || sc === 'hs' ? liveF(S?.levr) : null;
@@ -6746,11 +6831,12 @@ function cmdH(x, eq, today, feed, sc = 'all', only) {
             return tile('hs', 'i-trend', 'Hisse', hsOn ? U(fs[1], 2) : sgnU(hp.reduce((a, p) => a + (+p.pnl || 0), 0)), arrow(hd, 'USDT'), dotsH(pn(ht)));
         })() : '',
         G ? tile('gl', 'i-globe', 'Global', U(Math.max(0, gReal(G)), 2), arrow(gDay, 'USDT'), dotsH(pn((G.trades || []).filter((t) => t.side === 'SAT')))) : '',
-        A && typeof mmSet === 'function' && (mmSet().real || ((mmR()?.positions) || []).length) ? mmCmd(true).split('<div class="ct ct-ps"')[0] : '',
+        A && typeof mmSet === 'function' && (mmSet().real || ((mmR()?.positions) || []).length) ? mmCmd(true, true).split('<div class="ct ct-ps"')[0] : '',
         tile('ps', 'i-target', 'Açık pozisyon', String(allPos.length) + kzd(allPos.map((p) => +p.pnl || 0)), '', dotsH(allPos.map((p) => +p.pnl || 0))),
     ].filter(Boolean).join('');
+    const bento = A ? '' : deskBento(sc);
     if (only)
-        return tiles;
+        return bento || tiles;
     const RANK = { 'devrede': 0, 'yasak var': 1, 'eşitleme bekler': 2, 'kapı kapalı': 3, 'uyarı var': 4, 'al demez': 5, 'yarım lot': 6, 'kademede': 7 };
     const att = nobetRows(x, sc).filter(r => r[3] !== 'sakin').sort((a, b) => (RANK[a[3]] ?? 9) - (RANK[b[3]] ?? 9));
     const tone = (v) => v === 'devrede' || v === 'yasak var' ? 'bad' : v === 'kademede' ? 'ok' : 'wn';
@@ -6770,7 +6856,7 @@ function cmdH(x, eq, today, feed, sc = 'all', only) {
     <em class="cnow${nowP > 70 ? ' r' : ''}" style="left:${Math.min(99.5, nowP).toFixed(1)}%"><b>Şimdi</b></em></div>
     <div class="cdl"><span style="grid-column:1/4">00</span><span style="grid-column:6/9">06</span><span style="grid-column:12/15">12</span><span style="grid-column:18/21">18</span><span style="grid-column:22/25">24</span></div>
     <div class="cdk"><span><i class="al"></i>alım</span><span><i class="kar"></i>kârla satış</span><span><i class="zar"></i>zararla satış</span></div></div>`;
-    return `${attH}<div class="ctg">${tiles}</div>${dayH}`;
+    return bento ? `<div class="ctg dbx">${bento}</div>${attH}${dayH}` : A ? `${attH}${dayH}` : `${attH}<div class="ctg">${tiles}</div>${dayH}`;
 }
 function cmdScoped(sc, only) {
     if (sc === 'mm')

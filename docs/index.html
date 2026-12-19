@@ -1720,6 +1720,56 @@ body.spot-bos section:has(>#positions),body.spot-bos section:has(>#trades),body.
 .ov2 .ring span{display:flex;flex-direction:column;font-size:13px;font-weight:720;font-variant-numeric:tabular-nums;line-height:1.1}.ov2 .ring small{font-size:10px;color:var(--muted);font-weight:600}
 .ov2 .kvg{margin-top:2px}
 @media (min-width:700px){.kvg{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* 1.179 Bento: masa ekranlarında üstte tek özet kartı, altında dört pastel küçük kart; Özet'te pastel masa kartları */
+.ctg.dbx{display:block;margin:2px 0 0}
+.db{--dc:var(--acc);position:relative;border-radius:16px;padding:14px 14px 12px;border:1px solid color-mix(in srgb,var(--dc) 20%,var(--line2));
+  background:linear-gradient(140deg,color-mix(in srgb,var(--dc) 15%,var(--surface)),color-mix(in srgb,var(--dc) 5%,var(--surface)) 58%,var(--surface));box-shadow:var(--soft)}
+.db-sp{--dc:var(--blue)}.db-gl{--dc:var(--teal)}.db-ft{--dc:var(--violet)}.db-hs{--dc:var(--green)}.db-mm{--dc:color-mix(in srgb,var(--red) 62%,var(--amber))}
+.dbt{display:flex;align-items:center;gap:9px;min-width:0}.dbt>b{font-size:14px;font-weight:720;letter-spacing:.1px}
+.dbi{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--dc) 16%,var(--surface));color:var(--dc)}.dbi svg{width:16px;height:16px}
+.dbs{margin-left:auto;display:inline-flex;align-items:center;gap:5px;font-style:normal;font-size:11px;font-weight:650;color:var(--muted);padding:3px 8px;border-radius:7px;background:color-mix(in srgb,var(--surface) 70%,transparent);border:1px solid var(--line2);white-space:nowrap;max-width:55%;overflow:hidden;text-overflow:ellipsis}
+.dbs i{width:6px;height:6px;border-radius:50%;background:var(--faint);flex:none}.dbs.on i{background:var(--green)}
+.dbv{margin:10px 0 9px;min-width:0;flex:1}.dbv strong{display:block;font-size:30px;line-height:1.1;font-weight:760;letter-spacing:-.6px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dbv small{display:block;min-height:15px;font-size:12px;color:var(--muted);margin-top:3px;font-variant-numeric:tabular-nums}
+.dbr{display:flex;align-items:center;justify-content:space-between;gap:10px}.dbp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;min-width:0}.db .dbp .ov2p{overflow:hidden;text-overflow:ellipsis}
+.db .ov2p{display:flex;flex-direction:column;padding:5px 9px;border-radius:9px;background:color-mix(in srgb,var(--line2) 80%,transparent);font-size:13px;font-weight:720;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--text)}
+.db .ov2p small{font-size:10px;font-weight:600;opacity:.85}.db .ov2p.up{background:var(--green-bg);color:var(--green)}.db .ov2p.dn{background:var(--red-bg);color:var(--red)}
+.db .ring{flex:none;display:flex;align-items:center;gap:7px}.db .ring svg{width:40px;height:40px;transform:rotate(-90deg)}
+.db .ring circle{fill:none;stroke-width:4.5}.db .ring .bg{stroke:color-mix(in srgb,var(--dc) 14%,var(--line2))}.db .ring .fg{stroke-linecap:round;transition:stroke-dasharray .5s ease}
+.db .ring .fg.lo{stroke:var(--green)}.db .ring .fg.md{stroke:var(--amber)}.db .ring .fg.hi{stroke:var(--red)}
+.db .ring>span{display:flex;flex-direction:column;font-size:13px;font-weight:720;line-height:1.15;font-variant-numeric:tabular-nums}.db .ring small{font-size:10px;font-weight:600;color:var(--muted)}
+.dbbar{display:flex;gap:3px;height:6px;margin:12px 0 7px;border-radius:4px;overflow:hidden}.dbbar i{display:block;min-width:0;border-radius:3px;transition:flex-grow .4s ease}
+.np{background:color-mix(in srgb,var(--dc) 70%,var(--surface))}.nc{background:color-mix(in srgb,var(--dc) 18%,var(--line2))}
+.dbl{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.dbl span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;min-width:0}.dbl i{width:8px;height:8px;border-radius:2px;flex:none}
+.dbg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:9px 0 12px}@media (min-width:760px){.dbg{grid-template-columns:repeat(4,minmax(0,1fr))}}
+html[data-dev=phone] .dbg{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dbm{--mc:var(--blue);min-width:0;min-height:88px;display:flex;flex-direction:column;border-radius:13px;padding:10px 11px;border:1px solid color-mix(in srgb,var(--mc) 20%,var(--line2));background:color-mix(in srgb,var(--mc) 10%,var(--surface))}
+.dbm-a{--mc:var(--dc,var(--blue))}.db-sp+.dbg .dbm-a{--mc:var(--blue)}.db-gl+.dbg .dbm-a{--mc:var(--teal)}.db-ft+.dbg .dbm-a{--mc:var(--violet)}.db-hs+.dbg .dbm-a{--mc:var(--green)}.db-mm+.dbg .dbm-a{--mc:color-mix(in srgb,var(--red) 62%,var(--amber))}
+.dbm-b{--mc:var(--green)}.dbm-c{--mc:var(--violet)}.dbm-d{--mc:var(--amber)}.db-ft+.dbg .dbm-c{--mc:var(--blue)}
+.dbh{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:650;color:var(--muted);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dbh i{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--mc) 18%,var(--surface));color:var(--mc)}.dbh i svg{width:12px;height:12px}
+.dbm>b{display:block;font-size:20px;font-weight:740;letter-spacing:-.3px;margin:8px 0 2px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dbm>b .up{color:var(--green)}.dbm>b .dn{color:var(--red)}.dbm>small{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wkb{flex:1;display:flex;align-items:flex-end;gap:4px;margin-top:8px;min-height:44px}.wk{flex:1;min-width:0;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px}
+.wk i{display:block;width:100%;max-width:14px;border-radius:3px;background:var(--line)}.wk i.up{background:color-mix(in srgb,var(--green) 70%,var(--surface))}.wk i.dn{background:color-mix(in srgb,var(--red) 70%,var(--surface))}.wk i.z{height:3px!important;background:color-mix(in srgb,var(--mc) 30%,var(--line2))}
+.wk small{font-size:9px;line-height:1;color:var(--faint)}.wk:last-child small{color:var(--text);font-weight:700}
+.wk{position:relative}.wk::before{content:'';flex:1}
+/* Özet: pastel masa kartları ve pastel küçük kartlar (sol şerit yerine kendi renginde zemin) */
+.hdesk button{background:color-mix(in srgb,var(--dk) 10%,var(--surface));border-color:color-mix(in srgb,var(--dk) 20%,var(--line2));box-shadow:none}
+.hdesk button::before{display:none}.hdesk .hi{background:color-mix(in srgb,var(--dk) 18%,var(--surface))!important;color:var(--dk)!important}
+.ct{background:color-mix(in srgb,var(--tc,var(--muted)) 9%,var(--surface));border-color:color-mix(in srgb,var(--tc,var(--muted)) 18%,var(--line2));border-radius:13px}
+/* uzayan listeler: ilk üç satır, gerisi tek dokunuşla açılır */
+.hfeed:not(.open) .hr:nth-child(n+4){display:none}
+.hmore{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:4px;padding:8px;border:0;border-top:1px solid var(--line2);background:none;font:inherit;font-size:12px;font-weight:650;color:var(--acc-ink,var(--acc));-webkit-tap-highlight-color:transparent;user-select:none}
+.hmore svg{width:13px;height:13px;transition:transform .2s ease}.hfeed.open .hmore svg{transform:rotate(180deg)}
+/* hafif geçiş: ekran değişince kısa süzülme (ağır 3B hareket yok) */
+main.wrap:not([hidden]){animation:vin .18s ease-out}@keyframes vin{from{opacity:.55;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){main.wrap:not([hidden]){animation:none}}
+/* Bento varken masanın eski özet kartı ayrıntıya döner: aynı rakamlar iki kez yazılmaz (kalan risk, sınır çubuğu, eşleştirme kalır) */
+main:has(.db) .lvh .dhero,main:has(.db) .lvh .dchips,#mainv:has(.db) #hero .big,#mainv:has(.db) #hero .chg,#mainv:has(.db) #hero .hk{display:none}
+main:has(.db) .lvh .drisk{margin-top:0}
 </style>
 </head>
 <body>
@@ -1937,9 +1987,9 @@ body.spot-bos section:has(>#positions),body.spot-bos section:has(>#trades),body.
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script src="hisse.js?v=1.178.0"></script>
-<script src="meme.js?v=1.178.0"></script>
-<script src="kurallar.js?v=1.178.0"></script>
-<script src="app.js?v=1.178.0"></script>
+<script src="hisse.js?v=1.179.0"></script>
+<script src="meme.js?v=1.179.0"></script>
+<script src="kurallar.js?v=1.179.0"></script>
+<script src="app.js?v=1.179.0"></script>
 </body>
 </html>

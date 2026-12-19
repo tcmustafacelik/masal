@@ -1,14 +1,17 @@
 {
-  "version": "1.178.0",
-  "date": "2026-12-18",
+  "version": "1.179.0",
+  "date": "2026-12-19",
   "notes": [
-    "Simya'ya ve diğer kasalara aktarımda Global'in İşlem hesabındaki boş USDT de gider; açık pozisyon teminatına dokunulmaz, Futures bütçesi o kadar düşer",
-    "Kasalar baştan: dört kasa; kaynağa dokun, hedefi seç, %25 / %50 / Hepsi tek dokunuşla. Tutarı bot canlı boş bakiyeden hesaplar",
-    "OKX TR → KASA artık OKX Global üzerinden; KASA'dan gönderim Trust Wallet'ta (anahtar sistemde yok)",
-    "Eski Simya payı birikimi fondaki parayla uzlaştırılır; yeni yatırma Simya'ya 1 USDT'den gider",
-    "Özet: tek özet kartı (bugün, toplam kâr/zarar, pozisyondaki pay) ve dört kasa kartı; aktarımlar 5 sn'de bir ilerler"
+    "Yeni tasarım: her masanın üstünde tek büyük özet kartı (değer, bugün, toplam, pozisyondaki pay, nakit/pozisyon çubuğu) ve dört pastel küçük kart (açık pozisyon, kazanma, son 7 gün, günlük çubuklar); Özet'te pastel masa kartları, son hareketler üç satır ve tek dokunuşla açılır, ekran geçişleri hafif"
   ],
   "history": [
+    {
+      "version": "1.179.0",
+      "date": "2026-12-19",
+      "notes": [
+        "Yeni tasarım: her masanın üstünde tek büyük özet kartı (değer, bugün, toplam, pozisyondaki pay, nakit/pozisyon çubuğu) ve dört pastel küçük kart (açık pozisyon, kazanma, son 7 gün, günlük çubuklar); Özet'te pastel masa kartları, son hareketler üç satır ve tek dokunuşla açılır, ekran geçişleri hafif"
+      ]
+    },
     {
       "version": "1.178.0",
       "date": "2026-12-18",
@@ -114,13 +117,6 @@
       "date": "2026-12-16",
       "notes": [
         "Global sonuç dökümü: eşleştirme farkı bundan sonra ayrı sayılır, öncesi önceki kayıt olarak görünür"
-      ]
-    },
-    {
-      "version": "1.175.6",
-      "date": "2026-12-16",
-      "notes": [
-        "Ajan kartları tek düzen: etiket solda, değer sağda hizalı, satırlar ayrık; telefonda tek sütun"
       ]
     }
   ]

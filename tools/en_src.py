@@ -2005,6 +2005,17 @@ for _s, _v in (
 ):
     EN.setdefault(_key(_s), _v)
 
+# 1.179 Bento kartları
+for _s, _v in (
+    ("Son 7 gün", "Last 7 days"), ("Günlük", "Daily"), ("pozisyonda 1.190 TL", "in positions 1.190 TL"), ("boşta 2.400 TL", "idle 2.400 TL"),
+    ("1 kârda", "1 in profit"), ("1 zararda", "1 at a loss"), ("1 kârda · 2 zararda", "1 in profit · 2 at a loss"), ("başa baş", "break-even"),
+    ("şu an yok", "none right now"), ("1 kapanış", "1 close"), ("henüz kapanış yok", "no closes yet"), ("3 hareket daha", "3 more moves"),
+    ("Daha az göster", "Show less"), ("çalışıyor", "running"), ("yeni alım kapalı", "new buys off"), ("para yok", "no money"),
+    ("cüzdanı bağla", "connect wallet"), ("ajanlar avda", "agents hunting"), ("gerçek masa kapalı", "live desk off"), ("beklemede", "paused"),
+    ("Pz", "Su"), ("Pt", "Mo"), ("Sa", "Tu"), ("Ça", "We"), ("Pe", "Th"), ("Cu", "Fr"), ("Ct", "Sa"),
+):
+    EN.setdefault(_key(_s), _v)
+
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with open(os.path.join(root, "docs", "en.json"), "w", encoding="utf-8") as f:
