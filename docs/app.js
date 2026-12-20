@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.181.0';
+const APP_VERSION = '1.182.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -2202,7 +2202,7 @@ function realLine(x, now) {
 }
 let SYNC_AT = 0, SYNCALL_AT = 0;
 function syncAllH() {
-    const st = SYNCALL_AT && Date.now() - SYNCALL_AT < 90000 ? (['gspotr', 'levr'].every(d => !S?.[d] || syncDone(d) > SYNCALL_AT) && S.updated > SYNCALL_AT + 5000 ? 'ok' : 'sent') : '';
+    const st = SYNCALL_AT && Date.now() - SYNCALL_AT < 90000 ? (['gspotr', 'levr', 'memer'].every(d => !S?.[d] || syncDone(d) > SYNCALL_AT) && S.updated > SYNCALL_AT + 5000 ? 'ok' : 'sent') : '';
     return `<button type="button" id="syncAll" class="sall${st ? ' ' + st : ''}"${st === 'sent' ? ' disabled' : ''}>${st === 'sent' ? '<i class="spn"></i>Gönderildi' : st === 'ok' ? ic('i-check') + 'Eşleştirildi' : ic('i-refresh') + 'Tümünü eşleştir'}</button>`;
 }
 async function syncAll() {
@@ -2219,11 +2219,9 @@ async function syncAll() {
     }
     const gf = S?.gspotr ? Math.floor(gFree() * 100) / 100 : 0, gb = gsBudget(), gst = gf < 1 ? gsStale() : null, gw = gf >= 1 || gst != null, nb = gst != null ? gst : Math.round((gb + gf) * 100) / 100;
     const cur = orig || S?.settings || {};
-    if (!gw && b != null && Math.abs(b - (+cur.budget || 0)) <= 1 && Math.abs(k - (+cur.kasa || 0)) <= 1) {
-        toast('Hepsi zaten eşleşik');
-        return;
-    }
-    const now = Date.now(), desks = ['gspotr', 'levr'].filter(d => S?.[d]), reqs = desks.map((d, i) => ({ id: 's' + (now + i).toString(36), ts: now, desk: d, act: 'sync', sym: '' }));
+    if (b != null && Math.abs(b - (+cur.budget || 0)) <= 1 && Math.abs(k - (+cur.kasa || 0)) <= 1)
+        b = k = null;
+    const now = Date.now(), desks = ['gspotr', 'levr', 'memer'].filter(d => S?.[d]), all = [...desks, ...(x ? ['spot'] : [])], reqs = all.map((d, i) => ({ id: 's' + (now + i).toString(36), ts: now, desk: d, act: 'sync', sym: '' }));
     SYNCALL_AT = now;
     for (const d of desks)
         DESK_BUSY['sync:' + d] = now;
@@ -2243,7 +2241,7 @@ async function syncAll() {
     if (ok) {
         if (b != null)
             SYNC_AT = now;
-        toast(`Eşleştirme gönderildi${b != null ? `: Spot bütçesi ${tl(b, 0)}` : ''}${gf >= 1 ? ` · Global'e ${U(gf, 2)} eklendi` : gst != null ? ` · Global bütçesi ${U(nb, 2)}` : ''}. Bot birkaç saniyede karşılaştırır.`);
+        toast(`Eşleştirme gönderildi${b != null ? `: Spot bütçesi ${tl(b, 0)}` : ': borsalar ve Simya cüzdanı hemen okunuyor'}${gf >= 1 ? ` · Global'e ${U(gf, 2)} eklendi` : gst != null ? ` · Global bütçesi ${U(nb, 2)}` : ''}. Bot birkaç saniyede karşılaştırır.`);
     }
     else {
         SYNCALL_AT = 0;
@@ -2271,7 +2269,7 @@ async function syncReal() {
     const btn = document.getElementById('syncBtn');
     if (btn)
         btn.disabled = true;
-    const ok = await cloudPatch(o => { o.budget = b; o.kasa = k; }, 'Borsayla eşleştir: bütçe ' + b + ' · kasa ' + k);
+    const ok = await cloudPatch(o => { o.budget = b; o.kasa = k; o.desk_cmd = [...(o.desk_cmd || []).filter((r) => Date.now() - (r.ts || 0) < 600000), { id: 's' + Date.now().toString(36), ts: Date.now(), desk: 'spot', act: 'sync', sym: '' }]; }, 'Borsayla eşleştir: bütçe ' + b + ' · kasa ' + k);
     if (ok) {
         SYNC_AT = Date.now();
         render();

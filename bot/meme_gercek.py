@@ -53,7 +53,7 @@ USDT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"
 CBBTC = "cbbtcf3aa214zXHbiAZQwf4122FBYbraNdFqgw4iMij"  # Coinbase sarılı BTC (Solana): toz dönüştürmede "BTC" hedefi
 BASES = {SOL, USDC, USDT, CBBTC}  # nakit/ana coin: masaya pozisyon olarak katılmaz
 HAND_MIN = 1.0  # USDT: cüzdanda elle alınan (kayıtta olmayan) token bu değerin üstündeyse masaya katılır
-HAND_RECHECK = 600  # sn: küçük (katılmayan) tokenin fiyatı en erken bu kadar sonra yeniden sorulur
+HAND_RECHECK = 120  # sn (1.182.0; eskiden 600): küçük (katılmayan) tokenin fiyatı en erken bu kadar sonra yeniden sorulur
 _HAND_CK = {}
 TP_RETRY = 20_000  # ms: başarısız kısmi satış en erken bu kadar sonra yeniden denenir
 DEFAULT = {"real": False, "wallet": "", "max_loss": 0.0, "max_slip": 3.0, "real_reset": 0, "hand_sync": True, "dust_auto": True}
@@ -799,7 +799,9 @@ def _hand_adopt(R, cfg, prices, h, sol_prev):
     for m in new:
         v = h[m]["ui"] * (px.get(m) or 0)
         if v < HAND_MIN:
-            _HAND_CK[m] = now  # artık: toz bakiye listesinde kalır, her turda fiyat sorulmaz
+            # artık: toz bakiye listesinde kalır, her turda fiyat sorulmaz. Fiyatı henüz bilinmiyorsa (yeni token,
+            # fiyat servisi geç görür) 30 sn sonra yeniden bakılır; gerçekten küçükse HAND_RECHECK sonra (1.182.0)
+            _HAND_CK[m] = now - (HAND_RECHECK - 30 if not px.get(m) else 0)
             D[m] = {"sym": _hand_sym(m), "amt": h[m]["ui"], "usd": round(v, 4)}
             continue
         sym, ts = _hand_sym(m), int(now * 1000)
@@ -1298,5 +1300,7 @@ def request_dust(ccys, to):
 
 
 def request_sync():
-    """Uygulamadan "Eşleştir": Simya cüzdanı hemen yeniden okunur (SOL, tokenler, değer)."""
+    """Uygulamadan "Eşleştir": Simya cüzdanı hemen yeniden okunur (SOL, tokenler, değer); küçük diye ertelenen
+    tokenlerin fiyatı da hemen yeniden sorulur (elle alınan token beklemeden katılır)."""
+    _HAND_CK.clear()
     _Q.put(("sync",))

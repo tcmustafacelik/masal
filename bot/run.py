@@ -428,6 +428,8 @@ def desk_commands(state, S):
             elif c.get("desk") == "meme" and c.get("act") == "buy":
                 from . import meme
                 meme.manual_buy(state, S, c.get("sym"), c.get("amt"), cid)  # elle al / ekle: Bekçi'den geçerse alınır
+            elif c.get("act") == "sync" and c.get("desk") == "spot":
+                _SPOT["now"] = _OKXT["force"] = True  # OKX TR: bakiye ve hesap hemen okunur (elle işlemler katılır)
             elif c.get("act") == "sync" and c.get("desk") == "memer":
                 from . import meme_gercek
                 meme_gercek.request_sync()
@@ -750,7 +752,12 @@ def _spot_sync(live):
         return
     now = int(time.time() * 1000)
     algos = [(inst, l["algo"]) for inst, p in L["positions"].items() for l in p["lots"] if l.get("algo")]
-    due = now - L.get("hold_ck", 0) >= 60_000  # bakiye eşleştirme dakikada bir (coin yokken de: elle alım masaya katılsın)
+    # bakiye eşleştirme 15 sn'de bir (coin yokken de: borsada elle alınan / satılan coin çabuk masaya yansısın);
+    # uygulamadan "eşleştir" gelince hemen (1.182.0; eskiden dakikada bir)
+    now_req = _SPOT.pop("now", False)
+    if now_req:
+        L.pop("hand_skip", None)  # küçük diye ertelenen coinlere de hemen yeniden bakılır
+    due = now_req or now - L.get("hold_ck", 0) >= 15_000
     # Coin kalmasa da (hepsi satıldı) dakikada bir bekleyen korumalara bakılır: sahipsiz emir kaldıysa iptal edilir
     orphan_due = not algos and now - _SPOT.get("orph", 0) >= 60_000
     if not algos and not due and not orphan_due:
@@ -1212,7 +1219,9 @@ def _turn(state, S, N, t_start):
     # Hesap kontrolü (6 istek) dakikada bir yeter; araya giren turlar önceki sonucu kullanır
     # ilk turda beklenir; sonra arka planda yenilenir (6 istek ana turu bekletmez), sonuç bir sonraki turda kullanılır
     age = time.time() * 1000 - (prev.get("ts") or 0)
-    due = not prev or age > 60_000 or (not prev.get("ok") and age > 10_000)  # başarısızsa 10 sn sonra (her turda değil)
+    # 1.182.0: 20 sn (elle satışın parası çabuk görünsün; eşitleme isteği hemen yeniler). Başarısızsa 10 sn sonra
+    due = (not prev or age > 20_000 or (not prev.get("ok") and age > 10_000)
+           or (_OKXT.pop("force", False) and age > 3_000))
     fresh = _OKXT.pop("out", None)
     if not prev:
         fresh = check_okx()

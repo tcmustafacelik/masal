@@ -895,7 +895,8 @@ def recon(R, force=False):
     with _LOCK:
         bid = dict(_SNAP["bid"])
     hit = any(g.get("id") and bid.get(i) and bid[i] <= g["px"] for i, g in (R.get("guard") or {}).items())
-    if not force and not boot and now - last / 1000 < (60 if hit else 120):  # 2 dk: borsada elle yapılan işlem çabuk yansısın
+    # 1.182.0: 30 sn (borsada elle yapılan işlem çabuk yansısın; eskiden 2 dk). Fiyat stop tetiğindeyse 15 sn
+    if not force and not boot and now - last / 1000 < (15 if hit else 30):
         return
     R.setdefault("recon", {})["ts"] = int(now * 1000)
     _start_worker()

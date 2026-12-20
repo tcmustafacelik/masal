@@ -1,10 +1,17 @@
 {
-  "version": "1.181.0",
+  "version": "1.182.0",
   "date": "2026-12-20",
   "notes": [
-    "Futures'ta elle açılan pozisyonlar masaya katılıyor (borsadan alındı) ve bot kurallarıyla yönetiliyor; Simya'daki küçük artıklar 6 saatte bir kendiliğinden SOL'a çevriliyor"
+    "Elle işlemler Masal'a daha çabuk yansıyor: OKX TR 15 sn, OKX Global 30 sn, futures ve Simya 10 sn; Tümünü eşleştir her masayı hemen okutuyor"
   ],
   "history": [
+    {
+      "version": "1.182.0",
+      "date": "2026-12-20",
+      "notes": [
+        "Elle işlemler Masal'a daha çabuk yansıyor: OKX TR 15 sn, OKX Global 30 sn, futures ve Simya 10 sn; Tümünü eşleştir her masayı hemen okutuyor"
+      ]
+    },
     {
       "version": "1.181.0",
       "date": "2026-12-20",
@@ -110,13 +117,6 @@
       "date": "2026-12-17",
       "notes": [
         "Global: eski kayıt doğru adlandırıldı (1.175.7 öncesi eşleştirme farkı)"
-      ]
-    },
-    {
-      "version": "1.176.0",
-      "date": "2026-12-17",
-      "notes": [
-        "Global sonuç dökümü: önceki kayıt parçalara ayrıldı (eski kayıt / listeden düşen satışlar)"
       ]
     }
   ]

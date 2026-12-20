@@ -1212,7 +1212,9 @@ def _loop():
 
 
 def request_sync():
-    """Uygulamadan "Eşleştir": masa borsayla hemen eşitlenir (bakiye, pozisyonlar, stop emirleri)."""
+    """Uygulamadan "Eşleştir": masa borsayla hemen eşitlenir (bakiye, pozisyonlar, stop emirleri); borsada elle açılan
+    pozisyona da beklemeden bakılır."""
+    _ORPH.clear()
     _Q.put(("sync",))
 
 

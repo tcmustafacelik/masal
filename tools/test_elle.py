@@ -149,6 +149,21 @@ R7 = {"dust": {"MintD": {"usd": 0.3}}, "pos": {}, "dust_fail": {"MintD": time.ti
 M._dust_auto("k", R7, {"real": True})
 chk(len(calls) == 1 and not R7.get("dust_ts"), "Simya: çevrilemeyen artık bir gün sonra yeniden denenir")
 
+# 1.182.0 anlık eşitleme: fiyatı bilinmeyen yeni token 30 sn sonra yeniden sorulur; "eşleştir" bekleme listesini siler
+M._HAND_CK.clear()
+R8 = {"pos": {}, "trades": [], "dust": {}, "start": 50.0, "sol": 1.0, "solpx": 100.0, "value": 50.0, "equity": []}
+M._jup_prices = lambda ms: {}
+M._hand_adopt(R8, {"real": True}, {}, {"MintN": {"ui": 10.0, "raw": 10, "dec": 0}}, 1.0)
+chk("MintN" not in R8["pos"] and M.HAND_RECHECK - 31 <= time.time() - M._HAND_CK["MintN"] <= M.HAND_RECHECK - 29,
+    "Simya: fiyatı henüz bilinmeyen token 30 sn sonra yeniden sorulur")
+M._Q.queue.clear(); M.request_sync()
+chk(not M._HAND_CK, "Simya: eşleştir bekleyen tokenlere hemen yeniden baktırır")
+from bot import run as RUN, kaldirac_gercek as KG
+RUN.desk_commands({}, {"desk_cmd": [{"id": "sp1", "ts": time.time() * 1000, "desk": "spot", "act": "sync"}]})
+chk(RUN._SPOT.get("now") and RUN._OKXT.get("force"), "OKX TR: eşleştir bakiyeyi ve hesabı hemen okutur")
+KG._ORPH["SOL"] = time.time(); KG.request_sync()
+chk(not KG._ORPH, "Futures: eşleştir elle pozisyona beklemeden baktırır")
+
 print(f"SONUÇ {ok} / {ok + len(bad)}")
 for b in bad:
     print("HATA:", b)
