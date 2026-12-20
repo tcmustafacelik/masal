@@ -56,7 +56,7 @@ HAND_MIN = 1.0  # USDT: cüzdanda elle alınan (kayıtta olmayan) token bu değe
 HAND_RECHECK = 600  # sn: küçük (katılmayan) tokenin fiyatı en erken bu kadar sonra yeniden sorulur
 _HAND_CK = {}
 TP_RETRY = 20_000  # ms: başarısız kısmi satış en erken bu kadar sonra yeniden denenir
-DEFAULT = {"real": False, "wallet": "", "max_loss": 0.0, "max_slip": 3.0, "real_reset": 0, "hand_sync": True}
+DEFAULT = {"real": False, "wallet": "", "max_loss": 0.0, "max_slip": 3.0, "real_reset": 0, "hand_sync": True, "dust_auto": True}
 TITLE = "Simya"
 SYNC = 10
 _A = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
@@ -938,9 +938,26 @@ def _sync(R, cfg, prices, held_paper, key):
 
 
 DUST_TO = {"SOL": SOL, "USDT": USDT, "USDC": USDC, "BTC": CBBTC}
+DUST_EVERY = 6 * 3600  # otomatik toz çevirme aralığı (sn)
+DUST_RETRY = 24 * 3600  # çevrilemeyen (Jupiter yol bulamayan) artık bu kadar sonra yeniden denenir
 
 
-def _dust(key, R, only=None, to="SOL"):
+def _dust_auto(key, R, cfg):
+    """1.181.0: Simya cüzdanındaki küçük token artıkları (HAND_MIN'in altında kalan, masanın tutmadığı) altı saatte bir
+    kendiliğinden SOL'a çevrilir; boşalan hesapların kirası da geri alınır. Masanın tokenleri, elle alınıp masaya katılan
+    tokenler ve ana coinler çevrilmez. Ayar dust_auto kapalıysa yalnız elle (Toz çevir) çalışır."""
+    if not cfg.get("real") or cfg.get("dust_auto") is False or R.get("dead") or time.time() - R.get("dust_ts", 0) < DUST_EVERY:
+        return
+    fail = R.setdefault("dust_fail", {})
+    for m in [m for m, t in fail.items() if time.time() - t >= DUST_RETRY or m not in (R.get("dust") or {})]:
+        del fail[m]
+    only = {m for m in (R.get("dust") or {}) if m not in fail}
+    if only:  # boşken zaman damgası basılmaz: artık ilk göründüğü eşitlemeden sonra çevrilir
+        R["dust_ts"] = time.time()
+        _dust(key, R, only, "SOL", quiet=True)
+
+
+def _dust(key, R, only=None, to="SOL", quiet=False):
     """Masanın tutmadığı token artıklarını seçilen ana coine (SOL, USDT, USDC ya da sarılı BTC) çevirir
     (çok küçükse Jupiter yol bulamaz; atlanır). Ana coinlerin kendisi ve masanın tokenleri çevrilmez."""
     n = 0
@@ -953,12 +970,17 @@ def _dust(key, R, only=None, to="SOL"):
             (R.get("dust") or {}).pop(m, None)
             n += 1
         except Exception as e:
-            _note(R, "info", f"Artık {m[:4]}… satılamadı: {str(e)[:60]}")
+            if quiet:
+                R.setdefault("dust_fail", {})[m] = time.time()
+            else:
+                _note(R, "info", f"Artık {m[:4]}… satılamadı: {str(e)[:60]}")
     try:
         time.sleep(2)
         k = close_empty(key, R["addr"])
     except Exception:
         k = 0
+    if quiet and not n and not k:
+        return  # otomatik turda çevrilecek bir şey çıkmadı: bildirim yok
     t = f"Küçük token artıkları: {n} tanesi {next((k for k, v in DUST_TO.items() if v == dst), 'SOL')}'ye çevrildi" + (f"; {k} boş hesap kapatılıp kirası geri alındı" if k else "")
     _note(R, "info", t)
     R.setdefault("out", []).append(["dust", t])
@@ -1007,6 +1029,8 @@ def _loop():
                             _sell(key, R, m, "masa kapatıldı", cfg)
                         except Exception as e:
                             R["err"] = f"{R['pos'].get(m, {}).get('sym', m[:4])} satılamadı: {e}"[:160]
+                if not ev:
+                    _dust_auto(key, R, cfg)
                 if time.time() - last >= SYNC or (ev and ev[0] == "sync"):
                     _sync(R, cfg, prices, held, key)
                     last = time.time()

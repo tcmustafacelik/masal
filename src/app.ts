@@ -1,4 +1,4 @@
-const APP_VERSION='1.180.1';
+const APP_VERSION='1.181.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -856,7 +856,7 @@ function levRow(p: any): string {const usd = (v: number, d = 2) => U(v, d), esc 
   const g = p.margin ? p.pnl / p.margin * 100 : 0, up = p.side === 'UZUN', now = +p.now || +p.entry;
     const k = (v: number) => Math.max(0, Math.min(100, (v - p.stop) / ((p.tp - p.stop) || 1) * 100)), key = 'lev:' + p.sym, busy = DESK_BUSY[key] && Date.now() - DESK_BUSY[key] < 60000;
     const row = `<div class="row pos swc">${cico(p.sym + '-USDT')}
-      <div class="mid"><b><span class="sy">${esc(p.sym)}</span><i class="kd ${up ? 'lu' : 'ls'}">${p.side} ${p.lev || ''}x</i></b><span>Giriş ${pf(p.entry)} → şimdi ${pf(now)}<br><span class="nwr">${ago(p.ts)} açıldı ·</span> <span class="nwr">teminat ${usd(p.margin)}</span></span>
+      <div class="mid"><b><span class="sy">${esc(p.sym)}</span><i class="kd ${up ? 'lu' : 'ls'}">${p.side} ${p.lev || ''}x</i>${p.hand ? '<i class="kd hd">borsadan alındı</i>' : ''}</b><span>Giriş ${pf(p.entry)} → şimdi ${pf(now)}<br><span class="nwr">${ago(p.ts)} açıldı ·</span> <span class="nwr">teminat ${usd(p.margin)}</span></span>
         <div class="rng"><i class="av" style="left:${k(p.entry).toFixed(1)}%"></i><i class="mk ${cls(p.pnl)}" style="left:${k(now).toFixed(1)}%"></i></div>
         <div class="rngl"><em class="dn">Stop ${pf(p.stop)}</em><em class="up">Hedef ${pf(p.tp)}</em></div></div>
       <div class="end"><b>${usd((+p.margin || 0) + (+p.pnl || 0))}</b><small class="etl">${usdTL((+p.margin || 0) + (+p.pnl || 0))}</small>${busy ? `<span class="sellst"><i class="spn"></i>Kapanıyor</span>` : `<span class="pill ${cls(p.pnl) || 'z'}"><i>${p.pnl >= 0 ? '▲' : '▼'}</i>${usd(Math.abs(p.pnl))}</span><span class="est ${cls(p.pnl)}">${spc(g, 1)}${pTL(p.pnl)}</span><button type="button" class="ladd" data-add="${esc(p.sym)}">${ic('i-plus')}Ekle</button>`}</div></div>`;
@@ -907,7 +907,7 @@ const banKey = (x: string) => {x = String(x || '').trim(); return x.replace(/[İ
  * Favoriler ve kara listedekiler bütün listelerde işaretlenir (coin simgesinde yıldız / kırmızı çizgi). */
 const LPD: Record<string,string>={mainv:'spot',gspotv:'gspot',futv:'lev'};
 /** Ayar anahtarı: "hand_sync" (elle işlem eşitlemesi) kayıtta yoksa açık sayılır (bot da öyle okur) */
-const swOn=(k: string): boolean=>/\.hand_sync$/.test(k)?P(draft,k)!==false:!!P(draft,k);
+const swOn=(k: string): boolean=>/\.(hand_sync|dust_auto)$/.test(k)?P(draft,k)!==false:!!P(draft,k);
 const LPN: Record<string,string>={spot:'Spot · OKX TR',gspot:'Global spot',lev:'Futures'};
 function lpRow(t: EventTarget|null): [HTMLElement,string,string]|null{
   const e=t as HTMLElement;if(!e?.closest||e.closest('button,a,input,.swb,.more,.mset'))return null;
@@ -2821,7 +2821,7 @@ const SECTIONS=[
   ['risk.trade_pct','İşlem büyüklüğü',()=>`Bottaki paranın; şu an ${sizeTL(draft.risk.trade_pct)}`,'%',1,1,100,0]]},
  {t:'Kâr hedefi',i:'i-flag',f:[
   ['target.amount','Hedef kâr',()=>`Bu kârda her şey satılır, bot durur`,'TL',500,100,1e8,0]]},
- {t:'Futures',i:'i-layers',sw:[['lev.auto','Otomatik kurallar','Açık: bot 2,5 yıllık geçmiş testle seçilen kurallarla çalışır ve her şey kasaya oranlanır; para ekleyince ayar gerekmez. Kapalı: aşağıdaki değerler elle girilir'],['lev.lad_on','Kademeli kâr alma','Açık: kripto 4 / 6 / 9 ATR kârda ilk tutarın %25 / %15 / %25\'ini, hisse 8 / 11 ATR\'de %25 / %25\'ini satar; ilk satıştan sonra stop fiyatı daha yakından izler · kapalı: eski çıkış (tek hedef)']],f:[
+ {t:'Futures',i:'i-layers',sw:[['lev.hand_sync','Borsadaki elle pozisyonlar','Açık: OKX Global vadelide elle açtığın pozisyon masaya katılır ("borsadan alındı" yazar); bot kendi zarar durdur, kâr al, kademe ve risk kurallarını uygular · kaldıraç ve teminat türüne dokunmaz'],['lev.auto','Otomatik kurallar','Açık: bot 2,5 yıllık geçmiş testle seçilen kurallarla çalışır ve her şey kasaya oranlanır; para ekleyince ayar gerekmez. Kapalı: aşağıdaki değerler elle girilir'],['lev.lad_on','Kademeli kâr alma','Açık: kripto 4 / 6 / 9 ATR kârda ilk tutarın %25 / %15 / %25\'ini, hisse 8 / 11 ATR\'de %25 / %25\'ini satar; ilk satıştan sonra stop fiyatı daha yakından izler · kapalı: eski çıkış (tek hedef)']],f:[
   ['lev.real_budget','Bütçe',()=>budgetHint('fut','Global fon hesabından futures\'a geçecek para'),'USDT',5,5,10000,0],
   ['lev.max_loss','En fazla kayıp',()=>{const l=(draft as any).lev||{},e=levEff(l),x=levLoss(l),f=+(S as any)?.levr?.funded||0;return x<+e.max_loss?`Şu an ${levLossT(x)}: masada ${U(f,2)} var, sınır aynı oranla küçülür`:l.auto!==false&&+e.max_loss>(+l.max_loss||0)?`Otomatik: şu an ${U(e.max_loss,0)} (bütçeyle büyür)`:+e.max_loss>(+l.max_loss||0)?`Eklenen parayla şu an ${U(e.max_loss,0)} (bütçeyle aynı oranda büyür)`:'Toplam zarar buna ulaşınca masa tamamen durur'},'USDT',5,1,10000,0],
   ['lev.real_lev','Kaldıraç','İzole marjin','x',1,1,20,0],
@@ -2832,7 +2832,7 @@ const SECTIONS=[
   ['lev.daily_loss_pct','Günlük zarar sınırı','Aşılırsa pozisyonlar kapanır, o gün işlem yok','%',1,1,20,0],
   ['lev.sl_atr','Zarar durdur mesafesi','Saatlik oynaklığın (ATR) katı','kat',.5,1,12,1],
   ['lev.tp_atr','Kâr al mesafesi','Saatlik oynaklığın (ATR) katı','kat',.5,1,40,1]]},
- {t:'Simya',i:'i-bolt',sw:[['meme.on','Ajanlar','Açık: Gözcü, Bekçi, Pump avcısı ve Çıkışçı tokenleri izler, karar verir · gerçek alım-satım Simya sekmesindeki masa anahtarıyla'],['meme.real','Gerçek masa','Açık: kararlar Simya cüzdanında gerçek parayla uygulanır (cüzdan bağlı olmalı) · kapalıyken eldeki tokenler satılır'],['meme.hand_sync','Cüzdandaki elle işlemler','Açık: Simya cüzdanında elle alınan ya da gelen token masaya katılır ("cüzdandan alındı" yazar), bot kendi kuralıyla yönetir']],f:[
+ {t:'Simya',i:'i-bolt',sw:[['meme.on','Ajanlar','Açık: Gözcü, Bekçi, Pump avcısı ve Çıkışçı tokenleri izler, karar verir · gerçek alım-satım Simya sekmesindeki masa anahtarıyla'],['meme.real','Gerçek masa','Açık: kararlar Simya cüzdanında gerçek parayla uygulanır (cüzdan bağlı olmalı) · kapalıyken eldeki tokenler satılır'],['meme.hand_sync','Cüzdandaki elle işlemler','Açık: Simya cüzdanında elle alınan ya da gelen token masaya katılır ("cüzdandan alındı" yazar), bot kendi kuralıyla yönetir'],['meme.dust_auto','Küçük artıkları SOL\'a çevir','Açık: Simya cüzdanında 1 USDT\'nin altında kalan, masanın tutmadığı token artıkları 6 saatte bir kendiliğinden SOL\'a çevrilir, boşalan hesapların kirası geri alınır']],f:[
   ['meme.size_pct','Giriş payı','Her girişte cüzdandaki boş paranın. Pay 1 USDT altındaysa ve boş SOL yetiyorsa 1 USDT alınır. 0,02 SOL ücret payı kalır; 10 USDT sınırı yok','%',1,1,100,0],
   ['meme.max_pos','En fazla token','Aynı anda elde','adet',1,1,20,0],
   ['meme.tp_pct','Kâr al','Pump bu kadar yükselince ilk satış','%',5,5,1000,0],

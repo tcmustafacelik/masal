@@ -209,12 +209,17 @@ def _note(L, ts, kind, text):
 
 
 def _upnl(p, px):
+    if p.get("hand"):
+        return 0.0  # borsada elle açılıp katılan pozisyon: sonucu gerçek masada; sinyal kasasına yazılmaz
     return p["side"] * (px - p["entry"]) * p["qty"]
 
 
 def _close(L, c, px, ts, reason, cfg):
     p = L["positions"].pop(c)
     L.setdefault("ev", []).append(["close", c, reason])  # gerçek masa aynı kararı uygular
+    if p.get("hand"):  # elle açılıp katılan: karar gerçek masaya gider, sinyal kasasına kâr/zarar yazılmaz
+        _note(L, ts, "exit", f"KAPAT {c} {'UZUN' if p['side'] > 0 else 'KISA'} (borsadan alındı) · {reason}")
+        return
     exit_px = px * (1 - p["side"] * cfg["slip_pct"] / 100)
     pnl = p["side"] * (exit_px - p["entry"]) * p["qty"] - exit_px * p["qty"] * cfg["fee_pct"] / 100
     L["bank"] += pnl
@@ -239,12 +244,14 @@ def step(state, S):
         bar, sec = BAR, BAR_SEC
         hour0 = now - now % sec + 4  # mum kapanır kapanmaz (4 sn sonra) çekilir; karar beklemeden verilir
         need_c = (now - _TH["clast"] >= CANDLE_EVERY or not _SNAP["c"] or _SNAP.get("bar") != bar
-                  or (now >= hour0 and _TH["clast"] < hour0))
+                  or (now >= hour0 and _TH["clast"] < hour0)
+                  # elle açılıp katılan pozisyonun mumu yoksa (ATR'si hesaplanamaz) 30 sn'de bir yeniden çekilir
+                  or (now - _TH["clast"] >= 30 and any(c not in (_SNAP["c"] or {}) for c in (L.get("hand_req") or {}))))
         _TH["last"] = now
         if need_c:
             _TH["clast"] = now
         # açık pozisyonu olan coin ayarlardan çıkarılsa da fiyatı okunur (zarar durdur / kâr al çalışmaya devam etsin)
-        want = list(dict.fromkeys(list(cfg["coins"]) + list(L["positions"])))
+        want = list(dict.fromkeys(list(cfg["coins"]) + list(L["positions"]) + list(L.get("hand_req") or {})))
         _TH["t"] = threading.Thread(target=_fetch, args=(want, need_c, bar), daemon=True)
         _TH["t"].start()
     with _LOCK:
@@ -265,6 +272,7 @@ def step(state, S):
             continue
         _manage(L, c, p, x, ts, cfg)
 
+    _hand_take(L, snap, px, ts, cfg)  # borsada elle açılan pozisyon: bot kurallarıyla yönetime alınır
     _daily(L, ts, cfg, day)  # günlük zarar sınırı
 
     # Gözcü + Bekçi + Ölçücü: kapanan saatlik mumla karar
@@ -292,6 +300,34 @@ def step(state, S):
         L["equity"] = L["equity"][-700:]
 
 
+def _hand_take(L, snap, px, ts, cfg):
+    """1.181.0: gerçek masanın katıldığı elle açılmış pozisyon (L["hand_req"]) sinyal motoruna alınır. Zarar durdur ve
+    kâr al botun kuralıyla, girişten ATR'ye göre kurulur (sl_atr / tp_atr); sonrası (iz süren stop, kademeli kâr alma,
+    eğilim dönünce kapatma) bot pozisyonlarıyla aynıdır. Katılma anına kadar geçilmiş kademeler satılmaz (yalnız sonraki
+    kademeler). Pozisyon hakkını doldurur; sinyal kasasına kâr/zarar yazılmaz (sonuç gerçek masada)."""
+    req = L.get("hand_req") or {}
+    for c, r in list(req.items()):
+        if c in L["positions"]:
+            del req[c]  # motor bu coini zaten tutuyor: gerçek masa onun stop/hedefini kullanır
+            continue
+        rows = (snap["c"] or {}).get(c) or []
+        x = px.get(c)
+        if len(rows) < 30 or not x:
+            continue  # mum/fiyat henüz yok: sonraki turda
+        k = _ind(rows, 20, min(200, len(rows)))
+        atr, s, e = k["atr"], r["side"], float(r["entry"])
+        if not atr or not e:
+            continue
+        lad = LAD_H_STEPS if c in HISSE else LAD_STEPS
+        L["positions"][c] = {"side": s, "ts": int(r.get("ts") or ts), "entry": e, "now": x, "qty": float(r.get("qty") or 0),
+                             "margin": float(r.get("margin") or 0), "atr": atr, "stop": e - s * cfg["sl_atr"] * atr,
+                             "tp": e + s * cfg["tp_atr"] * atr, "liq": float(r.get("liq") or 0), "hand": True,
+                             "sold": lad_want(s * (x - e) / atr, lad), "why": "borsadan alındı (Masal'dan açılmadı)"}
+        del req[c]
+        _note(L, ts, "buy", f"KATIL {c} {'UZUN' if s > 0 else 'KISA'} · borsada elle açılmış pozisyon bot kurallarına alındı · "
+                            f"zarar durdur {L['positions'][c]['stop']:.6g} / kâr al {L['positions'][c]['tp']:.6g}")
+
+
 def lad_want(gain_atr, steps=None):
     """Kâr (ATR cinsinden) bu seviyedeyken ilk tutarın satılmış olması gereken oranı."""
     w = 0.0
@@ -303,6 +339,12 @@ def lad_want(gain_atr, steps=None):
 
 def _part(L, c, p, x, ts, frac, cfg, step):
     """Kademeli kâr alma: pozisyonun `frac` kadarı kapanır (gerçek masa aynı oranı borsada kapatır)."""
+    if p.get("hand"):  # elle açılıp katılan: yalnız karar gerçek masaya gider
+        p["qty"] -= p["qty"] * frac
+        p["margin"] -= p["margin"] * frac
+        L.setdefault("ev", []).append(["part", c, frac, f"kademe {step} · kâr al"])
+        _note(L, ts, "exit", f"KADEME {c} (borsadan alındı) · %{frac * 100:.0f}'i kapanıyor · kademe {step}")
+        return
     q = p["qty"] * frac
     m = p["margin"] * frac
     exit_px = x * (1 - p["side"] * cfg["slip_pct"] / 100)

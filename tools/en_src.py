@@ -2034,6 +2034,15 @@ for _s, _v in (
 ):
     EN.setdefault(_key(_s), _v)
 
+# 1.181 futures elle pozisyon, Simya otomatik toz
+for _s, _v in (
+    ("Borsadaki elle pozisyonlar", "Manual positions on the exchange"),
+    ("Açık: OKX Global vadelide elle açtığın pozisyon masaya katılır (\"borsadan alındı\" yazar); bot kendi zarar durdur, kâr al, kademe ve risk kurallarını uygular · kaldıraç ve teminat türüne dokunmaz", "On: a position you open by hand on OKX Global futures joins the desk (marked \"bought on exchange\"); the bot applies its own stop loss, take profit, ladder and risk rules · leverage and margin mode are left as they are"),
+    ("Küçük artıkları SOL'a çevir", "Convert small leftovers to SOL"),
+    ("Açık: Simya cüzdanında 1 USDT'nin altında kalan, masanın tutmadığı token artıkları 6 saatte bir kendiliğinden SOL'a çevrilir, boşalan hesapların kirası geri alınır", "On: token leftovers under 1 USDT in the Simya wallet that the desk doesn't hold are converted to SOL every 6 hours, and the rent of emptied accounts is reclaimed"),
+):
+    EN.setdefault(_key(_s), _v)
+
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with open(os.path.join(root, "docs", "en.json"), "w", encoding="utf-8") as f:

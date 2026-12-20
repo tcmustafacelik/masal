@@ -25,7 +25,7 @@ import urllib.request
 
 from . import config, transfer, haber
 
-DEFAULT = {"real": False, "real_budget": 30.0, "real_lev": 3, "max_loss": 10.0, "real_reset": 0, "ret": 0}
+DEFAULT = {"real": False, "real_budget": 30.0, "real_lev": 3, "max_loss": 10.0, "real_reset": 0, "ret": 0, "hand_sync": True}
 LEVS = (1, 2, 3, 5, 10, 20)  # 5: uygulamadaki kaldıraç seçenekleri (varsayılan 3x)
 
 
@@ -127,11 +127,22 @@ class _Desk:
         return 0.0, 0.0
 
     def positions(self):
+        """Borsadaki USDT vadeli pozisyonlar. 1.181.0: çapraz (cross) teminatlı pozisyonlar da okunur (elle açılan
+        pozisyon çoğu zaman çapraz olur); her coinin teminat türü hatırlanır, kapatma/stop emirleri o türle verilir.
+        Aynı coinde hem izole hem çapraz pozisyon varsa izole olan (masanın açabileceği tür) seçilir."""
         out = {}
         for p in self.ex.req("GET", "/api/v5/account/positions?instType=SWAP"):
-            if float(p.get("pos") or 0) != 0 and p["instId"].endswith("-USDT-SWAP") and p.get("mgnMode", "isolated") == "isolated":
-                out[p["instId"].split("-")[0]] = p
+            if float(p.get("pos") or 0) != 0 and p["instId"].endswith("-USDT-SWAP"):
+                c = p["instId"].split("-")[0]
+                if c in out and out[c].get("mgnMode", "isolated") == "isolated":
+                    continue
+                out[c] = p
+        self.mm = {c: (p.get("mgnMode") or "isolated") for c, p in out.items()}
         return out
+
+    def md(self, c):
+        """Coinin borsadaki teminat türü (izole / çapraz); bilinmiyorsa izole (masanın kendi pozisyonları)."""
+        return (getattr(self, "mm", None) or {}).get(c, "isolated")
 
     def _ps(self, side):
         return {"posSide": "long" if side > 0 else "short"} if self.mode() == "long_short_mode" else {}
@@ -201,7 +212,7 @@ class _Desk:
         inst = f"{c}-USDT-SWAP"
         sp = self.specs()[inst]
         d = self.ex.req("POST", "/api/v5/trade/order", {
-            "instId": inst, "tdMode": "isolated", "side": "sell" if side > 0 else "buy", "ordType": "market",
+            "instId": inst, "tdMode": self.md(c), "side": "sell" if side > 0 else "buy", "ordType": "market",
             "sz": _fmt(contracts, sp["lotSz"]), "reduceOnly": "true", **self._ps(side)})
         oid = d[0]["ordId"]
         o = {"state": "?"}
@@ -214,7 +225,7 @@ class _Desk:
 
     def close(self, c, side):
         self.ex.req("POST", "/api/v5/trade/close-position",
-                    {"instId": f"{c}-USDT-SWAP", "mgnMode": "isolated", "autoCxl": True, **self._ps(side)})
+                    {"instId": f"{c}-USDT-SWAP", "mgnMode": self.md(c), "autoCxl": True, **self._ps(side)})
 
     def move_stop(self, c, stop):
         """Borsadaki bağlı zarar durdurmayı yeni seviyeye taşır (iz süren stop)."""
@@ -241,7 +252,7 @@ class _Desk:
         inst = f"{c}-USDT-SWAP"
         sp = self.specs()[inst]
         self.ex.req("POST", "/api/v5/trade/order-algo", {
-            "instId": inst, "tdMode": "isolated", "side": "sell" if side > 0 else "buy", "ordType": "conditional",
+            "instId": inst, "tdMode": self.md(c), "side": "sell" if side > 0 else "buy", "ordType": "conditional",
             "closeFraction": "1", "reduceOnly": "true", "slTriggerPx": _fmt(stop, sp["tickSz"]), "slOrdPx": "-1",
             "slTriggerPxType": "last", **self._ps(side)})
 
@@ -255,7 +266,7 @@ class _Desk:
         if ids:
             self.ex.req("POST", "/api/v5/trade/cancel-algos", [{"instId": inst, "algoId": i} for i in ids])
         self.ex.req("POST", "/api/v5/trade/order-algo", {
-            "instId": inst, "tdMode": "isolated", "side": "sell" if side > 0 else "buy", "ordType": "oco",
+            "instId": inst, "tdMode": self.md(c), "side": "sell" if side > 0 else "buy", "ordType": "oco",
             "closeFraction": "1", "reduceOnly": "true", "tpTriggerPx": _fmt(tp, sp["tickSz"]), "tpOrdPx": "-1",
             "tpTriggerPxType": "last", "slTriggerPx": _fmt(stop, sp["tickSz"]), "slOrdPx": "-1",
             "slTriggerPxType": "last", **self._ps(side)})
@@ -429,7 +440,7 @@ def _sync(D, R, cfg):
     for c, p in list(R["pos"].items()):
         if c in live:
             x = live[c]
-            if time.time() - p.get("stop_chk", 0) > 60 and not p.get("closing"):
+            if time.time() - p.get("stop_chk", 0) > 60 and not p.get("closing") and (not p.get("hand") or p.get("core")):
                 p["stop_chk"] = time.time()
                 try:
                     if not D.has_stop(c):
@@ -445,7 +456,9 @@ def _sync(D, R, cfg):
                             _note(R, "risk", f"{c}: borsada zarar durdur yoktu; {st:.6g} seviyesine eklendi")
                 except Exception as e:
                     R["err"] = f"{c} stop kontrolü: {e}"[:200]
-            gone = c not in cfg.get("_held", [c]) and time.time() * 1000 - p["ts"] > 60000
+            # elle açılıp katılan pozisyon sinyal motoruna bağlanana kadar "sinyal kapandı" sayılmaz
+            gone = (c not in cfg.get("_held", [c]) and time.time() * 1000 - p["ts"] > 60000
+                    and (not p.get("hand") or p.get("core")))
             lockd = R["dead"].startswith("kayıt açılamadı")  # şifre değişti: pozisyonlar borsadaki stop/hedefle kalır
             if (gone or p.get("force") or R["halt"] or (R["dead"] and not lockd) or not cfg.get("real")) and time.time() - p.get("close_try", 0) > 30:
                 p["close_try"] = time.time()
@@ -1076,6 +1089,9 @@ def _orphans(D, R, cfg, live):
             chk[c] = time.time() - 50  # sorulamadı: 10 sn sonra yeniden
             continue
         if not o:
+            if _hand_ok(R, cfg) and f"{c}-USDT-SWAP" in D.specs():
+                _hand(R, c, x)
+                del chk[c]
             continue
         pos = float(x.get("pos") or 0)
         side = (1 if x.get("posSide") == "long" else -1) if x.get("posSide") in ("long", "short") else (1 if pos > 0 else -1)
@@ -1087,6 +1103,59 @@ def _orphans(D, R, cfg, live):
         _note(R, "risk", f"{c}: masanın açtığı pozisyon kayıtta yoktu (emir kimliğiyle doğrulandı); kapatılıyor")
         _shut(D, R, c, "sahipsiz pozisyon (kayıtta yoktu)")
         del chk[c]
+
+
+def _hand_ok(R, cfg):
+    """Elle açılan pozisyon şimdi masaya katılabilir mi? Gerçek masa açık, eşitleme anahtarı açık ve masa durmamış
+    olmalı (günlük/toplam zarar sınırında katılan pozisyon hemen kapatılırdı: sınır kalkınca katılır)."""
+    return bool(cfg.get("real")) and cfg.get("hand_sync") is not False and not R["halt"] and not R["dead"]
+
+
+def _hand(R, c, x):
+    """1.181.0: borsada elle açılmış (masanın emir kimliği olmayan) pozisyon masaya katılır: "borsadan alındı" yazar.
+    Zarar durdur ve kâr al, sinyal motoruna bağlanınca botun kendi kuralıyla (ATR) kurulur (step → _hand_link);
+    o zamana kadar borsadaki emirlerine dokunulmaz. Katılma anına kadarki kâr/zarar masanın sonucuna yazılmaz
+    (gerçekleşenden düşülür; kapanışta borsanın tam sonucu eklenince yalnız katıldıktan sonraki kısım kalır).
+    Kaldıraç ve teminat türü değiştirilmez."""
+    pos = float(x.get("pos") or 0)
+    side = (1 if x.get("posSide") == "long" else -1) if x.get("posSide") in ("long", "short") else (1 if pos > 0 else -1)
+    avg = float(x.get("avgPx") or 0)
+    upl = float(x.get("upl") or 0)
+    ct = int(float(x.get("cTime") or 0)) or int(time.time() * 1000)
+    R["pos"][c] = {"side": side, "ts": ct, "entry": avg, "now": float(x.get("markPx") or avg), "qty": abs(pos),
+                   "contracts": abs(pos), "margin": float(x.get("margin") or x.get("imr") or 0), "stop": avg, "tp": avg,
+                   "liq": float(x.get("liqPx") or 0), "upl": upl, "why": "borsadan alındı (Masal'dan açılmadı)",
+                   "lev": int(float(x.get("lever") or 1)), "hand": True, "core": False, "upl0": round(upl, 4),
+                   "mgn": x.get("mgnMode") or "isolated"}
+    R["realized"] = round(R.get("realized", 0.0) - upl, 4)
+    _note(R, "buy", f"GERÇEK KATIL {c} {'UZUN' if side > 0 else 'KISA'} {x.get('lever') or ''}x · borsada elle açılmış pozisyon "
+                    f"masaya alındı (Masal'dan açılmadı) · {abs(pos):g} sözleşme · giriş {avg:.6g}")
+
+
+def _hand_link(L, R, cfg):
+    """Katılan elle pozisyonu sinyal motoruna bağlar: motor ATR'ye göre zarar durdur / kâr al hesaplayınca (kaldirac.
+    _hand_take) aynı seviyeler borsaya kurulur (bu coindeki eski TP/SL emirleri kaldırılır, tek koruma pozisyonun
+    tamamına). Masada artık olmayan katılım isteği ve motorda kalmış eski elle kayıt temizlenir."""
+    if not isinstance(L.get("positions"), dict):
+        return  # sinyal motoru kapalı: pozisyon borsadaki emirleriyle kalır
+    req = L.setdefault("hand_req", {})
+    for c, p in R["pos"].items():
+        if not p.get("hand") or p.get("core") or p.get("closing"):
+            continue
+        q = L["positions"].get(c)
+        if q:
+            p.update(stop=q["stop"], tp=q["tp"], core=True, prot=True, stop_chk=0)
+            req.pop(c, None)
+            cfg["_held"] = list(dict.fromkeys(list(cfg.get("_held") or []) + [c]))
+            cfg.setdefault("_stops", {})[c] = q["stop"]
+            _note(R, "risk", f"{c} (borsadan alındı): bot kuralları uygulanıyor · borsada zarar durdur {q['stop']:.6g} / kâr al {q['tp']:.6g}")
+        else:
+            req[c] = {"side": p["side"], "entry": p["entry"], "qty": p["qty"], "margin": p["margin"], "ts": p["ts"],
+                      "liq": p.get("liq") or 0}
+    for c in [c for c in req if not (R["pos"].get(c) or {}).get("hand")]:
+        del req[c]
+    for c in [c for c, q in L["positions"].items() if q.get("hand") and c not in R["pos"] and c not in (R.get("opening") or {})]:
+        del L["positions"][c]  # borsada kapandı (elle ya da stop): motorda hak tutmasın
 
 
 def _loop():
@@ -1223,6 +1292,7 @@ def step(state, S, paper_cfg, N=None):
         return  # işçi borsayla konuşuyor: bu tur bir önceki kayıt geçerli
     try:
         R["on"] = bool(cfg["real"])
+        _hand_link(L, R, cfg)
         _release(L, R, cfg)
         for kind, text in R.pop("out", []):
             if N:
@@ -1321,6 +1391,7 @@ def public(state):
             "halt": R["halt"], "dead": R["dead"], "err": R["err"], "sync": R.get("sync"),
             "positions": [{"sym": c, "side": "UZUN" if p["side"] > 0 else "KISA", "ts": p["ts"], "entry": p["entry"],
                            "now": p["now"], "stop": p["stop"], "tp": p["tp"], "liq": p["liq"], "margin": round(p["margin"], 4),
-                           "pnl": round(p.get("upl", 0), 4), "why": p["why"], "lev": p.get("lev"), "trailed": bool(p.get("trailed"))} for c, p in R["pos"].items()],
+                           "pnl": round(p.get("upl", 0), 4), "why": p["why"], "lev": p.get("lev"), "trailed": bool(p.get("trailed")),
+                           "hand": bool(p.get("hand"))} for c, p in R["pos"].items()],
             "trades": done[-40:][::-1], "log": R["log"][-40:][::-1], "equity_series": R["equity"][-200:], "fav": config.top_earners(done),
             "closed": len(pos_pnl), "win_rate": round(len(wins) / len(pos_pnl) * 100) if pos_pnl else None, "coins": _coins(done)}

@@ -132,6 +132,23 @@ chk(abs(v - 13.0) < 1e-6 and abs(R4["start"] - 63.0) < 1e-6, f"Simya: USDT + BTC
 v = M._bases(R4, {M.USDT: {"ui": 4.0}, M.CBBTC: {"ui": 0.0001}})
 chk(abs(R4["start"] - 63.0) < 1e-6, "Simya: sonraki ölçümde başlangıç değişmez")
 
+# Simya otomatik toz çevirme (1.181.0)
+calls = []
+M._dust = lambda key, R, only=None, to="SOL", quiet=False: calls.append((set(only or ()), to, quiet))
+R5 = {"dust": {"MintD": {"usd": 0.3}}, "pos": {}}
+M._dust_auto("k", R5, {"real": True})
+chk(calls and calls[-1] == ({"MintD"}, "SOL", True), f"Simya: toz SOL'a kendiliğinden çevrilir {calls}")
+M._dust_auto("k", R5, {"real": True})
+chk(len(calls) == 1, "Simya: 6 saat dolmadan yeniden denenmez")
+R6 = {"dust": {"MintD": {"usd": 0.3}}, "pos": {}}
+M._dust_auto("k", R6, {"real": True, "dust_auto": False})
+M._dust_auto("k", {"dust": {}, "pos": {}}, {"real": True})
+M._dust_auto("k", dict(R6), {"real": False})
+chk(len(calls) == 1, "Simya: anahtar kapalı / toz yok / masa kapalı iken çevrilmez")
+R7 = {"dust": {"MintD": {"usd": 0.3}}, "pos": {}, "dust_fail": {"MintD": time.time()}}
+M._dust_auto("k", R7, {"real": True})
+chk(len(calls) == 1 and not R7.get("dust_ts"), "Simya: çevrilemeyen artık bir gün sonra yeniden denenir")
+
 print(f"SONUÇ {ok} / {ok + len(bad)}")
 for b in bad:
     print("HATA:", b)
