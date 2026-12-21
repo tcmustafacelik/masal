@@ -72,6 +72,58 @@ chk(not L["hand_req"], "istek tamamlandı")
 G._hand_link(L, R, cfg)
 chk(p["core"] and p["prot"] and abs(p["stop"] - q["stop"]) < 1e-9 and "SOL" in cfg["_held"], "gerçek masa korumayı bot seviyesine kurar")
 
+# 3b) kullanıcının TP/SL'si silinmez; fiyat bot stopunu geçmişse hemen kapatılmaz
+class ProtD:
+    def __init__(self, algos=True):
+        self.algos, self.protected, self.closed, self.stops = algos, [], [], []
+    def has_algo(self, c):
+        return self.algos
+    def has_stop(self, c):
+        return self.algos
+    def protect(self, c, side, stop, tp):
+        self.protected.append((c, stop, tp))
+        self.algos = False  # bot koruması kurulduktan sonra kullanıcı emri yok sayılır; test yalnız çağrıyı izler
+    def place_stop(self, c, side, stop):
+        self.stops.append(stop)
+    def close(self, c, side):
+        self.closed.append(c)
+
+Rkeep = G._new(cfg)
+Rkeep["pos"]["SOL"] = dict(p, prot=True, keep_told=False)
+Dk = ProtD(True)
+G._hand_prot(Dk, Rkeep, "SOL", Rkeep["pos"]["SOL"], 190.0)
+chk(not Dk.protected and Rkeep["pos"]["SOL"].get("keep_prot") and not Rkeep["pos"]["SOL"].get("prot"),
+    "kullanıcının TP/SL'si varken bot koruması kurulmaz")
+chk(any("silmedi" in x[2] for x in Rkeep["log"]), "kullanıcı koruması bildirilir")
+
+Rpast = G._new(cfg)
+# KISA, stop 212 (giriş 200 + 6 ATR); fiyat 220 stopu geçmiş
+Rpast["pos"]["SOL"] = dict(p, stop=212.0, tp=152.0, prot=True, past_told=False, side=-1)
+Dp = ProtD(False)
+G._hand_prot(Dp, Rpast, "SOL", Rpast["pos"]["SOL"], 220.0)
+chk(not Dp.closed and not Dp.protected and Rpast["pos"]["SOL"].get("prot"),
+    "fiyat bot stopunu geçmişse kapatılmaz ve tetiklenecek koruma konmaz")
+chk(any("kapatılmadı" in x[2] for x in Rpast["log"]), "geçmiş stop açıkça bildirilir")
+
+# fiyat toparlanınca bot koruması kurulabilir
+Rok = G._new(cfg)
+Rok["pos"]["SOL"] = dict(p, stop=212.0, tp=152.0, prot=True, side=-1)
+Do = ProtD(False)
+G._hand_prot(Do, Rok, "SOL", Rok["pos"]["SOL"], 190.0)
+chk(Do.protected and not Rok["pos"]["SOL"].get("prot"), "fiyat stopun güvenli tarafındaysa bot koruması kurulur")
+
+# motor: katılırken stop geçmişse hand_hold, _manage kapatmaz
+Lh = K.new_state({"bank": 100.0})
+Lh["hand_req"] = {"SOL": {"side": -1, "entry": 200.0, "qty": 5.0, "margin": 33.0, "ts": now, "liq": 250.0}}
+rows_h = [(now - (40 - i) * 3600_000, 201.0, 199.0, 200.0, 1.0) for i in range(40)]
+K._hand_take(Lh, {"c": {"SOL": rows_h}}, {"SOL": 220.0}, now, kcfg)  # KISA, fiyat stopun üstünde
+qh = Lh["positions"].get("SOL")
+chk(qh and qh.get("hand_hold"), f"katılırken stop geçmiş: hand_hold {qh}")
+K._manage(Lh, "SOL", qh, 220.0, now, kcfg)
+chk("SOL" in Lh["positions"] and not Lh.get("ev"), "hand_hold iken motor pozisyonu kapatmaz")
+K._manage(Lh, "SOL", qh, 190.0, now, kcfg)  # fiyat güvenli tarafa döndü
+chk(not qh.get("hand_hold"), "fiyat toparlanınca hand_hold kalkar")
+
 # 4) motorda yönetim: sinyal kasası etkilenmez, karar gerçek masaya gider
 bank = L["bank"]
 chk(K._upnl(q, 150.0) == 0.0, "elle pozisyonun kâr/zararı sinyal kasasına sayılmaz")

@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.182.0';
+const APP_VERSION = '1.182.1';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -1722,7 +1722,7 @@ function renderGspot(part) {
         const g = p.cost ? p.pnl / p.cost * 100 : 0, sl = p.avg * (1 - slP), tpx = p.avg * (1 + tpP);
         const k = (v) => Math.max(0, Math.min(100, (v - sl) / (tpx - sl) * 100)), busy = p.pending || (DESK_BUSY[desk + ':' + p.inst] && Date.now() - DESK_BUSY[desk + ':' + p.inst] < 60000);
         const row = `<div class="row pos swc">${cico(p.inst)}
-      <div class="mid"><b><span class="sy">${esc(p.sym)}</span>${pq(p.inst)}${p.lots > 1 ? `<i class="kd">${p.lots} kademe</i>` : ''}${p.hand ? `<i class="kd hd">borsadan alındı</i>` : ''}</b><span>Alış ${pf(p.avg)} → şimdi ${pf(p.px)}<br>${ago(p.ts)} alındı · maliyet ${usd(p.cost)}${p.gs ? `<br><i class="gst">${ic('i-shield')}Borsada stop ${pf(p.gs)}</i>` : ''}</span>
+      <div class="mid"><b><span class="sy">${esc(p.sym)}</span>${pq(p.inst)}${p.lots > 1 ? `<i class="kd">${p.lots} kademe</i>` : ''}${p.hand ? `<i class="kd hd">borsadan alındı</i>` : ''}</b><span>Alış ${pf(p.avg)} → şimdi ${pf(p.px)}<br>${ago(p.ts)} alındı · maliyet ${usd(p.cost)}${p.est ? ' · katılma anı fiyatı' : ''}${p.gs ? `<br><i class="gst">${ic('i-shield')}Borsada stop ${pf(p.gs)}</i>` : ''}</span>
         <div class="rng"><i class="av" style="left:${k(p.avg).toFixed(1)}%"></i><i class="mk ${cls(p.pnl)}" style="left:${k(p.px).toFixed(1)}%"></i></div>
         <div class="rngl"><em class="dn">Zarar sınırı ${pf(sl)}</em><em class="up">Kâr al ${pf(tpx)}</em></div></div>
       <div class="end"><b>${usd(p.val)}</b><small class="etl">${usdTL(p.val)}</small>${busy ? `<span class="sellst"><i class="spn"></i>Satılıyor</span>` : `<span class="pill ${cls(p.pnl) || 'z'}"><i>${p.pnl >= 0 ? '▲' : '▼'}</i>${usd(Math.abs(p.pnl))}</span><span class="est ${cls(p.pnl)}">${spc(g, 1)}${pTL(p.pnl)}</span><button type="button" class="ladd" data-g="${esc(p.inst)}">${ic('i-plus')}Ekle</button>`}</div></div>`;
@@ -2210,38 +2210,16 @@ async function syncAll() {
         toast('Önce Ayarlar\'dan GitHub bağlantısını kur');
         return;
     }
-    const x = S?.strategies?.live, o = S?.okx;
-    let b = null, k = null;
-    if (x && !x.locked && o && o.try != null && !(x.recent || []).some((t) => t.ts > (o.ts || 0) - 5000)) {
-        const free = o.cash_tl != null ? +o.cash_tl : (+o.try || 0) + (+o.usdt_tl || 0), base = +(x.base ?? x.start_cash) || 0;
-        b = Math.max(0, Math.round(base + free - (+x.cash || 0) - (+x.cash_gap || 0)));
-        k = Math.round(b + (+o.fund_tl || 0));
-    }
-    const gf = S?.gspotr ? Math.floor(gFree() * 100) / 100 : 0, gb = gsBudget(), gst = gf < 1 ? gsStale() : null, gw = gf >= 1 || gst != null, nb = gst != null ? gst : Math.round((gb + gf) * 100) / 100;
-    const cur = orig || S?.settings || {};
-    if (b != null && Math.abs(b - (+cur.budget || 0)) <= 1 && Math.abs(k - (+cur.kasa || 0)) <= 1)
-        b = k = null;
+    const x = S?.strategies?.live;
     const now = Date.now(), desks = ['gspotr', 'levr', 'memer'].filter(d => S?.[d]), all = [...desks, ...(x ? ['spot'] : [])], reqs = all.map((d, i) => ({ id: 's' + (now + i).toString(36), ts: now, desk: d, act: 'sync', sym: '' }));
     SYNCALL_AT = now;
     for (const d of desks)
         DESK_BUSY['sync:' + d] = now;
     renderOverview();
     fastWatch();
-    const ok = await cloudPatch(c => {
-        c.desk_cmd = [...(c.desk_cmd || []).filter((r) => Date.now() - (r.ts || 0) < 600000), ...reqs];
-        if (b != null) {
-            c.budget = b;
-            c.kasa = k;
-        }
-        if (gw) {
-            c.gspot = { ...(c.gspot || {}), budget: nb };
-            splitFold(c.gspot, 'gs');
-        }
-    }, 'Tümünü eşleştir' + (b != null ? ` · bütçe ${b}` : '') + (gw ? ` · Global ${nb}` : ''));
+    const ok = await cloudPatch(c => { c.desk_cmd = [...(c.desk_cmd || []).filter((r) => Date.now() - (r.ts || 0) < 600000), ...reqs]; }, 'Tümünü eşleştir');
     if (ok) {
-        if (b != null)
-            SYNC_AT = now;
-        toast(`Eşleştirme gönderildi${b != null ? `: Spot bütçesi ${tl(b, 0)}` : ': borsalar ve Simya cüzdanı hemen okunuyor'}${gf >= 1 ? ` · Global'e ${U(gf, 2)} eklendi` : gst != null ? ` · Global bütçesi ${U(nb, 2)}` : ''}. Bot birkaç saniyede karşılaştırır.`);
+        toast('Eşleştirme gönderildi: borsalar ve Simya cüzdanı hemen okunuyor. Bütçe ve kasa değişmez; gerekirse masanın Eşleştir düğmesini kullan. Bot birkaç saniyede karşılaştırır.');
     }
     else {
         SYNCALL_AT = 0;
@@ -3624,7 +3602,7 @@ function renderPositions(x) {
         <div class="rngl"><em class="dn">${lg ? 'Zarar' : 'Zarar durdur'} ${px(p.sl)}</em><em class="up">${lg ? 'Kâr' : 'Kâr al'} ${px(p.tp)}</em></div>`;
         }
         const row = `<div class="row pos${canSell ? ' swc' : ''}">${cico(p.inst)}
-      <div class="mid"><b><span class="sy">${sym(p.inst)}</span>${pq(p.inst)}${prot}${p.lots > 1 ? `<i class="kd">${p.lots} kademe</i>` : ''}${p.hand ? `<i class="kd hd">borsadan alındı</i>` : ''}</b><span>Alış ${px(p.avg)} → satış ${px(cur)}<br>${ago(p.since)} alındı${volTxt(p.inst) ? ` · hacim ${volTxt(p.inst)}` : ''}</span>${rng}</div>
+      <div class="mid"><b><span class="sy">${sym(p.inst)}</span>${pq(p.inst)}${prot}${p.lots > 1 ? `<i class="kd">${p.lots} kademe</i>` : ''}${p.hand ? `<i class="kd hd">borsadan alındı</i>` : ''}</b><span>Alış ${px(p.avg)} → satış ${px(cur)}<br>${ago(p.since)} alındı${p.est ? ' · maliyet katılma anı fiyatı' : ''}${volTxt(p.inst) ? ` · hacim ${volTxt(p.inst)}` : ''}</span>${rng}</div>
       <div class="end"><b>${tl(val, 0)}</b>${SELLING[p.inst] ? `<span class="sellst"><i class="spn"></i>Satılıyor</span>` : `<span class="pill ${cls(pl) || 'z'}"><i>${pl >= 0 ? '▲' : '▼'}</i>${nf(Math.abs(pl))} TL</span><span class="est ${cls(pl)}">${spc(plp)}</span>`}</div></div>`;
         return canSell ? `<div class="swr${swOpen === p.inst ? ' open' : ''}${SELLING[p.inst] ? ' busy' : ''}" data-i="${p.inst}"><button class="swb" data-sell="${p.inst}">${ic('i-sell')}${SELLING[p.inst] ? 'Satılıyor' : 'Sat'}</button>${row}</div>` : row;
     }).join('')

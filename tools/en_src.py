@@ -2034,6 +2034,16 @@ for _s, _v in (
 ):
     EN.setdefault(_key(_s), _v)
 
+# 1.182.1 eşleştirme güvenliği, maliyet etiketi
+for _s, _v in (
+    ("maliyet katılma anı fiyatı", "cost is the price at join time"),
+    (" · katılma anı fiyatı", " · price at join time"),
+    (" · maliyet katılma anı fiyatı", " · cost is the price at join time"),
+    ("Eşleştirme gönderildi: borsalar ve Simya cüzdanı hemen okunuyor. Bütçe ve kasa değişmez; gerekirse masanın Eşleştir düğmesini kullan. Bot birkaç saniyede karşılaştırır.",
+     "Match sent: exchanges and the Simya wallet are read now. Budget and vault are unchanged; use the desk Match button if needed. The bot compares in a few seconds."),
+):
+    EN.setdefault(_key(_s), _v)
+
 # 1.181 futures elle pozisyon, Simya otomatik toz
 for _s, _v in (
     ("Borsadaki elle pozisyonlar", "Manual positions on the exchange"),

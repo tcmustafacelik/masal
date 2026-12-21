@@ -247,6 +247,14 @@ class _Desk:
                     return True
         return False
 
+    def has_algo(self, c):
+        """Bu coinde bekleyen TP/SL (oco / conditional) var mı? Elle katılan pozisyonda kullanıcının emri silinmesin diye."""
+        inst = f"{c}-USDT-SWAP"
+        for typ in ("oco", "conditional"):
+            if self.ex.req("GET", f"/api/v5/trade/orders-algo-pending?instType=SWAP&instId={inst}&ordType={typ}"):
+                return True
+        return False
+
     def place_stop(self, c, side, stop):
         """Borsada zarar durdur yoksa ekler (pozisyonun tamamını kapatır)."""
         inst = f"{c}-USDT-SWAP"
@@ -443,13 +451,21 @@ def _sync(D, R, cfg):
             if time.time() - p.get("stop_chk", 0) > 60 and not p.get("closing") and (not p.get("hand") or p.get("core")):
                 p["stop_chk"] = time.time()
                 try:
-                    if not D.has_stop(c):
+                    if p.get("hand") and (p.get("keep_prot") or D.has_algo(c)):
+                        p["keep_prot"] = True  # kullanıcının TP/SL'si duruyor: bot kendi stopunu yazmaz, emirleri silmez
+                    elif not D.has_stop(c):
                         avg = float(x.get("avgPx") or p["entry"])
                         st = cfg.get("_stops", {}).get(c) or (p["stop"] if p.get("stop") and p["stop"] != avg else avg * (1 - p["side"] * 0.03))
                         mark = float(x.get("markPx") or avg)
-                        if p["side"] * (mark - st) <= 0:  # fiyat stopu zaten geçmiş: hemen kapat
-                            D.close(c, p["side"])
-                            p["closing"] = "borsada stop yoktu ve fiyat stopu geçti"
+                        if p["side"] * (mark - st) <= 0:  # fiyat stopu zaten geçmiş
+                            if p.get("hand"):
+                                if not p.get("past_told"):
+                                    p["past_told"] = True
+                                    _note(R, "risk", f"{c} (borsadan alındı): borsada stop yoktu ve fiyat bot zarar durdurunu "
+                                          f"({st:.6g}) geçmiş; pozisyon kapatılmadı. İstersen kendin kapat veya stop koy.")
+                            else:
+                                D.close(c, p["side"])
+                                p["closing"] = "borsada stop yoktu ve fiyat stopu geçti"
                         else:
                             D.place_stop(c, p["side"], st)
                             p["stop"] = st
@@ -509,7 +525,10 @@ def _sync(D, R, cfg):
             elif p.get("add_chk") and time.time() * 1000 - p.get("add_ts", 0) > OPEN_WAIT:
                 p.pop("add_chk", None)  # ekleme emri borsaya ulaşmamış
             elif p.get("prot") and not p.get("closing"):
-                _protect(D, R, c, p)
+                if p.get("hand"):
+                    _hand_prot(D, R, c, p, float(x.get("markPx") or x.get("last") or p.get("now") or p["entry"]))
+                else:
+                    _protect(D, R, c, p)
             p.update(now=float(x.get("markPx") or x.get("last") or p["entry"]), upl=float(x.get("upl") or 0),
                      liq=float(x.get("liqPx") or 0) or p.get("liq"), margin=float(x.get("margin") or x.get("imr") or p["margin"]))
             continue
@@ -995,6 +1014,29 @@ def _protect(D, R, c, p):
             pass
 
 
+def _hand_prot(D, R, c, p, mark):
+    """Elle katılan pozisyon: borsada kullanıcının TP/SL'si varsa silinmez. Yoksa bot koruması kurulur; fiyat bot
+    stopunu geçmişse piyasa kapatması yapılmaz, durum bildirilir ve fiyat toparlanınca koruma yeniden denenir."""
+    try:
+        if D.has_algo(c):
+            p.pop("prot", None)
+            p["keep_prot"] = True
+            if not p.get("keep_told"):
+                p["keep_told"] = True
+                _note(R, "risk", f"{c} (borsadan alındı): borsadaki kendi zarar durdur / kâr al emirlerin duruyor; bot bunları silmedi")
+            return
+        if p["side"] * (mark - p["stop"]) <= 0:
+            if not p.get("past_told"):
+                p["past_told"] = True
+                _note(R, "risk", f"{c} (borsadan alındı): fiyat botun zarar durdurunu ({p['stop']:.6g}) geçmiş; pozisyon "
+                      f"kapatılmadı. Borsada koruma yok, istersen kendin kapat veya stop koy.")
+            return  # prot durur: fiyat toparlanırsa sonraki eşitlemede bot koruması kurulur
+        _protect(D, R, c, p)
+    except Exception as e:
+        p["prot"] = True
+        R["err"] = f"{c} elle koruma: {e}"[:200]
+
+
 def R_pos(side, avg, filled, ct, lev, stop, tp, why, ts=None):
     qty = filled * ct
     return {"side": side, "ts": int(ts or time.time() * 1000), "entry": avg, "now": avg, "qty": qty, "contracts": filled,
@@ -1148,7 +1190,8 @@ def _hand_link(L, R, cfg):
             req.pop(c, None)
             cfg["_held"] = list(dict.fromkeys(list(cfg.get("_held") or []) + [c]))
             cfg.setdefault("_stops", {})[c] = q["stop"]
-            _note(R, "risk", f"{c} (borsadan alındı): bot kuralları uygulanıyor · borsada zarar durdur {q['stop']:.6g} / kâr al {q['tp']:.6g}")
+            _note(R, "risk", f"{c} (borsadan alındı): bot kuralları uygulanıyor · zarar durdur {q['stop']:.6g} / kâr al {q['tp']:.6g}"
+                  + (" · fiyat stopu geçmiş, pozisyon kapatılmadı" if q.get("hand_hold") else ""))
         else:
             req[c] = {"side": p["side"], "entry": p["entry"], "qty": p["qty"], "margin": p["margin"], "ts": p["ts"],
                       "liq": p.get("liq") or 0}
