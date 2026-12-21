@@ -146,9 +146,19 @@ def _run(hb=HB_DEF):
             pass
 
 
+def both_ok(v):
+    """İki yarı da artı mı. v[1] iki yarının kötüsüdür (hisse_sec.scan / hisse_test.json)."""
+    try:
+        return isinstance(v, (list, tuple)) and len(v) >= 2 and float(v[0]) > 0 and float(v[1]) > 0
+    except (TypeError, ValueError):
+        return False
+
+
 def pick(r, n=PICK_N):
-    """İki yarıda da artı, tüm dönemde artı ve 1,5 kat ücretle de artı (doğrulayıcı) olanlar, getiriye göre: [sembol, ...]."""
-    ok = [s for s, v in r.items() if v[0] > 0 and v[1] > 0 and v[2] > 0 and (len(v) < 6 or v[5] > 0)]
+    """İki yarıda da artı, tüm dönemde artı ve 1,5 kat ücretle de artı (doğrulayıcı) olanlar, getiriye göre: [sembol, ...].
+    PICK_N'e tamamlamak için eksi / tek yarı artı sembol eklenmez."""
+    ok = [s for s, v in (r or {}).items() if both_ok(v) and (not isinstance(v, (list, tuple)) or len(v) < 3 or v[2] > 0)
+          and (not isinstance(v, (list, tuple)) or len(v) < 6 or v[5] > 0)]
     return sorted(ok, key=lambda s: -r[s][0])[:n]
 
 

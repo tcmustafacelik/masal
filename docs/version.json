@@ -1,13 +1,23 @@
 {
-  "version": "1.182.2",
+  "version": "1.183.0",
   "date": "2026-12-21",
   "notes": [
-    "Bot turu hızlandı: Global spot, Futures ve Simya piyasa okumaları sıkıştırılmış ve açık bağlantıyla geliyor",
-    "Kayıt ve ayar dosyası değişmediyse her turda yeniden çözülmez",
-    "Fiyatlar aynıysa uygulama ekranı boşuna yeniden çizilmez",
-    "Simya sekmesinde eldeki tokenler özet kartının hemen altında; işlemler ve ajanlar onların altında"
+    "Futures kademeli kâr alma ve ters pozisyon varsayılanı kapandı; sağlam kural yoksa yeni giriş durur",
+    "Hisse otomatik seçimi yalnız iki yarıda artı olanları alır; kapalı ızgara masasına yeni para yazılmaz",
+    "Simya zarar freni 15 USDT; satışta fiyat etkisi bakılır, pozisyon kilitlenmez; gölge test net sonucu ölçer",
+    "Kalıcı net kâr defteri, portföy düşüş freni ve sade masa kartları"
   ],
   "history": [
+    {
+      "version": "1.183.0",
+      "date": "2026-12-21",
+      "notes": [
+        "Futures kademeli kâr alma ve ters pozisyon varsayılanı kapandı; sağlam kural yoksa yeni giriş durur",
+        "Hisse otomatik seçimi yalnız iki yarıda artı olanları alır; kapalı ızgara masasına yeni para yazılmaz",
+        "Simya zarar freni 15 USDT; satışta fiyat etkisi bakılır, pozisyon kilitlenmez; gölge test net sonucu ölçer",
+        "Kalıcı net kâr defteri, portföy düşüş freni ve sade masa kartları"
+      ]
+    },
     {
       "version": "1.182.2",
       "date": "2026-12-21",
@@ -119,13 +129,6 @@
       "date": "2026-12-17",
       "notes": [
         "Aktarım: bağlantı hatasından sonra 2 dk beklenir, çift gönderim olmaz"
-      ]
-    },
-    {
-      "version": "1.176.3",
-      "date": "2026-12-17",
-      "notes": [
-        "Simya: imzalı işlem göndermeden önce zincirde denenir; cüzdandan fazla SOL çıkaran işlem gönderilmez"
       ]
     }
   ]

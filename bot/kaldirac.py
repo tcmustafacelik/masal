@@ -45,7 +45,7 @@ DEFAULT = {
     # (engine.kural_temiz), mum = 1 saat. dir: both | long | short. Çıkış listeleri boş kalabilir: pozisyon o zaman
     # zarar durdur / kâr al (sl_atr, tp_atr) ve iz süren stopla kapanır. Kaldıraç, risk ölçekleme, tasfiye koruması aynıdır.
     "kural_on": False,
-    "lad_on": True,       # kademeli kâr alma: kripto LAD_STEPS / iz LAD_TR, hisse LAD_H_STEPS / iz LAD_H_TR
+    "lad_on": False,      # kademeli kâr alma (1.183.0 varsayılan kapalı: 180 günde 1,5 kat ücretle eksi)
     "kural": {"dir": "both", "long_in": [], "long_out": [], "short_in": [], "short_out": []},
 }
 # Kanıtlanmış çekirdek: "auto" açıkken bu değerler geçerlidir (settings.apply yazar). Hepsi kasaya oranlıdır;
@@ -377,7 +377,7 @@ def _manage(L, c, p, x, ts, cfg):
     if s * (x - p["tp"]) >= 0:
         _close(L, c, x, ts, "kâr al", cfg)
         return
-    lad = cfg.get("lad_on", True) and p.get("atr")
+    lad = cfg.get("lad_on", False) and p.get("atr")
     steps, ltr = (LAD_H_STEPS, LAD_H_TR) if c in HISSE else (LAD_STEPS, LAD_TR)
     if lad:
         want = lad_want(s * (x - p["entry"]) / p["atr"], steps)
@@ -475,7 +475,11 @@ def _decide(L, state, c, rows, px, ts, cfg, lev, win, coins, mod, rule):
     L["stats"]["signals"] += 1
     name = "UZUN" if side > 0 else "KISA"
     bad = None
-    if L["halt"]:
+    if cfg.get("hold"):
+        bad = "kural yenileyici yeni girişi kapattı (sağlam artı ayar yok)"
+    elif cfg.get("port_hold"):
+        bad = cfg.get("port_why") or "portföy düşüş freni"
+    elif L["halt"]:
         bad = "günlük zarar sınırı dolu"
     elif full(L, c, cfg)[0]:
         bad = f"en fazla {full(L, c, cfg)[1]} {full(L, c, cfg)[2]}pozisyon"

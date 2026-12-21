@@ -2053,6 +2053,29 @@ for _s, _v in (
 ):
     EN.setdefault(_key(_s), _v)
 
+# 1.183.0 kârlılık, risk freni, sade ajan masası
+for _s, _v in (
+    ("Portföy günlük düşüş", "Portfolio daily drawdown"),
+    ("Tüm masalar birlikte bu kadar düşünce yeni alım durur; açık pozisyonlar korunur. 0 = kapalı", "When all desks together fall this much, new buys stop; open positions stay protected. 0 = off"),
+    ("Portföy haftalık düşüş", "Portfolio weekly drawdown"),
+    ("Haftalık birleşik düşüş bu sınırı aşınca yeni alım durur. 0 = kapalı", "When the combined weekly drawdown exceeds this limit, new buys stop. 0 = off"),
+    ("Ters pozisyona izin", "Allow opposing positions"),
+    ("Açık: Global spot uzun + Futures kısa aynı coinde durabilir (çift ücret) · kapalı: aynı coinde ters pozisyon açılmaz", "On: Global spot long + Futures short may sit on the same coin (double fees) · Off: no opposing position on the same coin"),
+    ("Masalar", "Desks"),
+    ("net kâr, kazanma, durum", "net PnL, win rate, status"),
+    ("Nöbet / Korumalar", "Watch / Guards"),
+    ("Yalnız durdurur, al demez", "Only blocks, never says buy"),
+    ("henüz kapanış yok", "no closed trades yet"),
+    ("yeni alıma açık", "open for new buys"),
+    ("yeni işleme açık", "open for new trades"),
+    ("YENİLEYİCİ KAPATTI", "REFRESHER PAUSED"),
+    ("DURAKLADI", "PAUSED"),
+    ("sağlam artı kural yok; yeni giriş yok", "no robust positive rule; no new entries"),
+    ("açık pozisyonlar stop ve kâr al ile yönetilir", "open positions are managed with stop and take-profit"),
+    ("Kapalı (0): masa hiç durmaz", "Off (0): the desk never stops"),
+):
+    EN.setdefault(_key(_s), _v)
+
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with open(os.path.join(root, "docs", "en.json"), "w", encoding="utf-8") as f:

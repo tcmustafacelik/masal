@@ -237,7 +237,7 @@ class Portfolio:
         limit = self.cfg["max_coins"] if self.s["key"] == "grid" else self.risk["max_positions"]
         # yen_hold: Spot yenileyici (bot.spot_yen) seçili parite türünü yeni alıma kapalı tutuyor (eldekiler kurallarıyla satılır)
         return (not self.s["halted"] and not self.s["blocked_today"] and not self.s.get("paused") and not self.s.get("key_wait")
-                and not self.s.get("yen_hold")
+                and not self.s.get("yen_hold") and not self.s.get("port_hold")
                 and len(self.s["positions"]) < limit
                 and self.s["cash"] >= 50)
 
@@ -461,7 +461,8 @@ class Portfolio:
             if price <= avg * (1 - c["stop"]):
                 self._sell_lots(ts, inst, price, list(pos["lots"]), "Zarar sınırı")
             elif (len(pos["lots"]) < c["max_lots"] and not self.s["halted"] and not self.s["blocked_today"]
-                  and not self.s.get("paused") and not self.s.get("yen_hold") and self._room(self._lot(len(pos["lots"])))
+                  and not self.s.get("paused") and not self.s.get("yen_hold") and not self.s.get("port_hold")
+                  and self._room(self._lot(len(pos["lots"])))
                   and price <= pos["lots"][-1]["entry"] * (1 - step_for(c, len(pos["lots"]))) and self._entry_ok(closes, price, True, inst)
                   and self._gate(ts, inst, closes)):
                 self._buy(ts, inst, price, self._lot(len(pos["lots"])), f"{len(pos['lots']) + 1}. kademe")

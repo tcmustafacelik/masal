@@ -231,6 +231,13 @@ def setup_live(state, S):
     if bool(L.get("yen_hold", False)) != hold:
         note(L, "Spot yenileyici: yeni alım kapalı (eldeki coinler kurallarıyla satılır)" if hold else "Spot yenileyici: yeni alım açık")
     L["yen_hold"] = hold
+    try:
+        from . import port
+        port.tick(state, S)
+        L["port_hold"] = port.hold(state)
+    except Exception as e:
+        L["port_hold"] = False
+        print("Portföy freni okunamadı:", e)
     L["hand_sync"] = (S.get("spot") or {}).get("hand_sync") is not False if isinstance(S.get("spot"), dict) else True  # borsadaki elle işlemler masaya katılsın mı
     L["kasa"], L["armed"] = float(S["kasa"]), armed
     L["budget_set"] = raw_budget
@@ -388,7 +395,10 @@ def hisse_state(state):
         h = state.get("hsec") if isinstance(state.get("hsec"), dict) else {}
         from . import kaldirac
         kaldirac.HISSE_BRK["v"] = hisse_sec.hbrk(state)   # hisse kırılımı (None: Futures çekirdeği)
-        settings.AUTO_PICK = [x for x in (h.get("pick") or []) if isinstance(x, str)]
+        raw = [x for x in (h.get("pick") or []) if isinstance(x, str)]
+        rr = h.get("r") if isinstance(h.get("r"), dict) else {}
+        # 1.183.0: yalnız iki yarıda artı olanlar; PICK_N'e doldurmak için eksi sembol alınmaz
+        settings.AUTO_PICK = [x for x in raw if (not rr) or hisse_sec.both_ok(rr.get(x))][: hisse_sec.PICK_N]
         settings.STOCKS = set(h.get("all") or [])
         settings.HELD = set((state.get("lev") or {}).get("positions") or {}) | set((state.get("levr") or {}).get("pos") or {})
     except Exception as e:
@@ -876,7 +886,7 @@ def instant_buys(live, series):
             if prices.get(inst):
                 s["last_prices"][inst] = prices[inst]
             continue
-        if s["halted"] or s["blocked_today"] or s.get("paused") or s.get("yen_hold") or s.get("key_wait") or not live._room(live._lot(c["max_lots"] - 1)):
+        if s["halted"] or s["blocked_today"] or s.get("paused") or s.get("yen_hold") or s.get("port_hold") or s.get("key_wait") or not live._room(live._lot(c["max_lots"] - 1)):
             break  # en küçük kademeye bile yer yok
         # Bekçi: alış-satış farkı yüksekse (sığ tahta) alım yapılmaz; kayma zarara çevirir
         spread = okx.SPREAD.get(inst, 0)
@@ -1184,6 +1194,7 @@ def _turn(state, S, N, t_start):
     try:
         from . import kural_yen
         kural_yen.tick(state, S, N)
+        kural_yen.apply(state)  # tarama bittiyse kapı aynı turda güncellensin
     except Exception as e:
         print("Kural yenileyici çalışmadı:", e)
     try:
@@ -1324,13 +1335,28 @@ def _turn(state, S, N, t_start):
         print("Global spot masası hatası:", e)
     try:
         from . import kaldirac
-        kaldirac.step(state, lev_view(S))  # futures sinyal motoru (kararları gerçek masa uygular; ağ işi arka planda)
+        SL = lev_view(S)
+        lv = dict(SL.get("lev") or {})
+        try:
+            from . import port
+            lv["port_hold"] = port.hold(state)
+            lv["port_why"] = port.why(state)
+        except Exception:
+            pass
+        kaldirac.step(state, {**SL, "lev": lv})  # futures sinyal motoru (kararları gerçek masa uygular; ağ işi arka planda)
     except Exception as e:
         print("Kaldıraç masası hatası:", e)
     try:
         from . import kaldirac, kaldirac_gercek
         SL = lev_view(S)
-        kaldirac_gercek.step(state, SL, {**kaldirac.DEFAULT, **(SL.get("lev") or {})}, N)  # aynı kararlar gerçek parayla (OKX Global)
+        lv = {**kaldirac.DEFAULT, **(SL.get("lev") or {})}
+        try:
+            from . import port
+            lv["port_hold"] = port.hold(state)
+            lv["port_why"] = port.why(state)
+        except Exception:
+            pass
+        kaldirac_gercek.step(state, SL, lv, N)  # aynı kararlar gerçek parayla (OKX Global)
     except Exception as e:
         print("Gerçek kaldıraç masası hatası:", e)
     try:
@@ -1340,7 +1366,8 @@ def _turn(state, S, N, t_start):
         print("Simya masası hatası:", e)
     try:
         from . import meme, meme_gercek
-        meme_gercek.step(state, S, {**meme.DEFAULT, **(S.get("meme") or {})}, N)  # aynı kararlar Simya cüzdanında
+        mc = {**meme.DEFAULT, **(S.get("meme") or {}), "_state": state}
+        meme_gercek.step(state, S, mc, N)  # aynı kararlar Simya cüzdanında
     except Exception as e:
         print("Gerçek Simya masası hatası:", e)
     state.pop("viopr", None)  # kaldırılan VİOP (Deniz Yatırım) masasının eski kaydı
@@ -1355,6 +1382,12 @@ def _turn(state, S, N, t_start):
         PERF["nt"] = notify.stat()
     except Exception:
         pass
+    try:
+        from . import pnl, port
+        port.tick(state, S)
+        pnl.ingest(state)
+    except Exception as e:
+        print("Kâr defteri / portföy freni yazılamadı:", e)
     state["perf"] = dict(PERF)
     # Gönderilen bildirimler buluta da yazılır (gerçek hesabın şifreli kaydında): uygulama her cihazda aynı listeyi görür
     if N.queue:

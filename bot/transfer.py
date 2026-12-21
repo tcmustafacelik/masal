@@ -1073,16 +1073,38 @@ def _split_take(sp, dep, X):
     return True
 
 
-def desk_split(rest, gs_live, mode):
-    """Yeni yatırmanın masalara dağılımı (USDT). "simya": tamamı Simya. "split": Global spot gerçek masası
-    kapalıysa tamamı Futures, değilse yarı yarıya. Simya payı bu işlevden önce ayrılır."""
+def desk_split(rest, gs_live, mode, fut_live=True):
+    """Yeni yatırmanın masalara dağılımı (USDT). "simya": tamamı Simya. "split": yalnız yeni alıma açık
+    (yenileyicisi geçen / elle yönetilen) masalara gider. İkisi de kapalıysa tutar masalara yazılmaz
+    (para Global fonda / OKX TR'de nakit kalır). Simya payı bu işlevden önce ayrılır."""
     rest = round(max(0.0, float(rest)), 2)
     if mode == "simya":
         return {"fut": 0.0, "gs": 0.0, "simya": rest}
+    if not gs_live and not fut_live:
+        return {"fut": 0.0, "gs": 0.0, "simya": 0.0}
     if not gs_live:
         return {"fut": rest, "gs": 0.0, "simya": 0.0}
+    if not fut_live:
+        return {"fut": 0.0, "gs": rest, "simya": 0.0}
     fut = math.floor(rest * 50) / 100
     return {"fut": fut, "gs": round(rest - fut, 2), "simya": 0.0}
+
+
+def _desk_live(S, desk):
+    """Otomatik bölüştürme için masa yeni alıma açık mı. Elle yönetim (yen kapalı) açık sayılır."""
+    S = S or {}
+    if desk == "gs":
+        g = S.get("gspot") or {}
+        return g.get("on", True) is not False and bool(g.get("real"))
+    if desk == "fut":
+        lv = S.get("lev") or {}
+        if lv.get("on", True) is False:
+            return False
+        return lv.get("hold") is not True
+    if desk == "spot":
+        sp = S.get("spot") if isinstance(S.get("spot"), dict) else {}
+        return sp.get("hold") is not True
+    return True
 
 
 def _split_step(X, state, cfg, C, N, now, busy, S=None):
@@ -1117,13 +1139,13 @@ def _split_step(X, state, cfg, C, N, now, busy, S=None):
         _note(X, "Otomatik bölüştürme kapatıldı: gönderilmemiş aktarım durduruldu, para OKX TR'de kaldı")
     elif job and job["stage"] == "done" and jid not in sp["done"]:
         got = float(job.get("got") or job["amt"])
-        g = (S or {}).get("gspot") or {}
-        gs_live = S is None or (g.get("on", True) is not False and bool(g.get("real")))
+        gs_live = S is None or _desk_live(S, "gs")
+        fut_live = S is None or _desk_live(S, "fut")
         mode = "simya" if cfg.get("auto_split") == "simya" else "split"
         # Simya payı (açıksa, yalnız "split"): Global'e ulaşan tutarın yüzdesi önce ayrılır, kalan eskisi gibi bölünür.
         # "simya"da tutarın tamamı Simya'ya gider; pay ayrıca ayrılmaz (aynı para iki kez gitmesin).
         pay = 0.0 if mode == "simya" else _mpay_take(X, cfg, got, "job:" + jid)
-        parts = desk_split(round(got - pay, 2), gs_live, mode)
+        parts = desk_split(round(got - pay, 2), gs_live, mode, fut_live)
         fut, gs, sim = parts["fut"], parts["gs"], parts["simya"]
         sp["fut"], sp["gs"] = round(sp["fut"] + fut, 2), round(sp["gs"] + gs, 2)
         sp["done"] = (sp["done"] + [jid])[-100:]
@@ -1134,8 +1156,12 @@ def _split_step(X, state, cfg, C, N, now, busy, S=None):
             text = f"{src} yatırıldı → Simya {sim:.2f} USDT"
             job["msg"] = f"Simya'ya aktarılacak: {sim:.2f} USDT (Simya birikimine yazıldı)"
         else:
-            text = f"{src} yatırıldı → Futures {fut:.2f} USDT, Global {gs:.2f} USDT" + (f", Simya payı {pay:.2f} USDT" if pay else "")
-            job["msg"] = f"bölüştürüldü: Futures {fut:.2f} · Global spot {gs:.2f} USDT" + (f" · Simya payı {pay:.2f} USDT" if pay else "")
+            if not fut_live and not gs_live:
+                text = f"{src} yatırıldı → masalara yazılmadı (Spot/Global/Futures yeni alıma kapalı); para fonda nakit"
+                job["msg"] = "bölüştürülmedi: açık masa yok, para fonda duruyor"
+            else:
+                text = f"{src} yatırıldı → Futures {fut:.2f} USDT, Global {gs:.2f} USDT" + (f", Simya payı {pay:.2f} USDT" if pay else "")
+                job["msg"] = f"bölüştürüldü: Futures {fut:.2f} · Global spot {gs:.2f} USDT" + (f" · Simya payı {pay:.2f} USDT" if pay else "")
         sp["hist"] = (sp["hist"] + [{"ts": int(now * 1000), "tl": dep.get("tl", 0), "usdt": dep.get("usdt", 0), "fut": fut, "gs": gs,
                                      **({"mp": pay} if pay else {}), **({"simya": sim} if sim else {})}])[-10:]
         _note(X, ("Simya'ya ayrıldı: " if mode == "simya" else "Bölüştürüldü: ") + text)
@@ -1159,6 +1185,9 @@ def _split_step(X, state, cfg, C, N, now, busy, S=None):
             job["fail_ts"] = int(now * 1000)
     # 2) sıradaki yatırma(lar) için yeni iş
     if not on or sp.get("job") or not sp["pend"] or not C["g"].ok:
+        return
+    # 1.183.0: Global ve Futures yeni alıma kapalıysa para OKX TR'de kalır (Spot yenileyici açıksa orada kullanılır)
+    if cfg.get("auto_split") != "simya" and S is not None and not _desk_live(S, "gs") and not _desk_live(S, "fut"):
         return
     r = float(X.get("usdtry") or 0)
     if r <= 0:

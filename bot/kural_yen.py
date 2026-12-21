@@ -9,7 +9,8 @@ kendisi yakalar. Geçmişe uydurmayı önleyen şartlar (hepsi gerekir):
   - ücret 1,5 kat sayıldığında da artı (doğrulayıcı),
   - şimdiki kuraldan açıkça iyi: kötü yarısı en az 3 puan yüksek, toplamı düşük değil, en büyük düşüşü en fazla
     10 puan kötü. Şimdiki kural iki yarıdan birinde ekside ise şartları sağlayan en iyi ayara geçilir.
-Hiçbir ayar şartları sağlamazsa kural değişmez; şimdiki kural da ekside ise uyarı bildirimi gider.
+Hiçbir ayar şartları sağlamazsa kural değişmez; şimdiki kural da ekside ise yeni giriş durur (1.183.0:
+Spot / Global yenileyicileri gibi). Eldeki pozisyonlar kendi stop / kâr al kurallarıyla yönetilir.
 
 Tarama ayrı bir süreçte yapılır (python -m bot.kural_yen tarama): uzun hesap botun turlarını yavaşlatmaz. Yalnız herkese
 açık piyasa verisi okunur; emir vermez. Seçim state["kyen"]'e yazılır, her tur kaldirac.CORE'a uygulanır; kaldirac.CORE
@@ -37,6 +38,7 @@ def _p(v):
     """Yüzde, Türkçe biçim: +%36,1 / −%3,8"""
     return ("+" if v >= 0 else "−") + "%" + f"{abs(v):.1f}".replace(".", ",")
 _TH = {"t": None, "res": None, "try": 0.0, "man": None}   # man: süren tarama elle istendiyse isteğin kimliği (bot.kurallar)
+ST = {"open": True}  # yeni giriş kapısı: tarama yokken açık (eski kayıt); weak tarama kapatır
 
 
 def clean(c):
@@ -55,12 +57,24 @@ def clean(c):
 
 
 def apply(state):
-    """Kayıtlı seçimi motorun çekirdeğine uygular (her tur, ayarlar okunmadan önce)."""
+    """Kayıtlı seçimi motorun çekirdeğine uygular (her tur, ayarlar okunmadan önce).
+    Kapı: son tarama 'weak' ise (sağlam artı ayar yok) yeni giriş kapalı; tarama yoksa açık kalır."""
     from . import kaldirac
     k = state.get("kyen") if isinstance(state.get("kyen"), dict) else {}
     c = clean(k.get("core"))
     if c:
         kaldirac.CORE.update(c)
+    if k.get("open") is False or k.get("weak") is True:
+        ST["open"] = False
+    else:
+        ST["open"] = True
+
+
+def allow(lv=None):
+    """settings.apply için: Futures yeni işleme açık mı. Kullanıcı kendi kuralını kullanıyorsa (auto kapalı) True."""
+    if isinstance(lv, dict) and lv.get("auto", True) is False:
+        return True
+    return ST["open"] is True
 
 
 def set_core(state, core, why=""):
@@ -164,7 +178,8 @@ def _record(state, res, N):
     prev = {k: kaldirac.CORE[k] for k in KEYS}
     new = res.get("pick")
     k = {"ts": int(time.time()), "days": DAYS, "cur": res.get("cur"), "best": res.get("best"), "why": res.get("why", ""),
-         "core": (state.get("kyen") or {}).get("core") or prev, "curh": res.get("cur_hard")}
+         "core": (state.get("kyen") or {}).get("core") or prev, "curh": res.get("cur_hard"),
+         "weak": bool(res.get("weak")), "open": not bool(res.get("weak"))}
     if new and {kk: new[kk] for kk in KEYS} != prev:
         from . import kurallar
         kurallar.auto_backup(state, "kyen")    # değişmeden hemen önce eski hâl yedeklenir
@@ -181,8 +196,12 @@ def _record(state, res, N):
     else:
         state["kyen"] = k
         print("Kural yenileyici: kural değişmedi.", res.get("why", ""))
+        apply(state)
         if res.get("weak") and N:
-            N.add("rules", "Kural yenileyici · uyarı", res.get("why", ""), 4, ["warning"])
+            N.add("rules", "Kural yenileyici · yeni giriş kapalı",
+                  (res.get("why", "") + " Yeni Futures girişi durdu; açık pozisyonlar kurallarıyla yönetilir."), 4, ["warning"])
+        elif res.get("weak"):
+            print("Kural yenileyici: sağlam artı ayar yok; Futures yeni girişe kapalı.")
 
 
 # ---------------- tarama (ayrı süreçte) ----------------
@@ -249,7 +268,7 @@ def _scan(coins, cur):
         else:
             weak = True
             why = (f"Şimdiki Futures kuralı son {DAYS} günde zayıf (yarılar {_p(cu[1])} / {_p(cu[2])}) ve şartları sağlayan "
-                   "daha iyi bir ayar bulunamadı; kural değiştirilmedi. Futures'ı izle.")
+                   "daha iyi bir ayar bulunamadı; kural değiştirilmedi. Yeni giriş kapalı, açık pozisyonlar yönetilir.")
     best = R[cands[0]] if cands else None
     hard_of = lambda k: round(K.replay(S, {**base, "brk_h": k[0], "sl_atr": k[1], "tp_atr": k[2], "fee_pct": base["fee_pct"] * 1.5}, DAYS)["pnl_pct"], 1)
     return {"pick": pick, "why": why, "weak": weak, "cur": cu, "best": best, "n": len(R), "coins": len(S),

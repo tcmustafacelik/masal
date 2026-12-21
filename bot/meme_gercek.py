@@ -11,8 +11,9 @@ meme.wallet adresiyle birebir tutmazsa masa HİÇBİR işlem yapmaz (yanlışlı
 
 Alım-satım Jupiter Ultra üzerinden (SOL ↔ token). Kurallar:
   - Her girişte cüzdandaki boş SOL'un %size_pct'i; ücretler için en az 0.02 SOL hep bırakılır
-  - Fiyat etkisi %max_slip'i aşan alım reddedilir (sebebiyle kaydedilir); satışta çıkış önceliklidir
-  - Toplam zarar freni isteğe bağlı: max_loss $ > 0 ise o kadar zararda masa durur (açık tokenler satılır); 0 kapalı
+  - Fiyat etkisi %max_slip'i aşan alım reddedilir; satışta da bakılır (1.183.0). Normal kâr al / iz süren stopta
+    kötü yol birkaç kez beklenir, sonra bölünerek veya sınırlı denemeden sonra satılır: pozisyon sonsuza kilitlenmez
+  - Toplam zarar freni: max_loss $ > 0 ise o kadar zararda masa durur (açık tokenler satılır); 0 kapalı. Varsayılan 15
   - Deneme masası bir tokeni satınca gerçek masa da satar; satılamayan token her turda yeniden denenir
   - Kademeli kâr alma (meme.ladder_of): kısmi satış olayları elde kalanın oranıyla gelir; her biri bir kez uygulanır,
     yarım kalan (tp_due) birleştirilip yeniden denenir. "sold" = ilk tutarın satılan yüzdesi (yedek kâr al çift satmasın)
@@ -56,7 +57,8 @@ HAND_MIN = 1.0  # USDT: cüzdanda elle alınan (kayıtta olmayan) token bu değe
 HAND_RECHECK = 120  # sn (1.182.0; eskiden 600): küçük (katılmayan) tokenin fiyatı en erken bu kadar sonra yeniden sorulur
 _HAND_CK = {}
 TP_RETRY = 20_000  # ms: başarısız kısmi satış en erken bu kadar sonra yeniden denenir
-DEFAULT = {"real": False, "wallet": "", "max_loss": 0.0, "max_slip": 3.0, "real_reset": 0, "hand_sync": True, "dust_auto": True}
+DEFAULT = {"real": False, "wallet": "", "max_loss": 15.0, "max_slip": 3.0, "real_reset": 0, "hand_sync": True, "dust_auto": True}
+SELL_IMP_RETRY = 3  # normal çıkışta yüksek fiyat etkisi: bu kadar tur bekle, sonra böl / sat
 TITLE = "Simya"
 SYNC = 10
 _A = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
@@ -557,6 +559,52 @@ def _value(R, prices):
     return v
 
 
+def _impact_of(o):
+    """Jupiter kotasyonundan fiyat etkisi (%). Okunamazsa None."""
+    if not isinstance(o, dict):
+        return None
+    try:
+        if o.get("priceImpact") is not None:
+            return abs(float(o["priceImpact"]))
+        if o.get("priceImpactPct") is not None:
+            return abs(float(o["priceImpactPct"])) * 100
+        if o.get("inUsdValue") and o.get("outUsdValue"):
+            return max(0.0, (1 - float(o["outUsdValue"]) / float(o["inUsdValue"])) * 100)
+    except (TypeError, ValueError):
+        return None
+    return None
+
+
+def _sell_emergency(reason):
+    r = str(reason or "").lower()
+    return any(k in r for k in ("zarar", "stop", "süre", "likidite", "toplam zarar", "masa durdu", "acil",
+                                "çekim", "sweep", "toz", "elle", "deneme masası sattı", "yeniden deneme"))
+
+
+def _sell_impact(p, o, cfg, reason, frac):
+    """Satış fiyat etkisi. Dönen: (bekle, sebep, böl). Asla sonsuza kilitlemez."""
+    cfg = cfg or {}
+    try:
+        lim = float(cfg.get("max_slip") or 3)
+    except (TypeError, ValueError):
+        lim = 3.0
+    imp = _impact_of(o)
+    if imp is None or imp <= lim:
+        p.pop("imp_n", None)
+        return False, "", False
+    n = int(p.get("imp_n") or 0) + 1
+    p["imp_n"] = n
+    why = f"fiyat etkisi %{imp:.1f}, sınır %{lim:g}"
+    emerg = _sell_emergency(reason)
+    wait_n = 1 if emerg else SELL_IMP_RETRY
+    if n <= wait_n:
+        return True, why + f" · deneme {n}/{wait_n}", False
+    if not emerg and frac >= 0.999 and n <= wait_n + 2:
+        return False, why, True  # bölünmüş satış
+    p.pop("imp_n", None)
+    return False, why + " · sınırlı deneme sonrası çıkış (pozisyon kilitlenmesin)", False
+
+
 def _sell(key, R, m, reason, cfg, frac=1.0):
     p = R["pos"][m]
     frac = 1.0 if not frac or frac >= 0.999 else max(0.01, float(frac))
@@ -577,6 +625,15 @@ def _sell(key, R, m, reason, cfg, frac=1.0):
     if amt <= 0:
         return
     o = _swap(key, R["addr"], m, SOL, amt)
+    skip, why_imp, split = _sell_impact(p, o, cfg, reason, frac)
+    if skip:
+        _note(R, "risk", f"GERÇEK SATIŞ BEKLEDİ {p['sym']}: {why_imp}")
+        raise RuntimeError(why_imp)
+    if split:
+        _note(R, "info", f"{p['sym']}: fiyat etkisi yüksek, yarısı satılıyor ({why_imp})")
+        return _sell(key, R, m, reason + " · bölünmüş", cfg, 0.5)
+    if why_imp:
+        reason = f"{reason} · {why_imp}"
     sol0 = None
     if frac >= 1:
         try:
@@ -697,6 +754,14 @@ def _buy(key, R, ev, cfg):
             return  # kimliksiz ya da daha önce işlenmiş istek: ikinci kez alınmaz
         R["mdone"] = ((R.get("mdone") or []) + [rid])[-60:]
     bad = ("masa durdu" if R["dead"] else "zaten var" if m in R["pos"] and not man else None)
+    if not bad:
+        try:
+            from . import port
+            st = cfg.get("_state") if isinstance(cfg, dict) else None
+            if isinstance(st, dict) and port.hold(st):
+                bad = port.why(st) or "portföy düşüş freni"
+        except Exception:
+            pass
     free = R["sol"] - RESERVE
     if man:
         try:

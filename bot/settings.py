@@ -38,10 +38,10 @@ DEFAULTS = {
     "desk_cmd": [],  # futures elle kapat/aç, Simya elle sat, eşleştir istekleri
     "kural_req": [],  # Kurallar menüsü istekleri (bot.kurallar): elle test, öneriyi uygula / reddet, yedek al / geri dön / sil
     # Simya masası (Solana, Simya cüzdanı): otomatik bölüştürmeden pay almaz; bütçe cüzdandaki tutardır, kâr masada kalır.
-    # on: sinyal motoru (ajanlar) · real: gerçek alım-satım (uygulamadaki masa anahtarı) · max_loss 0 = toplam zarar freni kapalı
+    # on: sinyal motoru (ajanlar) · real: gerçek alım-satım (uygulamadaki masa anahtarı) · max_loss 0 = toplam zarar freni kapalı (1.183.0 varsayılan 15 USDT)
     "meme": {"hand_sync": True, "dust_auto": True, "on": True, "real": False, "wallet": "", "size_pct": 15, "max_pos": 10, "min_liq": 10000, "liq_auto": True, "max_fdv": 20000000,
              "min_age_min": 5, "max_age_h": 168, "tp_pct": 100, "tp_part": 50, "trail_from": 30, "trail_pct": 18, "sl_pct": 15,
-             "max_hold_h": 6, "max_m5": 20, "min_ratio": 1.2, "min_buys": 6, "max_h1": 0, "max_slip": 3.0, "max_loss": 0.0,
+             "max_hold_h": 6, "max_m5": 20, "min_ratio": 1.2, "min_buys": 6, "max_h1": 0, "max_slip": 3.0, "max_loss": 15.0,
              "real_reset": 0,
              # Kademeli kâr alma (varsayılan açık): +%be_pct'te stop alışa, +%tp1_pct'te %tp1_part, +%tp2_pct'te %tp2_part satılır
              "ladder_on": True, "be_pct": 15, "tp1_pct": 25, "tp1_part": 25, "tp2_pct": 50, "tp2_part": 25, "tp3_pct": 35, "tp3_part": 15,
@@ -51,9 +51,9 @@ DEFAULTS = {
     "xfer_req": [],  # uygulamadan aktarım istekleri [{id, ts, dir, amt, src}]; her biri bir kez işlenir
     "convert": {"ts": 0},
     "target": {"on": False, "amount": 20000, "mode": "profit"},  # açıksa hedefe ulaşınca her şey satılır ve bot durur
-    "lev": {"hand_sync": True, "on": True, "preset": 0, "bank": 100.0, "lev": 3, "risk_pct": 1.0, "max_pos": 3, "sl_atr": 6.0, "tp_atr": 24.0, "auto": True, "daily_loss_pct": 5, "fee_pct": 0.05, "slip_pct": 0.05, "coins": ["BTC", "ETH", "SOL", "XRP", "DOGE", "HYPE", "ZEC", "PEPE"], "brk_h": 20, "trend_h": 200, "trend_on": True, "real": False, "real_budget": 30.0, "real_lev": 3, "max_loss": 10.0, "real_reset": 0, "cross_ok": True, "ret": 0,
+    "lev": {"hand_sync": True, "on": True, "preset": 0, "bank": 100.0, "lev": 3, "risk_pct": 1.0, "max_pos": 3, "sl_atr": 6.0, "tp_atr": 24.0, "auto": True, "daily_loss_pct": 5, "fee_pct": 0.05, "slip_pct": 0.05, "coins": ["BTC", "ETH", "SOL", "XRP", "DOGE", "HYPE", "ZEC", "PEPE"], "brk_h": 20, "trend_h": 200, "trend_on": True, "real": False, "real_budget": 30.0, "real_lev": 3, "max_loss": 10.0, "real_reset": 0, "cross_ok": False, "ret": 0,
             "kural_on": False, "kural": {"dir": "both", "long_in": [], "long_out": [], "short_in": [], "short_out": []},
-            "add_fold": 0.0, "lad_on": True},  # futures masası (OKX Global); kural: kendi kuralım (kaldirac.kural_lev)
+            "add_fold": 0.0, "lad_on": False},  # futures masası (OKX Global); kural: kendi kuralım (kaldirac.kural_lev). 1.183.0: kademe ve ters pozisyon varsayılan kapalı
     # sell: seçili coinleri elle sat (zaman damgası yeniyse listedekiler bir kez satılır) · convert: zaman damgası yeniyse
     # alım-satım hesabındaki boş TL'nin tamamı seçili pariteye çevrilir · target.mode: "profit" = toplam kâr bu tutara
     # ulaşınca; "total" = bottaki para + kasadaki yedek toplamı bu tutara ulaşınca
@@ -62,7 +62,8 @@ DEFAULTS = {
     "budget": 2000,         # bottaki başlangıç parası (TL)
     "kasa": 10000,          # hesaptaki toplam kasa (TL)
     "topup": {"amount": 250, "profit_pct": 5, "days": 7},
-    "risk": {"trade_pct": 10, "max_positions": 5, "stop_pct": 5, "daily_loss_pct": 3, "kill_pct": 15},
+    "risk": {"trade_pct": 10, "max_positions": 5, "stop_pct": 5, "daily_loss_pct": 3, "kill_pct": 15,
+             "port_day_pct": 8, "port_week_pct": 15},  # portföy düşüş freni (%); 0 = o ufuk kapalı
     "grid": {"step_pct": 3, "lot_pct": 4, "lot_tp_pct": 4, "max_lots": 3, "max_coins": 3, "stop_pct": 7, "use_pct": 40, "trend_filter_pct": 1, "instant": True, "step3_pct": 4, "lot2_pct": 100, "lot3_pct": 100, "sma_hours": 20, "vol_filter": 2, "pos_tp_pct": 0, "trail": True},
     "dip": {"dip_pct": 3, "rsi_max": 35, "take_profit_pct": 4, "max_hold_hours": 48},
     "trend": {"trailing_pct": 4},
@@ -371,7 +372,7 @@ def apply(s):
     # Simya: kendi listesi (token adresi ya da sembol) + ortak liste (aynı sembolde de yeni alım yok)
     config.BAN["meme"] = set(allb) | {config.ban_key(x) for x in (b.get("meme") or []) if isinstance(x, str) and x.strip()}
     # Global spot (uzun) ile futures (kısa) aynı coinde ters pozisyon tutabilir mi (Ayarlar → Futures)
-    config.CROSS_OK = bool((s.get("lev") or {}).get("cross_ok", True))
+    config.CROSS_OK = bool((s.get("lev") or {}).get("cross_ok", False))
     from . import engine
     engine.MARKET_REF = f"BTC-{config.QUOTE}"
     config.RISK.update(risk_cfg(s["risk"], base))
@@ -399,6 +400,17 @@ def apply(s):
     config.STRATEGIES["trend"].update(trailing=t["trailing_pct"] / 100)
     # Kendi kuralım: geçerli şema motora yazılır; bozuksa varsayılan örnek kalır (load zaten "grid"e düşürür)
     config.STRATEGIES["kural"]["rules"] = kural_rules(s.get("kural")) or copy.deepcopy(config.KURAL_VARSAYILAN)
+    # Futures yenileyici: sağlam artı kural yoksa yeni giriş durur (eldeki pozisyonlar yönetilir)
+    lv = s.get("lev")
+    if isinstance(lv, dict):
+        lv["hold"] = False
+        try:
+            from . import kural_yen
+            if lv.get("real") and lv.get("auto", True) is not False:
+                lv["hold"] = kural_yen.allow(lv) is not True
+        except Exception as e:
+            lv["hold"] = lv.get("auto", True) is not False
+            print("Kural yenileyici okunamadı; Futures yeni işleme kapalı sayıldı:", e)
 
 
 def risk_cfg(r, base=None):

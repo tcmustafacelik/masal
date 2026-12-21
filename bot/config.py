@@ -91,7 +91,7 @@ def ban_key(x):
     return x.upper().split("-")[0].split("/")[0]
 
 
-CROSS_OK = True  # aynı coinde Global spot uzun + futures kısa serbest mi (settings.apply günceller)
+CROSS_OK = False  # aynı coinde Global spot uzun + futures kısa serbest mi (settings.apply günceller; 1.183.0 varsayılan kapalı)
 
 
 def banned(desk, *names):

@@ -1512,7 +1512,7 @@ def step(state, S, N=None):
         if A != {"on": on, "why": why, "bt": bt, "trail": trail}:
             R["avci"] = {"on": on, "why": why, "bt": bt, "trail": trail}
         c["avci_on"], c["avci_trail"] = on, trail
-        can = c["real"] and not R["halt"] and not S.get("paused")
+        can = c["real"] and not R["halt"] and not S.get("paused") and not (isinstance(state.get("port"), dict) and state["port"].get("hold"))
         acts = decide(R, c, snap, R["start"], can, ts, _fut_short(state))
         if acts:
             _send(R, acts)

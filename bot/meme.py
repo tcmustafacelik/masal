@@ -478,8 +478,88 @@ def _golge_due(M, ts):
     return out[:30]
 
 
+def _golge_cfg():
+    return {**DEFAULT}
+
+
+def golge_sim(r, cfg=None):
+    """Gölge kaydını gerçek çıkış kurallarıyla (zarar kes, kademe, iz süren stop, süre) ve gidiş-dönüş ücret + kayma
+    ile net yüzdeye çevirir. Ham 1s/6s fiyat değişimi yerine bu sayı kullanılır."""
+    cfg = {**DEFAULT, **(cfg or {})}
+    px0 = float(r.get("px") or 0)
+    if px0 <= 0:
+        return None
+    fee = float(cfg.get("fee_pct") or 0.5) / 100
+    slip = float(cfg.get("slip_pct") or 1.0) / 100
+    rt = 2 * (fee + slip)  # gidiş + dönüş
+    sl = float(cfg.get("sl_pct") or 15)
+    trail_from = float(cfg.get("trail_from") or 30)
+    trail_pct = float(cfg.get("trail_pct") or 18)
+    tp = float(cfg.get("tp_pct") or 100)
+    tp_part = float(cfg.get("tp_part") or 50) / 100
+    # gözlenen yol: giriş, dip, zirve, 1s, 6s (sıra bilinmez: önce aleyhe uç, temkinli)
+    path = [px0]
+    if r.get("lo"):
+        path.append(float(r["lo"]))
+    if r.get("hi"):
+        path.append(float(r["hi"]))
+    for h, _ in GOLGE_MARKS:
+        if r.get(f"p{h}") is not None:
+            path.append(px0 * (1 + float(r[f"p{h}"]) / 100))
+    peak, sold, realized, left = px0, 0.0, 0.0, 1.0
+    be = False
+    L = ladder_of(cfg)
+    for px in path:
+        if px <= 0 or left <= 0:
+            break
+        peak = max(peak, px)
+        gain = (px / px0 - 1) * 100
+        pg = (peak / px0 - 1) * 100
+        if L["on"] and pg >= L["be"]:
+            be = True
+        if gain <= -sl:
+            realized += left * (px / px0)
+            left = 0
+            break
+        if be and gain <= 0:
+            realized += left * (px / px0)
+            left = 0
+            break
+        if pg >= trail_from and px <= peak * (1 - trail_pct / 100):
+            realized += left * (px / px0)
+            left = 0
+            break
+        want = want_sold(cfg, gain) / 100
+        if want > sold + 0.001:
+            frac = (want - sold) / max(1e-9, 1 - sold)
+            realized += left * frac * (px / px0)
+            left *= 1 - frac
+            sold = want
+        elif gain >= tp and sold < tp_part:
+            frac = (tp_part - sold) / max(1e-9, 1 - sold)
+            realized += left * frac * (px / px0)
+            left *= 1 - frac
+            sold = tp_part
+    if left > 0:
+        last = path[-1] if path else px0
+        realized += left * (last / px0)
+    net = (realized - 1) * 100 - rt * 100
+    return round(net, 2)
+
+
+def _golge_sim(r, cfg):
+    n = golge_sim(r, cfg)
+    if n is not None:
+        r["net"] = n
+        if "p6" in r:
+            r["net6"] = n
+        elif "p1" in r:
+            r["net1"] = n
+
+
 def _golge_mark(M, pairs, ts):
     G = M.get("golge") or {}
+    cfg = _golge_cfg()
     for m, r in (G.get("rows") or {}).items():
         p = pairs.get(m)
         if not p:
@@ -493,6 +573,10 @@ def _golge_mark(M, pairs, ts):
             if f"p{h}" not in r and ts - r["ts"] >= ms:
                 r[f"p{h}"] = round((px / r["px"] - 1) * 100, 1) if px > 0 else -100.0
                 r[f"l{h}"] = round(liq)
+        try:
+            _golge_sim(r, cfg if isinstance(cfg, dict) else {})
+        except Exception:
+            pass
 
 
 def golge_public(M):
@@ -509,6 +593,10 @@ def golge_public(M):
             o[f"n{h}"] = len(v)
             o[f"avg{h}"] = round(sum(v) / len(v), 1) if v else None
             o[f"win{h}"] = sum(1 for x in v if x > 0)
+        nv = [r["net"] for r in rows if r.get("net") is not None]
+        o["nnet"] = len(nv)
+        o["avgnet"] = round(sum(nv) / len(nv), 1) if nv else None
+        o["winnet"] = sum(1 for x in nv if x > 0)
         o["rug"] = sum(1 for r in rows if (r.get("lo") and r["lo"] < r["px"] * 0.1)
                        or any(r.get(f"l{h}") is not None and r[f"l{h}"] < r["liq"] * 0.2 for h, _ in GOLGE_MARKS))
         o["peak"] = round(sum((r.get("hi", r["px"]) / r["px"] - 1) * 100 for r in rows) / len(rows), 1) if rows else None
@@ -718,6 +806,7 @@ def _manual_apply(state, M, cfg, r, res, pairs, rug, ts):
 
 def step(state, S):
     """Her OKX turunda çağrılır; ağ işi arka planda, burada sadece karar verilir."""
+    step._state = state
     cfg = {**DEFAULT, **(S.get("meme") or {})}
     if not cfg.get("on"):
         return
@@ -859,6 +948,20 @@ def step(state, S):
             _golge_add(M, m, p, rug.get(m), cfg, ts, sym, sig)  # deneme sayacı: yalnız kayıt, alım yok
         except Exception as e:
             print("Deneme sayacı yazılamadı:", e)
+        if not bad:
+            try:
+                from . import port
+                st = getattr(step, "_state", None)
+                if isinstance(st, dict) and port.hold(st):
+                    bad = port.why(st) or "portföy düşüş freni"
+            except Exception:
+                pass
+        if not bad:
+            lim = float(cfg.get("max_loss") or 0)
+            if lim > 0:
+                realized = sum(float(t.get("pnl") or 0) for t in (M.get("trades") or []) if t.get("side") == "SAT")
+                if realized <= -lim:
+                    bad = f"toplam zarar freni ({lim:g} USDT)"
         if bad:
             M["stats"]["blocked"] += 1
             ag["guard"] = {"last": ts, "sym": sym, "why": bad}

@@ -130,7 +130,7 @@ interface Settings {
   budget: number;
   kasa: number;
   topup: { amount: number; profit_pct: number; days: number };
-  risk: { trade_pct: number; max_positions: number; stop_pct: number; daily_loss_pct: number; kill_pct: number };
+  risk: { trade_pct: number; max_positions: number; stop_pct: number; daily_loss_pct: number; kill_pct: number; port_day_pct?: number; port_week_pct?: number };
   grid: { step_pct: number; lot_pct: number; lot_tp_pct: number; max_lots: number; max_coins: number; stop_pct: number; use_pct?: number; trend_filter_pct?: number;
   vol_filter?: number; instant?: boolean; step3_pct?: number; lot2_pct?: number; lot3_pct?: number; sma_hours?: number; pos_tp_pct?: number };
   dip: { dip_pct: number; rsi_max: number; take_profit_pct: number; max_hold_hours: number };

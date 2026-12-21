@@ -10,7 +10,7 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "summary.jso
 
 # Herkese açık özette gösterilmeyen ayarlar (para tutarları, cüzdan, kara liste, istekler): uygulama kilidi açınca
 # şifreli kutudaki tam ayarları kullanır
-BOT_VER = "1.182.2"
+BOT_VER = "1.183.0"
 _PRIVATE = {"budget", "kasa", "real_total", "target", "xfer", "ban", "fav", "notify", "sell", "buy", "convert", "liquidate",
             "xfer_req", "xfer_cancel", "dust", "desk_cmd", "kural_req", "test_req", "clear", "clear_all", "topup"}
 _PRIVATE_SUB = {"lev": ("real_budget", "max_loss", "real", "real_reset", "cross_ok", "ret", "add_fold"),
@@ -31,13 +31,44 @@ def _design(state):
         out["btc"] = None
     for k, tr, f in (("spot", (state.get("live") or {}).get("trades") or [], "pnl"),
                      ("gs", (state.get("gspotr") or {}).get("trades") or [], "pnl"),
-                     ("fut", (state.get("levr") or {}).get("trades") or [], "pnl")):
+                     ("fut", (state.get("levr") or {}).get("trades") or [], "pnl"),
+        ("simya", ((state.get("memer") or {}).get("trades") or (state.get("meme") or {}).get("trades") or []), "pnl")):
         done = [t for t in tr if t.get("ts", 0) >= t0 and (t.get("side") in ("SAT", "UZUN", "KISA"))]
         buys = [t for t in tr if t.get("ts", 0) >= t0 and t.get("side") == "AL"]
         pos_pnl = config.by_position(done, f)  # bir pozisyonun kısmi satışları ve kapanışı tek işlem
         out[k] = {"pnl": round(sum(pos_pnl), 2), "n": len(pos_pnl), "buys": len(buys),
                   "win": sum(1 for v in pos_pnl if v > 0)}
+    # Trend: Spot + Global satışları, sebep "Trend avcısı…"
+    trn = [t for t in ((state.get("live") or {}).get("trades") or []) + ((state.get("gspotr") or {}).get("trades") or [])
+           if t.get("ts", 0) >= t0 and t.get("side") == "SAT" and str(t.get("reason") or "").startswith("Trend avcısı")]
+    out["trend"] = {"pnl": round(sum(float(t.get("pnl") or 0) for t in trn), 2), "n": len(trn),
+                    "buys": 0, "win": sum(1 for t in trn if float(t.get("pnl") or 0) > 0)}
+    try:
+        from . import pnl
+        led = pnl.public(state)
+        out["ledger"] = led  # 300 satır tavanından bağımsız kalıcı net defter
+        for src, dst in (("spot", "spot"), ("global", "gs"), ("fut", "fut"), ("simya", "simya"), ("trend", "trend"), ("hisse", "hisse")):
+            if led.get(src) and led[src]["n"] >= (out.get(dst) or {}).get("n", 0):
+                out[dst] = {**(out.get(dst) or {}), "pnl": led[src]["pnl"], "n": led[src]["n"], "win": led[src]["win"],
+                            "exp": led[src]["exp"], "gp": led[src]["gp"], "gl": led[src]["gl"]}
+    except Exception:
+        pass
     return out
+
+
+def _pnl(state):
+    try:
+        from . import pnl
+        return pnl.public(state)
+    except Exception:
+        return None
+
+
+def _port(state):
+    p = state.get("port")
+    if not isinstance(p, dict):
+        return None
+    return {k: p.get(k) for k in ("hold", "why", "day_dd", "week_dd", "day_lim", "week_lim")}
 
 
 def _piyasa():
@@ -113,7 +144,7 @@ def _hsec(state):
 def _kyen(state):
     """Kural yenileyici (yalnız piyasa testi; para bilgisi yok): uygulama Ajan masasında gösterir."""
     k = state.get("kyen")
-    return {x: k.get(x) for x in ("ts", "core", "prev", "changed", "cur", "curh", "pick", "best", "why")} if isinstance(k, dict) else None
+    return {x: k.get(x) for x in ("ts", "core", "prev", "changed", "cur", "curh", "pick", "best", "why", "weak", "open")} if isinstance(k, dict) else None
 
 
 def _gyen(state):
@@ -302,6 +333,7 @@ def build(state, S=None):
         "risk": config.RISK, "fee": config.FEE_RATE, "slippage": config.SLIPPAGE,
         "universe": state.get("universe", []), "strategies": strategies, "settings": _no_viop_secret(S), "okx": state.get("okx"), "perf": state.get("perf"), "bot_ver": BOT_VER, "hsec": _hsec(state), "kyen": _kyen(state), "gyen": _gyen(state), "syen": _syen(state), "krl": _krl(state), "bkt": _bkt(state), "lev": _lev(state), "xfer": _xfer(state, S), "levr": _levr(state), "meme": _meme(state, S), "memer": _memer(state),
         "gspot": _gs(state, "gspot"), "gspotr": _gs(state, "gspotr"), "haber": _haber(), "piyasa": _piyasa(),
+        "pnl": _pnl(state), "port": _port(state),
     }
     if "live" in strategies:  # şifre yoksa kutu boş kalır (vault.seal None): gerçek hesap bilgisi açıkta yazılmaz
         # Gerçek hesap bilgileri herkese açık sayfada şifreli durur; uygulama OKX şifresiyle çözer

@@ -12,7 +12,11 @@ const hsSet = (): any => {const h = ((orig || S?.settings) as any)?.hisse, v: an
   const pk = hsAuto(); if (v.auto !== false && pk.length) v.list = pk; v.isAuto = v.auto !== false && pk.length > 0; return v};
 /** Botun haftalık hisse testi (özet: hsec) — {ts, days, r: {SYM: [getiri %, iki yarının kötüsü %, işlem, düşüş %, kaldıraç]}, pick} */
 const hsSec = (): any => {const h = (S as any)?.hsec; return h && typeof h === 'object' && h.r ? h : null};
-const hsAuto = (): string[] => (hsSec()?.pick || []).filter((x: any) => typeof x === 'string' && x);
+const hsBoth = (t: any) => Array.isArray(t) && +t[0] > 0 && +t[1] > 0;
+const hsAuto = (): string[] => {
+  const h = hsSec(), r = h?.r || HS_TEST;
+  return (h?.pick || []).filter((x: any) => typeof x === 'string' && x && (!r[x] || hsBoth(r[x]))).slice(0, 8);
+};
 /** Geçmiş test (14.12.2026, Futures çekirdek kuralı, 3x, OKX saatlik verisi, liste tarihinden bugüne): sembol → [tüm dönem %, son yarı %] */
 const HS_TEST: Record<string, [number, number]> = {};
 let HS_INS: {s: string, l: number}[] = [];

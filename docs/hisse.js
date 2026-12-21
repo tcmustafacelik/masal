@@ -13,7 +13,11 @@ const hsSet = () => {
     return v;
 };
 const hsSec = () => { const h = S?.hsec; return h && typeof h === 'object' && h.r ? h : null; };
-const hsAuto = () => (hsSec()?.pick || []).filter((x) => typeof x === 'string' && x);
+const hsBoth = (t) => Array.isArray(t) && +t[0] > 0 && +t[1] > 0;
+const hsAuto = () => {
+    const h = hsSec(), r = h?.r || HS_TEST;
+    return (h?.pick || []).filter((x) => typeof x === 'string' && x && (!r[x] || hsBoth(r[x]))).slice(0, 8);
+};
 const HS_TEST = {};
 let HS_INS = [];
 let HS_INS_T = 0;
