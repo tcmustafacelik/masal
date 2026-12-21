@@ -4,11 +4,11 @@ OKX duyurularında bir coin için hack / güvenlik olayı, delist ya da çekim d
 o coinin bütün ağlarında çekim kapalıysa, o coin 24 saat yeni alıma kapalıdır. Eldeki kademeler kendi kurallarıyla
 satılmaya devam eder. Veri arka planda 10 dakikada bir okunur; ana tur beklemez. Okunamazsa eldeki yasaklar sürer.
 """
-import json
 import re
 import threading
 import time
-import urllib.request
+
+from . import httpcache
 
 BAN_H = 24
 EVERY = 600
@@ -24,9 +24,7 @@ _ST = {"t": None, "last": 0.0, "err": ""}
 
 
 def _get(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "masal-bot", "Accept-Language": "en-US"})
-    with urllib.request.urlopen(req, timeout=10) as r:
-        return json.loads(r.read().decode())
+    return httpcache.get_json(url, timeout=10, headers={"User-Agent": "masal-bot", "Accept-Language": "en-US"})
 
 
 def _why(title):

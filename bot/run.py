@@ -23,9 +23,26 @@ SEALED = ("live", "okx", "xfer", "lev", "levr", "gspotr", "money", "memer", "krl
 # son alım fiyatı) da şifreli: güvenlik taraması F4/F5/F6
 
 
+_STATE = {"key": None, "st": None}  # son okunan / yazılan çözülmüş kayıt: dosya değişmediyse her turda yeniden çözülmez
+
+
+def _state_key():
+    try:
+        stt = os.stat(STATE_FILE)
+        return (STATE_FILE, stt.st_mtime_ns, stt.st_size, vault.password())
+    except OSError:
+        return None
+
+
 def load_state():
     if not os.path.exists(STATE_FILE):
+        _STATE["key"], _STATE["st"] = None, None
         return {"created": int(time.time() * 1000)}
+    key = _state_key()
+    cached = _STATE["st"]
+    if cached is not None and key is not None and key == _STATE["key"]:
+        cached.pop("_saved", None)  # diskten okunmuş gibi: önceki turun kayıt bayrağı sonraki turu etkilemez
+        return cached
     with open(STATE_FILE, encoding="utf-8") as f:
         state = json.load(f)
     for k in SEALED:
@@ -36,6 +53,7 @@ def load_state():
                 # Şifre değiştiyse eski kayıt saklanır, gerçek hesap yeniden kurulur
                 print(f"{k} çözülemedi: {e}")
                 state.setdefault("locked", {})[k] = state.pop(k)
+    _STATE["key"], _STATE["st"] = key, state
     return state
 
 
@@ -60,6 +78,8 @@ def save_state(state):
     with open(tmp, "w", encoding="utf-8") as f:
         f.write(json.dumps(out, ensure_ascii=False, separators=(",", ":")))  # dumps: C kodlayıcı (json.dump ~3 kat yavaş)
     os.replace(tmp, STATE_FILE)
+    state.pop("_saved", None)
+    _STATE["key"], _STATE["st"] = _state_key(), state
 
 
 def note(L, text):

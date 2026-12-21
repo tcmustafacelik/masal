@@ -1,13 +1,23 @@
 {
-  "version": "1.182.1",
+  "version": "1.182.2",
   "date": "2026-12-21",
   "notes": [
-    "Global spot elle katılım: bitmiş aktarım işi 7 gün engellemez; SOL ve nakit coinler katılmaz",
-    "Futures elle pozisyon: senin TP/SL emirlerin silinmez; fiyat bot stopunu geçmişse pozisyon hemen kapatılmaz",
-    "Simya toz çevirme: fiyatı bilinmeyen ve 0,05 USDT altı artıklar otomatik çevrilmez; eşitleme kapalıyken de toz listesi dolar",
-    "Tümünü eşleştir yalnız masaları okutur, bütçe ve kasayı yazmaz; dolum fiyatı yoksa maliyet katılma anı fiyatı diye görünür"
+    "Bot turu hızlandı: Global spot, Futures ve Simya piyasa okumaları sıkıştırılmış ve açık bağlantıyla geliyor",
+    "Kayıt ve ayar dosyası değişmediyse her turda yeniden çözülmez",
+    "Fiyatlar aynıysa uygulama ekranı boşuna yeniden çizilmez",
+    "Simya sekmesinde eldeki tokenler özet kartının hemen altında; işlemler ve ajanlar onların altında"
   ],
   "history": [
+    {
+      "version": "1.182.2",
+      "date": "2026-12-21",
+      "notes": [
+        "Bot turu hızlandı: Global spot, Futures ve Simya piyasa okumaları sıkıştırılmış ve açık bağlantıyla geliyor",
+        "Kayıt ve ayar dosyası değişmediyse her turda yeniden çözülmez",
+        "Fiyatlar aynıysa uygulama ekranı boşuna yeniden çizilmez",
+        "Simya sekmesinde eldeki tokenler özet kartının hemen altında; işlemler ve ajanlar onların altında"
+      ]
+    },
     {
       "version": "1.182.1",
       "date": "2026-12-21",
@@ -116,13 +126,6 @@
       "date": "2026-12-17",
       "notes": [
         "Simya: imzalı işlem göndermeden önce zincirde denenir; cüzdandan fazla SOL çıkaran işlem gönderilmez"
-      ]
-    },
-    {
-      "version": "1.176.2",
-      "date": "2026-12-17",
-      "notes": [
-        "Global: masadan çıkan para kaydı, kısmi satış küsuratı kayıtta kalmaz, kısa döküm"
       ]
     }
   ]

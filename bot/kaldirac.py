@@ -19,12 +19,10 @@ pencerenin 11'i artıda, 12 rastgele coin kümesinin 12'si artıda, kayma %0,15'
 ayrı artıda (düşen piyasada kazanç kısa taraftan gelir; ayrı rejim anahtarı fayda vermedi). Bileşik büyüme işlem
 başına %2–3 riskte en yüksek, üstünde azalıyor (%5: düşüş %80+): "daha çok risk" daha hızlı kazandırmıyor.
 """
-import json
 import threading
 import time
-import urllib.request
 
-from . import config
+from . import config, httpcache
 
 BASE = "https://www.okx.com"
 DEFAULT = {
@@ -84,9 +82,7 @@ _TH = {"t": None, "last": 0.0, "clast": 0.0}
 
 
 def _get(path):
-    req = urllib.request.Request(BASE + path, headers={"User-Agent": "masal/1.0"})
-    with urllib.request.urlopen(req, timeout=10) as r:
-        d = json.loads(r.read())
+    d = httpcache.get_json(BASE + path, timeout=10, headers={"User-Agent": "masal/1.0"})
     if d.get("code") != "0":
         raise RuntimeError(d.get("msg"))
     return d["data"]
