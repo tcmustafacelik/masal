@@ -780,9 +780,11 @@ def _hand_adopt(R, cfg, prices, h, sol_prev):
     çevrildi ya da dışarıdan geldi) değeri HAND_MIN'i geçiyorsa masaya katılır ve "elle" etiketiyle görünür; bot oradan
     yedek kurallarla yönetir (zarar kes, başa baş, kâr al). Maliyet katıldığı andaki değerdir (kâr/zarar sıfırdan başlar).
     Aynı anda SOL o kadar azalmadıysa token dışarıdan gelmiştir: masanın başlangıcı da o kadar artar (kâr sayılmaz).
-    Ana coinler (SOL, USDC, USDT, sarılı BTC) pozisyon sayılmaz. Ayar hand_sync kapalıysa hiçbir şey katılmaz."""
-    if not cfg.get("real") or cfg.get("hand_sync") is False or R.get("dead"):
+    Ana coinler (SOL, USDC, USDT, sarılı BTC) pozisyon sayılmaz. Ayar hand_sync kapalıysa pozisyon katılmaz; küçük
+    artıklar yine toz listesine yazılır (otomatik çevirme onları görsün). Maliyet katılma anındaki değerdir."""
+    if not cfg.get("real") or R.get("dead"):
         return
+    sync_on = cfg.get("hand_sync") is not False
     now = time.time()
     D = R.setdefault("dust", {})
     for m in [m for m in D if m not in h or m in R["pos"]]:
@@ -797,18 +799,21 @@ def _hand_adopt(R, cfg, prices, h, sol_prev):
         px.update(_jup_prices(need[:50]))
     drop = max(0.0, ((sol_prev or 0) - R.get("sol", 0)) * (R.get("solpx") or 0))  # bu eşitlemede SOL'dan çıkan değer
     for m in new:
+        known = bool(px.get(m))
         v = h[m]["ui"] * (px.get(m) or 0)
-        if v < HAND_MIN:
+        if not known or v < HAND_MIN:
             # artık: toz bakiye listesinde kalır, her turda fiyat sorulmaz. Fiyatı henüz bilinmiyorsa (yeni token,
             # fiyat servisi geç görür) 30 sn sonra yeniden bakılır; gerçekten küçükse HAND_RECHECK sonra (1.182.0)
-            _HAND_CK[m] = now - (HAND_RECHECK - 30 if not px.get(m) else 0)
-            D[m] = {"sym": _hand_sym(m), "amt": h[m]["ui"], "usd": round(v, 4)}
+            _HAND_CK[m] = now - (HAND_RECHECK - 30 if not known else 0)
+            D[m] = {"sym": _hand_sym(m), "amt": h[m]["ui"], "usd": round(v, 4), "unk": not known}
             continue
+        if not sync_on:
+            continue  # eşitleme kapalı: büyük token katılmaz; küçükler yukarıda toz listesine yazıldı
         sym, ts = _hand_sym(m), int(now * 1000)
         dep = drop < v * 0.5  # SOL azalmadı: token dışarıdan geldi (yatırma / gönderim)
         drop = max(0.0, drop - v)
         R["pos"][m] = {"sym": sym, "ts": ts, "buy_ts": ts, "sol_in": 0, "cost": round(v, 4), "raw": h[m]["raw"], "ui": h[m]["ui"],
-                       "px": px[m], "val": round(v, 4), "why": "elle yatırıldı" if dep else "elle alındı", "hand": True}
+                       "px": px[m], "val": round(v, 4), "why": "elle yatırıldı" if dep else "elle alındı", "hand": True, "est": True}
         if dep and R.get("start"):
             R["start"] = round(R["start"] + v, 2)
         R["trades"].append({"ts": ts, "sym": sym, "mint": m, "side": "AL", "usd": round(v, 2), "real": True, "hand": True,
@@ -942,6 +947,7 @@ def _sync(R, cfg, prices, held_paper, key):
 DUST_TO = {"SOL": SOL, "USDT": USDT, "USDC": USDC, "BTC": CBBTC}
 DUST_EVERY = 6 * 3600  # otomatik toz çevirme aralığı (sn)
 DUST_RETRY = 24 * 3600  # çevrilemeyen (Jupiter yol bulamayan) artık bu kadar sonra yeniden denenir
+DUST_AUTO_MIN = 0.05  # USDT: bundan küçük artık ve fiyatı bilinmeyen token otomatik çevrilmez (ücret / sahte airdrop)
 
 
 def _dust_auto(key, R, cfg):
@@ -953,7 +959,8 @@ def _dust_auto(key, R, cfg):
     fail = R.setdefault("dust_fail", {})
     for m in [m for m, t in fail.items() if time.time() - t >= DUST_RETRY or m not in (R.get("dust") or {})]:
         del fail[m]
-    only = {m for m in (R.get("dust") or {}) if m not in fail}
+    only = {m for m, d in (R.get("dust") or {}).items()
+            if m not in fail and not (d or {}).get("unk") and float((d or {}).get("usd") or 0) >= DUST_AUTO_MIN}
     if only:  # boşken zaman damgası basılmaz: artık ilk göründüğü eşitlemeden sonra çevrilir
         R["dust_ts"] = time.time()
         _dust(key, R, only, "SOL", quiet=True)
@@ -1247,7 +1254,8 @@ def public(state):
             "start": R["start"], "pnl": round(R["value"] - R["start"], 2) if R["start"] else 0, "dead": R["dead"], "err": R["err"],
             "sync": R.get("sync"), "positions": [{"mint": m, "sym": p["sym"], "ts": p["ts"], "cost": round(p["cost"], 2),
                                                   "val": p.get("val", 0), "why": p["why"], "part": bool(p.get("part")),
-                                                  "sold": round(_sold(p), 1), "man": bool(p.get("man")), "hand": bool(p.get("hand"))} for m, p in R["pos"].items()],
+                                                  "sold": round(_sold(p), 1), "man": bool(p.get("man")), "hand": bool(p.get("hand")),
+            "est": bool(p.get("hand") or p.get("est"))} for m, p in R["pos"].items()],
             "trades": R["trades"][-40:][::-1], "log": R["log"][-40:][::-1], "equity_series": R["equity"][-200:], "fav": config.top_earners(R["trades"]),
             "sells": len(sells), "win_rate": round(len(wins) / len(sells) * 100) if sells else None, "coins": _coins(R["trades"]),
             "guard": guard_public(state), "base_usd": R.get("base_usd") or 0,

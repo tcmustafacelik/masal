@@ -1,10 +1,23 @@
 {
-  "version": "1.182.0",
-  "date": "2026-12-20",
+  "version": "1.182.1",
+  "date": "2026-12-21",
   "notes": [
-    "Elle işlemler Masal'a daha çabuk yansıyor: OKX TR 15 sn, OKX Global 30 sn, futures ve Simya 10 sn; Tümünü eşleştir her masayı hemen okutuyor"
+    "Global spot elle katılım: bitmiş aktarım işi 7 gün engellemez; SOL ve nakit coinler katılmaz",
+    "Futures elle pozisyon: senin TP/SL emirlerin silinmez; fiyat bot stopunu geçmişse pozisyon hemen kapatılmaz",
+    "Simya toz çevirme: fiyatı bilinmeyen ve 0,05 USDT altı artıklar otomatik çevrilmez; eşitleme kapalıyken de toz listesi dolar",
+    "Tümünü eşleştir yalnız masaları okutur, bütçe ve kasayı yazmaz; dolum fiyatı yoksa maliyet katılma anı fiyatı diye görünür"
   ],
   "history": [
+    {
+      "version": "1.182.1",
+      "date": "2026-12-21",
+      "notes": [
+        "Global spot elle katılım: bitmiş aktarım işi 7 gün engellemez; SOL ve nakit coinler katılmaz",
+        "Futures elle pozisyon: senin TP/SL emirlerin silinmez; fiyat bot stopunu geçmişse pozisyon hemen kapatılmaz",
+        "Simya toz çevirme: fiyatı bilinmeyen ve 0,05 USDT altı artıklar otomatik çevrilmez; eşitleme kapalıyken de toz listesi dolar",
+        "Tümünü eşleştir yalnız masaları okutur, bütçe ve kasayı yazmaz; dolum fiyatı yoksa maliyet katılma anı fiyatı diye görünür"
+      ]
+    },
     {
       "version": "1.182.0",
       "date": "2026-12-20",
@@ -110,13 +123,6 @@
       "date": "2026-12-17",
       "notes": [
         "Global: masadan çıkan para kaydı, kısmi satış küsuratı kayıtta kalmaz, kısa döküm"
-      ]
-    },
-    {
-      "version": "1.176.1",
-      "date": "2026-12-17",
-      "notes": [
-        "Global: eski kayıt doğru adlandırıldı (1.175.7 öncesi eşleştirme farkı)"
       ]
     }
   ]

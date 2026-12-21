@@ -24,6 +24,23 @@ def quote_of(inst):
     return inst.split("-")[1]
 
 
+def _fill_avg(fills, inst, qty, side="buy"):
+    """Son dolumlardan bu miktarı karşılayan ortalama fiyat. Yetmezse None (katılma anı fiyatına düşülür)."""
+    got = cost = 0.0
+    for f in fills or []:
+        if f.get("instId") != inst or f.get("side") != side:
+            continue
+        q, px = float(f.get("fillSz") or 0), float(f.get("fillPx") or 0)
+        if q <= 0 or px <= 0:
+            continue
+        take = min(q, max(0.0, qty - got))
+        got += take
+        cost += take * px
+        if got >= qty * 0.95:
+            return cost / got
+    return None
+
+
 _INST = {}
 ALGO_CL = "mslp"  # botun koyduğu koruma emirlerinin kimlik öneki (algoClOrdId): yalnız bu önekli emirler botundur
 
@@ -670,7 +687,8 @@ class LivePortfolio(Portfolio):
     def adopt_hand(self, have, free=None, quote="TRY", snap_ts=None):
         """Borsada elle alınan / dönüştürülen / yatırılan coin (OKX TR'de olup botun kaydında olmayan) masaya katılır:
         "borsadan alındı" etiketiyle kademe olarak yazılır, borsa koruması kurulur ve bot onu kendi kuralıyla yönetir
-        (kâr al, zarar durdur, kademe). Maliyet katıldığı andaki değerdir. Botun nakdi borsadakinden fazla görünüyorsa
+        (kâr al, zarar durdur, kademe). Maliyet borsa dolum fiyatı bulunursa odur; yoksa katıldığı andaki fiyattır ve
+        kayıtta açıkça yazılır. Botun nakdi borsadakinden fazla görünüyorsa
         alım masanın parasıyla yapılmıştır (nakit o kadar düşer); kalanı dışarıdan gelmiştir (başlangıç artar, kâr sayılmaz).
         Ayarlarda hand_sync kapalıysa hiçbir şey katılmaz. Dönüş: katılan coin sayısı."""
         if not self.armed or not have or self.cfg.get("hand_sync") is False or self.s.get("hand_sync") is False:
@@ -685,6 +703,7 @@ class LivePortfolio(Portfolio):
         t0 = (snap_ts or now) - 180_000
         held |= {str(t.get("inst") or "").split("-")[0] for t in self.s.get("trades", [])[-40:] if (t.get("ts") or 0) >= t0}
         n = 0
+        fills = None  # aday coin yoksa dolum listesi istenmez (istek sınırı)
         for ccy, q in sorted(have.items()):
             if ccy in self.CASH or ccy in held or q <= 0 or now - skip.get(ccy, 0) < 600_000:
                 continue
@@ -706,6 +725,15 @@ class LivePortfolio(Portfolio):
             if px <= 0 or v < self.HAND_MIN:
                 skip[ccy] = now  # küçük bakiye ya da paritesi yok: 10 dk sonra yeniden bakılır (toz listesinde kalır)
                 continue
+            if fills is None:
+                try:
+                    fills = self.api._req("GET", "/api/v5/trade/fills?instType=SPOT&limit=100") or []
+                except Exception:
+                    fills = []
+            fill_q = _fill_avg(fills, inst, q)
+            est = fill_q is None
+            if fill_q:
+                px_q, px, v = fill_q, fill_q * k, q * fill_q * k
             use = 0.0
             if free is not None:
                 use = min(v, max(0.0, self.s["cash"] - free))  # botun gördüğü fazladan nakit: alım masanın parasıyla yapıldı
@@ -715,12 +743,13 @@ class LivePortfolio(Portfolio):
                 if self.s.get("day"):
                     self.s["day"]["start_equity"] = round(self.s["day"].get("start_equity", 0) + v - use, 2)
             pos = self.s["positions"].setdefault(inst, {"lots": [], "peak": px, "bars": 0})
-            lot = {"qty": q, "entry": px, "entry_q": px_q, "cost": v, "ts": now, "hand": True}
+            lot = {"qty": q, "entry": px, "entry_q": px_q, "cost": v, "ts": now, "hand": True, "est": est}
             pos["lots"].append(lot)
             self.s["last_prices"][inst] = px
+            why = "borsadan alındı (Masal'dan alınmadı)" + (" · maliyet katılma anı fiyatı" if est else " · maliyet borsa dolum fiyatı")
             self.s["trades"].append({"ts": now, "inst": inst, "side": "AL", "price": px, "qty": q, "amount": round(v, 2),
-                                     "reason": "borsadan alındı (Masal'dan alınmadı)", "real": True, "hand": True})
-            self._note(now, f"{ccy} borsada elle alınmış: {para(v)} TL masaya katıldı; bot kendi kuralıyla yönetir")
+                                     "reason": why, "real": True, "hand": True, "est": est})
+            self._note(now, f"{ccy} borsada elle alınmış: {para(v)} TL masaya katıldı ({'maliyet katılma anı fiyatı' if est else 'maliyet borsa dolum fiyatı'}); bot kendi kuralıyla yönetir")
             self._protect(now, inst, lot)
             self._emit("trades", f"Masaya katıldı: {ccy}", f"Borsadan alınan {para(v)} TL'lik {ccy} artık botun kurallarıyla yönetiliyor.", 3, ["inbox_tray"])
             n += 1

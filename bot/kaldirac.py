@@ -319,13 +319,19 @@ def _hand_take(L, snap, px, ts, cfg):
         if not atr or not e:
             continue
         lad = LAD_H_STEPS if c in HISSE else LAD_STEPS
+        stop, tp = e - s * cfg["sl_atr"] * atr, e + s * cfg["tp_atr"] * atr
+        hold = s * (x - stop) <= 0  # fiyat bot stopunu katılırken geçmiş: hemen kapatılmaz
         L["positions"][c] = {"side": s, "ts": int(r.get("ts") or ts), "entry": e, "now": x, "qty": float(r.get("qty") or 0),
-                             "margin": float(r.get("margin") or 0), "atr": atr, "stop": e - s * cfg["sl_atr"] * atr,
-                             "tp": e + s * cfg["tp_atr"] * atr, "liq": float(r.get("liq") or 0), "hand": True,
+                             "margin": float(r.get("margin") or 0), "atr": atr, "stop": stop,
+                             "tp": tp, "liq": float(r.get("liq") or 0), "hand": True, "hand_hold": hold,
                              "sold": lad_want(s * (x - e) / atr, lad), "why": "borsadan alındı (Masal'dan açılmadı)"}
         del req[c]
-        _note(L, ts, "buy", f"KATIL {c} {'UZUN' if s > 0 else 'KISA'} · borsada elle açılmış pozisyon bot kurallarına alındı · "
-                            f"zarar durdur {L['positions'][c]['stop']:.6g} / kâr al {L['positions'][c]['tp']:.6g}")
+        if hold:
+            _note(L, ts, "risk", f"KATIL {c} {'UZUN' if s > 0 else 'KISA'} · fiyat botun zarar durdurunu ({stop:.6g}) geçmiş; "
+                                f"pozisyon kapatılmadı, senin koruman duruyorsa ona dokunulmaz")
+        else:
+            _note(L, ts, "buy", f"KATIL {c} {'UZUN' if s > 0 else 'KISA'} · borsada elle açılmış pozisyon bot kurallarına alındı · "
+                                f"zarar durdur {stop:.6g} / kâr al {tp:.6g}")
 
 
 def lad_want(gain_atr, steps=None):
@@ -364,6 +370,11 @@ def _manage(L, c, p, x, ts, cfg):
     """Çıkışçı (tek pozisyon, tek fiyat): zarar durdur / kâr al / kademeli kâr alma / iz süren stop."""
     p["now"] = x
     s = p["side"]
+    if p.get("hand_hold"):
+        if s * (x - p["stop"]) > 0:
+            p.pop("hand_hold", None)  # fiyat toparlandı: bundan sonra olağan stop
+        else:
+            return  # katılırken stop zaten geçmişti: hemen kapatılmaz
     if s * (x - p["stop"]) <= 0:
         _close(L, c, x, ts, "iz süren stop" if p.get("trailed") else "zarar durdur", cfg)
         return

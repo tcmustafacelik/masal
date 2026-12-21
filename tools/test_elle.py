@@ -24,14 +24,22 @@ def gR(**k):
     R.update(k)
     return R
 
-G.HAND["busy"], G.HAND["off"] = False, False
+G.HAND["busy"] = G._hand_busy({"jobs": [], "log": []})
+G.HAND["off"] = False
 R = gR()
 out = G._hand_adopt(R, {"XRP": 10.0, "USDT": 20.0, "PEPE": 1000.0}, {"XRP": 2.0, "PEPE": 0.000001}, 20.0, ts)
 p = R["positions"].get("XRP-USDT")
 chk(p and p["lots"][0]["hand"] and abs(p["lots"][0]["cost"] - 20.0) < 1e-9, f"XRP katıldı {R['positions']}")
+chk(p and p["lots"][0].get("est") and "katılma anı fiyatı" in R["trades"][-1]["reason"], "dolum yoksa maliyet katılma anı fiyatı diye yazılır")
 chk("PEPE-USDT" not in R["positions"], "5 USDT altı (toz) katılmaz")
 chk(abs(R["start"] - 70.0) < 1e-6 and abs(R["cash"] - 30.0) < 1e-6, f"dışarıdan geldi: başlangıç arttı, nakit aynı {R['start']} {R['cash']}")
 chk(R["trades"][-1]["hand"] and "borsadan alındı" in R["trades"][-1]["reason"], "işlem satırı etiketli")
+# borsa dolumu varsa maliyet o fiyattır
+R = gR()
+G._hand_adopt(R, {"XRP": 10.0}, {"XRP": 2.0}, 20.0, ts, [{"instId": "XRP-USDT", "side": "buy", "fillSz": "10", "fillPx": "1.8"}])
+p = R["positions"].get("XRP-USDT")
+chk(p and not p["lots"][0].get("est") and abs(p["lots"][0]["cost"] - 18.0) < 1e-9 and "borsa dolum fiyatı" in R["trades"][-1]["reason"],
+    f"dolum fiyatı maliyet oldu {p}")
 # masanın parasıyla alındı: phys 20 ama işlem hesabında 8 USDT var (12 USDT alıma gitti)
 R = gR()
 G._hand_adopt(R, {"ADA": 30.0}, {"ADA": 0.4}, 8.0, ts)
@@ -44,10 +52,19 @@ chk(len(L_) == 2 and abs(L_[1]["qty"] - 4.0) < 1e-6 and L_[1]["hand"], f"Global:
 R = gR(positions={"XRP-USDT": {"lots": [{"qty": 5.0, "cost": 10.0, "entry": 2.0, "ts": ts}], "ts": ts}})
 G._hand_adopt(R, {"XRP": 5.01}, {"XRP": 2.0}, 20.0, ts)
 chk(len(R["positions"]["XRP-USDT"]["lots"]) == 1, "Global: küçük fark (ücret yuvarlaması) katılmaz")
+# bitmiş / başarısız aktarım işi 7 gün kayıtta dursa da katılım açık kalır (HAND["busy"] iş listesinden hesaplanır)
+G.HAND["busy"] = G._hand_busy({"jobs": [{"id": "a", "stage": "done", "ts": ts - 2 * 86400_000},
+                                       {"id": "b", "stage": "failed", "ts": ts - 86400_000}], "log": []})
+chk(not G.HAND["busy"], "bitmiş aktarım işi meşgul sayılmaz")
+R = gR()
+G._hand_adopt(R, {"XRP": 10.0, "SOL": 1.0, "USDC": 20.0}, {"XRP": 2.0, "SOL": 150.0, "USDC": 1.0}, 20.0, ts)
+chk("XRP-USDT" in R["positions"], "bitmiş iş varken XRP katılır")
+chk("SOL-USDT" not in R["positions"] and "USDC-USDT" not in R["positions"], "SOL ve USDC (STABLE) katılmaz")
 # aktarım sürüyor: katılmaz
-R = gR(); G.HAND["busy"] = True
-chk(not G._hand_adopt(R, {"SOL": 1.0}, {"SOL": 150.0}, 20.0, ts) and not R["positions"], "aktarım sürerken SOL katılmaz")
-G.HAND["busy"] = False
+R = gR()
+G.HAND["busy"] = G._hand_busy({"jobs": [{"id": "c", "stage": "sent", "ts": ts}], "log": []})
+chk(G.HAND["busy"] and not G._hand_adopt(R, {"XRP": 10.0}, {"XRP": 2.0}, 20.0, ts) and not R["positions"], "süren aktarımda katılmaz")
+G.HAND["busy"] = G._hand_busy({"jobs": [], "log": []})
 # az önce bot sattı: katılmaz
 R = gR(trades=[{"ts": ts - 60_000, "inst": "XRP-USDT", "side": "SAT", "pnl": 0.1}])
 G._hand_adopt(R, {"XRP": 10.0}, {"XRP": 2.0}, 20.0, ts)
@@ -72,6 +89,8 @@ class Api:
     def __init__(s, px):
         s.px = px
     def _req(s, m, path, *a):
+        if "fills" in path:
+            return list(getattr(s, "fills", []) or [])
         inst = path.split("instId=")[-1]
         return [{"bidPx": str(s.px.get(inst, 0)), "last": str(s.px.get(inst, 0))}]
 
@@ -93,7 +112,14 @@ o = lp({"AVAX-TRY": 1000.0})
 n = o.adopt_hand({"AVAX": 0.5, "TRY": 1000.0, "SHIB": 10.0}, free=1000.0, quote="TRY")
 pos = o.s["positions"].get("AVAX-TRY")
 chk(n == 1 and pos and pos["lots"][0]["hand"] and abs(pos["lots"][0]["cost"] - 500.0) < 1e-6 and o.prot == ["AVAX-TRY"], f"TR: AVAX katıldı, koruma kuruldu {o.s['positions']}")
+chk(pos["lots"][0].get("est") and "katılma anı fiyatı" in o.s["trades"][-1]["reason"], "TR: dolum yoksa maliyet katılma anı fiyatı")
 chk(abs(o.s["start_cash"] - 2500.0) < 1e-6 and abs(o.s["cash"] - 1000.0) < 1e-6, "TR: nakit borsadakiyle aynı: dışarıdan geldi, başlangıç arttı")
+o = lp({"AVAX-TRY": 1000.0})
+o.api.fills = [{"instId": "AVAX-TRY", "side": "buy", "fillSz": "0.5", "fillPx": "900"}]
+o.adopt_hand({"AVAX": 0.5, "TRY": 1000.0}, free=1000.0, quote="TRY")
+pos = o.s["positions"].get("AVAX-TRY")
+chk(pos and not pos["lots"][0].get("est") and abs(pos["lots"][0]["cost"] - 450.0) < 1e-6, f"TR: dolum fiyatı maliyet {pos}")
+chk(abs(o.s["start_cash"] - 2450.0) < 1e-6, "TR: dolum maliyeti başlangıca yazılır")
 o = lp({"AVAX-TRY": 1000.0})
 o.adopt_hand({"AVAX": 0.5}, free=600.0, quote="TRY")
 chk(abs(o.s["cash"] - 600.0) < 1e-6 and abs(o.s["start_cash"] - 2100.0) < 1e-6, f"TR: 400 TL masanın parasıyla {o.s['cash']} {o.s['start_cash']}")
@@ -138,16 +164,19 @@ M._dust = lambda key, R, only=None, to="SOL", quiet=False: calls.append((set(onl
 R5 = {"dust": {"MintD": {"usd": 0.3}}, "pos": {}}
 M._dust_auto("k", R5, {"real": True})
 chk(calls and calls[-1] == ({"MintD"}, "SOL", True), f"Simya: toz SOL'a kendiliğinden çevrilir {calls}")
+R5b = {"dust": {"Unk": {"usd": 0.0, "unk": True}, "Tiny": {"usd": 0.02}, "Ok": {"usd": 0.3}}, "pos": {}}
+M._dust_auto("k", R5b, {"real": True})
+chk(calls[-1][0] == {"Ok"}, f"Simya: fiyatı bilinmeyen ve 0,05 altı artık otomatik çevrilmez {calls[-1]}")
 M._dust_auto("k", R5, {"real": True})
-chk(len(calls) == 1, "Simya: 6 saat dolmadan yeniden denenmez")
+chk(len(calls) == 2, "Simya: 6 saat dolmadan yeniden denenmez")
 R6 = {"dust": {"MintD": {"usd": 0.3}}, "pos": {}}
 M._dust_auto("k", R6, {"real": True, "dust_auto": False})
 M._dust_auto("k", {"dust": {}, "pos": {}}, {"real": True})
 M._dust_auto("k", dict(R6), {"real": False})
-chk(len(calls) == 1, "Simya: anahtar kapalı / toz yok / masa kapalı iken çevrilmez")
+chk(len(calls) == 2, "Simya: anahtar kapalı / toz yok / masa kapalı iken çevrilmez")
 R7 = {"dust": {"MintD": {"usd": 0.3}}, "pos": {}, "dust_fail": {"MintD": time.time()}}
 M._dust_auto("k", R7, {"real": True})
-chk(len(calls) == 1 and not R7.get("dust_ts"), "Simya: çevrilemeyen artık bir gün sonra yeniden denenir")
+chk(len(calls) == 2 and not R7.get("dust_ts"), "Simya: çevrilemeyen artık bir gün sonra yeniden denenir")
 
 # 1.182.0 anlık eşitleme: fiyatı bilinmeyen yeni token 30 sn sonra yeniden sorulur; "eşleştir" bekleme listesini siler
 M._HAND_CK.clear()
@@ -156,6 +185,15 @@ M._jup_prices = lambda ms: {}
 M._hand_adopt(R8, {"real": True}, {}, {"MintN": {"ui": 10.0, "raw": 10, "dec": 0}}, 1.0)
 chk("MintN" not in R8["pos"] and M.HAND_RECHECK - 31 <= time.time() - M._HAND_CK["MintN"] <= M.HAND_RECHECK - 29,
     "Simya: fiyatı henüz bilinmeyen token 30 sn sonra yeniden sorulur")
+chk(R8.get("dust", {}).get("MintN", {}).get("unk"), "Simya: fiyatı bilinmeyen token toz listesinde unk")
+# hand_sync kapalı: büyük token katılmaz, küçük artık yine toz listesine yazılır
+M._HAND_CK.clear()
+R9 = {"pos": {}, "trades": [], "dust": {}, "start": 50.0, "sol": 1.0, "solpx": 100.0}
+M._jup_prices = lambda ms: {}
+M._hand_adopt(R9, {"real": True, "hand_sync": False}, {"Tiny": 0.1, "MintA": 0.2},
+              {"Tiny": {"ui": 1.0, "raw": 1, "dec": 0}, "MintA": {"ui": 100.0, "raw": 100, "dec": 0}}, 1.0)
+chk(not R9["pos"] and "Tiny" in R9.get("dust", {}) and "MintA" not in R9.get("dust", {}),
+    f"Simya: hand_sync kapalıyken toz yazılır, büyük token katılmaz {R9}")
 M._Q.queue.clear(); M.request_sync()
 chk(not M._HAND_CK, "Simya: eşleştir bekleyen tokenlere hemen yeniden baktırır")
 from bot import run as RUN, kaldirac_gercek as KG
