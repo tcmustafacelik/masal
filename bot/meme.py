@@ -22,9 +22,8 @@ import math
 import threading
 import time
 import urllib.parse
-import urllib.request
 
-from . import config
+from . import config, httpcache
 
 DS = "https://api.dexscreener.com"
 RC = "https://api.rugcheck.xyz/v1/tokens/{}/report"  # tam rapor: yetkiler, ilk cüzdanlar ve havuz kilidi özet raporda yok
@@ -81,12 +80,8 @@ _RUG_FAIL = {}  # mint -> son başarısız deneme (sn): yavaş / yanıtsız rapo
 
 
 def _get(url, timeout=8, limit=0):
-    req = urllib.request.Request(url, headers={"User-Agent": "masal/1.0", "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        raw = r.read(limit + 1) if limit else r.read()
-        if limit and len(raw) > limit:
-            raise ValueError("yanıt çok büyük")
-        return json.loads(raw)
+    return httpcache.get_json(url, timeout=timeout, limit=limit,
+                         headers={"User-Agent": "masal/1.0", "Accept": "application/json"})
 
 
 def is_mint(s):

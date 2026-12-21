@@ -15,16 +15,14 @@ Gerçek emirler arka plandaki tek bir iş parçacığında verilir (tur beklemez
 verilir, yanıt kaybolursa bu kimlikle borsada aranır, iki kez verilmez. Yalnız nakit (tdMode=cash) işlem yapılır.
 Gerçek masa kapatılınca yeni alım yapmaz, eldeki kademeleri kurallarıyla satmaya devam eder.
 """
-import json
 import math
 import os
 import queue
 import re
 import threading
 import time
-import urllib.request
 
-from . import config, gates, trend
+from . import config, gates, httpcache, trend
 from .engine import sma
 
 BASE = "https://www.okx.com"
@@ -73,9 +71,7 @@ _GLIVE = {}                 # instId -> işçinin bu oturumda en son koyduğu st
 
 # ---------- piyasa verisi (herkese açık, anahtar gerekmez) ----------
 def _get(path, timeout=10):
-    req = urllib.request.Request(BASE + path, headers={"User-Agent": "masal/1.0"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        d = json.loads(r.read())
+    d = httpcache.get_json(BASE + path, timeout=timeout, headers={"User-Agent": "masal/1.0"})
     if d.get("code") != "0":
         raise RuntimeError(d.get("msg"))
     return d["data"]

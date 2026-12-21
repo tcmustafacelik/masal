@@ -124,6 +124,7 @@ def _merge(base, extra, bad=None, path="", _own=False):
 
 
 _GOOD = {}
+_FILE = {"key": None, "data": None}  # açılmış ayar dosyası: mtime/boyut değişmediyse yeniden okunup çözülmez
 MEME_GUARD_SW = ("ladder_on", "need_lp_lock", "no_authority")
 MEME_GUARD_NUM = {"be_pct": (1, 1000), "tp1_pct": (1, 1000), "tp1_part": (1, 100), "tp2_pct": (1, 1000), "tp2_part": (1, 100), "tp3_pct": (1, 1000), "tp3_part": (1, 100), "max_top10": (0, 100)}
 # Bozuk gelirse varsayılanı zararsız olan alanlar (görünüm, bildirim, tek seferlik istek listeleri)
@@ -201,13 +202,22 @@ def load():
     data, bad = {}, []
     if os.path.exists(PATH):
         try:
-            with open(PATH, encoding="utf-8") as f:
-                data = json.load(f)
-            if not isinstance(data, dict):
-                raise ValueError("beklenmeyen biçim")
-            # Ayarlar uygulamada şifrelenir (herkese açık depoda okunmasın); kutunun dışındaki düz alanlardan yalnız
-            # dil / tema / renk alınır (bkz. _open)
-            data = _open(data)
+            from . import vault
+            stt = os.stat(PATH)
+            key = (PATH, stt.st_mtime_ns, stt.st_size, vault.password(),
+                   (os.environ.get("OKX_API_PASSPHRASE") or ""))
+            if _FILE["key"] == key and isinstance(_FILE["data"], dict):
+                data = copy.deepcopy(_FILE["data"])
+            else:
+                with open(PATH, encoding="utf-8") as f:
+                    data = json.load(f)
+                if not isinstance(data, dict):
+                    raise ValueError("beklenmeyen biçim")
+                # Ayarlar uygulamada şifrelenir (herkese açık depoda okunmasın); kutunun dışındaki düz alanlardan yalnız
+                # dil / tema / renk alınır (bkz. _open)
+                data = _open(data)
+                _FILE["key"], _FILE["data"] = key, data
+                data = copy.deepcopy(data)
         except Exception as e:
             if "d" not in _GOOD:
                 raise RuntimeError(f"Ayar dosyası okunamadı; bot bu ayarlarla çalışmaz (docs/ayarlar.json düzeltilmeli): {e}")

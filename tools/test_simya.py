@@ -246,6 +246,10 @@ ok(len([t for t in R["trades"] if t["side"] == "SAT"]) == 4, "dört gerçek sat�
 # ---------------------------------------------------------------- 5. ekran
 print("5. Ekran (uygulama hesabı ve yazıları)")
 mjs = open(os.path.join(ROOT, "docs/meme.js"), encoding="utf-8").read()
+i_tok = mjs.find("i-coins')}Elde tokenler")
+i_tr = mjs.find("i-list')}İşlemler")
+i_ag = mjs.find("i-spark')}Ajanlar")
+ok(0 <= i_tok < i_tr < i_ag, "Simya sekmesi sırası: Elde tokenler → İşlemler → Ajanlar")
 i = mjs.index("function mmTargets(v)")
 j, depth = mjs.index("{", i), 0
 for k in range(j, len(mjs)):

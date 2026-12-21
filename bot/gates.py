@@ -19,10 +19,10 @@ aynı piyasa anahtarı + zarar sınırı %10 + izleyen stop kapalı → iki dön
 ayar (eski kapılar, %50 stop) −7,5. Sağlam olan %50'den %10–20 bandına inmek; 10 ile 11 arasında kanıt farkı yok.
 Gerçekçi beklenti: sıfır civarı, düşüşte belirgin korunma.
 """
-import json
 import threading
 import time
-import urllib.request
+
+from . import httpcache
 
 MKT_H = 120        # saat: piyasa anahtarının BTC ortalaması
 VOL_N = 15         # mum
@@ -41,10 +41,8 @@ def below(closed, now_px=None, h=MKT_H):
 
 def _market_fetch():
     try:
-        req = urllib.request.Request("https://www.okx.com/api/v5/market/candles?instId=BTC-USDT&bar=1H&limit=300",
-                                     headers={"User-Agent": "masal-bot"})
-        with urllib.request.urlopen(req, timeout=10) as r:
-            data = json.loads(r.read().decode())["data"]
+        data = httpcache.get_json("https://www.okx.com/api/v5/market/candles?instId=BTC-USDT&bar=1H&limit=300",
+                             timeout=10, headers={"User-Agent": "masal-bot"})["data"]
         closed = [float(x[4]) for x in reversed(data) if x[8] == "1"]
         now_px = float(data[0][4]) if data else None  # açık mumun son fiyatı: ani düşüşe saat kapanışını beklemeden tepki
         b = below(closed, now_px)

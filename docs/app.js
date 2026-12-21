@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.182.1';
+const APP_VERSION = '1.182.2';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -3919,7 +3919,7 @@ function marketList() {
     const held = x && !x.locked ? x.positions.map(p => p.inst) : [];
     return [...new Set([...held, ...(S?.universe || [])])];
 }
-let mkFull = 0;
+let mkFull = 0, mkSig = '';
 function fastInsts() {
     const x = S?.strategies?.[sel], held = x && !x.locked ? x.positions.map(p => p.inst) : [], q = new Set(held.map(i => i.split('-')[1]));
     return [...new Set(['USDT-TRY', ...(q.has('USDC') ? ['USDC-USDT'] : []), ...(q.has('EUR') ? ['USDT-EUR'] : []), ...held])];
@@ -3968,20 +3968,24 @@ async function pollMarket() {
                     lastTick = Math.max(lastTick, +t.ts);
             });
             liveTagUI();
-            const x = S.strategies[sel];
-            if (spotOn()) {
-                if (x && !x.locked) {
-                    renderMetrics(x);
-                    renderPositions(x);
-                    renderCoins(x);
-                    renderNow(x);
+            const sig = rows.map(t => t.instId + ',' + t.last + ',' + t.bidPx + ',' + t.askPx + ',' + t.volCcy24h + ',' + t.open24h).join(';');
+            if (sig !== mkSig) {
+                mkSig = sig;
+                const x = S.strategies[sel];
+                if (spotOn()) {
+                    if (x && !x.locked) {
+                        renderMetrics(x);
+                        renderPositions(x);
+                        renderCoins(x);
+                        renderNow(x);
+                    }
+                    renderMarket();
                 }
-                renderMarket();
+                else if (VIEW === 'kasa' && x && !x.locked)
+                    renderXfer();
+                updLine();
+                renderDeck();
             }
-            else if (VIEW === 'kasa' && x && !x.locked)
-                renderXfer();
-            updLine();
-            renderDeck();
         }
         catch (e) {
             document.getElementById('liveTag').classList.remove('on');

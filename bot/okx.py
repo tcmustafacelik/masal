@@ -9,7 +9,7 @@ import time
 import urllib.parse
 import urllib.request
 
-from . import config
+from . import config, httpcache
 
 BAR_MS = config.BAR_MIN * 60_000  # mum süresi
 
@@ -36,12 +36,7 @@ def _get(path, params=None, retries=3, timeout=15, throttle=True):
         try:
             if throttle:
                 _throttle()
-            req = urllib.request.Request(url, headers={"User-Agent": "masal/1.0", "Accept-Encoding": "gzip"})
-            with urllib.request.urlopen(req, timeout=timeout) as r:
-                raw = r.read()
-                if r.headers.get("Content-Encoding") == "gzip":  # sıkıştırılmış: tüm fiyat listesi ~390 KB yerine ~100 KB
-                    raw = gzip.decompress(raw)
-                body = json.loads(raw)
+            body = httpcache.get_json(url, timeout=timeout, headers={"User-Agent": "masal/1.0"})
             if body.get("code") != "0":
                 raise RuntimeError(f"OKX hata {body.get('code')}: {body.get('msg')}")
             return body["data"]

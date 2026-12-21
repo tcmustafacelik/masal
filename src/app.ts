@@ -1,4 +1,4 @@
-const APP_VERSION='1.182.1';
+const APP_VERSION='1.182.2';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -2439,7 +2439,7 @@ function marketList(){const x=S?.strategies?.[sel];const held=x&&!x.locked?x.pos
 /** Her yoklamada tek tek okunan pariteler: eldeki coinler + TL'ye çevirmek için gereken kurlar (tek parite ≈ 0,3 KB).
  *  Tam liste (1.260 parite ≈ 107 KB) eskiden 2 sn'de bir iniyordu: dakikada ≈ 3 MB mobil veri. Artık tam liste Spot
  *  ekranında 10 sn'de, diğer ekranlarda dakikada bir iner; aradaki yoklamalarda yalnız bu pariteler okunur. */
-let mkFull=0;
+let mkFull=0,mkSig='';
 function fastInsts(): string[]{const x=S?.strategies?.[sel],held: string[]=x&&!x.locked?x.positions.map(p=>p.inst):[],q=new Set(held.map(i=>i.split('-')[1]));
   return [...new Set(['USDT-TRY',...(q.has('USDC')?['USDC-USDT']:[]),...(q.has('EUR')?['USDT-EUR']:[]),...held])]}
 async function pollMarket(){
@@ -2465,10 +2465,12 @@ async function pollMarket(){
         LP[inst]={last,bid:+t.bidPx*k||0,vol:+t.volCcy24h*k,ch:(+t.last/(+t.open24h)-1)*100,dir:prev==null?0:Math.sign(last-prev),ts:+t.ts};
         if(!full||list.has(inst))lastTick=Math.max(lastTick,+t.ts)});
       liveTagUI();
+      const sig=rows.map(t=>t.instId+','+t.last+','+t.bidPx+','+t.askPx+','+t.volCcy24h+','+t.open24h).join(';');
+      if(sig!==mkSig){mkSig=sig;
       const x=S.strategies[sel];
       if(spotOn()){if(x&&!x.locked){renderMetrics(x);renderPositions(x);renderCoins(x);renderNow(x)}renderMarket()}
       else if(VIEW==='kasa'&&x&&!x.locked)renderXfer();
-      updLine();renderDeck();
+      updLine();renderDeck();}
     }catch(e){document.getElementById('liveTag').classList.remove('on')}
     mkBusy=false}
   // Spot ekranı açıkken ve tek tek okunan parite en çok 5 ise saniyede bir (2 sn'de en çok 10 istek; OKX sınırı 20);

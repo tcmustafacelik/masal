@@ -660,15 +660,12 @@ def scan(raw, g=None, uni=None, base=1000.0, cur=None):
 def fetch(days, n, threads=3, pause=0.12):
     """OKX herkese açık 15 dk mumları: Global spot evreni (gspot._fetch süzgeciyle en hacimli n coin + BTC)."""
     import urllib.error
-    import urllib.request
-    from . import gspot
+    from . import gspot, httpcache
 
     def get(path):
         for a in range(6):
             try:
-                req = urllib.request.Request(gspot.BASE + path, headers={"User-Agent": "masal/1.0"})
-                with urllib.request.urlopen(req, timeout=15) as r:
-                    d = json.loads(r.read())
+                d = httpcache.get_json(gspot.BASE + path, timeout=15, headers={"User-Agent": "masal/1.0"})
                 if d.get("code") != "0":
                     raise RuntimeError(d.get("msg"))
                 return d["data"]

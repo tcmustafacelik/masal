@@ -21,7 +21,6 @@ import queue
 import re
 import threading
 import time
-import urllib.request
 
 from . import config, transfer, haber
 
@@ -774,9 +773,9 @@ def funding(c):
     if v and time.time() - v[0] < 300:
         return v[1]
     try:
-        req = urllib.request.Request(f"https://www.okx.com/api/v5/public/funding-rate?instId={c}-USDT-SWAP", headers={"User-Agent": "masal/1.0"})
-        with urllib.request.urlopen(req, timeout=4) as r:
-            d = (json.loads(r.read().decode()).get("data") or [{}])[0]
+        from . import httpcache
+        d = (httpcache.get_json(f"https://www.okx.com/api/v5/public/funding-rate?instId={c}-USDT-SWAP",
+                           timeout=4, headers={"User-Agent": "masal/1.0"}).get("data") or [{}])[0]
         rate = float(d.get("fundingRate") or 0)
     except Exception:
         return None
