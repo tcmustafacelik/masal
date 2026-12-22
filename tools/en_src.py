@@ -2162,6 +2162,14 @@ EN.update({  # 1.183.13: Ajan masası, durum penceresi ve kazanç kapıları
     "Açık: {0} Global'e dışarıdan yatırdığın ve (Bölüştür seçiliyken) {1} {2}'ye yatırdığın her paranın aşağıdaki yüzdesi {3}'a çevrilip Simya cüzdanına gider. Simya öncelikli seçiliyse yatırmanın tamamı zaten Simya'ya gider. Kapalı: pay ayrılmaz, birikim gönderilmez":
         "On: the percentage below of every deposit you make to {0} Global from outside, and (with Split selected) to {1} {2}, is converted to {3} and goes to the Simya wallet. If Simya first is selected, the whole deposit already goes to Simya. Off: no share is set aside, the accumulated amount is not sent",
     "Tema Otomatik · cihaz otomatik · sürüm {0} · English": "Theme Automatic · device automatic · version {0} · English",
+    # 1.186.0: Simya en az likidite seçici
+    "Otomatik: bot deneme sonuçlarına göre {0}k–{1}k arasında seçer": "Automatic: the bot picks {0}k–{1}k from trial results",
+    "Kilitli: bot bu sınırı değiştirmez": "Locked: the bot does not change this limit",
+    "bot şu an {0}k seçiyor": "the bot currently picks {0}k", "bot seçer": "the bot picks", "en güvenli": "safest", "veri yok": "no data",
+    "Rakam: havuzu o aralıkta olan tokenlerin {0} saat sonraki tipik sonucu ve token sayısı, son {1} gün":
+        "Figure: typical result {0} hours later and number of tokens with a pool in that range, last {1} days",
+    "{0}k–{1}k: çöken ya da halı çekilen {2}": "{0}k–{1}k: collapsed or rug pulled {2}",
+    "Bu sınırla bot bu tokenleri de alabilir": "With this limit the bot may buy these tokens too",
 })
 
 def main():

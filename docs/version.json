@@ -1,10 +1,17 @@
 {
-  "version": "1.185.3",
+  "version": "1.186.0",
   "date": "2026-12-22",
   "notes": [
-    "İstediğin geçmiş temizliği yapıldı; güvenlik kuralları için son günlerin işlemleri korunur"
+    "Simya: en az likidite sınırı artık elle kilitlenebilir (10k / 15k / 20k / 25k) ya da Otomatik'e bırakılır; her aralığın deneme sonucu yanında yazar"
   ],
   "history": [
+    {
+      "version": "1.186.0",
+      "date": "2026-12-22",
+      "notes": [
+        "Simya: en az likidite sınırı artık elle kilitlenebilir (10k / 15k / 20k / 25k) ya da Otomatik'e bırakılır; her aralığın deneme sonucu yanında yazar"
+      ]
+    },
     {
       "version": "1.185.3",
       "date": "2026-12-22",
@@ -108,13 +115,6 @@
       "date": "2026-12-22",
       "notes": [
         "Kurallar: mesaj rengi ve 'kural sınanmadı' durumu botun gönderdiği işaretten okunur (metinden tahmin edilmez)"
-      ]
-    },
-    {
-      "version": "1.183.18",
-      "date": "2026-12-22",
-      "notes": [
-        "Kurallar: 'öneri uygulanmadı' mesajı yeşil değil gri; bekleyen öneride Şimdiki/Öneri (Geçmiş'le aynı dil); koyu tema ve bütün kayıt türleri kontrol edildi"
       ]
     }
   ]

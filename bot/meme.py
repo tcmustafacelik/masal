@@ -649,6 +649,14 @@ def _liq_band(rows):
     return {"n": n, "med": round(med, 1), "rug": round(rug, 2)}
 
 
+def _liq_bands(M, ts):
+    """Son 7 günün deneme kayıtları 5.000'lik havuz bantlarında: {bandın altı: {n, med, rug}} (6 saatlik sonuç)."""
+    rows = [r for r in ((M.get("golge") or {}).get("rows") or {}).values()
+            if isinstance(r, dict) and isinstance(r.get("p6"), (int, float)) and (r.get("px") or 0) > 0
+            and isinstance(r.get("liq"), (int, float)) and ts - (r.get("ts") or 0) <= LIQ_BACK]
+    return {lo: _liq_band([r for r in rows if lo <= r["liq"] < lo + LIQ_STEP]) for lo in range(LIQ_LO, LIQ_HI, LIQ_STEP)}
+
+
 def _liq_tune(M, ts):
     """Zamanı gelince sınırı deneme sonuçlarına göre ayarlar (yukarıdaki kural). Hata verirse sınır olduğu gibi kalır."""
     L = M.get("liq")
@@ -656,10 +664,7 @@ def _liq_tune(M, ts):
         return
     try:
         old = _liq_clamp(L.get("val"))
-        rows = [r for r in ((M.get("golge") or {}).get("rows") or {}).values()
-                if isinstance(r, dict) and isinstance(r.get("p6"), (int, float)) and (r.get("px") or 0) > 0
-                and isinstance(r.get("liq"), (int, float)) and ts - (r.get("ts") or 0) <= LIQ_BACK]
-        band = {lo: _liq_band([r for r in rows if lo <= r["liq"] < lo + LIQ_STEP]) for lo in range(LIQ_LO, LIQ_HI, LIQ_STEP)}
+        band = _liq_bands(M, ts)
         ok = lambda b: b["n"] >= LIQ_N
         new, why = old, ""
         bad = [lo for lo, b in band.items() if lo >= old and ok(b) and (b["med"] <= LIQ_BAD or b["rug"] >= LIQ_RUG)]
@@ -689,11 +694,17 @@ def liq_public(M, S=None):
     sm = (S or {}).get("meme") if isinstance(S, dict) else None
     auto = not (isinstance(sm, dict) and sm.get("liq_auto") is False)
     L = (M or {}).get("liq")
+    try:  # Ayarlar'daki seçici: her havuz aralığında alınsaydı ne olurdu (deneme sayacı; elle kilitliyken de sürer)
+        band = {str(k): v for k, v in _liq_bands(M or {}, time.time() * 1000).items()}
+    except Exception as e:
+        print("Likidite deneme sonuçları okunamadı:", e)
+        band = {}
     if not auto:
-        return {"val": int((sm or {}).get("min_liq") or DEFAULT["min_liq"]), "auto": False}
+        return {"val": int((sm or {}).get("min_liq") or DEFAULT["min_liq"]), "auto": False, "band": band,
+                "was": L.get("val") if isinstance(L, dict) else None}  # was: otomatiğe dönülünce başlanacak sınır
     if not isinstance(L, dict):
         return None
-    return {"val": L.get("val"), "auto": True, "next": L.get("next"), "hist": (L.get("hist") or [])[-5:]}
+    return {"val": L.get("val"), "auto": True, "next": L.get("next"), "hist": (L.get("hist") or [])[-5:], "band": band}
 
 
 MAN_WAIT = 90_000  # ms: elle alım isteğinin verisi bu sürede gelmezse istek düşer (alım yapılmaz)
