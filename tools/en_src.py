@@ -2169,6 +2169,7 @@ EN.update({  # 1.183.13: Ajan masası, durum penceresi ve kazanç kapıları
     "Havuzu o değerle bir üstündeki arasında olan tokenler, son {0} gün. Ham: {1} saat sonraki tipik fiyat değişimi. Botla: stop, kademeli satış ve ücret sayılınca işlem başına ortalama. Yanındaki token sayısı; {2}’den azı fikir vermez":
         "Tokens with a pool between that value and the next, last {0} days. Raw: typical price change after {1} hours. Bot: average per trade counting stop, stepped selling and fees. Next to it the number of tokens; fewer than {2} tell little",
     "ham": "raw", "botla": "bot", "ham ölçülüyor": "raw measuring", "botla ölçülüyor": "bot measuring",
+    "{0}k–{1}k: botla işlem başına ortalama {2}": "{0}k–{1}k: bot average per trade {2}", "{0}k üstü: botla işlem başına ortalama {1}": "above {0}k: bot average per trade {1}",
     "{0}k üstü: çöken ya da halı çekilen {1}": "above {0}k: collapsed or rug pulled {1}",
     "Kilitli değer": "Locked value", "Kutulardan seç ya da başka bir değer yaz": "Pick a box or type another value",
     "{0}k–{1}k: çöken ya da halı çekilen {2}": "{0}k–{1}k: collapsed or rug pulled {2}",

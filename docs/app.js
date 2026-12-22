@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.188.0';
+const APP_VERSION = '1.188.1';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -4978,12 +4978,12 @@ const LIQS = [10000, 15000, 20000, 25000, 50000];
 function liqPick() {
     const m = draft.meme || {}, auto = m.liq_auto !== false, cur = +m.min_liq || 10000, Q = S?.meme?.liq || {}, B = Q.band || {};
     const now = +(Q.auto ? Q.val : Q.was) || 0, k = (v) => `${nf(v / 1000, 0)}k`, pct = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}%${nf(Math.abs(v), 0)}`;
-    const top = (i) => LIQS[i + 1] || Infinity, bad = auto ? [] : LIQS.filter((v, i) => top(i) > cur && (+B[v]?.n || 0) >= 8 && (+B[v].med <= -10 || +B[v].rug >= .35));
+    const top = (i) => LIQS[i + 1] || Infinity, own = (v) => (+B[v]?.kn || 0) >= 8, bad = auto ? [] : LIQS.filter((v, i) => top(i) > cur && (own(v) ? +B[v].kavg < 0 : (+B[v]?.n || 0) >= 8 && (+B[v].med <= -10 || +B[v].rug >= .35)));
     return `<div class="field lvf"><div class="lb"><b>En az likidite</b><span>${auto ? 'Otomatik: bot deneme sonuçlarına göre 10k–25k arasında seçer' : 'Kilitli: bot bu sınırı değiştirmez'}</span></div>
     <div class="lvt lqt"><button type="button" data-lq="0" class="${auto ? 'on' : ''}"><b>Otomatik</b><small>${now ? `şu an ${k(now)}` : 'bot seçer'}</small></button>
     ${LIQS.map(v => { const b = B[v], n = +b?.n || 0; return `<button type="button" data-lq="${v}" class="${!auto && v === cur ? 'on' : ''}${bad.includes(v) ? ' hi' : ''}"><b>${k(v)}</b><small>${n ? `ham <i class="${+b.med >= 0 ? 'up' : 'dn'}">${pct(+b.med)}</i> · ${nf(n, 0)}` : 'ham ölçülüyor'}</small><small>${+b?.kn ? `botla <i class="${+b.kavg >= 0 ? 'up' : 'dn'}">${pct(+b.kavg)}</i> · ${nf(+b.kn, 0)}` : 'botla ölçülüyor'}</small></button>`; }).join('')}</div>
     <div class="lqn">Havuzu o değerle bir üstündeki arasında olan tokenler, son 7 gün. Ham: 6 saat sonraki tipik fiyat değişimi. Botla: stop, kademeli satış ve ücret sayılınca işlem başına ortalama. Yanındaki token sayısı; 8’den azı fikir vermez</div>
-    ${bad.length ? `<div class="lqw">${bad.map(v => v === 50000 ? `<div>50k üstü: çöken ya da halı çekilen %${nf(+B[v].rug * 100, 0)}</div>` : `<div>${k(v)}–${k(top(LIQS.indexOf(v)))}: çöken ya da halı çekilen %${nf(+B[v].rug * 100, 0)}</div>`).join('')}<div>Bu sınırla bot bu tokenleri de alabilir</div></div>` : ''}</div>
+    ${bad.length ? `<div class="lqw">${bad.map(v => { const w = own(v) ? `botla işlem başına ortalama ${pct(+B[v].kavg)}` : `çöken ya da halı çekilen %${nf(+B[v].rug * 100, 0)}`; return v === 50000 ? `<div>50k üstü: ${w}</div>` : `<div>${k(v)}–${k(top(LIQS.indexOf(v)))}: ${w}</div>`; }).join('')}<div>Bu sınırla bot bu tokenleri de alabilir</div></div>` : ''}</div>
     ${auto ? '' : numField(['meme.min_liq', 'Kilitli değer', 'Kutulardan seç ya da başka bir değer yaz', 'USDT', 1000, 10000, 1e7, 0])}`;
 }
 document.addEventListener('click', e => {

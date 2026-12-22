@@ -55,15 +55,14 @@ def yol(*pxs, liq=60000, bit=False, **c):
     r = {"ts": 0, "liq": 60000, "px": 1.0, "s": {"entry": 1.0, "peak": 1.0, "qty": 1.0, "got": 0.0}}
     cf = {**D, "slip_pct": 0, "fee_pct": 0, "sl_pct": 15, **c}
     for i, x in enumerate(pxs):
-        meme._golge_live(r, x, liq, cf, bit and i == len(pxs) - 1)
+        meme._golge_live(r, x, liq, cf, 6.1 * 3600_000 if bit and i == len(pxs) - 1 else 0)
     return r
 
 
 chk(yol(.95, .84, .1).get("sn") == -16.0, f"zarar kes gördüğü fiyattan satar, sonraki dip sayılmaz {yol(.95, .84, .1).get('sn')}")
 chk(yol(.3).get("sn") == -70.0, "ani çöküşte stop fiyatı değil gerçek fiyat")
 chk(yol(1.02, liq=30000).get("sn") == 2.0, "havuz %40'tan çok azalınca satar")
-chk("sn" not in yol(1.02, 0) and yol(1.02, 0, 1.03, bit=True)["sn"] == 3.0, "bir an gelmeyen fiyat kayıp sayılmaz")
-chk("sn" not in yol(1.02, 1.05) and yol(1.02, 1.05, bit=True)["sn"] == 5.0, "6. saatte kalan o anki fiyatla kapanır")
+chk("sn" not in yol(1.02, 1.05) and yol(1.02, 1.05, bit=True)["sn"] == 5.0, "yükselmeyen token süresi dolunca kapanır")
 L = meme.ladder_of(D)
 tepe = 1 + L["be"] / 100 + .001
 chk(abs(yol(tepe, .99, ladder_on=True).get("sn", 99)) < 25 and "s" not in yol(tepe, .99, ladder_on=True), "başa baş stopu çalışır")
@@ -71,12 +70,45 @@ k = yol(1.6, 1.0)
 chk(k.get("sn") is not None and k["sn"] > 0, f"kademeli satışın kârı sayılır {k}")
 ucret = yol(1.0, bit=True, slip_pct=1, fee_pct=.5)["sn"]
 chk(ucret < 0, f"ücret ve kayma düşülür {ucret}")
-M["golge"]["rows"] = {"a": {**row(12000, 1), "sn": -10}, "b": {**row(12000, 1), "sn": 30}, "c": row(12000, 1)}
+sg = meme._exit_sig(D)
+M["golge"]["rows"] = {"a": {**row(12000, 1), "sn": -10, "sg": sg}, "b": {**row(12000, 1), "sn": 30, "sg": sg}, "c": row(12000, 1),
+                      "eski": {**row(12000, 1), "sn": 500, "sg": 1}}
 bb = meme._liq_bands(M, ts)[10000]
-chk(bb["kn"] == 2 and bb["kavg"] == 10.0 and bb["n"] == 3, f"ekrana ortalama ve sayı gider {bb}")
-G2 = {"golge": {"rows": {"x": {"ts": ts - 1000, "liq": 60000, "px": 1.0, "s": {"entry": 1.0, "peak": 1.0, "qty": 1.0, "got": 0.0}}}}}
-meme._golge_mark(G2, {"x": {"priceUsd": ".5", "liquidity": {"usd": 60000}}}, ts, D)
-chk(G2["golge"]["rows"]["x"].get("sn", 0) < -45, "izleme turunda yürür")
+chk(bb["kn"] == 2 and bb["kavg"] == 10.0 and bb["n"] == 4, f"ortalama ve sayı; eski ayarla ölçülen karışmaz {bb}")
+chk("kn" not in meme._liq_bands(M, ts, {**D, "sl_pct": 9})[10000] and meme._exit_sig({**D, "min_liq": 5}) == sg, "yalnız çıkış ayarı değişince baştan")
+
+
+def yeni(yas=0):
+    return {"golge": {"rows": {"x": {"ts": ts - yas, "liq": 60000, "px": 1.0, "s": {"entry": 1.0, "peak": 1.0, "qty": 1.0, "got": 0.0}}}}}
+
+
+pr = lambda x: {"x": {"priceUsd": str(x), "liquidity": {"usd": 60000}}}
+G2 = yeni(1000)
+meme._golge_mark(G2, pr(.5), ts, D)
+x = G2["golge"]["rows"]["x"]
+chk(x.get("sn", 0) < -45 and x["sg"] == sg, "izleme turunda yürür")
+# yok olan token
+G2 = yeni(1000)
+x = G2["golge"]["rows"]["x"]
+for i in range(400):
+    meme._golge_mark(G2, {}, ts + i * 5000, D)
+chk("p6" not in x and "sn" not in x, "veri gelmiyorsa (kesinti) kayıp yazılmaz")
+for i in range(300):
+    meme._golge_mark(G2, {}, ts + i * 5000, D, {"x"})
+chk("sn" not in x, "25 dk görünmeyen token beklenir")
+meme._golge_mark(G2, pr(1.01), ts + 1500_000, D, {"x"})
+chk("mt" not in x and "sn" not in x, "geri gelen token sürer")
+for i in range(400):
+    meme._golge_mark(G2, {}, ts + 1600_000 + i * 5000, D, {"x"})
+chk(x.get("sn") == -100.0 and x["p6"] == -100.0 and x["l6"] == 0, f"30 dk hiç çıkmayan token tam kayıp {x}")
+# uzun tutma: kademe satan token 6. saatte kapanmaz, 48. saatte kapanır
+G2 = yeni(7 * 3600_000)
+x = G2["golge"]["rows"]["x"]
+x["s"].update(part=True, sold=25, qty=.75, got=.35, be=True, peak=1.3)
+meme._golge_mark(G2, pr(1.25), ts, D)
+chk("p6" in x and "s" in x and meme._golge_due(G2, ts) == ["x"], "kademe satan token 6 saatten sonra da izlenir")
+meme._golge_mark(G2, pr(1.25), ts + 42 * 3600_000, D)
+chk(x.get("sn", 0) > 20 and not meme._golge_due(G2, ts + 42 * 3600_000), f"48. saatte kapanır {x.get('sn')}")
 
 print(*("KALDI  " + n for n in bad), sep="\n")
 print(f"SONUÇ {ok} / {ok + len(bad)}")

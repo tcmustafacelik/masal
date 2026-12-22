@@ -21,6 +21,7 @@ import math
 import threading
 import time
 import urllib.parse
+import zlib
 
 from . import config, httpcache
 
@@ -201,7 +202,7 @@ def _fetch(held, man=()):
             except Exception as e:
                 _SNAP["err"] = f"{path}: {e}"
         want = list(dict.fromkeys(list(held) + [r["q"] for r in man if is_mint(r.get("q"))] + mints))[:135]
-        pairs = {}
+        pairs, asked = {}, set()  # asked: borsa verisi yanıt verdi (listede olup çifti gelmeyen token artık yok demektir)
         for i in range(0, len(want), 30):
             chunk = want[i:i + 30]
             try:
@@ -212,6 +213,7 @@ def _fetch(held, man=()):
                     best = pairs.get(m)
                     if not best or ((p.get("liquidity") or {}).get("usd") or 0) > ((best.get("liquidity") or {}).get("usd") or 0):
                         pairs[m] = p  # token başına en likit havuz
+                asked.update(chunk)
             except Exception as e:
                 _SNAP["err"] = f"tokens: {e}"
         now = time.time()
@@ -244,7 +246,7 @@ def _fetch(held, man=()):
             del _RUG_FAIL[k]
         done = {str(r.get("id")): _man_fetch(r, pairs, rug, now) for r in list(man)[:5]}
         with _LOCK:
-            _SNAP.update(ts=int(now * 1000), pairs=pairs, cands=mints, rug=rug, man=done)
+            _SNAP.update(ts=int(now * 1000), pairs=pairs, cands=mints, rug=rug, man=done, asked=asked)
     except Exception as e:
         _SNAP["err"] = str(e)
 
@@ -475,97 +477,29 @@ def _golge_due(M, ts):
             if f"p{h}" not in r and ts - r["ts"] < ms + 2 * 3600_000:
                 out.append(m)
                 break
+        else:
+            if isinstance(r.get("s"), dict) and ts - r["ts"] < GOLGE_MAXH + 2 * 3600_000:
+                out.append(m)  # kademe satmış / yükselmiş deneme: bot gibi tutulur, sonucu yazılana kadar izlenir
     return out[:45]
 
 
-def _golge_cfg():
-    return {**DEFAULT}
+GOLGE_MAXH = 48 * 3600_000  # deneme en çok bu kadar izlenir (kademe satıp uzun tutulan token)
+GOLGE_GONE = 30 * 60_000   # veri yanıt verdiği hâlde token bu kadar süre hiç çıkmazsa yok olmuş sayılır: tam kayıp
 
 
-def golge_sim(r, cfg=None):
-    """Gölge kaydını gerçek çıkış kurallarıyla (zarar kes, kademe, iz süren stop, süre) ve gidiş-dönüş ücret + kayma
-    ile net yüzdeye çevirir. Ham 1s/6s fiyat değişimi yerine bu sayı kullanılır."""
-    cfg = {**DEFAULT, **(cfg or {})}
-    px0 = float(r.get("px") or 0)
-    if px0 <= 0:
-        return None
-    fee = float(cfg.get("fee_pct") or 0.5) / 100
-    slip = float(cfg.get("slip_pct") or 1.0) / 100
-    rt = 2 * (fee + slip)  # gidiş + dönüş
-    sl = float(cfg.get("sl_pct") or 15)
-    trail_from = float(cfg.get("trail_from") or 30)
-    trail_pct = float(cfg.get("trail_pct") or 18)
-    tp = float(cfg.get("tp_pct") or 100)
-    tp_part = float(cfg.get("tp_part") or 50) / 100
-    # gözlenen yol: giriş, dip, zirve, 1s, 6s (sıra bilinmez: önce aleyhe uç, temkinli)
-    path = [px0]
-    if r.get("lo"):
-        path.append(float(r["lo"]))
-    if r.get("hi"):
-        path.append(float(r["hi"]))
-    for h, _ in GOLGE_MARKS:
-        if r.get(f"p{h}") is not None:
-            path.append(px0 * (1 + float(r[f"p{h}"]) / 100))
-    peak, sold, realized, left = px0, 0.0, 0.0, 1.0
-    be = False
-    L = ladder_of(cfg)
-    for px in path:
-        if px <= 0 or left <= 0:
-            break
-        peak = max(peak, px)
-        gain = (px / px0 - 1) * 100
-        pg = (peak / px0 - 1) * 100
-        if L["on"] and pg >= L["be"]:
-            be = True
-        if gain <= -sl:
-            realized += left * (px / px0)
-            left = 0
-            break
-        if be and gain <= 0:
-            realized += left * (px / px0)
-            left = 0
-            break
-        if pg >= trail_from and px <= peak * (1 - trail_pct / 100):
-            realized += left * (px / px0)
-            left = 0
-            break
-        want = want_sold(cfg, gain) / 100
-        if want > sold + 0.001:
-            frac = (want - sold) / max(1e-9, 1 - sold)
-            realized += left * frac * (px / px0)
-            left *= 1 - frac
-            sold = want
-        elif gain >= tp and sold < tp_part:
-            frac = (tp_part - sold) / max(1e-9, 1 - sold)
-            realized += left * frac * (px / px0)
-            left *= 1 - frac
-            sold = tp_part
-    if left > 0:
-        last = path[-1] if path else px0
-        realized += left * (last / px0)
-    net = (realized - 1) * 100 - rt * 100
-    return round(net, 2)
+def _exit_sig(cfg):
+    """Çıkış kurallarının kısa imzası: ayar değişince eski kuralla ölçülen denemeler ortalamaya karışmaz."""
+    k = [cfg.get(x) for x in ("sl_pct", "trail_from", "trail_pct", "tp_pct", "tp_part", "max_hold_h", "slip_pct", "fee_pct")]
+    return zlib.crc32(repr([None if v is None else float(v) for v in k] + [ladder_of(cfg)]).encode())
 
 
-def _golge_sim(r, cfg):
-    n = golge_sim(r, cfg)
-    if n is not None:
-        r["net"] = n
-        if "p6" in r:
-            r["net6"] = n
-        elif "p1" in r:
-            r["net1"] = n
-
-
-def _golge_live(r, px, liq, cfg, last):
+def _golge_live(r, px, liq, cfg, age, gone=False):
     """Deneme kaydını Çıkışçı'nın kurallarıyla canlı fiyatta yürütür (step'teki sırayla aynı; para yok): likidite çekilmesi,
-    zarar kes, başa baş, iz süren stop, kademeler. Bitince r["sn"] = kayma ve ücret dahil net %. last: 6. saat doldu,
-    elde kalan o anki fiyatla satılmış sayılır. golge_sim'den farkı: en dip / zirveyi değil fiyatın gerçek sırasını kullanır."""
+    zarar kes, başa baş, iz süren stop, kademeler. Bitince r["sn"] = kayma ve ücret dahil net %. age: denemenin yaşı (ms);
+    yükselmeyen token süresi dolunca, ötekiler en geç GOLGE_MAXH'te o anki fiyatla kapanır. gone: token yok oldu, kalan sıfır."""
     s = r.get("s")
     if not isinstance(s, dict):
-        return  # 1.188.0'dan önce başlayan kayıt
-    if px <= 0 and not last:
-        return  # fiyat bir an gelmedi: gerçek masa gibi beklenir
+        return  # 1.188.0'dan önce başlayan ya da bitmiş kayıt
     slip, fee = cfg["slip_pct"] / 100, cfg["fee_pct"] / 100
     s["peak"] = max(s["peak"], px)
     gain, pg = (px / s["entry"] - 1) * 100, (s["peak"] / s["entry"] - 1) * 100
@@ -573,7 +507,8 @@ def _golge_live(r, px, liq, cfg, last):
     if L["on"] and pg >= L["be"]:
         s["be"] = True
     sold, want = sold_of(cfg, s), want_sold(cfg, gain)
-    out = (last or liq < r["liq"] * 0.6 or gain <= -cfg["sl_pct"] or (L["on"] and s.get("be") and gain <= 0)
+    out = (gone or age >= GOLGE_MAXH or (age > cfg["max_hold_h"] * 3600_000 and not s.get("part") and pg < cfg["trail_from"])
+           or liq < r["liq"] * 0.6 or gain <= -cfg["sl_pct"] or (L["on"] and s.get("be") and gain <= 0)
            or (pg >= cfg["trail_from"] and px <= s["peak"] * (1 - trail_of(cfg, s) / 100)))
     frac = 1.0 if out else (want - sold) / (100 - sold) if want > sold + 0.01 and sold < 100 else 0.0
     if frac <= 0:
@@ -583,35 +518,40 @@ def _golge_live(r, px, liq, cfg, last):
     if frac < 0.999:
         s["part"], s["sold"] = True, round(want, 2)
         return
+    r["sg"] = _exit_sig(cfg)
     r["sn"] = round((s["got"] / s["entry"] * (1 - fee) - 1) * 100, 1)
     r.pop("s", None)
 
 
-def _golge_mark(M, pairs, ts, live=None):
-    G = M.get("golge") or {}
-    cfg = _golge_cfg()
-    for m, r in (G.get("rows") or {}).items():
-        p = pairs.get(m)
-        if not p:
-            continue
+def _golge_mark(M, pairs, ts, cfg=None, asked=()):
+    cfg = cfg or DEFAULT
+    for m, r in ((M.get("golge") or {}).get("rows") or {}).items():
+        if "p6" in r and not isinstance(r.get("s"), dict):
+            continue  # sonucu yazılmış
+        p = pairs.get(m) or {}
         px = float(p.get("priceUsd") or 0)
         liq = (p.get("liquidity") or {}).get("usd") or 0
-        if px > 0:
+        gone = False
+        if px <= 0:
+            if m not in asked:
+                continue  # bu turda sorulmadı ya da veri yanıt vermedi: token hakkında bir şey söylemez
+            r["mt"], r["mc"] = r.get("mt") or ts, (r.get("mc") or 0) + 1
+            if ts - r["mt"] < GOLGE_GONE or r["mc"] < 20:
+                continue
+            gone, liq = True, 0
+        else:
+            r.pop("mt", None)
+            r.pop("mc", None)
             r["lo"] = min(r.get("lo", px), px)
             r["hi"] = max(r.get("hi", px), px)
         for h, ms in GOLGE_MARKS:
-            if f"p{h}" not in r and ts - r["ts"] >= ms:
-                r[f"p{h}"] = round((px / r["px"] - 1) * 100, 1) if px > 0 else -100.0
+            if f"p{h}" not in r and (gone or ts - r["ts"] >= ms):
+                r[f"p{h}"] = -100.0 if gone else round((px / r["px"] - 1) * 100, 1)
                 r[f"l{h}"] = round(liq)
         try:
-            if live:
-                _golge_live(r, px, liq, live, ts - r["ts"] >= GOLGE_MARKS[-1][1])
+            _golge_live(r, px, liq, cfg, ts - r["ts"], gone)
         except Exception as e:
             print("Deneme kaydı yürütülemedi:", e)
-        try:
-            _golge_sim(r, cfg if isinstance(cfg, dict) else {})
-        except Exception:
-            pass
 
 
 def golge_public(M):
@@ -628,10 +568,6 @@ def golge_public(M):
             o[f"n{h}"] = len(v)
             o[f"avg{h}"] = round(sum(v) / len(v), 1) if v else None
             o[f"win{h}"] = sum(1 for x in v if x > 0)
-        nv = [r["net"] for r in rows if r.get("net") is not None]
-        o["nnet"] = len(nv)
-        o["avgnet"] = round(sum(nv) / len(nv), 1) if nv else None
-        o["winnet"] = sum(1 for x in nv if x > 0)
         o["rug"] = sum(1 for r in rows if (r.get("lo") and r["lo"] < r["px"] * 0.1)
                        or any(r.get(f"l{h}") is not None and r[f"l{h}"] < r["liq"] * 0.2 for h, _ in GOLGE_MARKS))
         o["peak"] = round(sum((r.get("hi", r["px"]) / r["px"] - 1) * 100 for r in rows) / len(rows), 1) if rows else None
@@ -688,17 +624,18 @@ def _liq_band(rows):
 LIQ_EDGES = (10_000, 15_000, 20_000, 25_000, 50_000)  # ölçülen aralıkların altı; sonuncusu 50.000 ve üstü
 
 
-def _liq_bands(M, ts):
+def _liq_bands(M, ts, cfg=None):
     """Son 7 günün deneme kayıtları havuz aralıklarında (LIQ_EDGES): {aralığın altı: {n, med, rug}} (6 saatlik sonuç).
     Otomatik ayar yalnız 25.000'in altındakilere bakar (_liq_tune); üsttekiler kullanıcının seçimi içindir."""
     rows = [r for r in ((M.get("golge") or {}).get("rows") or {}).values()
             if isinstance(r, dict) and isinstance(r.get("p6"), (int, float)) and (r.get("px") or 0) > 0
             and isinstance(r.get("liq"), (int, float)) and ts - (r.get("ts") or 0) <= LIQ_BACK]
+    sig = _exit_sig(cfg or DEFAULT)
     out = {lo: _liq_band([r for r in rows if lo <= r["liq"] < hi]) for lo, hi in zip(LIQ_EDGES, LIQ_EDGES[1:] + (float("inf"),))}
-    for lo, hi in zip(LIQ_EDGES, LIQ_EDGES[1:] + (float("inf"),)):  # botun çıkış kurallarıyla: işlem başına ortalama net %
+    for lo, hi in zip(LIQ_EDGES, LIQ_EDGES[1:] + (float("inf"),)):  # botun ŞİMDİKİ çıkış kurallarıyla: işlem başına ortalama net %
         v = [r["sn"] for r in ((M.get("golge") or {}).get("rows") or {}).values()
              if isinstance(r, dict) and isinstance(r.get("sn"), (int, float)) and isinstance(r.get("liq"), (int, float))
-             and lo <= r["liq"] < hi and ts - (r.get("ts") or 0) <= LIQ_BACK]
+             and r.get("sg") == sig and lo <= r["liq"] < hi and ts - (r.get("ts") or 0) <= LIQ_BACK]
         if v:
             out[lo].update(kn=len(v), kavg=round(sum(v) / len(v), 1))
     return out
@@ -742,7 +679,7 @@ def liq_public(M, S=None):
     auto = not (isinstance(sm, dict) and sm.get("liq_auto") is False)
     L = (M or {}).get("liq")
     try:  # Ayarlar'daki seçici: her havuz aralığında alınsaydı ne olurdu (deneme sayacı; elle kilitliyken de sürer)
-        band = {str(k): v for k, v in _liq_bands(M or {}, time.time() * 1000).items()}
+        band = {str(k): v for k, v in _liq_bands(M or {}, time.time() * 1000, {**DEFAULT, **(sm if isinstance(sm, dict) else {})}).items()}
     except Exception as e:
         print("Likidite deneme sonuçları okunamadı:", e)
         band = {}
@@ -1045,7 +982,7 @@ def step(state, S):
         M.setdefault("ev", []).append(["buy", m, sym, sig])
 
     try:
-        _golge_mark(M, pairs, ts, cfg)
+        _golge_mark(M, pairs, ts, cfg, snap.get("asked") or ())
     except Exception as e:
         print("Deneme sayacı güncellenemedi:", e)
 

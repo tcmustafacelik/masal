@@ -1,10 +1,17 @@
 {
-  "version": "1.188.0",
+  "version": "1.188.1",
   "date": "2026-12-23",
   "notes": [
-    "Simya en az likidite: kutularda ham sonucun yanında botun stop, kademe ve ücretiyle sonucu da yazar (parasız, canlı fiyatla ölçülür)"
+    "Simya likidite ölçümü daha doğru: yok olan token tam kayıp sayılır, kademe satan token 48 saate kadar izlenir, çıkış ayarı değişince ölçüm baştan başlar; uyarı bot sonucuna bakar"
   ],
   "history": [
+    {
+      "version": "1.188.1",
+      "date": "2026-12-23",
+      "notes": [
+        "Simya likidite ölçümü daha doğru: yok olan token tam kayıp sayılır, kademe satan token 48 saate kadar izlenir, çıkış ayarı değişince ölçüm baştan başlar; uyarı bot sonucuna bakar"
+      ]
+    },
     {
       "version": "1.188.0",
       "date": "2026-12-23",
@@ -108,13 +115,6 @@
       "date": "2026-12-22",
       "notes": [
         "Kurallar daha da sade: tek satırda süzgeç ve kart başlığı, Eski/Öneri kutusu çerçevesiz, küçük rakam kutucukları (Spot'ta TL/USDT solda), son ve sonraki test tek satırda, küçük test düğmesi"
-      ]
-    },
-    {
-      "version": "1.183.21",
-      "date": "2026-12-22",
-      "notes": [
-        "Kurallar: Geçmiş kartları ve Yedekler daha ince ve ölçülü (küçük simge ve rozetler, sıkı rakam kutucukları, hafif Ayrıntı, tek satır yedek düğmeleri, yedek adında tekrar eden 'otomatik' yok)"
       ]
     }
   ]

@@ -4,7 +4,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from bot import settings, kaldirac, kural_yen, hisse_sec, transfer, meme, meme_gercek, pnl, port, config
+from bot import settings, kaldirac, kural_yen, hisse_sec, transfer, meme_gercek, pnl, port, config
 
 ok, bad = 0, []
 
@@ -91,16 +91,6 @@ chk(skip is False, "acil çıkış kısa denemeden sonra satılır")
 # etki yoksa (eski kotasyon) satış serbest
 skip, why, split = meme_gercek._sell_impact({"sym": "T"}, {"outAmount": "1"}, {"max_slip": 3}, "kâr al", 1.0)
 chk(skip is False and split is False, "etki okunamazsa satış engellenmez")
-
-# gölge: zarar kes yolu ham +% yerine net eksi
-row = {"px": 1.0, "lo": 0.80, "hi": 1.05, "p1": -18.0, "p6": -20.0}
-net = meme.golge_sim(row, dict(meme.DEFAULT))
-chk(net is not None and net < -10, f"gölge SL + ücret: net {net}")
-row2 = {"px": 1.0, "lo": 0.99, "hi": 1.40, "p1": 30.0, "p6": 35.0}
-net2 = meme.golge_sim(row2, dict(meme.DEFAULT))
-chk(net2 is not None and net2 > 0, f"gölge yükseliş kademe sonrası artı: {net2}")
-# ham 6s değişimi +35 iken net ücret düşülmüş olmalı
-chk(net2 < 35, "gölge net, ham fiyat değişiminden küçük (ücret/kayma)")
 
 print("6. Kalıcı net defter 300 tavanını aşar")
 state = {}
