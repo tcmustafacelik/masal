@@ -459,7 +459,8 @@ def _golge_add(M, m, p, rug, cfg, ts, sym, sig):
     px = float(p.get("priceUsd") or 0)
     if px <= 0:
         return
-    G["rows"][m] = {"sym": sym, "ts": ts, "liq": round(liq), "px": px, "why": sig, "in": liq >= cfg["min_liq"]}
+    G["rows"][m] = {"sym": sym, "ts": ts, "liq": round(liq), "px": px, "why": sig, "in": liq >= cfg["min_liq"],
+                    "s": {"entry": px * (1 + cfg["slip_pct"] / 100), "peak": px, "qty": 1.0, "got": 0.0}}
     if len(G["rows"]) > GOLGE_KEEP:
         for k in sorted(G["rows"], key=lambda k: G["rows"][k]["ts"])[:len(G["rows"]) - GOLGE_KEEP]:
             del G["rows"][k]
@@ -556,7 +557,37 @@ def _golge_sim(r, cfg):
             r["net1"] = n
 
 
-def _golge_mark(M, pairs, ts):
+def _golge_live(r, px, liq, cfg, last):
+    """Deneme kaydını Çıkışçı'nın kurallarıyla canlı fiyatta yürütür (step'teki sırayla aynı; para yok): likidite çekilmesi,
+    zarar kes, başa baş, iz süren stop, kademeler. Bitince r["sn"] = kayma ve ücret dahil net %. last: 6. saat doldu,
+    elde kalan o anki fiyatla satılmış sayılır. golge_sim'den farkı: en dip / zirveyi değil fiyatın gerçek sırasını kullanır."""
+    s = r.get("s")
+    if not isinstance(s, dict):
+        return  # 1.188.0'dan önce başlayan kayıt
+    if px <= 0 and not last:
+        return  # fiyat bir an gelmedi: gerçek masa gibi beklenir
+    slip, fee = cfg["slip_pct"] / 100, cfg["fee_pct"] / 100
+    s["peak"] = max(s["peak"], px)
+    gain, pg = (px / s["entry"] - 1) * 100, (s["peak"] / s["entry"] - 1) * 100
+    L = ladder_of(cfg)
+    if L["on"] and pg >= L["be"]:
+        s["be"] = True
+    sold, want = sold_of(cfg, s), want_sold(cfg, gain)
+    out = (last or liq < r["liq"] * 0.6 or gain <= -cfg["sl_pct"] or (L["on"] and s.get("be") and gain <= 0)
+           or (pg >= cfg["trail_from"] and px <= s["peak"] * (1 - trail_of(cfg, s) / 100)))
+    frac = 1.0 if out else (want - sold) / (100 - sold) if want > sold + 0.01 and sold < 100 else 0.0
+    if frac <= 0:
+        return
+    s["got"] += s["qty"] * frac * max(px, 0) * (1 - slip) * (1 - fee)
+    s["qty"] *= 1 - frac
+    if frac < 0.999:
+        s["part"], s["sold"] = True, round(want, 2)
+        return
+    r["sn"] = round((s["got"] / s["entry"] * (1 - fee) - 1) * 100, 1)
+    r.pop("s", None)
+
+
+def _golge_mark(M, pairs, ts, live=None):
     G = M.get("golge") or {}
     cfg = _golge_cfg()
     for m, r in (G.get("rows") or {}).items():
@@ -572,6 +603,11 @@ def _golge_mark(M, pairs, ts):
             if f"p{h}" not in r and ts - r["ts"] >= ms:
                 r[f"p{h}"] = round((px / r["px"] - 1) * 100, 1) if px > 0 else -100.0
                 r[f"l{h}"] = round(liq)
+        try:
+            if live:
+                _golge_live(r, px, liq, live, ts - r["ts"] >= GOLGE_MARKS[-1][1])
+        except Exception as e:
+            print("Deneme kaydı yürütülemedi:", e)
         try:
             _golge_sim(r, cfg if isinstance(cfg, dict) else {})
         except Exception:
@@ -658,7 +694,14 @@ def _liq_bands(M, ts):
     rows = [r for r in ((M.get("golge") or {}).get("rows") or {}).values()
             if isinstance(r, dict) and isinstance(r.get("p6"), (int, float)) and (r.get("px") or 0) > 0
             and isinstance(r.get("liq"), (int, float)) and ts - (r.get("ts") or 0) <= LIQ_BACK]
-    return {lo: _liq_band([r for r in rows if lo <= r["liq"] < hi]) for lo, hi in zip(LIQ_EDGES, LIQ_EDGES[1:] + (float("inf"),))}
+    out = {lo: _liq_band([r for r in rows if lo <= r["liq"] < hi]) for lo, hi in zip(LIQ_EDGES, LIQ_EDGES[1:] + (float("inf"),))}
+    for lo, hi in zip(LIQ_EDGES, LIQ_EDGES[1:] + (float("inf"),)):  # botun çıkış kurallarıyla: işlem başına ortalama net %
+        v = [r["sn"] for r in ((M.get("golge") or {}).get("rows") or {}).values()
+             if isinstance(r, dict) and isinstance(r.get("sn"), (int, float)) and isinstance(r.get("liq"), (int, float))
+             and lo <= r["liq"] < hi and ts - (r.get("ts") or 0) <= LIQ_BACK]
+        if v:
+            out[lo].update(kn=len(v), kavg=round(sum(v) / len(v), 1))
+    return out
 
 
 def _liq_tune(M, ts):
@@ -1002,7 +1045,7 @@ def step(state, S):
         M.setdefault("ev", []).append(["buy", m, sym, sig])
 
     try:
-        _golge_mark(M, pairs, ts)
+        _golge_mark(M, pairs, ts, cfg)
     except Exception as e:
         print("Deneme sayacı güncellenemedi:", e)
 

@@ -48,6 +48,36 @@ meme._liq_tune(M, ts)
 chk(M["liq"]["val"] == 25000 and "10000" not in str(M["liq"]["hist"][-1][2]), "ayarlama kuralı değişmedi")
 chk(settings.DEFAULTS["meme"]["liq_auto"] is True, "varsayılan otomatik")
 
+
+
+# botun kurallarıyla canlı deneme: aynı fiyat yolu gerçek Çıkışçı sırasıyla
+def yol(*pxs, liq=60000, bit=False, **c):
+    r = {"ts": 0, "liq": 60000, "px": 1.0, "s": {"entry": 1.0, "peak": 1.0, "qty": 1.0, "got": 0.0}}
+    cf = {**D, "slip_pct": 0, "fee_pct": 0, "sl_pct": 15, **c}
+    for i, x in enumerate(pxs):
+        meme._golge_live(r, x, liq, cf, bit and i == len(pxs) - 1)
+    return r
+
+
+chk(yol(.95, .84, .1).get("sn") == -16.0, f"zarar kes gördüğü fiyattan satar, sonraki dip sayılmaz {yol(.95, .84, .1).get('sn')}")
+chk(yol(.3).get("sn") == -70.0, "ani çöküşte stop fiyatı değil gerçek fiyat")
+chk(yol(1.02, liq=30000).get("sn") == 2.0, "havuz %40'tan çok azalınca satar")
+chk("sn" not in yol(1.02, 0) and yol(1.02, 0, 1.03, bit=True)["sn"] == 3.0, "bir an gelmeyen fiyat kayıp sayılmaz")
+chk("sn" not in yol(1.02, 1.05) and yol(1.02, 1.05, bit=True)["sn"] == 5.0, "6. saatte kalan o anki fiyatla kapanır")
+L = meme.ladder_of(D)
+tepe = 1 + L["be"] / 100 + .001
+chk(abs(yol(tepe, .99, ladder_on=True).get("sn", 99)) < 25 and "s" not in yol(tepe, .99, ladder_on=True), "başa baş stopu çalışır")
+k = yol(1.6, 1.0)
+chk(k.get("sn") is not None and k["sn"] > 0, f"kademeli satışın kârı sayılır {k}")
+ucret = yol(1.0, bit=True, slip_pct=1, fee_pct=.5)["sn"]
+chk(ucret < 0, f"ücret ve kayma düşülür {ucret}")
+M["golge"]["rows"] = {"a": {**row(12000, 1), "sn": -10}, "b": {**row(12000, 1), "sn": 30}, "c": row(12000, 1)}
+bb = meme._liq_bands(M, ts)[10000]
+chk(bb["kn"] == 2 and bb["kavg"] == 10.0 and bb["n"] == 3, f"ekrana ortalama ve sayı gider {bb}")
+G2 = {"golge": {"rows": {"x": {"ts": ts - 1000, "liq": 60000, "px": 1.0, "s": {"entry": 1.0, "peak": 1.0, "qty": 1.0, "got": 0.0}}}}}
+meme._golge_mark(G2, {"x": {"priceUsd": ".5", "liquidity": {"usd": 60000}}}, ts, D)
+chk(G2["golge"]["rows"]["x"].get("sn", 0) < -45, "izleme turunda yürür")
+
 print(*("KALDI  " + n for n in bad), sep="\n")
 print(f"SONUÇ {ok} / {ok + len(bad)}")
 sys.exit(1 if bad else 0)

@@ -2166,8 +2166,9 @@ EN.update({  # 1.183.13: Ajan masası, durum penceresi ve kazanç kapıları
     "Otomatik: bot deneme sonuçlarına göre {0}k–{1}k arasında seçer": "Automatic: the bot picks {0}k–{1}k from trial results",
     "Kilitli: bot bu sınırı değiştirmez": "Locked: the bot does not change this limit",
     "şu an {0}k": "now {0}k", "bot seçer": "the bot picks", "ölçülüyor": "measuring",
-    "Rakam: havuzu o değerle bir üstündeki arasında olan tokenlerin {0} saat sonraki tipik sonucu ve token sayısı, son {1} gün. Stop ve kademeli satış sayılmadı; {2} tokenden azı fikir vermez":
-        "Figure: typical result {0} hours later and number of tokens with a pool between that value and the next, last {1} days. Stop and stepped selling are not counted; fewer than {2} tokens tell little",
+    "Havuzu o değerle bir üstündeki arasında olan tokenler, son {0} gün. Ham: {1} saat sonraki tipik fiyat değişimi. Botla: stop, kademeli satış ve ücret sayılınca işlem başına ortalama. Yanındaki token sayısı; {2}’den azı fikir vermez":
+        "Tokens with a pool between that value and the next, last {0} days. Raw: typical price change after {1} hours. Bot: average per trade counting stop, stepped selling and fees. Next to it the number of tokens; fewer than {2} tell little",
+    "ham": "raw", "botla": "bot", "ham ölçülüyor": "raw measuring", "botla ölçülüyor": "bot measuring",
     "{0}k üstü: çöken ya da halı çekilen {1}": "above {0}k: collapsed or rug pulled {1}",
     "Kilitli değer": "Locked value", "Kutulardan seç ya da başka bir değer yaz": "Pick a box or type another value",
     "{0}k–{1}k: çöken ya da halı çekilen {2}": "{0}k–{1}k: collapsed or rug pulled {2}",
