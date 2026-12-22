@@ -441,6 +441,13 @@ GOLGE_MARKS = ((1, 3600_000), (6, 6 * 3600_000))
 GOLGE_KEEP = 400
 
 
+def _young_at(p, cfg, ts):
+    """Havuzu henüz çok genç token için "son bakış" zamanı: 15 dk'lık bekleme, yaş şartının dolduğu ana denk gelir
+    (1.188.2: önceden 5. dakikasını dolduran token 15 dk boyunca hiç görülmüyordu)."""
+    left = cfg["min_age_min"] * 60000 - (ts - (p.get("pairCreatedAt") or ts))
+    return ts - 15 * 60000 + int(max(5000, min(15 * 60000, left + 1000)))
+
+
 def _golge_add(M, m, p, rug, cfg, ts, sym, sig):
     liq = (p.get("liquidity") or {}).get("usd") or 0
     G = M.setdefault("golge", {"since": ts, "rows": {}, "seen": 0, "red": {}})
@@ -455,6 +462,8 @@ def _golge_add(M, m, p, rug, cfg, ts, sym, sig):
     G["seen"] += 1  # sinyal verdi, havuzu deneme bandında
     bad = _risk(m, p, rug, {**cfg, "min_liq": GOLGE_MIN}, ts)
     if bad:
+        if bad.startswith("çok yeni"):
+            gs[m] = _young_at(p, cfg, ts)
         k = bad.split(" (")[0].split(":")[0][:40]
         G["red"][k] = G["red"].get(k, 0) + 1
         return
@@ -938,6 +947,8 @@ def step(state, S):
         M["seen"][m] = ts
         ag["pump"] = {"last": ts, "sym": sym, "why": sig}
         bad = _risk(m, p, rug.get(m), cfg, ts)
+        if bad and bad.startswith("çok yeni"):
+            M["seen"][m] = _young_at(p, cfg, ts)  # yaşı dolunca yeniden bakılır (sinyal ve bütün kontroller baştan)
         try:
             _golge_add(M, m, p, rug.get(m), cfg, ts, sym, sig)  # deneme sayacı: yalnız kayıt, alım yok
         except Exception as e:
@@ -950,12 +961,9 @@ def step(state, S):
                     bad = port.why(st) or "portföy düşüş freni"
             except Exception:
                 pass
-        if not bad:
-            lim = float(cfg.get("max_loss") or 0)
-            if lim > 0:
-                realized = sum(float(t.get("pnl") or 0) for t in (M.get("trades") or []) if t.get("side") == "SAT")
-                if realized <= -lim:
-                    bad = f"toplam zarar freni ({lim:g} USDT)"
+        # 1.188.2: toplam zarar freni burada YOK. Bu kayıt 100 USDT'lik sanal kasadır; kullanıcının gerçek para sınırıyla
+        # (max_loss) karşılaştırılınca sanal zarar 15 USDT'yi geçtiğinde sinyal kalıcı kesiliyordu (alım olmayınca satış da
+        # olmaz, toplam hiç düzelmez). Gerçek frenler gerçek masada: meme_gercek max_loss (dead), _edge_bad, _guard.
         if bad:
             M["stats"]["blocked"] += 1
             ag["guard"] = {"last": ts, "sym": sym, "why": bad}

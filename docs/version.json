@@ -1,10 +1,17 @@
 {
-  "version": "1.188.1",
+  "version": "1.188.2",
   "date": "2026-12-23",
   "notes": [
-    "Simya likidite ölçümü daha doğru: yok olan token tam kayıp sayılır, kademe satan token 48 saate kadar izlenir, çıkış ayarı değişince ölçüm baştan başlar; uyarı bot sonucuna bakar"
+    "Simya: sanal kaydın zararı artık gerçek alımı durdurmuyor; çok yeni diye elenen tokene yaşı dolunca yeniden bakılır. Güvenlik kontrolleri ve gerçek zarar sınırı aynı"
   ],
   "history": [
+    {
+      "version": "1.188.2",
+      "date": "2026-12-23",
+      "notes": [
+        "Simya: sanal kaydın zararı artık gerçek alımı durdurmuyor; çok yeni diye elenen tokene yaşı dolunca yeniden bakılır. Güvenlik kontrolleri ve gerçek zarar sınırı aynı"
+      ]
+    },
     {
       "version": "1.188.1",
       "date": "2026-12-23",
@@ -108,13 +115,6 @@
       "date": "2026-12-22",
       "notes": [
         "Spot: OKX TR'de elle alınan / satılan coin yeniden masaya yansıyor (eşleştirme bir kod hatası yüzünden hiç çalışmıyordu); kullanılmayan kod ve stiller temizlendi; bot testleri her gönderimde kendiliğinden çalışır"
-      ]
-    },
-    {
-      "version": "1.183.22",
-      "date": "2026-12-22",
-      "notes": [
-        "Kurallar daha da sade: tek satırda süzgeç ve kart başlığı, Eski/Öneri kutusu çerçevesiz, küçük rakam kutucukları (Spot'ta TL/USDT solda), son ve sonraki test tek satırda, küçük test düğmesi"
       ]
     }
   ]
