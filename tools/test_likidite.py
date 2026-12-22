@@ -28,9 +28,21 @@ chk(M["liq"]["val"] == 25000 and meme.liq_now(M, D, ts) == 25000, "otomatiğe d�
 P = meme.liq_public(M, {"meme": kilit})
 chk(P["auto"] is False and P["val"] == 10000 and P["was"] == 25000, f"ekran: kilitli değer ve otomatiğin sınırı {P}")
 chk(P["band"]["10000"]["n"] == 3 and P["band"]["10000"]["med"] == 5, "aralık: 7 günden eski ve sonucu olmayan sayılmaz")
-chk(P["band"]["15000"] == {"n": 9, "med": -93, "rug": 1.0} and P["band"]["20000"] == {"n": 0}, f"aralık sonucu {P['band']}")
+chk(P["band"]["15000"] == {"n": 9, "med": -93, "rug": 1.0} and P["band"]["20000"] == {"n": 0} and P["band"]["50000"] == {"n": 0}, f"aralık sonucu {P['band']}")
 A = meme.liq_public(M, {"meme": D})
 chk(A["auto"] and A["val"] == 25000 and A["band"] == P["band"], "ekran: otomatik")
+R.update({f"c{i}": row(30000, -90) for i in range(9)}, **{f"d{i}": row(80000, 4) for i in range(8)})
+P = meme.liq_public(M, {"meme": kilit})
+chk(P["band"]["25000"]["n"] == 9 and P["band"]["50000"] == {"n": 8, "med": 4, "rug": 0.0}, f"25k–50k ve 50k üstü de ölçülür {P['band']}")
+pub = meme.golge_public({"golge": {**M["golge"], "since": 0, "seen": 0, "red": {}}})
+chk(pub["e10"]["n"] == 14 and pub["e15"]["n"] == 9, "eski sayaç özeti 25.000 altıyla aynı kalır")
+G = {"log": []}
+buyuk = {"liquidity": {"usd": 60000}, "priceUsd": "1", "fdv": 1e6}
+_r, meme._risk = meme._risk, lambda *a, **k: None
+meme._golge_add(G, "x", buyuk, {}, D, ts, "X", "s")
+meme._golge_add(G, "y", {**buyuk, "liquidity": {"usd": 9000}}, {}, D, ts, "Y", "s")
+meme._risk = _r
+chk(list(G["golge"]["rows"]) == ["x"], "sayaç: 25.000 üstü yazılır, 10.000 altı yazılmaz")
 M["liq"]["next"] = 0
 meme._liq_tune(M, ts)
 chk(M["liq"]["val"] == 25000 and "10000" not in str(M["liq"]["hist"][-1][2]), "ayarlama kuralı değişmedi")

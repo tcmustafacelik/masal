@@ -2165,9 +2165,11 @@ EN.update({  # 1.183.13: Ajan masası, durum penceresi ve kazanç kapıları
     # 1.186.0: Simya en az likidite seçici
     "Otomatik: bot deneme sonuçlarına göre {0}k–{1}k arasında seçer": "Automatic: the bot picks {0}k–{1}k from trial results",
     "Kilitli: bot bu sınırı değiştirmez": "Locked: the bot does not change this limit",
-    "bot şu an {0}k seçiyor": "the bot currently picks {0}k", "bot seçer": "the bot picks", "en güvenli": "safest", "veri yok": "no data",
-    "Rakam: havuzu o aralıkta olan tokenlerin {0} saat sonraki tipik sonucu ve token sayısı, son {1} gün":
-        "Figure: typical result {0} hours later and number of tokens with a pool in that range, last {1} days",
+    "şu an {0}k": "now {0}k", "bot seçer": "the bot picks", "ölçülüyor": "measuring",
+    "Rakam: havuzu o değerle bir üstündeki arasında olan tokenlerin {0} saat sonraki tipik sonucu ve token sayısı, son {1} gün. Stop ve kademeli satış sayılmadı; {2} tokenden azı fikir vermez":
+        "Figure: typical result {0} hours later and number of tokens with a pool between that value and the next, last {1} days. Stop and stepped selling are not counted; fewer than {2} tokens tell little",
+    "{0}k üstü: çöken ya da halı çekilen {1}": "above {0}k: collapsed or rug pulled {1}",
+    "Kilitli değer": "Locked value", "Kutulardan seç ya da başka bir değer yaz": "Pick a box or type another value",
     "{0}k–{1}k: çöken ya da halı çekilen {2}": "{0}k–{1}k: collapsed or rug pulled {2}",
     "Bu sınırla bot bu tokenleri de alabilir": "With this limit the bot may buy these tokens too",
 })

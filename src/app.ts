@@ -1,4 +1,4 @@
-const APP_VERSION='1.186.0';
+const APP_VERSION='1.187.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -3007,18 +3007,18 @@ function levPick(){const l: any=(draft as any).lev||{},cur=+(l.real_lev??3)||3,R
     ${cur>3?`<div class="warn">${ic('i-info')}<div>${cur}× kaldıraçta fiyat yaklaşık %${nf(100/cur,0)} ters giderse pozisyon tasfiye olur. Bot, zarar durdurması tasfiyeye çok yakın olan işlemi açmaz${LEV_SKIP[cur]?`: geçmiş testte (2,5 yıl, 12 coin) ${cur}× kaldıraçta sinyallerin yaklaşık %${LEV_SKIP[cur]}'i bu yüzden atlandı (günlükte ENGEL olarak görünür; hata değildir)`:''}.</div></div>`:''}</div>`}
 /** Simya en az likidite (1.186.0): Otomatik ya da elle kilitli değer. Kutulardaki rakam deneme sayacından gelir (bot/meme.py
  *  _liq_bands): havuzu o aralıkta olan tokenlerin 6 saat sonraki tipik sonucu, son 7 gün; elle kilitliyken de ölçülür. */
-const LIQS=[10000,15000,20000,25000];
+const LIQS=[10000,15000,20000,25000,50000];
 function liqPick(){const m: any=(draft as any).meme||{},auto=m.liq_auto!==false,cur=+m.min_liq||10000,Q: any=(S as any)?.meme?.liq||{},B: any=Q.band||{};
   const now=+(Q.auto?Q.val:Q.was)||0,k=(v: number)=>`${nf(v/1000,0)}k`,pct=(v: number)=>`${v>0?'+':v<0?'−':''}%${nf(Math.abs(v),0)}`;
-  const own=LIQS.includes(cur)?LIQS:[cur,...LIQS.slice(1)];
-  const bad=auto?[]:LIQS.slice(0,3).filter(v=>v>=cur&&(+B[v]?.n||0)>=8&&(+B[v].med<=-10||+B[v].rug>=.35));
-  return `<div class="field lvf"><div class="lb"><b>En az likidite</b><span>${auto?'Otomatik: bot deneme sonuçlarına göre 10k–25k arasında seçer':`Kilitli: bot bu sınırı değiştirmez`}</span></div>
-    <div class="lvt lqt"><button type="button" data-lq="0" class="lqa${auto?' on':''}"><b>Otomatik</b><small>${now?`bot şu an ${k(now)} seçiyor`:'bot seçer'}</small></button>
-    ${own.map(v=>{const b=B[v],n=+b?.n||0;return `<button type="button" data-lq="${v}" class="${!auto&&v===cur?'on':''}${v<20000?' hi':''}"><b>${k(v)}</b><small>${v>=25000?'en güvenli':n?`<i class="${+b.med>=0?'up':'dn'}">${pct(+b.med)}</i> · ${nf(n,0)}`:'veri yok'}</small></button>`}).join('')}</div>
-    <div class="lqn">Rakam: havuzu o aralıkta olan tokenlerin 6 saat sonraki tipik sonucu ve token sayısı, son 7 gün</div>
-    ${bad.length?`<div class="lqw">${bad.map(v=>`<div>${k(v)}–${k(v+5000)}: çöken ya da halı çekilen %${nf(+B[v].rug*100,0)}</div>`).join('')}<div>Bu sınırla bot bu tokenleri de alabilir</div></div>`:''}</div>`}
+  const top=(i: number)=>LIQS[i+1]||Infinity,bad=auto?[]:LIQS.filter((v,i)=>top(i)>cur&&(+B[v]?.n||0)>=8&&(+B[v].med<=-10||+B[v].rug>=.35));
+  return `<div class="field lvf"><div class="lb"><b>En az likidite</b><span>${auto?'Otomatik: bot deneme sonuçlarına göre 10k–25k arasında seçer':'Kilitli: bot bu sınırı değiştirmez'}</span></div>
+    <div class="lvt lqt"><button type="button" data-lq="0" class="${auto?'on':''}"><b>Otomatik</b><small>${now?`şu an ${k(now)}`:'bot seçer'}</small></button>
+    ${LIQS.map(v=>{const b=B[v],n=+b?.n||0;return `<button type="button" data-lq="${v}" class="${!auto&&v===cur?'on':''}${bad.includes(v)?' hi':''}"><b>${k(v)}</b><small>${n?`<i class="${+b.med>=0?'up':'dn'}">${pct(+b.med)}</i> · ${nf(n,0)}`:'ölçülüyor'}</small></button>`}).join('')}</div>
+    <div class="lqn">Rakam: havuzu o değerle bir üstündeki arasında olan tokenlerin 6 saat sonraki tipik sonucu ve token sayısı, son 7 gün. Stop ve kademeli satış sayılmadı; 8 tokenden azı fikir vermez</div>
+    ${bad.length?`<div class="lqw">${bad.map(v=>v===50000?`<div>50k üstü: çöken ya da halı çekilen %${nf(+B[v].rug*100,0)}</div>`:`<div>${k(v)}–${k(top(LIQS.indexOf(v)))}: çöken ya da halı çekilen %${nf(+B[v].rug*100,0)}</div>`).join('')}<div>Bu sınırla bot bu tokenleri de alabilir</div></div>`:''}</div>
+    ${auto?'':numField(['meme.min_liq','Kilitli değer','Kutulardan seç ya da başka bir değer yaz','USDT',1000,10000,1e7,0])}`}
 document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest?.('[data-lq]') as HTMLButtonElement;if(!b||!draft)return;
-  const v=+b.dataset.lq,m: any=(draft as any).meme||((draft as any).meme={});m.liq_auto=!v;if(v)m.min_liq=v;renderForm()});
+  const v=+b.dataset.lq,m: any=(draft as any).meme||((draft as any).meme={});m.liq_auto=!v;if(v)m.min_liq=v;draft._bad?.delete('meme.min_liq');renderForm()});
 /** Seçilen kaldıraçta "stop tasfiyeye çok yakın" diye açılmayan sinyal oranı (%): 12 coin, 22.000 saatlik veri, çekirdek kurallar
  *  (6 ATR stop). Ölçüm: 3× %1 · 5× %5 · 10× %38 · 20× %85. Atlanan işlemlerin toplam sonucu sıfıra yakındı; düşük kaldıraçla
  *  açmak iki dönemde ve alt kümelerde daha iyi çıkmadığı için kural değiştirilmedi. */
@@ -3032,9 +3032,11 @@ function etk(k: string): [number, string]|null{const E=(S as any)?.etkin,d: any=
   if(k.startsWith('gspot.')&&d.gspot?.yen===false)return null;
   if(k.startsWith('grid.')&&(d.spot?.yen===false||d.strategy!=='grid'))return null;
   return E[k]}
-function field([k,label,hint,u,step,min,max,dec]){
+function field(a: any[]){const k=a[0];
   if(k==='lev.real_lev')return levPick();
   if(k==='meme.min_liq')return liqPick();
+  return numField(a)}
+function numField([k,label,hint,u,step,min,max,dec]: any[]){
   const e=etk(k);
   if(e)return `<div class="field etk" data-k="${k}"><div class="lb"><b>${label}</b><span class="h">${ic('i-lock')}Bot şu an bunu kullanıyor · ${escH(e[1])} yönetiyor</span></div>
    <div class="etk-v"><b>${fv(e[0],dec)}</b>${u?`<span class="u">${u}</span>`:''}<em>otomatik</em></div></div>`;

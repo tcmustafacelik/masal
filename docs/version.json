@@ -1,10 +1,17 @@
 {
-  "version": "1.186.0",
-  "date": "2026-12-22",
+  "version": "1.187.0",
+  "date": "2026-12-23",
   "notes": [
-    "Simya: en az likidite sınırı artık elle kilitlenebilir (10k / 15k / 20k / 25k) ya da Otomatik'e bırakılır; her aralığın deneme sonucu yanında yazar"
+    "Simya en az likidite: 50k seçeneği ve elle yazılan değer eklendi; bot 25k üstü havuzları da alım yapmadan ölçüyor, kutularda gerçek sonuç yazar"
   ],
   "history": [
+    {
+      "version": "1.187.0",
+      "date": "2026-12-23",
+      "notes": [
+        "Simya en az likidite: 50k seçeneği ve elle yazılan değer eklendi; bot 25k üstü havuzları da alım yapmadan ölçüyor, kutularda gerçek sonuç yazar"
+      ]
+    },
     {
       "version": "1.186.0",
       "date": "2026-12-22",
@@ -108,13 +115,6 @@
       "date": "2026-12-22",
       "notes": [
         "Denetim düzeltmeleri: kilitli (otomatik) ayar alanının yazısı değer değişince kaybolmuyor; İngilizcede sayıların 'PAUSED' olması düzeldi; Kurallar geçmişinde Eski/Yeni; Yedekler mesajı da işaret rengine bakıyor; koyu temada AL rozeti okunur"
-      ]
-    },
-    {
-      "version": "1.183.19",
-      "date": "2026-12-22",
-      "notes": [
-        "Kurallar: mesaj rengi ve 'kural sınanmadı' durumu botun gönderdiği işaretten okunur (metinden tahmin edilmez)"
       ]
     }
   ]

@@ -200,7 +200,7 @@ def _fetch(held, man=()):
                         mints.append(x["tokenAddress"])
             except Exception as e:
                 _SNAP["err"] = f"{path}: {e}"
-        want = list(dict.fromkeys(list(held) + [r["q"] for r in man if is_mint(r.get("q"))] + mints))[:120]
+        want = list(dict.fromkeys(list(held) + [r["q"] for r in man if is_mint(r.get("q"))] + mints))[:135]
         pairs = {}
         for i in range(0, len(want), 30):
             chunk = want[i:i + 30]
@@ -431,10 +431,10 @@ def _metrics(p):
 
 
 # Deneme sayacı (1.166.0, kullanıcı kararı): likidite sınırını ölçmek için. Sinyal veren ve likidite dışındaki bütün
-# Bekçi kurallarından geçen, havuzu GOLGE_MIN – GOLGE_MAX arası her token kaydedilir (o anki sınırın altında kalıp
+# Bekçi kurallarından geçen, havuzu GOLGE_MIN ve üstü her token kaydedilir (o anki sınırın altında kalıp
 # elenen de, üstünde kalıp alınan da: "in"); 1 ve 6 saat sonraki fiyatı ve havuzu yazılır. Sayaç alım yapmaz.
 GOLGE_MIN = 10_000
-GOLGE_MAX = 25_000
+GOLGE_MAX = 25_000  # otomatik ayarın ve eski özetin (e10 / e15) baktığı bandın üstü; 1.187.0: üstü de kaydedilir (yalnız ekranda)
 GOLGE_MARKS = ((1, 3600_000), (6, 6 * 3600_000))
 GOLGE_KEEP = 400
 
@@ -442,7 +442,7 @@ GOLGE_KEEP = 400
 def _golge_add(M, m, p, rug, cfg, ts, sym, sig):
     liq = (p.get("liquidity") or {}).get("usd") or 0
     G = M.setdefault("golge", {"since": ts, "rows": {}, "seen": 0, "red": {}})
-    if m in G["rows"] or not GOLGE_MIN <= liq < GOLGE_MAX:
+    if m in G["rows"] or liq < GOLGE_MIN:
         return
     gs = G.setdefault("gs", {})  # aynı token 15 dk içinde bir kez sayılır (masa doluyken her turda sayılmasın)
     if ts - gs.get(m, 0) < 15 * 60000:
@@ -466,7 +466,7 @@ def _golge_add(M, m, p, rug, cfg, ts, sym, sig):
 
 
 def _golge_due(M, ts):
-    """Fiyatı yazılmayı bekleyen deneme kayıtları (en çok 30): veri çekiminde izlenen tokenlere eklenir."""
+    """Fiyatı yazılmayı bekleyen deneme kayıtları (en çok 45): veri çekiminde izlenen tokenlere eklenir."""
     G = M.get("golge") or {}
     out = []
     for m, r in (G.get("rows") or {}).items():
@@ -474,7 +474,7 @@ def _golge_due(M, ts):
             if f"p{h}" not in r and ts - r["ts"] < ms + 2 * 3600_000:
                 out.append(m)
                 break
-    return out[:30]
+    return out[:45]
 
 
 def _golge_cfg():
@@ -600,7 +600,7 @@ def golge_public(M):
                        or any(r.get(f"l{h}") is not None and r[f"l{h}"] < r["liq"] * 0.2 for h, _ in GOLGE_MARKS))
         o["peak"] = round(sum((r.get("hi", r["px"]) / r["px"] - 1) * 100 for r in rows) / len(rows), 1) if rows else None
         return o
-    rows = list(G["rows"].values())
+    rows = [r for r in G["rows"].values() if r["liq"] < GOLGE_MAX]
     return {"since": G["since"], "seen": G["seen"], "red": G["red"],
             "e15": agg([r for r in rows if r["liq"] >= 15_000]), "e10": agg(rows)}
 
@@ -649,12 +649,16 @@ def _liq_band(rows):
     return {"n": n, "med": round(med, 1), "rug": round(rug, 2)}
 
 
+LIQ_EDGES = (10_000, 15_000, 20_000, 25_000, 50_000)  # ölçülen aralıkların altı; sonuncusu 50.000 ve üstü
+
+
 def _liq_bands(M, ts):
-    """Son 7 günün deneme kayıtları 5.000'lik havuz bantlarında: {bandın altı: {n, med, rug}} (6 saatlik sonuç)."""
+    """Son 7 günün deneme kayıtları havuz aralıklarında (LIQ_EDGES): {aralığın altı: {n, med, rug}} (6 saatlik sonuç).
+    Otomatik ayar yalnız 25.000'in altındakilere bakar (_liq_tune); üsttekiler kullanıcının seçimi içindir."""
     rows = [r for r in ((M.get("golge") or {}).get("rows") or {}).values()
             if isinstance(r, dict) and isinstance(r.get("p6"), (int, float)) and (r.get("px") or 0) > 0
             and isinstance(r.get("liq"), (int, float)) and ts - (r.get("ts") or 0) <= LIQ_BACK]
-    return {lo: _liq_band([r for r in rows if lo <= r["liq"] < lo + LIQ_STEP]) for lo in range(LIQ_LO, LIQ_HI, LIQ_STEP)}
+    return {lo: _liq_band([r for r in rows if lo <= r["liq"] < hi]) for lo, hi in zip(LIQ_EDGES, LIQ_EDGES[1:] + (float("inf"),))}
 
 
 def _liq_tune(M, ts):
@@ -664,7 +668,7 @@ def _liq_tune(M, ts):
         return
     try:
         old = _liq_clamp(L.get("val"))
-        band = _liq_bands(M, ts)
+        band = {lo: b for lo, b in _liq_bands(M, ts).items() if lo < LIQ_HI}
         ok = lambda b: b["n"] >= LIQ_N
         new, why = old, ""
         bad = [lo for lo, b in band.items() if lo >= old and ok(b) and (b["med"] <= LIQ_BAD or b["rug"] >= LIQ_RUG)]
