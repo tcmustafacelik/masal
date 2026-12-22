@@ -460,10 +460,11 @@ def _golge_add(M, m, p, rug, cfg, ts, sym, sig):
     if len(gs) > 300:
         G["gs"] = {k: v for k, v in gs.items() if ts - v < 6 * 3600_000}
     G["seen"] += 1  # sinyal verdi, havuzu deneme bandında
-    bad = _risk(m, p, rug, {**cfg, "min_liq": GOLGE_MIN}, ts)
+    wide = {**cfg, "min_liq": GOLGE_MIN, "min_age_min": AGE_EDGES[0]}  # kullanıcının sınırı daha sıkı olsa da ölçüm sürer
+    bad = _risk(m, p, rug, wide, ts)
     if bad:
         if bad.startswith("çok yeni"):
-            gs[m] = _young_at(p, cfg, ts)
+            gs[m] = _young_at(p, wide, ts)
         k = bad.split(" (")[0].split(":")[0][:40]
         G["red"][k] = G["red"].get(k, 0) + 1
         return
@@ -471,6 +472,7 @@ def _golge_add(M, m, p, rug, cfg, ts, sym, sig):
     if px <= 0:
         return
     G["rows"][m] = {"sym": sym, "ts": ts, "liq": round(liq), "px": px, "why": sig, "in": liq >= cfg["min_liq"],
+                    "age": int((ts - (p.get("pairCreatedAt") or ts)) / 60000),
                     "s": {"entry": px * (1 + cfg["slip_pct"] / 100), "peak": px, "qty": 1.0, "got": 0.0}}
     if len(G["rows"]) > GOLGE_KEEP:
         for k in sorted(G["rows"], key=lambda k: G["rows"][k]["ts"])[:len(G["rows"]) - GOLGE_KEEP]:
@@ -633,31 +635,54 @@ def _liq_band(rows):
 LIQ_EDGES = (10_000, 15_000, 20_000, 25_000, 50_000)  # ölçülen aralıkların altı; sonuncusu 50.000 ve üstü
 
 
-def _liq_bands(M, ts, cfg=None):
-    """Son 7 günün deneme kayıtları havuz aralıklarında (LIQ_EDGES): {aralığın altı: {n, med, rug}} (6 saatlik sonuç).
-    Otomatik ayar yalnız 25.000'in altındakilere bakar (_liq_tune); üsttekiler kullanıcının seçimi içindir."""
+def _bands(M, ts, cfg, edges, val):
+    """Son 7 günün deneme kayıtları val(kayıt) aralıklarında: {aralığın altı: {n, med, rug} (6 saatlik ham sonuç) + {kn, kavg}
+    (botun ŞİMDİKİ çıkış kurallarıyla işlem başına ortalama net %)}."""
     rows = [r for r in ((M.get("golge") or {}).get("rows") or {}).values()
-            if isinstance(r, dict) and isinstance(r.get("p6"), (int, float)) and (r.get("px") or 0) > 0
-            and isinstance(r.get("liq"), (int, float)) and ts - (r.get("ts") or 0) <= LIQ_BACK]
-    sig = _exit_sig(cfg or DEFAULT)
-    out = {lo: _liq_band([r for r in rows if lo <= r["liq"] < hi]) for lo, hi in zip(LIQ_EDGES, LIQ_EDGES[1:] + (float("inf"),))}
-    for lo, hi in zip(LIQ_EDGES, LIQ_EDGES[1:] + (float("inf"),)):  # botun ŞİMDİKİ çıkış kurallarıyla: işlem başına ortalama net %
-        v = [r["sn"] for r in ((M.get("golge") or {}).get("rows") or {}).values()
-             if isinstance(r, dict) and isinstance(r.get("sn"), (int, float)) and isinstance(r.get("liq"), (int, float))
-             and r.get("sg") == sig and lo <= r["liq"] < hi and ts - (r.get("ts") or 0) <= LIQ_BACK]
+            if isinstance(r, dict) and (r.get("px") or 0) > 0 and isinstance(r.get("liq"), (int, float))
+            and isinstance(val(r), (int, float)) and ts - (r.get("ts") or 0) <= LIQ_BACK]
+    sig, out = _exit_sig(cfg or DEFAULT), {}
+    for lo, hi in zip(edges, edges[1:] + (float("inf"),)):
+        b = [r for r in rows if lo <= val(r) < hi]
+        out[lo] = _liq_band([r for r in b if isinstance(r.get("p6"), (int, float))])
+        v = [r["sn"] for r in b if isinstance(r.get("sn"), (int, float)) and r.get("sg") == sig]
         if v:
             out[lo].update(kn=len(v), kavg=round(sum(v) / len(v), 1))
     return out
 
 
-def _liq_tune(M, ts):
+def _liq_bands(M, ts, cfg=None):
+    """Deneme sonuçları havuz aralıklarında (LIQ_EDGES). Otomatik ayar yalnız 25.000'in altındakilere bakar (_liq_tune);
+    üsttekiler kullanıcının seçimi içindir. Kullanıcının yaş sınırından genç havuzlar sayılmaz (bot onları almaz)."""
+    young = float((cfg or DEFAULT).get("min_age_min") or 0)
+    return _bands(M, ts, cfg, LIQ_EDGES, lambda r: None if r.get("age") is not None and r["age"] < young else r.get("liq"))
+
+
+AGE_EDGES = (5, 30, 60)  # dakika: havuzun sinyal anındaki yaşı (1.189.0)
+
+
+def age_public(M, S=None):
+    """Ayarlar › En genç havuz: yaş aralıklarının deneme sonucu (yalnız sayılar). Seçilen sınır ne olursa olsun 5 dk'dan ölçülür."""
+    sm = (S or {}).get("meme") if isinstance(S, dict) else None
+    try:
+        cfg = {**DEFAULT, **(sm if isinstance(sm, dict) else {})}
+        L = (M or {}).get("liq")
+        lim = int(cfg["min_liq"]) if cfg.get("liq_auto") is False else (L.get("val") if isinstance(L, dict) else 0) or 0
+        return {str(k): v for k, v in _bands(M or {}, time.time() * 1000, cfg, AGE_EDGES,  # havuzu geçerli sınırın altındakiler sayılmaz
+                                             lambda r: r.get("age") if r["liq"] >= lim else None).items()}
+    except Exception as e:
+        print("Yaş deneme sonuçları okunamadı:", e)
+        return {}
+
+
+def _liq_tune(M, ts, cfg=None):
     """Zamanı gelince sınırı deneme sonuçlarına göre ayarlar (yukarıdaki kural). Hata verirse sınır olduğu gibi kalır."""
     L = M.get("liq")
     if not isinstance(L, dict) or ts < (L.get("next") or 0):
         return
     try:
         old = _liq_clamp(L.get("val"))
-        band = {lo: b for lo, b in _liq_bands(M, ts).items() if lo < LIQ_HI}
+        band = {lo: b for lo, b in _liq_bands(M, ts, cfg).items() if lo < LIQ_HI}
         ok = lambda b: b["n"] >= LIQ_N
         new, why = old, ""
         bad = [lo for lo, b in band.items() if lo >= old and ok(b) and (b["med"] <= LIQ_BAD or b["rug"] >= LIQ_RUG)]
@@ -818,7 +843,7 @@ def step(state, S):
         M = state["meme"] = new_state(cfg)
     now = time.time()
     if cfg.get("liq_auto") is not False:
-        _liq_tune(M, int(now * 1000))
+        _liq_tune(M, int(now * 1000), cfg)
     cfg = {**cfg, "min_liq": liq_now(M, cfg, int(now * 1000))}  # geçerli sınır (otomatik ya da uygulamadaki)
     th = _THREAD["t"]
     if (th is None or not th.is_alive()) and now - _THREAD["last"] >= EVERY:
@@ -1044,4 +1069,4 @@ def public(state, S=None):
             "trades": M["trades"][-40:][::-1], "log": M["log"][-40:][::-1], "equity_series": M["equity"][-200:], "fav": config.top_earners(M["trades"]),
             "sells": len(sells), "win_rate": round(len(wins) / len(sells) * 100) if sells else None,
             "updated": M.get("snap"), "err": _SNAP.get("err") or "", "agents": M.get("agents") or {}, "golge": golge_public(M),
-            "liq": liq_public(M, S)}
+            "liq": liq_public(M, S), "yas": age_public(M, S)}

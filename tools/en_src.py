@@ -2174,6 +2174,15 @@ EN.update({  # 1.183.13: Ajan masası, durum penceresi ve kazanç kapıları
     "Kilitli değer": "Locked value", "Kutulardan seç ya da başka bir değer yaz": "Pick a box or type another value",
     "{0}k–{1}k: çöken ya da halı çekilen {2}": "{0}k–{1}k: collapsed or rug pulled {2}",
     "Bu sınırla bot bu tokenleri de alabilir": "With this limit the bot may buy these tokens too",
+    # 1.189.0: Simya en genç havuz seçici, neden alım yok satırı
+    "En genç havuz": "Youngest pool", "Havuzu bu yaştan genç tokene girmez; yaşı dolunca yeniden bakar": "Does not enter tokens with a younger pool; looks again when old enough",
+    "Rakamlar: {0}–{1} dk, {2}–{3} dk ve {4} dk üstü havuzların deneme sonucu, son {5} gün; ham ve botla, En az likidite ile aynı anlamda":
+        "Figures: trial results of pools aged {0}–{1} min, {2}–{3} min and above {4} min, last {5} days; raw and bot mean the same as in Min liquidity",
+    "Yeni alım durdu": "New buys stopped", "{0} token elde · Hepsini durdur açık": "{0} tokens held · Stop all is on",
+    "En fazla {0} token sınırı dolu; biri satılınca yeni alım yapılır": "Limit of {0} tokens is full; a new buy follows when one is sold",
+    "Token verisi gecikmeli; yeni alım bekliyor": "Token data is delayed; new buys wait",
+    "Alıma hazır · uygun sinyal bekleniyor": "Ready to buy · waiting for a suitable signal",
+    "Şu anki sınır {0} dk": "Current limit {0} min",
 })
 
 def main():

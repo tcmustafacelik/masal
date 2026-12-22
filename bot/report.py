@@ -10,7 +10,7 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "summary.jso
 
 # Herkese açık özette gösterilmeyen ayarlar (para tutarları, cüzdan, kara liste, istekler): uygulama kilidi açınca
 # şifreli kutudaki tam ayarları kullanır
-BOT_VER = "1.188.2"
+BOT_VER = "1.189.0"
 _PRIVATE = {"budget", "kasa", "real_total", "target", "xfer", "ban", "fav", "notify", "sell", "buy", "convert", "liquidate",
             "xfer_req", "xfer_cancel", "dust", "desk_cmd", "kural_req", "test_req", "clear", "clear_all", "topup"}
 _PRIVATE_SUB = {"lev": ("real_budget", "max_loss", "real", "real_reset", "cross_ok", "ret", "add_fold"),
@@ -359,7 +359,7 @@ def build(state, S=None):
         lev_ = out.pop("lev", None)
         pnl_, port_ = out.pop("pnl", None), out.pop("port", None)  # 1.183.2: net defter ve portföy (bakiye) yalnız kutuda
         if isinstance(mm_, dict):
-            out["meme"] = {"stats": mm_.get("stats"), "golge": mm_.get("golge"), "liq": mm_.get("liq")}  # deneme sayacı: yalnız sayılar, token adı yok
+            out["meme"] = {"stats": mm_.get("stats"), "golge": mm_.get("golge"), "liq": mm_.get("liq"), "yas": mm_.get("yas")}  # deneme sayacı: yalnız sayılar, token adı yok
         if isinstance(gs_, dict):
             out["gspot"] = {"warm": gs_.get("warm"), "uni": gs_.get("uni")}
         if isinstance(lev_, dict):

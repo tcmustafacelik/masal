@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.188.2';
+const APP_VERSION = '1.189.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -4630,7 +4630,8 @@ const SECTIONS = [
         ] },
     { t: 'Bekçi kontrolleri', i: 'i-shield', sw: [['meme.need_lp_lock', 'Havuz kilidi şart', 'Açık: likidite havuzunun en az %80\'i kilitli ya da yakılmış değilse girmez (halı çekme)'],
             ['meme.no_authority', 'Yetkisi açık tokene girme', 'Açık: mint (yeni token basma) ya da dondurma yetkisi duruyorsa girmez']], f: [
-            ['meme.max_top10', 'İlk 10 cüzdan sınırı', () => +(draft.meme?.max_top10) > 0 ? 'En büyük 10 cüzdanın payı bunu geçiyorsa girmez (havuz adresleri sayılmaz)' : 'Kapalı (0): cüzdan dağılımına bakılmaz', '%', 5, 0, 100, 0]
+            ['meme.max_top10', 'İlk 10 cüzdan sınırı', () => +(draft.meme?.max_top10) > 0 ? 'En büyük 10 cüzdanın payı bunu geçiyorsa girmez (havuz adresleri sayılmaz)' : 'Kapalı (0): cüzdan dağılımına bakılmaz', '%', 5, 0, 100, 0],
+            ['meme.min_age_min', 'En genç havuz', '', 'dk', 5, 5, 1440, 0]
         ] },
     { t: 'Global spot', i: 'i-globe', sw: [['gspot.yen', 'Yenileyici yönetsin', 'Açık: Global\'i yeni alıma haftalık test açar ya da kapalı tutar (Ajan masası › Global yenileyici) · kapalı: masa kendi ayarınla açık kalır'], ['gspot.hand_sync', 'Borsadaki elle işlemler', 'Açık: OKX Global\'de elle alınan, satılan ya da dönüştürülen coin masaya katılır ("borsadan alındı" yazar), bot kendi kuralıyla yönetir'], ['gspot.instant', 'Anlık alım', 'Açık: fiyat değince hemen alır · kapalı: 15 dk mum kapanışını bekler. Satış her zaman anlık'], ['gspot.trail', 'Kârı izleyen stop', 'Kademe hedefin yarısına gelince stop alışa çekilir; hedefte hemen satılmaz, zirveden hedefin yarısı kadar dönünce satar'], ['gspot.auto', 'Zarar sınırı bütçeyle büyüsün', 'Açık: En fazla kayıp, bütçenin %30\'undan küçük kalmaz; para ekleyince elle artırmak gerekmez']], f: [
             ['gspot.budget', 'Bütçe', () => budgetHint('gs', 'Gerçek masanın kullanacağı en fazla para; alım anında Global fon hesabından işlem hesabına geçer'), 'USDT', 10, 0, 100000, 0],
@@ -4974,16 +4975,35 @@ function levPick() {
     <div class="lvt${busy ? ' off' : ''}">${LEVS.map(v => `<button type="button" data-lv="${v}" class="${v === cur ? 'on' : ''}${v > 3 ? ' hi' : ''}"${busy ? ' disabled' : ''}><b>${v}×</b><small>${v === 3 ? 'varsayılan' : v > 3 ? 'yüksek risk' : 'düşük risk'}</small></button>`).join('')}</div>
     ${cur > 3 ? `<div class="warn">${ic('i-info')}<div>${cur}× kaldıraçta fiyat yaklaşık %${nf(100 / cur, 0)} ters giderse pozisyon tasfiye olur. Bot, zarar durdurması tasfiyeye çok yakın olan işlemi açmaz${LEV_SKIP[cur] ? `: geçmiş testte (2,5 yıl, 12 coin) ${cur}× kaldıraçta sinyallerin yaklaşık %${LEV_SKIP[cur]}'i bu yüzden atlandı (günlükte ENGEL olarak görünür; hata değildir)` : ''}.</div></div>` : ''}</div>`;
 }
+const pctH = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}%${nf(Math.abs(v), 0)}`;
+const hamBot = (b) => {
+    const n = +b?.n || 0, i = (v) => `<i class="${v >= 0 ? 'up' : 'dn'}">${pctH(v)}</i>`;
+    return `<small>${n ? `ham ${i(+b.med)} · ${nf(n, 0)}` : 'ham ölçülüyor'}</small><small>${+b?.kn ? `botla ${i(+b.kavg)} · ${nf(+b.kn, 0)}` : 'botla ölçülüyor'}</small>`;
+};
+const AGES = [5, 30, 60];
+function agePick() {
+    const m = draft.meme || {}, cur = +m.min_age_min || 5, B = S?.meme?.yas || {};
+    return `<div class="field lvf"><div class="lb"><b>En genç havuz</b><span>Havuzu bu yaştan genç tokene girmez; yaşı dolunca yeniden bakar</span></div>
+    <div class="lvt lqt">${AGES.map(v => `<button type="button" data-ag="${v}" class="${v === cur ? 'on' : ''}"><b>${v} dk</b>${hamBot(B[v])}</button>`).join('')}</div>
+    ${AGES.includes(cur) ? '' : `<div class="lqn"><b>Şu anki sınır ${nf(cur, 0)} dk</b></div>`}<div class="lqn">Rakamlar: 5–30 dk, 30–60 dk ve 60 dk üstü havuzların deneme sonucu, son 7 gün; ham ve botla, En az likidite ile aynı anlamda</div></div>`;
+}
+document.addEventListener('click', e => {
+    const b = e.target.closest?.('[data-ag]');
+    if (!b || !draft)
+        return;
+    (draft.meme || (draft.meme = {})).min_age_min = +b.dataset.ag;
+    renderForm();
+});
 const LIQS = [10000, 15000, 20000, 25000, 50000];
 function liqPick() {
     const m = draft.meme || {}, auto = m.liq_auto !== false, cur = +m.min_liq || 10000, Q = S?.meme?.liq || {}, B = Q.band || {};
-    const now = +(Q.auto ? Q.val : Q.was) || 0, k = (v) => `${nf(v / 1000, 0)}k`, pct = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}%${nf(Math.abs(v), 0)}`;
+    const now = +(Q.auto ? Q.val : Q.was) || 0, k = (v) => `${nf(v / 1000, 0)}k`;
     const top = (i) => LIQS[i + 1] || Infinity, own = (v) => (+B[v]?.kn || 0) >= 8, bad = auto ? [] : LIQS.filter((v, i) => top(i) > cur && (own(v) ? +B[v].kavg < 0 : (+B[v]?.n || 0) >= 8 && (+B[v].med <= -10 || +B[v].rug >= .35)));
     return `<div class="field lvf"><div class="lb"><b>En az likidite</b><span>${auto ? 'Otomatik: bot deneme sonuçlarına göre 10k–25k arasında seçer' : 'Kilitli: bot bu sınırı değiştirmez'}</span></div>
     <div class="lvt lqt"><button type="button" data-lq="0" class="${auto ? 'on' : ''}"><b>Otomatik</b><small>${now ? `şu an ${k(now)}` : 'bot seçer'}</small></button>
-    ${LIQS.map(v => { const b = B[v], n = +b?.n || 0; return `<button type="button" data-lq="${v}" class="${!auto && v === cur ? 'on' : ''}${bad.includes(v) ? ' hi' : ''}"><b>${k(v)}</b><small>${n ? `ham <i class="${+b.med >= 0 ? 'up' : 'dn'}">${pct(+b.med)}</i> · ${nf(n, 0)}` : 'ham ölçülüyor'}</small><small>${+b?.kn ? `botla <i class="${+b.kavg >= 0 ? 'up' : 'dn'}">${pct(+b.kavg)}</i> · ${nf(+b.kn, 0)}` : 'botla ölçülüyor'}</small></button>`; }).join('')}</div>
+    ${LIQS.map(v => { const b = B[v]; return `<button type="button" data-lq="${v}" class="${!auto && v === cur ? 'on' : ''}${bad.includes(v) ? ' hi' : ''}"><b>${k(v)}</b>${hamBot(b)}</button>`; }).join('')}</div>
     <div class="lqn">Havuzu o değerle bir üstündeki arasında olan tokenler, son 7 gün. Ham: 6 saat sonraki tipik fiyat değişimi. Botla: stop, kademeli satış ve ücret sayılınca işlem başına ortalama. Yanındaki token sayısı; 8’den azı fikir vermez</div>
-    ${bad.length ? `<div class="lqw">${bad.map(v => { const w = own(v) ? `botla işlem başına ortalama ${pct(+B[v].kavg)}` : `çöken ya da halı çekilen %${nf(+B[v].rug * 100, 0)}`; return v === 50000 ? `<div>50k üstü: ${w}</div>` : `<div>${k(v)}–${k(top(LIQS.indexOf(v)))}: ${w}</div>`; }).join('')}<div>Bu sınırla bot bu tokenleri de alabilir</div></div>` : ''}</div>
+    ${bad.length ? `<div class="lqw">${bad.map(v => { const w = own(v) ? `botla işlem başına ortalama ${pctH(+B[v].kavg)}` : `çöken ya da halı çekilen %${nf(+B[v].rug * 100, 0)}`; return v === 50000 ? `<div>50k üstü: ${w}</div>` : `<div>${k(v)}–${k(top(LIQS.indexOf(v)))}: ${w}</div>`; }).join('')}<div>Bu sınırla bot bu tokenleri de alabilir</div></div>` : ''}</div>
     ${auto ? '' : numField(['meme.min_liq', 'Kilitli değer', 'Kutulardan seç ya da başka bir değer yaz', 'USDT', 1000, 10000, 1e7, 0])}`;
 }
 document.addEventListener('click', e => {
@@ -5023,6 +5043,8 @@ function field(a) {
         return levPick();
     if (k === 'meme.min_liq')
         return liqPick();
+    if (k === 'meme.min_age_min')
+        return agePick();
     return numField(a);
 }
 function numField([k, label, hint, u, step, min, max, dec]) {

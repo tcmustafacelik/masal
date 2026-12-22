@@ -65,6 +65,14 @@ function mmRow(p, real) {
         <div class="rng">${T.map(t => `<i class="tk${t[1] <= sold + 0.01 ? ' ok' : ''}" style="left:${k(t[0])}%"></i>`).join('')}${sk === 'trail' ? `<i class="st" style="left:${k(sg)}%"></i>` : ''}<i class="av" style="left:${k(0)}%"></i><i class="mk ${cls(g)}" style="left:${k(gp)}%"></i></div>
         <div class="rngl mrl">${stopL}<em class="up">${next ? `Hedef ${spc(next[0], 0)}` : 'Tavan yok'}</em></div></div></div></div>`;
 }
+function mmWait() {
+    const M = mmP() || {}, g = M.agents?.guard, p = M.agents?.pump;
+    if (M.err)
+        return 'Token verisi gecikmeli; yeni alım bekliyor';
+    if (!g?.last || (p?.last && +p.last > +g.last))
+        return p?.last ? `Alıma hazır · son sinyal ${ago(+p.last)}` : 'Alıma hazır · uygun sinyal bekleniyor';
+    return `Alıma hazır · son sinyal ${ago(+g.last)} elendi: ${mmNote(String(g.why || '')).slice(0, 60)}`;
+}
 function mmState() {
     const v = mmSet(), R = mmR();
     if (!v.on)
@@ -91,7 +99,14 @@ function mmState() {
     const px = +R.solpx || 0, freeUsd = px > 0 ? Math.max(0, (+R.sol || 0) - 0.02) * px : val;
     if (freeUsd < 1)
         return ['Giriş küçük', `Cüzdanda ${U(val, 2)} var; boş SOL 1 USDT'nin altında (0,02 SOL ücret payı kalır). Biraz daha gönder`, false];
-    return [`${(R.positions || []).length} token elde`, 'Simya cüzdanında gerçek parayla', true];
+    const P = S?.port || {}, held = (R.positions || []).length, mx = +v.max_pos || 10;
+    if (P.stop === true || S?.settings?.stop_all === true)
+        return ['Yeni alım durdu', `${held} token elde · Hepsini durdur açık`, false];
+    if (P.hold === true)
+        return ['Yeni alım durdu', `${held} token elde · ${String(P.why || 'portföy düşüş freni')}`, false];
+    if (held >= mx)
+        return [`${held} token elde`, `En fazla ${mx} token sınırı dolu; biri satılınca yeni alım yapılır`, true];
+    return [`${held} token elde`, mmWait(), true];
 }
 function mmAgents() {
     const v = mmSet(), M = mmP() || {}, R = mmR(), ag = M.agents || {}, st0 = M.stats || {};

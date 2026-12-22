@@ -78,6 +78,24 @@ tick(st, T0, pair(T0 - 3600_000), rug={**RUG, "lp": 0.0})
 M = tick(st, T0 + 300_000, pair(T0 - 3600_000))
 chk(not buys(M), "başka sebeple elenen tokene 15 dk bakılmaz (değişmedi)")
 
+# 3. yaş sınırı ve yaş ölçümü
+st = {}
+M = tick(st, T0, pair(T0 - 30 * 60000), min_age_min=60)
+chk(not buys(M) and M["golge"]["rows"][MINT]["age"] == 30, "sınır 60 dk: 30 dakikalık token alınmaz ama ölçülür")
+r = lambda age, p6, **k: {"ts": T0, "liq": 60000, "px": 1.0, "p6": p6, "age": age, **k}
+sg = meme._exit_sig(meme.DEFAULT)
+B = meme.age_public({"golge": {"rows": {"a": r(6, -50, sn=-12, sg=sg), "b": r(19, -30, sn=2, sg=sg), "c": r(20, 5), "d": r(500, 9), "eski": {"ts": T0, "liq": 1e4, "px": 1.0, "p6": 1}}}})
+chk(B["5"]["n"] == 3 and B["5"]["kavg"] == -5.0 and B["30"]["n"] == 0 and B["60"]["n"] == 1, f"yaş aralıkları {B}")
+g = {"golge": {"rows": {"a": r(6, -50), "b": r(40, 7), "eski": {"ts": T0, "liq": 60000, "px": 1.0, "p6": 1}}}}
+chk(meme._liq_bands(g, T0, {**meme.DEFAULT, "min_age_min": 30})[50000]["n"] == 2 and meme._liq_bands(g, T0)[50000]["n"] == 3,
+    "likidite ölçümü kullanıcının yaş sınırına uymayanı saymaz")
+chk(meme.age_public(g, {"meme": {"liq_auto": False, "min_liq": 100000}})["5"]["n"] == 0, "yaş ölçümü sınırın altındaki havuzu saymaz")
+# sınır 30 dk: 3 dakikalık token her 15 dk'da bir ve tam 30. dakikada görülür
+a = meme._young_at({"pairCreatedAt": T0 - 20 * 60000}, {"min_age_min": 30}, T0) + 15 * 60000 - T0
+chk(10 * 60000 < a < 10 * 60000 + 5000, f"30 dk sınırında bekleme kalan süre kadar {a}")
+from bot import settings
+chk(settings.MEME_GUARD_NUM["min_age_min"] == (5, 1440), "bozuk yaş ayarı varsayılana döner")
+
 print(*("KALDI  " + n for n in bad), sep="\n")
 print(f"SONUÇ {ok} / {ok + len(bad)}")
 sys.exit(1 if bad else 0)

@@ -1,10 +1,17 @@
 {
-  "version": "1.188.2",
+  "version": "1.189.0",
   "date": "2026-12-23",
   "notes": [
-    "Simya: sanal kaydın zararı artık gerçek alımı durdurmuyor; çok yeni diye elenen tokene yaşı dolunca yeniden bakılır. Güvenlik kontrolleri ve gerçek zarar sınırı aynı"
+    "Simya: en genç havuz sınırı ayarlanabilir (5 / 30 / 60 dk) ve yaşa göre deneme sonucu yazar; alım yoksa sebebi Simya ekranında tek satırda görünür"
   ],
   "history": [
+    {
+      "version": "1.189.0",
+      "date": "2026-12-23",
+      "notes": [
+        "Simya: en genç havuz sınırı ayarlanabilir (5 / 30 / 60 dk) ve yaşa göre deneme sonucu yazar; alım yoksa sebebi Simya ekranında tek satırda görünür"
+      ]
+    },
     {
       "version": "1.188.2",
       "date": "2026-12-23",
@@ -108,13 +115,6 @@
       "notes": [
         "Hepsini durdur: üstteki durum düğmesinden tek dokunuşla Spot, Global, Futures, Hisse ve Simya'da yeni işlem durur; eldekiler kâr al ve zarar durdurla korunur",
         "Emir güvenliği: borsa emri geç listelediğinde ya da meşgul yanıtı verdiğinde aynı emir ikinci kez verilmez; bu durumlar artık her güncellemede kendiliğinden sınanır"
-      ]
-    },
-    {
-      "version": "1.183.23",
-      "date": "2026-12-22",
-      "notes": [
-        "Spot: OKX TR'de elle alınan / satılan coin yeniden masaya yansıyor (eşleştirme bir kod hatası yüzünden hiç çalışmıyordu); kullanılmayan kod ve stiller temizlendi; bot testleri her gönderimde kendiliğinden çalışır"
       ]
     }
   ]
