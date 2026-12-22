@@ -1,0 +1,44 @@
+name: Uygulama denetimi
+
+# Uygulama kodu (TypeScript) her gönderimde tür denetiminden geçer ve
+# yayındaki docs/app.js'in kaynakla aynı olduğu doğrulanır. Bot kodu değişince bütün bot testleri de çalışır.
+on:
+  push:
+    paths: ["src/**", "tsconfig.json", "package.json", "package-lock.json", "docs/app.js", "docs/hisse.js", "docs/meme.js", "docs/kurallar.js", "bot/**", "tools/**", ".github/workflows/denetim.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (sabit sürüm)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7 (sabit sürüm)
+        with:
+          node-version: "lts/*"
+      - run: npm ci --silent
+      - name: Tür denetimi
+        run: npm run check
+      - name: Derleme güncel mi
+        run: |
+          npm run build --silent
+          git diff --exit-code docs/app.js docs/hisse.js docs/meme.js docs/kurallar.js || { echo "docs/*.js aynı değil: npm run build çalıştırılmalı"; exit 1; }
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (sabit sürüm)
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7 (sabit sürüm)
+        with:
+          python-version: "3.15"
+      - run: pip install --quiet cryptography==51.0.1
+      - name: Bot testleri
+        run: |
+          hata=0
+          for t in tools/test_*.py; do
+            if timeout 180 python3 "$t" > /tmp/cikti 2>&1; then echo "geçti  $t · $(tail -1 /tmp/cikti)"; else echo "KALDI  $t"; tail -15 /tmp/cikti; hata=1; fi
+          done
+          exit $hata

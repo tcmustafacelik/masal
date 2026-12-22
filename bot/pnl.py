@@ -1,0 +1,144 @@
+"""Kalıcı net kâr/zarar defteri: masa ve strateji başına, 300 satırlık ekran geçmişinden bağımsız.
+
+Her kapanan satış / kapanış bir kez yazılır (parmak izi: masa + zaman + sembol + kâr). Eski kayıttan
+yüklenince eksik alanlar sıfırdan başlar; mevcut işlem listesi bir kez taranıp tohumlanır (çift sayılmaz).
+"""
+DESKS = ("spot", "global", "fut", "hisse", "simya", "trend")
+KEEP_SEEN = 4000  # parmak izi tavanı: bellek şişmesin; toplamlar silinmez
+
+
+def _blank():
+    return {"pnl": 0.0, "n": 0, "win": 0, "gp": 0.0, "gl": 0.0, "fee": 0.0}
+
+
+def empty():
+    return {"v": 1, "d": {k: _blank() for k in DESKS}, "seen": [], "seeded": False}
+
+
+def box(state):
+    P = state.get("pnl")
+    if not isinstance(P, dict) or not isinstance(P.get("d"), dict):
+        P = empty()
+        state["pnl"] = P
+    for k in DESKS:
+        row = P["d"].get(k)
+        if not isinstance(row, dict):
+            P["d"][k] = _blank()
+        else:
+            for f, z in _blank().items():
+                row.setdefault(f, z)
+    if not isinstance(P.get("seen"), list):
+        P["seen"] = []
+    P.setdefault("seeded", False)
+    return P
+
+
+def _fp(desk, t):
+    return f"{desk}|{int(t.get('ts') or 0)}|{t.get('sym') or t.get('inst') or ''}|{t.get('side') or ''}|{round(float(t.get('pnl') or 0), 4)}"
+
+
+def add(state, desk, trade):
+    """Tek kapanmış işlemi deftere yazar. Aynı parmak izi ikinci kez sayılmaz."""
+    if desk not in DESKS or not isinstance(trade, dict):
+        return False
+    side = str(trade.get("side") or "")
+    if side not in ("SAT", "UZUN", "KISA", "KAPAT"):
+        return False
+    try:
+        pnl = float(trade.get("pnl") or 0)
+        fee = float(trade.get("fee") or 0)
+    except (TypeError, ValueError):
+        return False
+    P = box(state)
+    fp = _fp(desk, trade)
+    seen = P["seen"]
+    if fp in seen:
+        return False
+    seen.append(fp)
+    if len(seen) > KEEP_SEEN:
+        P["seen"] = seen[-KEEP_SEEN:]
+    row = P["d"][desk]
+    row["pnl"] = round(row["pnl"] + pnl, 4)
+    row["n"] = int(row["n"]) + 1
+    row["win"] = int(row["win"]) + (1 if pnl > 0 else 0)
+    row["fee"] = round(row["fee"] + abs(fee), 4)
+    if pnl >= 0:
+        row["gp"] = round(row["gp"] + pnl, 4)
+    else:
+        row["gl"] = round(row["gl"] + pnl, 4)
+    return True
+
+
+def _is_trend(t):
+    r = str(t.get("reason") or "")
+    return r.startswith("Trend avcısı") or bool(t.get("trend"))
+
+
+def _hisse_syms(state):
+    h = state.get("hsec") if isinstance(state.get("hsec"), dict) else {}
+    out = set(h.get("all") or [])
+    try:
+        from . import kaldirac_gercek
+        out |= set(kaldirac_gercek.HISSE or [])
+    except Exception:
+        pass
+    try:
+        from . import kaldirac
+        out |= set(kaldirac.HISSE or [])
+    except Exception:
+        pass
+    return out
+
+
+def ingest(state):
+    """Tur sonunda mevcut işlem listelerini tarar: kancası olmayan / eski kayıtlar da deftere girer."""
+    P = box(state)
+    hs = _hisse_syms(state)
+    live = state.get("live") if isinstance(state.get("live"), dict) else {}
+    for t in live.get("trades") or []:
+        if t.get("side") == "SAT":
+            add(state, "trend" if _is_trend(t) else "spot", t)
+    for key, desk in (("gspot", "global"), ("gspotr", "global")):
+        if key == "gspot" and isinstance(state.get("gspotr"), dict):
+            continue  # 1.183.2: gerçek masa varken deneme (aday) masasının işlemleri gerçek deftere yazılmaz
+        G = state.get(key) if isinstance(state.get(key), dict) else {}
+        for t in G.get("trades") or []:
+            if t.get("side") == "SAT":
+                add(state, "trend" if _is_trend(t) else desk, t)
+    R = state.get("levr") if isinstance(state.get("levr"), dict) else {}
+    for t in R.get("trades") or []:
+        add(state, "hisse" if t.get("sym") in hs else "fut", t)
+    L = state.get("lev") if isinstance(state.get("lev"), dict) else {}
+    if not isinstance(state.get("levr"), dict):  # 1.183.2: gerçek masa hiç yoksa (boş liste yetmez: geçmiş silinmiş olabilir)
+        for t in L.get("trades") or []:
+            add(state, "hisse" if t.get("sym") in hs else "fut", t)
+    for key in ("memer", "meme"):
+        M = state.get(key) if isinstance(state.get(key), dict) else {}
+        if key == "meme" and isinstance(state.get("memer"), dict) and (state["memer"].get("trades") or []):
+            continue  # gerçek masa varsa sinyal masası ikinci kez sayılmaz
+        for t in M.get("trades") or []:
+            if t.get("side") == "SAT":
+                add(state, "simya", t)
+    P["seeded"] = True
+    return P
+
+
+def public(state):
+    """Özet: yalnız sayılar (para birimi masanın kendi birimi; Spot TL, diğerleri USDT)."""
+    P = ingest(state) if isinstance(state, dict) else empty()
+    out = {}
+    for k in DESKS:
+        r = P["d"][k]
+        n = int(r["n"])
+        out[k] = {"pnl": round(float(r["pnl"]), 2), "n": n, "win": int(r["win"]),
+                  "wr": round(r["win"] / n * 100, 1) if n else None,
+                  "gp": round(float(r["gp"]), 2), "gl": round(float(r["gl"]), 2),
+                  "exp": round(float(r["pnl"]) / n, 4) if n else None,
+                  "fee": round(float(r["fee"]), 2)}
+    tot_n = sum(out[k]["n"] for k in DESKS)
+    tot_pnl = sum(out[k]["pnl"] for k in DESKS)
+    tot_win = sum(out[k]["win"] for k in DESKS)
+    out["all"] = {"pnl": round(tot_pnl, 2), "n": tot_n, "win": tot_win,
+                  "wr": round(tot_win / tot_n * 100, 1) if tot_n else None,
+                  "exp": round(tot_pnl / tot_n, 4) if tot_n else None}
+    return out

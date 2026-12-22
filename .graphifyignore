@@ -1,0 +1,6 @@
+node_modules/
+dist/
+docs/app.js
+graphify-out/
+*.png
+*.jpg

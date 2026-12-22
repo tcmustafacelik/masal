@@ -1,0 +1,121 @@
+{
+  "version": "1.185.3",
+  "date": "2026-12-22",
+  "notes": [
+    "İstediğin geçmiş temizliği yapıldı; güvenlik kuralları için son günlerin işlemleri korunur"
+  ],
+  "history": [
+    {
+      "version": "1.185.3",
+      "date": "2026-12-22",
+      "notes": [
+        "İstediğin geçmiş temizliği yapıldı; güvenlik kuralları için son günlerin işlemleri korunur"
+      ]
+    },
+    {
+      "version": "1.185.2",
+      "date": "2026-12-22",
+      "notes": [
+        "Kullanılmayan kod artıkları temizlendi"
+      ]
+    },
+    {
+      "version": "1.185.1",
+      "date": "2026-12-22",
+      "notes": [
+        "Kurallar: elle başlatılan testlere Durdur, Sıradan çıkar ve Hepsini durdur",
+        "Bu sürüme geçince sıradaki ve süren elle testler bir kez durdu; eski kademeyle hesaplanmış bekleyen öneri geçersiz sayıldı",
+        "Futures kuralı ve hisse seçimi yeni kademelerle bir kez yeniden sınanır"
+      ]
+    },
+    {
+      "version": "1.185.0",
+      "date": "2026-12-22",
+      "notes": [
+        "Futures ve hisse: kademeli kâr al yakınlaştı (hisse 2/4 ATR'de %33/%66, kripto 4/10 ATR'de %50/%75); ilk satıştan sonra stop girişe çekilir",
+        "Küçük pozisyonda ilk kademede en az bir birim satılır; satılamazsa pozisyon olağan izle sürer",
+        "Pozisyon çubuğunda kademe çentikleri ve sıradaki kâr al fiyatı",
+        "Hepsini durdur, aktarım kimliği, borsa hata kodu ve kayıt düzeltmeleri"
+      ]
+    },
+    {
+      "version": "1.184.4",
+      "date": "2026-12-22",
+      "notes": [
+        "Spot'ta borsada elle satılan USDT paritesindeki coin TL olarak doğru yazılıyor",
+        "Futures ve hisse: kademe satışının kârı tam kapanışta ikinci kez sayılmıyor"
+      ]
+    },
+    {
+      "version": "1.184.3",
+      "date": "2026-12-22",
+      "notes": [
+        "OKX TR gecikince öbür masalar beklemez; Futures'tan Global'e geçiş reddedilirse istek kaybolmaz, 5 dk sonra yeniden denenir; botta sessiz kalan kod hatası olursa telefona bildirim gelir"
+      ]
+    },
+    {
+      "version": "1.184.2",
+      "date": "2026-12-22",
+      "notes": [
+        "Spot: OKX TR kısa süre yanıt vermezse bakiye ve emir durumu okuması bir kez daha denenir (emirler yinelenmez)"
+      ]
+    },
+    {
+      "version": "1.184.1",
+      "date": "2026-12-22",
+      "notes": [
+        "Para aktarımı daha güvenli: borsa yanıt vermezse (502 / zaman aşımı) işlem reddedilmiş sayılmaz, önce borsaya sorulur, ikinci kez gönderilmez; eksik İngilizce yazılar tamamlandı"
+      ]
+    },
+    {
+      "version": "1.184.0",
+      "date": "2026-12-22",
+      "notes": [
+        "Hepsini durdur: üstteki durum düğmesinden tek dokunuşla Spot, Global, Futures, Hisse ve Simya'da yeni işlem durur; eldekiler kâr al ve zarar durdurla korunur",
+        "Emir güvenliği: borsa emri geç listelediğinde ya da meşgul yanıtı verdiğinde aynı emir ikinci kez verilmez; bu durumlar artık her güncellemede kendiliğinden sınanır"
+      ]
+    },
+    {
+      "version": "1.183.23",
+      "date": "2026-12-22",
+      "notes": [
+        "Spot: OKX TR'de elle alınan / satılan coin yeniden masaya yansıyor (eşleştirme bir kod hatası yüzünden hiç çalışmıyordu); kullanılmayan kod ve stiller temizlendi; bot testleri her gönderimde kendiliğinden çalışır"
+      ]
+    },
+    {
+      "version": "1.183.22",
+      "date": "2026-12-22",
+      "notes": [
+        "Kurallar daha da sade: tek satırda süzgeç ve kart başlığı, Eski/Öneri kutusu çerçevesiz, küçük rakam kutucukları (Spot'ta TL/USDT solda), son ve sonraki test tek satırda, küçük test düğmesi"
+      ]
+    },
+    {
+      "version": "1.183.21",
+      "date": "2026-12-22",
+      "notes": [
+        "Kurallar: Geçmiş kartları ve Yedekler daha ince ve ölçülü (küçük simge ve rozetler, sıkı rakam kutucukları, hafif Ayrıntı, tek satır yedek düğmeleri, yedek adında tekrar eden 'otomatik' yok)"
+      ]
+    },
+    {
+      "version": "1.183.20",
+      "date": "2026-12-22",
+      "notes": [
+        "Denetim düzeltmeleri: kilitli (otomatik) ayar alanının yazısı değer değişince kaybolmuyor; İngilizcede sayıların 'PAUSED' olması düzeldi; Kurallar geçmişinde Eski/Yeni; Yedekler mesajı da işaret rengine bakıyor; koyu temada AL rozeti okunur"
+      ]
+    },
+    {
+      "version": "1.183.19",
+      "date": "2026-12-22",
+      "notes": [
+        "Kurallar: mesaj rengi ve 'kural sınanmadı' durumu botun gönderdiği işaretten okunur (metinden tahmin edilmez)"
+      ]
+    },
+    {
+      "version": "1.183.18",
+      "date": "2026-12-22",
+      "notes": [
+        "Kurallar: 'öneri uygulanmadı' mesajı yeşil değil gri; bekleyen öneride Şimdiki/Öneri (Geçmiş'le aynı dil); koyu tema ve bütün kayıt türleri kontrol edildi"
+      ]
+    }
+  ]
+}
