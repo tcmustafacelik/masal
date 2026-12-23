@@ -618,7 +618,8 @@ def _queue(state, S, k):
             continue
         if now - float(q.get("ts") or 0) > Q_AGE or int(q.get("n") or 0) >= TRIES:
             k["q"].pop(who, None)
-            _say(k, who, "Test başlatılamadı; kural değişmedi. Sonra yeniden dene.")
+            _say(k, who, "Test yarıda kaldı (bot yeniden başladı); kural değişmedi. Yeniden deneyebilirsin." if int(q.get("n") or 0) >= TRIES
+                 else "Test sırası gelmedi, istek düştü; kural değişmedi. Yeniden deneyebilirsin.")
             continue
         why = m.test_now(state, S, q["id"])
         if why == "":

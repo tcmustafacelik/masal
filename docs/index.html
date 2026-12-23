@@ -1828,6 +1828,25 @@ em:has(+ .xsync.ok){display:none}
 .kmall>span{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kmall>span svg{width:14px;height:14px;flex:none}
 .kmall .btn{flex:none}
+/* 1.192.0 ölçü/renk standardı: ikincil yazı okunur, kâr/zarar başlığı renkli, en küçük yazı 9,5 px, kutular eşit */
+:root:not([data-theme=dark]){--faint:#697184}
+[data-theme=dark]{--faint:#8A93A8}
+h2 .hsum.up{color:var(--green)}h2 .hsum.dn{color:var(--red)}
+.deck small{display:block!important;align-content:center;color:var(--muted)!important}
+.stb{padding-left:0;padding-right:0}.stb .nm{font-size:clamp(10px,2.75vw,11.5px);letter-spacing:-.35px}
+.mfeed .fr>.ft,.coin .sd,.wk small,.gv s{font-size:9.5px}
+.pill i{font-size:9.5px!important}
+.hst .coin{width:30px;height:30px;font-size:9.5px;letter-spacing:-.3px}.hst .coin img{width:30px;height:30px}
+.hsmine{grid-template-columns:repeat(6,minmax(0,1fr))}.hsmine>.hst{grid-column:span 2}
+.hsmine>.hst:last-child:nth-child(3n+1){grid-column:span 6}
+.hsmine>.hst:nth-last-child(2):nth-child(3n+1),.hsmine>.hst:last-child:nth-child(3n+2){grid-column:span 3}
+.crk.wn{color:var(--amber-ink,var(--amber))}
+[data-theme=dark] :is(.rbadge:not(.pp),.swgo,.sd.sat,.runh em){color:#0E1222}
+.ov2 .dbr{margin-bottom:9px}.ov2 .dbp{margin-bottom:9px}.ovw{margin-bottom:10px!important}.mdesk .mnote:first-of-type{margin-top:7px}[data-theme=dark] .swc em{filter:brightness(1.25)}
+.tiles.l3>.tile.lk{justify-content:flex-start}
+#mmRst{width:100%;margin:2px 0 8px}
+.mmacts+.mnote,.xfs+.mnote{margin-top:8px}
+.ksrc .ncl b{white-space:normal}
 </style>
 </head>
 <body>
@@ -2045,9 +2064,9 @@ em:has(+ .xsync.ok){display:none}
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script src="hisse.js?v=1.191.1"></script>
-<script src="meme.js?v=1.191.1"></script>
-<script src="kurallar.js?v=1.191.1"></script>
-<script src="app.js?v=1.191.1"></script>
+<script src="hisse.js?v=1.192.0"></script>
+<script src="meme.js?v=1.192.0"></script>
+<script src="kurallar.js?v=1.192.0"></script>
+<script src="app.js?v=1.192.0"></script>
 </body>
 </html>

@@ -67,7 +67,7 @@ const hsBrk = () => {
     const h = S?.hsec, b = h && 'hbrk' in h ? h.hbrk : 48;
     return b ? `${b} sa · hisseye özel` : `${S?.kyen?.core?.brk_h || 36} sa · ortak`;
 };
-const hsIsStock = (s) => hsSet().list.includes(s) || HS_INS.some(i => i.s === s);
+const hsIsStock = (s) => { const r = S?.hsec?.r; return hsSet().list.includes(s) || HS_INS.some(i => i.s === s) || !!(r && Object.prototype.hasOwnProperty.call(r, s)); };
 function renderHisse() {
     const v = hsSet(), set = (orig || S?.settings), lvs = set?.lev || {}, R = liveF(S?.levr);
     const locked = !!S?.live_z && !pw, n = v.list.length, futOn = lvs.on !== false;

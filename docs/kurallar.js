@@ -286,7 +286,7 @@ function kmRulesH() {
       ${res || note ? `<div class="kmd kmdb"><span>Test sonucu</span>${note ? `<small>${note}</small>` : ''}${res ? kmTiles(res) : ''}</div>` : ''}
       <div class="kmd kmd2"><span>Test</span><b><span class="kmdl"><small>son</small>${rec?.ts ? kmDT(rec.ts) : '<span>henüz yok</span>'}</span><span class="kmdl"><small>sonraki</small>${!on ? '<span>kapalı</span>' : next ? (next * 1000 < Date.now() ? '<span>sırası geldi</span>' : kmDT(next)) : '<span>ilk test bekleniyor</span>'}</span></b></div>
       ${!on ? `<p class="kmn">${ic('i-info')}<span>${who === 'kyen' ? 'Futures kendi ayarınla çalışıyor; otomatik kural kapalı.' : who === 'gyen' ? 'Global yenileyici kapalı (masa kapalı ya da kendi yönetiminde).' : who === 'syen' ? 'Spot yenileyici kapalı (kendi yönetiminde, başka strateji ya da sınanmayan parite).' : 'Hisseler elle seçiliyor; otomatik seçim kapalı.'}</span></p>` : ''}
-      ${m && !p && !q ? (() => {
+      ${m && !p && !q && Date.now() / 1000 - (+m.t || 0) < 86400 ? (() => {
             const nt = m.tone ? m.tone === 'info' : m.ok && /uygulanmadı|değişiklik önerisi yok|aynı kaldı/i.test(String(m.txt));
             const okc = m.tone ? m.tone === 'ok' : m.ok;
             return `<p class="kmn ${nt ? '' : okc ? 'ok' : 'bad'}">${ic(nt ? 'i-minus' : okc ? 'i-check' : 'i-info')}<span>${escH(m.txt)}</span></p>`;

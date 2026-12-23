@@ -2203,6 +2203,19 @@ EN.update({  # 1.183.13: Ajan masası, durum penceresi ve kazanç kapıları
     "Android uygulaması · {0}": "Android app · {0}", "Parmak izi kilidi": "Fingerprint lock", "Önce telefonuna ekran kilidi koy; sonra buradan açılır": "Set a screen lock on your phone first; then turn it on here",
     "Masal açılırken ve {0} dakikadan uzun kapalı kalınca telefonunun kilidi sorulur": "Your phone's lock is asked when Masal opens and after more than {0} minute away",
     "Parmak izi kilidi açık": "Fingerprint lock on", "Parmak izi kilidi kapalı": "Fingerprint lock off", "Dosya kaydedilemedi": "File could not be saved",
+    'yeni alım kapalı · 0 token': 'new buys closed · 0 tokens',
+    'Cüzdan farkı': 'Wallet change',
+    'Alım satımdan': 'From trading',
+    'Cüzdan farkı, cüzdandan elle çıkan parayı da zarar sayar. Botun alım satım sonucu ayrı satırda.': "Wallet change also counts money you moved out by hand as a loss. The bot's trading result is on its own line.",
+    'Cüzdan farkını bugünden say': 'Count wallet change from today',
+    'Kaydedildi: fark bugünkü değerden sayılacak': "Saved: change will be counted from today's value",
+    'yeni otomatik alım kapalı; satışlar sürer': 'new automatic buys closed; sells continue',
+    'Yeni otomatik alım kapalı; elle alabilirsin': 'New automatic buys closed; you can buy manually',
+    'Henüz işlem yok; yeni alım kapalı': 'No trades yet; new buys are closed',
+    'Yeni alım kapalı (yenileyici); satışlar çalışıyor': 'New buys closed (renewer); sells are running',
+    'Bakiye seyri · hisse dahil': 'Balance history · incl. stocks',
+    'Test yarıda kaldı (bot yeniden başladı); kural değişmedi. Yeniden deneyebilirsin.': 'The test was cut short (bot restarted); the rule did not change. You can try again.',
+    'Test sırası gelmedi, istek düştü; kural değişmedi. Yeniden deneyebilirsin.': 'The test never got its turn and was dropped; the rule did not change. You can try again.',
 })
 
 def main():

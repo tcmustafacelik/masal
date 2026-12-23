@@ -44,7 +44,8 @@ const hsLev = (s: string) => HS_INS.find(i => i.s === s)?.l || 0;
 /** Hisse kırılımı: haftalık hisse testi seçer (hsec.hbrk); null → Futures kuralının kırılımı (ortak) */
 const hsBrk = (): string => {const h: any = (S as any)?.hsec, b = h && 'hbrk' in h ? h.hbrk : 48;
   return b ? `${b} sa · hisseye özel` : `${(S as any)?.kyen?.core?.brk_h || 36} sa · ortak`};
-const hsIsStock = (s: string) => hsSet().list.includes(s) || HS_INS.some(i => i.s === s);
+/** Hisse mi: seçili liste, OKX hisse listesi ya da botun haftalık testindeki semboller (OKX listesi inmeden de, listeden çıkan hisse kripto sayılmaz) */
+const hsIsStock = (s: string): boolean => {const r = (S as any)?.hsec?.r; return hsSet().list.includes(s) || HS_INS.some(i => i.s === s) || !!(r && Object.prototype.hasOwnProperty.call(r, s))};
 
 function renderHisse(): string {
   const v = hsSet(), set: any = (orig || S?.settings) as any, lvs = set?.lev || {}, R = liveF((S as any)?.levr);

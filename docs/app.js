@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.191.1';
+const APP_VERSION = '1.192.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -1309,7 +1309,7 @@ function levRow(p, fx = '') {
     const nx = lad.find((t) => +t[1] > sold + 1e-6), prv = nx ? Math.max(sold, ...lad.filter((t) => +t[1] < +nx[1]).map((t) => +t[1])) : 0;
     const k = (v) => Math.max(0, Math.min(100, (v - p.stop) / ((p.tp - p.stop) || 1) * 100)), key = 'lev:' + p.sym, busy = DESK_BUSY[key] && Date.now() - DESK_BUSY[key] < 60000;
     const row = `<div class="row pos swc">${cico(p.sym + '-USDT')}
-      <div class="mid"><b><span class="sy">${esc(p.sym)}</span><i class="kd ${up ? 'lu' : 'ls'}">${p.side} ${p.lev || ''}x</i>${p.hand ? '<i class="kd hd">borsadan alındı</i>' : ''}</b><span>Giriş ${pf(p.entry)} → şimdi ${pf(now)}<br><span class="nwr">${ago(p.ts)} açıldı ·</span> <span class="nwr">teminat ${usd(p.margin)}</span></span>
+      <div class="mid"><b><span class="sy">${esc(p.sym)}</span><i class="kd ${up ? 'lu' : 'ls'}">${p.side} ${p.lev || ''}x</i>${p.hand ? '<i class="kd hd">borsadan alındı</i>' : ''}</b><span>Giriş ${pf(p.entry)} → şimdi ${pf(now)}<br><span class="nwr">${ago(p.ts)} açıldı</span> <span class="nwr">teminat ${usd(p.margin)}</span></span>
         <div class="rng">${lad.map((t) => `<i class="tk${got > 0 && +t[1] <= sold + 1e-6 ? ' ok' : ''}" style="left:${k(+t[0]).toFixed(1)}%"></i>`).join('')}<i class="av" style="left:${k(p.entry).toFixed(1)}%"></i><i class="mk ${cls(p.pnl)}" style="left:${k(now).toFixed(1)}%"></i></div>
         <div class="rngl"><em class="dn">Stop ${pf(p.stop)}</em><em class="up">Hedef ${pf(p.tp)}</em></div>${nx ? `<div class="rngk">${ic('i-target')}Kâr al ${pf(+nx[0])} · %${nf((+nx[1] - prv) * 100, 0)}${got > 0 ? ` <span>· %${nf(got * 100, 0)} alındı</span>` : ''}</div>` : lad.length && got > 0 ? `<div class="rngk">${ic('i-check')}Kâr alındı · %${nf(got * 100, 0)} <span>· kalan iz süren stopla</span></div>` : ''}</div>
       <div class="end"><b>${usd((+p.margin || 0) + (+p.pnl || 0))}</b><small class="etl">${usdTL((+p.margin || 0) + (+p.pnl || 0))}</small>${busy ? `<span class="sellst"><i class="spn"></i>Kapanıyor</span>` : `<span class="pill ${cls(p.pnl) || 'z'}"><i>${p.pnl >= 0 ? '▲' : '▼'}</i>${usd(Math.abs(p.pnl))}</span><span class="est ${cls(p.pnl)}">${spc(g, 1)}${pTL(p.pnl)}</span><button type="button" class="ladd" data-add="${esc(p.sym)}">${ic('i-plus')}Ekle</button>`}</div></div>`;
@@ -1336,12 +1336,12 @@ function renderLevR(part) {
     `, sum = `${ic('i-coins')}Açık pozisyonlar<span class="hsum ${cls(ph.length ? cU : +R.upl || 0)}">${pc.length} pozisyon · ${sgnU(ph.length ? cU : +R.upl || 0)}</span>`;
     if (part)
         return [cmdScoped('ft', true), hero, sum, pos].join('\u0001');
-    const hsNote = (t) => { const m = /^GERÇEK (?:(?:AÇ|KAPAT|ENGEL) )?([A-Z0-9]+)/.exec(t || ''); return !!m && typeof hsIsStock === 'function' && hsIsStock(m[1]); };
+    const hsNote = (t) => { const m = /^GERÇEK (?:(?:AÇ|KAPAT|ENGEL) )?([A-Z0-9]+)/.exec(t || '') || /^([A-Z0-9]+) borsadaki stop /.exec(t || ''); return !!m && typeof hsIsStock === 'function' && hsIsStock(m[1]); };
     const feed = noteFeed((R.log || []).filter((l) => l[1] !== 'buy' && l[1] !== 'exit' && !hsNote(l[2])), /^GERÇEK (?:(?:AÇ|KAPAT|ENGEL) )?/);
     return `${cmdScoped('ft')}<h2 class="mh">${ic('i-layers')}Futures<span class="hsum"><em class="rbadge">GERÇEK</em>OKX Global</span><button class="mset" type="button" data-sett="fut">${ic('i-gear')}Ayarlar</button></h2>
     <div class="card mdesk lvh">${hero}</div>${jobCard('lev', false)}
     ${pos ? `<h2 class="mh lvs">${sum}</h2><div class="card list gpos lvp">${pos}</div><p class="hint" style="margin:6px 2px 0">Kapatmak için satırı sola kaydır; grafiği görmek için dokun. Çubuk: soldaki uç stop, sağdaki uç hedef.</p>` : ''}
-    ${levFlow(false)}${eqCard(R.equity_series, R.funded, split ? ' · hesap (hisse dahil)' : '')}
+    ${levFlow(false)}${eqCard(R.equity_series, R.funded, split ? ' · hisse dahil' : '')}
     ${deskTrades('ltr', (R.trades || []).filter((t) => !isS(t)), 'lev', 'Henüz kapanan gerçek işlem yok; sinyal gelince açılır')}${deskCoins('lco', (R.coins || []).filter((c) => !isStk(String(c.inst || '').split('-')[0])), Object.fromEntries(pc.map((p) => [p.sym + '-USDT', +p.pnl || 0])), 'lev', (R.fav && R.fav.length ? R.fav : S?.lev?.fav) || [])}
     ${feed ? `<h2 class="mh">${ic('i-info')}Bot notları<span class="hsum">engel · bilgi · uyarı</span></h2><div class="card mfeed">${feed}</div>` : ''}${levWatch()}${deskMarket('sw')}`;
 }
@@ -1717,7 +1717,7 @@ function renderGspot(part) {
         const g = p.cost ? p.pnl / p.cost * 100 : 0, sl = p.avg * (1 - slP), tpx = p.avg * (1 + tpP);
         const k = (v) => Math.max(0, Math.min(100, (v - sl) / (tpx - sl) * 100)), busy = p.pending || (DESK_BUSY[desk + ':' + p.inst] && Date.now() - DESK_BUSY[desk + ':' + p.inst] < 60000);
         const row = `<div class="row pos swc">${cico(p.inst)}
-      <div class="mid"><b><span class="sy">${esc(p.sym)}</span>${pq(p.inst)}${p.lots > 1 ? `<i class="kd">${p.lots} kademe</i>` : ''}${p.hand ? `<i class="kd hd">borsadan alındı</i>` : ''}</b><span>Alış ${pf(p.avg)} → şimdi ${pf(p.px)}<br>${ago(p.ts)} alındı · maliyet ${usd(p.cost)}${p.est ? ' · katılma anı fiyatı' : ''}${p.gs ? `<br><i class="gst">${ic('i-shield')}Borsada stop ${pf(p.gs)}</i>` : ''}</span>
+      <div class="mid"><b><span class="sy">${esc(p.sym)}</span>${pq(p.inst)}${p.lots > 1 ? `<i class="kd">${p.lots} kademe</i>` : ''}${p.hand ? `<i class="kd hd">borsadan alındı</i>` : ''}</b><span>Alış ${pf(p.avg)} → şimdi ${pf(p.px)}<br>${ago(p.ts)} alındı<br>maliyet ${usd(p.cost)}${p.est ? ' · katılma anı fiyatı' : ''}${p.gs ? `<br><i class="gst">${ic('i-shield')}Borsada stop ${pf(p.gs)}</i>` : ''}</span>
         <div class="rng"><i class="av" style="left:${k(p.avg).toFixed(1)}%"></i><i class="mk ${cls(p.pnl)}" style="left:${k(p.px).toFixed(1)}%"></i></div>
         <div class="rngl"><em class="dn">Zarar sınırı ${pf(sl)}</em><em class="up">Kâr al ${pf(tpx)}</em></div></div>
       <div class="end"><b>${usd(p.val)}</b><small class="etl">${usdTL(p.val)}</small>${busy ? `<span class="sellst"><i class="spn"></i>Satılıyor</span>` : `<span class="pill ${cls(p.pnl) || 'z'}"><i>${p.pnl >= 0 ? '▲' : '▼'}</i>${usd(Math.abs(p.pnl))}</span><span class="est ${cls(p.pnl)}">${spc(g, 1)}${pTL(p.pnl)}</span><button type="button" class="ladd" data-g="${esc(p.inst)}">${ic('i-plus')}Ekle</button>`}</div></div>`;
@@ -1725,8 +1725,8 @@ function renderGspot(part) {
     }).join('');
     const full = (G.positions || []).length >= +(gs.max_coins ?? 5);
     const W = (P?.watch || []).slice().sort((a, b) => ((a.f || a.fs) ? 1 : 0) - ((b.f || b.fs) ? 1 : 0) || a.g - b.g).slice(0, 8).map((w) => {
-        const d = w.g, ok = d <= 0 && !w.f && !w.fs && (w.h || !full), near = Math.max(4, Math.min(100, 100 - Math.max(0, d) * 12));
-        return `<div class="swr wsw${swOpen === 't:${esc(w.i)}' ? ' open' : ''}" data-i="t:${esc(w.i)}"><button class="swb buy" type="button" data-nb="${esc(w.i)}">${ic('i-buy')}Al</button><div class="wr swc ${ok ? 'wu' : 'wd'} ${stc(String(w.fs ? 'FUTURES KISA' : w.f ? 'FİLTRE' : ok ? 'ŞART TAMAM' : d <= 0 && full && !w.h ? 'SINIR DOLU' : w.h ? (w.h + 1) + '. KDM' : 'ADAY'))}" data-gb="${esc(w.i)}" role="button"><div><b>${esc(sym(w.i))}</b><em>${w.fs ? 'FUTURES KISA' : w.f ? 'FİLTRE' : ok ? 'ŞART TAMAM' : d <= 0 && full && !w.h ? 'SINIR DOLU' : w.h ? (w.h + 1) + '. KDM' : 'ADAY'}</em></div><div class="wpx"><span>${pf(w.p)}</span><small>${pxTL(w.p)}</small></div><div class="wfk"><small class="${d <= 0 ? 'up' : ''}">Fark ${d <= 0 ? '−' : '+'}%${nf(Math.abs(d), 1)}</small><small>${d <= 0 ? 'hedefin altında' : 'hedefe'}</small></div><i style="width:${(ok ? 100 : near).toFixed(0)}%"></i></div></div>`;
+        const d = w.g, ok = d <= 0 && !w.f && !w.fs && !hold && (w.h || !full), yen = hold && d <= 0 && !w.f && !w.fs, near = Math.max(4, Math.min(100, 100 - Math.max(0, d) * 12));
+        return `<div class="swr wsw${swOpen === 't:${esc(w.i)}' ? ' open' : ''}" data-i="t:${esc(w.i)}"><button class="swb buy" type="button" data-nb="${esc(w.i)}">${ic('i-buy')}Al</button><div class="wr swc ${ok ? 'wu' : 'wd'} ${stc(String(w.fs ? 'FUTURES KISA' : w.f ? 'FİLTRE' : yen ? 'YENİLEYİCİ' : ok ? 'ŞART TAMAM' : d <= 0 && full && !w.h ? 'SINIR DOLU' : w.h ? (w.h + 1) + '. KDM' : 'ADAY'))}" data-gb="${esc(w.i)}" role="button"><div><b>${esc(sym(w.i))}</b><em>${w.fs ? 'FUTURES KISA' : w.f ? 'FİLTRE' : yen ? 'YENİLEYİCİ' : ok ? 'ŞART TAMAM' : d <= 0 && full && !w.h ? 'SINIR DOLU' : w.h ? (w.h + 1) + '. KDM' : 'ADAY'}</em></div><div class="wpx"><span>${pf(w.p)}</span><small>${pxTL(w.p)}</small></div><div class="wfk"><small class="${d <= 0 ? 'up' : ''}">Fark ${d <= 0 ? '−' : '+'}%${nf(Math.abs(d), 1)}</small><small>${d <= 0 ? 'hedefin altında' : 'hedefe'}</small></div><i style="width:${(ok ? 100 : near).toFixed(0)}%"></i></div></div>`;
     }).join('');
     const warm = P && P.uni && P.warm < P.uni ? `<p class="hint">Mumlar yükleniyor: ${P.warm}/${P.uni} coin hazır. Bir coin, 60 saatlik verisi tamamlanınca alınabilir.</p>` : '';
     const empty = real && gReal(G) < 0.5;
@@ -1746,7 +1746,7 @@ function renderGspot(part) {
     <div class="card mdesk lvh">${hero}</div>${jobCard('gspotr')}
     ${pos ? `<h2 class="mh lvs">${sum}</h2><div class="card list gpos lvp">${pos}</div><p class="hint" style="margin:6px 2px 0">Satmak için satırı sola kaydır. Her kademe alışının %${nf(tp, 1)} üstünde satılır; çubuk ortalamaya göre. Grafiği görmek için dokun.</p>` : ''}
     ${eqCard(G.equity_series, G.start)}
-    ${deskTrades('gtr', G.trades, 'gspot', 'Henüz işlem yok; fiyat alım hedefine inince alır')}${deskCoins('gco', G.coins, Object.fromEntries((G.positions || []).map((p) => [p.inst, +p.pnl || 0])), 'gspot', (G.fav && G.fav.length ? G.fav : P?.fav) || [])}
+    ${deskTrades('gtr', G.trades, 'gspot', hold ? 'Henüz işlem yok; yeni alım kapalı' : 'Henüz işlem yok; fiyat alım hedefine inince alır')}${deskCoins('gco', G.coins, Object.fromEntries((G.positions || []).map((p) => [p.inst, +p.pnl || 0])), 'gspot', (G.fav && G.fav.length ? G.fav : P?.fav) || [])}
     ${feed ? `<h2 class="mh">${ic('i-info')}Bot notları<span class="hsum">engel · bilgi · uyarı</span></h2><div class="card mfeed">${feed}</div>` : ''}
     <h2 class="mh">${ic('i-eye')}Alım adayları<span class="hsum">${P?.uni || 0} coin · 15 dk</span><button class="mset" type="button" data-gb="">${ic('i-buy')}Elle al</button></h2>
     <div class="card"><div class="wgrid">${W || `<div class="empty">${ic('i-refresh')}<div>Mumlar yükleniyor</div></div>`}</div>
@@ -3370,7 +3370,7 @@ function renderHome() {
         (() => {
             const v = typeof mmSet === 'function' ? mmSet() : { on: false }, R2 = typeof mmR === 'function' ? mmR() : null, lk = typeof mmLocked === 'function' && mmLocked(), ok = R2 && !lk, val = ok ? +R2.value || 0 : 0, pp = ok && R2.start ? +R2.pnl || 0 : 0;
             return ['meme', 'h7', 'i-bolt', 'Simya', ok && (val >= 0.01 || v.real) ? uh(val) : '—', ok && R2.start ? pill(pp, usd(Math.abs(pp))) : '',
-                !v.on ? ['', 'kapalı'] : !v.wallet ? ['pp', 'cüzdanı bağla'] : v.real && ok ? ['on', `${(R2.positions || []).length} token · ajanlar avda`] : ['', 'gerçek masa kapalı']];
+                !v.on ? ['', 'kapalı'] : !v.wallet ? ['pp', 'cüzdanı bağla'] : v.real && ok && R2.gate ? ['', `yeni alım kapalı · ${(R2.positions || []).length} token`] : v.real && ok ? ['on', `${(R2.positions || []).length} token · ajanlar avda`] : ['', 'gerçek masa kapalı']];
         })(),
         ['kasa', 'h4', 'i-vault', 'Kasalar', kAll != null ? uh(kAll) : X?.kasa?.usd != null ? uh(+X.kasa.usd) : '—', '', ['on', kAll != null ? `dört kasa birlikte · KASA ${usd(+X.kasa.usd)}` : X?.kasa?.usd != null ? 'yalnız KASA' : 'aktarım']]
     ];
@@ -3451,7 +3451,7 @@ document.addEventListener('click', e => {
 });
 let NWT = 0;
 new MutationObserver(() => { if (NWT)
-    return; NWT = requestAnimationFrame(() => { NWT = 0; noteWrap(); }); }).observe(document.body, { childList: true, subtree: true });
+    return; noteWrap(); NWT = requestAnimationFrame(() => { NWT = 0; noteWrap(); }); }).observe(document.body, { childList: true, subtree: true });
 let HF_OPEN = false;
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-hmore]'); if (b) {
     HF_OPEN = !HF_OPEN;
@@ -3515,12 +3515,12 @@ function renderOverview() {
     setH(el, `<div class="ob ov2"><div class="oh">${ic('i-wallet')}<b>Toplam varlık</b>
       <div class="ocur">${[['usd', 'USDT'], ['btc', 'BTC'], ['try', 'TRY']].map(([k, n]) => `<button type="button" data-ovc="${k}" class="${cur === k ? 'on' : ''}">${n}</button>`).join('')}</div>
       <button type="button" class="oeye" data-ovh="1" aria-label="${OV_HIDE ? 'Tutarları göster' : 'Tutarları gizle'}">${ic(OV_HIDE ? 'i-lock' : 'i-eye')}</button></div>
-    <div class="obig"><div><strong>${tot != null ? cv(tot) : '—'}</strong><small>${second}</small></div></div>
-    <div class="ov2r"><div class="ov2c">
-      <span class="ov2p ${OV_HIDE ? '' : cls(today)}">${OV_HIDE ? '••••' : (today >= 0 ? '▲ ' : '▼ ') + cv(Math.abs(today), cur === 'try' ? 0 : undefined)}<small>bugün</small></span>
-      <span class="ov2p ${OV_HIDE ? '' : cls(all)}">${OV_HIDE ? '••••' : (all >= 0 ? '▲ ' : '▼ ') + cv(Math.abs(all), cur === 'try' ? 0 : undefined)}<small>toplam kâr/zarar</small></span></div>
+    <div class="dbr"><div class="obig"><div><strong>${tot != null ? cv(tot) : '—'}</strong><small>${second}</small></div></div>
       <div class="ring"><svg viewBox="0 0 40 40"><circle class="bg" cx="20" cy="20" r="16"/><circle class="fg ${rc}" cx="20" cy="20" r="16" stroke-dasharray="${(rk / 100 * C).toFixed(1)} ${C.toFixed(1)}"/></svg>
         <span>%${nf(rk, 0)}<small>pozisyonda</small></span></div></div>
+    <div class="dbp">
+      <span class="ov2p ${OV_HIDE ? '' : cls(today)}">${OV_HIDE ? '••••' : (today >= 0 ? '▲ ' : '▼ ') + cv(Math.abs(today), cur === 'try' ? 0 : undefined)}<small>bugün</small></span>
+      <span class="ov2p ${OV_HIDE ? '' : cls(all)}">${OV_HIDE ? '••••' : (all >= 0 ? '▲ ' : '▼ ') + cv(Math.abs(all), cur === 'try' ? 0 : undefined)}<small>toplam kâr/zarar</small></span></div>
     <div class="kvbar">${(() => { const D = kvData(); return KVS.map(k => `<i class="c-${k}" style="flex:${Math.max(0, D[k].tot || 0).toFixed(2)} 1 0"></i>`).join(''); })()}</div>
     ${kvCards('', OV_HIDE)}
     ${syncAllH()}</div>`);
@@ -5362,7 +5362,7 @@ function renderForm() {
     if (STAB === 'spot') {
         const pz = !!draft.paused;
         h += `<section><h2><span class="hb c-green">${ic('i-power')}</span>Çalışma</h2>
-   <div class="runc${pz ? ' pz' : ''}"><div class="runh"><span class="rdot"></span><div><b>${pz ? 'Spot botu durduruldu' : 'Spot botu canlı'}</b><small>${pz ? 'Yeni alım yok; satışlar ve zarar sınırı çalışıyor' : 'OKX TR hesabında gerçek emir'}</small></div><em>${pz ? 'BEKLEMEDE' : 'GERÇEK'}</em></div>
+   <div class="runc${pz ? ' pz' : ''}"><div class="runh"><span class="rdot"></span><div><b>${pz ? 'Spot botu durduruldu' : 'Spot botu canlı'}</b><small>${pz ? 'Yeni alım yok; satışlar ve zarar sınırı çalışıyor' : syHold() ? 'Yeni alım kapalı (yenileyici); satışlar çalışıyor' : 'OKX TR hesabında gerçek emir'}</small></div><em>${pz ? 'BEKLEMEDE' : 'GERÇEK'}</em></div>
    <div class="rung"><button type="button" class="rtile ${pz ? 'go' : 'pause'}" id="pauseSw"><span>${ic(pz ? 'i-power' : 'i-pause')}</span><b>${pz ? 'Devam et' : 'Botu durdur'}</b><small>${pz ? 'alımlar yeniden başlar' : 'yeni alım yapılmaz'}</small></button>
    <button type="button" class="rtile sell${sellArm ? ' arm' : ''}" id="sellAll"><span>${ic('i-sell')}</span><b>${sellArm ? 'Emin misin? Dokun' : 'Hepsini sat'}</b><small>${sellArm ? '4 sn içinde dokun' : 'tüm coinler satılır, bot durur'}</small></button></div>
    <p class="hint">Bot kesintisiz çalışır; uygulama kapalı olsa da piyasayı, borsadaki korumaları ve para hareketlerini kontrol eder.${pz !== !!orig.paused ? ' <b>Kaydet</b>\'e basınca uygulanır.' : ''}</p></div></section>
@@ -6878,7 +6878,7 @@ function deskData(sc) {
         const eq = liveEquity(x);
         const tr = (x.dlog || []).length ? x.dlog.map((d) => [new Date(d.day + 'T12:00:00').getTime(), +d.net || 0]) : day(x.recent, (t) => t.side === 'SAT');
         return { k: 'sp', n: 'Spot', i: 'i-coins', val: eq, cur: 'tl', today: (+x.today_pnl || 0) + (eq - (+x.equity || eq)), total: eq - spotBase(x), inPos: (x.positions || []).reduce((a, p) => a + (+p.value || 0), 0),
-            pos: (x.positions || []).map((p) => +p.pnl || 0), tr, win: x.win_rate ?? win(day(x.recent, (t) => t.side === 'SAT')), st: x.halted ? 'durdu' : x.paused ? 'beklemede' : spotEmpty(x) ? 'para yok' : 'çalışıyor', on: !x.halted && !x.paused && !spotEmpty(x) };
+            pos: (x.positions || []).map((p) => +p.pnl || 0), tr, win: x.win_rate ?? win(day(x.recent, (t) => t.side === 'SAT')), st: x.halted ? 'durdu' : x.paused ? 'beklemede' : spotEmpty(x) ? 'para yok' : syHold() ? 'yeni alım kapalı' : 'çalışıyor', on: !x.halted && !x.paused && !spotEmpty(x) && !syHold() };
     }
     if (sc === 'gl') {
         const G = liveG(S?.gspotr), gs = S?.settings?.gspot || {};

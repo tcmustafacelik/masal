@@ -1,10 +1,17 @@
 {
-  "version": "1.191.1",
+  "version": "1.192.0",
   "date": "2026-12-23",
   "notes": [
-    "Simya daha çok token tarar (trend listesi eklendi, güvenlik kuralları aynı); gerçekte alınmamış tokenler artık yer kaplayıp yeni alımı kesmez"
+    "Simya otomatik alımı yeniden açıldı; hisse/kripto karışması, çelişen durum yazıları, soluk ve hizasız yerler düzeltildi"
   ],
   "history": [
+    {
+      "version": "1.192.0",
+      "date": "2026-12-23",
+      "notes": [
+        "Simya otomatik alımı yeniden açıldı; hisse/kripto karışması, çelişen durum yazıları, soluk ve hizasız yerler düzeltildi"
+      ]
+    },
     {
       "version": "1.191.1",
       "date": "2026-12-23",
@@ -106,14 +113,6 @@
         "Küçük pozisyonda ilk kademede en az bir birim satılır; satılamazsa pozisyon olağan izle sürer",
         "Pozisyon çubuğunda kademe çentikleri ve sıradaki kâr al fiyatı",
         "Hepsini durdur, aktarım kimliği, borsa hata kodu ve kayıt düzeltmeleri"
-      ]
-    },
-    {
-      "version": "1.184.4",
-      "date": "2026-12-22",
-      "notes": [
-        "Spot'ta borsada elle satılan USDT paritesindeki coin TL olarak doğru yazılıyor",
-        "Futures ve hisse: kademe satışının kârı tam kapanışta ikinci kez sayılmıyor"
       ]
     }
   ]

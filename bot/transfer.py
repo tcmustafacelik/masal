@@ -759,8 +759,8 @@ def _sweep(C, X, cfg, N, state):
     harvest = float(LR.get("harvest") or 0)
     profit = harvest - float(X.get("swept", 0))
     if profit < float(cfg.get("sweep_min") or 0):
-        # Aralık burada ilerlemez: kâr eşiğe gelince bir sonraki tur dener. Not saatte bir (her turda yazılmaz).
-        if now - float(X.get("sweep_note") or 0) >= 3600:
+        # Aralık burada ilerlemez: kâr eşiğe gelince bir sonraki tur dener. Not yalnız kâr varken ve günde bir (kayıt dolmasın).
+        if profit >= 0.01 and now - float(X.get("sweep_note") or 0) >= 86400:
             X["sweep_note"] = now
             _note(X, f"Kâr süpürme: futures'tan fona alınan yeni kâr {usdt(max(0, profit))}; en az {usdt(float(cfg.get('sweep_min') or 0))} olunca gönderilir")
         return

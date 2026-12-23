@@ -12,6 +12,7 @@ def chk(c, n):
 
 now = time.time()
 M.EDGE_V9 = 0  # yeni biçim (geçiş testleri aşağıda ayrıca)
+M.EDGE_FROM = 0  # 1.192.0 başlangıcı ayrı sınanır (tools/test_1192.py)
 T = lambda i, p, d=0.05, **k: {"side": "SAT", "ts": (now - d * 86400) * 1000, "mint": f"m{i}", "pnl": p, **k}
 chk(M._edge_bad({"trades": [T(i, -1 if i % 3 else 0.5) for i in range(12)]}), "eksi ve düşük kazanma: kapı kapalı")
 chk(M._edge_bad({"trades": [T(i, 1 if i % 2 else -0.5) for i in range(12)]}) is None, "artı: kapı açık")

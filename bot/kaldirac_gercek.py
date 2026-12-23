@@ -388,7 +388,9 @@ def _trail(D, R, ev):
     if p["side"] * (ns - p["stop"]) > abs(p["stop"]) * 0.002:  # anlamlı ilerleme varsa
         if D.move_stop(ev[1], ns):
             p["stop"], p["trailed"] = ns, True
-            _note(R, "info", f"{ev[1]} borsadaki stop {ns:.6g} seviyesine taşındı (iz süren)")
+            head = f"{ev[1]} borsadaki stop "  # aynı coinin eski taşıma notu yenisiyle değişir (notlar dolmasın)
+            R["log"] = [x for x in R["log"] if not (str(x[2]).startswith(head) and "taşındı" in str(x[2]))]
+            _note(R, "info", f"{head}{ns:.6g} seviyesine taşındı (iz süren)")
 
 
 def _close_all(D, R, reason):

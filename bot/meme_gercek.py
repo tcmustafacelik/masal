@@ -764,6 +764,7 @@ def _sold(p):
 
 
 EDGE_V9 = 1797886859  # 1.183.9 yayın zamanı (bts = p["ts"] bundan sonra tutarlı)
+EDGE_FROM = 1798038386  # 1.192.0: Mustafa'nın kararı — bundan önce açılan pozisyonlar kapıda sayılmaz; kapı yeni işlemlerle yine çalışır
 EDGE_DAYS, EDGE_MIN, EDGE_WIN = 14, 10, 0.40  # 1.183.5: son 14 günde en az 10 otomatik satış, kazanma %40 altı ve toplam eksi
 
 
@@ -772,7 +773,7 @@ def _edge_bad(R, now=None):
     yeni OTOMATİK giriş durur (elle alım, eldeki tokenlerin kuralları ve satışlar sürer). Eski işlemler pencereden çıktıkça
     kapı kendiliğinden açılır (deneme sayısı EDGE_MIN'in altına iner). Dönüş: engel metni ya da None."""
     now = now or time.time()
-    lim = (now - EDGE_DAYS * 86400) * 1000
+    lim = max(now - EDGE_DAYS * 86400, EDGE_FROM) * 1000
     TR = R.get("trades") or []
     # 1.183.7: own bayrağı olmayan eski satırlar için: son 45 günde elle katılmış (hand AL) tokenler sayılmaz
     handm = {t.get("mint") for t in TR if t.get("side") == "AL" and (t.get("hand") or t.get("man"))
@@ -781,6 +782,8 @@ def _edge_bad(R, now=None):
     def skip(t):
         if t.get("side") != "SAT" or (t.get("ts") or 0) < lim or t.get("hand") or t.get("man") or t.get("own"):
             return True
+        if t.get("bts") and t["bts"] > 1e12 and t["bts"] < EDGE_FROM * 1000:
+            return True  # EDGE_FROM'dan önce alınmış, sonra satılmış
         r = str(t.get("reason") or "")
         return r.startswith(("elle", "toz", "sweep")) or any(w in r for w in ("çekim", "masa kapatıldı"))  # kullanıcının kararı
     # 1.183.9: bts = pozisyonun açılış zamanı (p["ts"]) yalnız EDGE_V9'dan sonraki satırlarda güvenilir; öncesi (bts yok/None/
@@ -1320,6 +1323,7 @@ def step(state, S, paper_cfg, N=None):
         (state.get("locked") or {}).pop("memer", None)
         try:
             R["reset"], R["dead"], R["start"] = cfg.get("real_reset", 0), "", R["value"]
+            R["start_ts"] = int(time.time() * 1000)
             R["guard"] = {"on": False, "since": int(time.time() * 1000)}  # bekçi de temiz başlar (eski satışlar sayılmaz)
             _note(R, "info", "Masa ayarlardan yeniden başlatıldı")
         finally:
