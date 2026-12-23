@@ -2223,6 +2223,14 @@ EN.update({  # 1.183.13: Ajan masası, durum penceresi ve kazanç kapıları
     'Zarar sınırları düzeltildi: Futures ve Simya': 'Loss limits fixed: Futures and Simya',
     'Boşta para': 'Idle money',
     'Borsada bota verilmemiş 101 TL var; bot ona dokunmaz.': 'There is 101 TL on the exchange not given to the bot; the bot will not touch it.',
+    'Yeniden başlatınca masa yeniden alım yapar; zarar sınırı bugünkü değerden sayılır.': "After a restart the desk buys again; the loss limit counts from today's value.",
+    'Simya birkaç saniyede yeniden başlar': 'Simya restarts in a few seconds',
+    'Cüzdan farkı, cüzdana giren çıkan parayı da içerebilir. Botun alım satım sonucu ayrı satırda.': "Wallet change may also include money moved in or out. The bot's trading result is on its own line.",
+    'Cüzdandan elle gönderilen 1,00 USDT zarar sayılmadı': '1.00 USDT sent out of the wallet by hand was not counted as a loss',
+    'Cüzdana dışarıdan gelen 1,00 USDT kâr sayılmadı': '1.00 USDT received from outside was not counted as profit',
+    'Masa yeniden başlatıldı': 'Desk restarted',
+    'masa durdu; Yeniden başlat ile açılır': 'desk stopped; use Restart to reopen',
+    'masa durdu': 'desk stopped',
 })
 
 def main():

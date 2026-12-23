@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.192.2';
+const APP_VERSION = '1.192.3';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -6948,12 +6948,12 @@ function deskData(sc) {
         if (!F || !(F.on || F.funded))
             return null;
         const hs = sc === 'hs', f = (s) => hs ? isStk(s) : !isStk(s), P = (F.positions || []).filter((p) => f(p.sym)), tr = day(F.trades, (t) => f(t.sym));
-        const PS = byPos((F.trades || []).filter((t) => f(t.sym)));
+        const CS = (F.coins || []).filter(c => f(String(c.inst || '').split('-')[0])), cn = CS.reduce((a, c) => a + (+c.sells || 0), 0), cw = CS.reduce((a, c) => a + (+c.w || 0), 0);
         const fs = futSplit(), fp = futPnlSplit(), hsOn = typeof hsPct === 'function' && hsPct() > 0, d0 = new Date().setHours(0, 0, 0, 0);
         if (hs && !hsOn && !P.length && !(typeof hsSet === 'function' && hsSet().on))
             return null;
         return { k: sc, n: hs ? 'Hisse' : 'Futures', i: hs ? 'i-trend' : 'i-layers', val: hs ? fs[1] : hsOn ? fs[0] : +F.equity || 0, cur: 'usd', today: tr.filter(t => t[0] >= d0).reduce((a, t) => a + t[1], 0),
-            total: hs ? fp[1] : fp[0], inPos: P.reduce((a, p) => a + (+p.margin || 0) + (+p.pnl || 0), 0), pos: P.map((p) => +p.pnl || 0), tr, cnt: PS.length, win: winP(PS),
+            total: hs ? fp[1] : fp[0], inPos: P.reduce((a, p) => a + (+p.margin || 0) + (+p.pnl || 0), 0), pos: P.map((p) => +p.pnl || 0), tr, cnt: cn, win: cn ? cw / cn * 100 : null,
             st: F.dead ? 'durdu' : !F.on ? 'kapalı' : !hs && S?.kyen?.closed === true ? 'yeni giriş kapalı' : 'çalışıyor',
             on: !!F.on && !F.dead && (hs || S?.kyen?.closed !== true) };
     }
@@ -6965,9 +6965,9 @@ function deskData(sc) {
             return null;
         const tr = day(R.trades, (t) => t.side === 'SAT'), d0 = new Date().setHours(0, 0, 0, 0), P = R.positions || [], PM = byPos((R.trades || []).filter((t) => t.side === 'SAT'));
         return { k: 'mm', n: 'Simya', i: 'i-bolt', val: +R.value || 0, cur: 'usd', today: tr.filter(t => t[0] >= d0).reduce((a, t) => a + t[1], 0), total: R.start ? +R.pnl || 0 : 0,
-            inPos: P.reduce((a, p) => a + (+p.val || +p.value || 0), 0), pos: P.map((p) => (+p.val || +p.value || 0) - (+p.cost || 0)), tr, cnt: PM.length, win: winP(PM),
-            st: !v.on ? 'kapalı' : !v.wallet ? 'cüzdanı bağla' : !v.real ? 'gerçek masa kapalı' : R.gate ? 'yeni alım kapalı' : 'ajanlar avda',
-            on: !!(v.on && v.wallet && v.real && !R.gate) };
+            inPos: P.reduce((a, p) => a + (+p.val || +p.value || 0), 0), pos: P.map((p) => (+p.val || +p.value || 0) - (+p.cost || 0)), tr, cnt: R.npos ?? PM.length, win: R.npos != null ? R.win_rate : winP(PM),
+            st: !v.on ? 'kapalı' : !v.wallet ? 'cüzdanı bağla' : !v.real ? 'gerçek masa kapalı' : R.dead ? 'durdu' : R.gate ? 'yeni alım kapalı' : 'ajanlar avda',
+            on: !!(v.on && v.wallet && v.real && !R.gate && !R.dead) };
     }
     return null;
 }

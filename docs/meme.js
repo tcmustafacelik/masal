@@ -145,7 +145,7 @@ function mmNobet() {
     const v = mmSet(), R = mmR(), M = mmP() || {}, [s, d, ok] = mmState();
     const lim = +v.max_loss || 0, pnl = R && !mmLocked() ? +R.pnl || 0 : 0;
     return [
-        ['mw', 'i-wallet', 'Simya cüzdanı', ok ? 'sakin' : v.on ? (R?.gate ? 'yeni alım kapalı' : 'para bekliyor') : 'sakin', ok ? `Simya cüzdanı bağlı · ${U(mmVal(), 2)}` : `${s}: ${d}`],
+        ['mw', 'i-wallet', 'Simya cüzdanı', ok ? 'sakin' : v.on ? (R?.dead ? 'masa durdu' : R?.gate ? 'yeni alım kapalı' : 'para bekliyor') : 'sakin', ok ? `Simya cüzdanı bağlı · ${U(mmVal(), 2)}` : `${s}: ${d}`],
         ['mf', 'i-power', 'Fren', R?.dead ? 'devrede' : 'sakin', R?.dead ? `Simya masası durdu: ${escH(String(R.dead))}` : lim > 0 ? `Toplam zarar ${U(lim, 0)} olunca durur · şu an ${sgn(pnl)}` : 'Toplam zarar sınırı kapalı'],
         ['md', 'i-eye', 'Veri', M.err ? 'uyarı var' : 'sakin', M.err ? 'DexScreener / RugCheck verisi gecikmeli; yeni giriş beklenir' : 'Token verisi güncel'],
     ];
@@ -192,9 +192,11 @@ function renderMeme() {
       <small>Kayıtlı adres: <code>${escH(mmShort(String(v.wallet)))}</code>. Gizli ayardaki anahtar bu adresin değil; bot işlem yapmaz. Bağlantıyı kaldırınca bot doğru adresleri gösterir.</small></div>
       <button type="button" class="btn" id="mmUnbind">${ic('i-del')}Bağlantıyı kaldır</button></div>` : '';
     const trd = real ? (R.coins || []).reduce((a, c) => a + (+c.realized || 0), 0) + (R.positions || []).reduce((a, p) => a + (+p.val || 0) - (+p.cost || 0), 0) : 0;
-    const rst = real && R.start && Math.abs(pnl - trd) >= 2 ? `<p class="mnote">${ic('i-info')}Cüzdan farkı, cüzdandan elle çıkan parayı da zarar sayar. Botun alım satım sonucu ayrı satırda.</p>
+    const rst = real && R.dead ? `<p class="mnote">${ic('i-info')}Yeniden başlatınca masa yeniden alım yapar; zarar sınırı bugünkü değerden sayılır.</p>
+      <button type="button" class="btn${MM_RST ? ' kwarn' : ' primary'}" id="mmRst">${ic('i-refresh')}${MM_RST ? 'Emin misin? Tekrar dokun' : 'Yeniden başlat'}</button>`
+        : real && R.start && Math.abs(pnl - trd) >= 2 ? `<p class="mnote">${ic('i-info')}Cüzdan farkı, cüzdana giren çıkan parayı da içerebilir. Botun alım satım sonucu ayrı satırda.</p>
       <button type="button" class="btn${MM_RST ? ' kwarn' : ''}" id="mmRst">${ic('i-refresh')}${MM_RST ? 'Emin misin? Tekrar dokun' : 'Cüzdan farkını bugünden say'}</button>` : '';
-    const steps = `<button type="button" class="hson mmon${v.real ? ' on' : ''}" id="mmReal"><span>${ic('i-power')}</span><div><b>Gerçek masa ${v.real ? 'AÇIK' : 'KAPALI'}</b><small>${v.real ? (real && R.gate ? 'yeni otomatik alım kapalı; satışlar sürer' : 'sinyal gelince Simya cüzdanından alır') : 'sinyaller izlenir, para kullanılmaz'}</small></div><i class="track"><i></i></i></button>`;
+    const steps = `<button type="button" class="hson mmon${v.real ? ' on' : ''}" id="mmReal"><span>${ic('i-power')}</span><div><b>Gerçek masa ${v.real ? 'AÇIK' : 'KAPALI'}</b><small>${v.real ? (real && R.dead ? 'masa durdu; Yeniden başlat ile açılır' : real && R.gate ? 'yeni otomatik alım kapalı; satışlar sürer' : 'sinyal gelince Simya cüzdanından alır') : 'sinyaller izlenir, para kullanılmaz'}</small></div><i class="track"><i></i></i></button>`;
     const info = `<div class="xfs"><div class="xinfo mminfo">
       <div>${ic('i-wallet')}<span>Cüzdan</span><b>${real ? U(val, 2) : lk ? 'kilitli' : '—'}${real ? tlx(val) : ''}</b></div>
       <div>${ic('i-pnl')}<span>Cüzdan farkı</span><b class="${cls(pnl)}">${real && R.start ? sgn(pnl) + ' USDT' : '—'}</b></div>
@@ -317,9 +319,9 @@ function mmBind() {
                 return;
             }
             MM_RST = false;
-            const ok = await mmPatch(m => { m.real_reset = Date.now(); }, 'Simya cüzdan farkı bugünden sayılıyor');
+            const dead = !!mmR()?.dead, ok = await mmPatch(m => { m.real_reset = Date.now(); }, 'Simya cüzdan farkı bugünden sayılıyor');
             if (ok) {
-                toast('Kaydedildi: fark bugünkü değerden sayılacak');
+                toast(dead ? 'Simya birkaç saniyede yeniden başlar' : 'Kaydedildi: fark bugünkü değerden sayılacak');
                 mmDraw();
             }
             else {

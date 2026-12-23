@@ -563,6 +563,104 @@ def _bases(R, h):
     return v
 
 
+OUT_MIN = 0.5  # USDT; bundan küçük elle giriş/çıkış başlangıç değerini değiştirmez
+
+
+def _own_sigs(R):
+    X = _W.get("xfer") or {}
+    return ({t.get("sig") for t in R.get("trades") or [] if t.get("sig")}
+            | {j.get("txId") for j in X.get("jobs") or [] if j.get("txId")})
+
+
+def _tx_flow(tx, addr):
+    """Zincir işleminin cüzdana etkisi: (imzalayan biz miyiz, SOL farkı (ağ ücreti hariç), {token: miktar farkı})."""
+    meta, keys = tx.get("meta") or {}, (((tx.get("transaction") or {}).get("message") or {}).get("accountKeys") or [])
+    if meta.get("err"):
+        return False, 0.0, {}
+    signed, d = False, 0.0
+    for i, k in enumerate(keys):
+        if (k.get("pubkey") if isinstance(k, dict) else k) != addr:
+            continue
+        signed = bool(isinstance(k, dict) and k.get("signer"))
+        d = ((meta.get("postBalances") or [])[i] - (meta.get("preBalances") or [])[i] + (int(meta.get("fee") or 0) if i == 0 else 0)) / 1e9
+        break
+    tok = {}
+    for sgn, side in ((-1, "preTokenBalances"), (1, "postTokenBalances")):
+        for b in meta.get(side) or []:
+            if b.get("owner") == addr:
+                tok[b["mint"]] = tok.get(b["mint"], 0.0) + sgn * float((b.get("uiTokenAmount") or {}).get("uiAmountString") or 0)
+    d += tok.pop(SOL, 0.0)
+    return signed, d, {m: v for m, v in tok.items() if abs(v) > 1e-9}
+
+
+def _ext_flow(R, prices):
+    """1.192.3: cüzdandan elle gönderilen (ya da dışarıdan gelen) para masanın zararı / kârı sayılmaz: başlangıç değeri o
+    kadar düzeltilir. Yalnız zincirdeki işlem okunur, emir verilmez. Botun kendi satışları ve Masal'ın aktarımları
+    (_ADJ ile zaten düzeltilir) atlanır; takas (bir şey çıkıp başka şey giren işlem) para çekme değildir.
+    Dönen: okunan yeni işlem sayısı. Okunamazsa hata yükselir (son okunan yer ilerlemez, sonra yeniden denenir)."""
+    addr = R["addr"]
+    par = {"limit": 50, "commitment": "confirmed"}
+    if R.get("flow_sig"):
+        par["until"] = R["flow_sig"]
+    new = _rpc("getSignaturesForAddress", [addr, par]) or []
+    if not R.get("flow_sig"):  # ilk okuma: yalnız bundan sonrakiler sayılır
+        R["flow_sig"] = new[0]["signature"] if new else ""
+        return 0
+    own, px = _own_sigs(R), float(R.get("solpx") or 0)
+    for x in reversed(new):  # eskiden yeniye
+        sig = x["signature"]
+        if not x.get("err") and sig not in own:
+            tx = _rpc("getTransaction", [sig, {"encoding": "jsonParsed", "commitment": "confirmed", "maxSupportedTransactionVersion": 0}])
+            if not tx:
+                raise RuntimeError("işlem ayrıntısı henüz okunamadı")
+            signed, d, tok = _tx_flow(tx, addr)
+
+            def val(m, v):
+                if m in (USDC, USDT):
+                    return v
+                if m == CBBTC:
+                    return v * float(R.get("btc_px") or 0)
+                p = prices.get(m) or (R["pos"].get(m) or {}).get("px") or _jup_prices([m]).get(m) or 0
+                return v * float(p)
+            move = 0.0
+            if signed and not any(v > 0 for v in tok.values()) and d < 0.003 and (d < -0.003 or tok):
+                move = min(0.0, d) * px + sum(val(m, v) for m, v in tok.items())  # yalnız çıkış: elle gönderim
+            elif not signed and d > 0.003 and not tok:
+                jobs = [j for j in (_W.get("xfer") or {}).get("jobs") or [] if j.get("dir") == "g2m" and j.get("stage") != "failed"]
+                if not any(j.get("stage") == "new" or abs(float(j.get("sol") or 0) - d) <= max(0.012, d * 0.03) for j in jobs):
+                    move = d * px  # dışarıdan gelen SOL (Masal'ın kendi aktarımı değil)
+            elif not signed and tok and all(m in BASES and v > 0 for m, v in tok.items()):
+                move = sum(val(m, v) for m, v in tok.items())
+            if abs(move) >= OUT_MIN and R.get("start"):
+                R["start"] = round(max(0.01, R["start"] + move), 2)
+                _note(R, "info", f"Cüzdan{'dan elle gönderilen' if move < 0 else 'a dışarıdan gelen'} {config.usdt(abs(move))} {'zarar' if move < 0 else 'kâr'} sayılmadı")
+        R["flow_sig"] = sig
+    return len(new)
+
+
+def _flow_check(R, h, prices):
+    """Bakiye değiştiyse zincire bakılır (değişmediyse sorulmaz). İşlem listesi gecikirse birkaç eşitleme daha denenir."""
+    k = (round(R.get("sol") or 0, 6), tuple(sorted((m, str(x.get("raw"))) for m, x in h.items())))
+    if k == _W.get("flow_k") and R.get("flow_sig") is not None:
+        return
+    first = R.get("flow_sig") is None
+    n = _ext_flow(R, prices)
+    _W["flow_n"] = 0 if n or first else int(_W.get("flow_n") or 0) + 1
+    if n or first or _W["flow_n"] >= 3:
+        _W["flow_k"], _W["flow_n"] = k, 0
+
+
+def _brake_ok(R, prices):
+    """Toplam zarar freninden hemen önce: düşüş elle para çekmekten mi? Zincir okunur; sınır iki eşitleme üst üste aşılmadan
+    satılmaz. Zincir okunamazsa en çok 6 eşitleme (~1 dk) beklenir, sonra fren yine çalışır (koruma kapanmaz)."""
+    R["brk_n"] = int(R.get("brk_n") or 0) + 1
+    try:
+        _ext_flow(R, prices)
+    except Exception:
+        return R["brk_n"] >= 6
+    return R["brk_n"] >= 2
+
+
 def _value(R, prices):
     v = R["sol"] * R["solpx"] + float(R.get("base_usd") or 0)
     for m, p in R["pos"].items():
@@ -1081,6 +1179,10 @@ def _sync(R, cfg, prices, held_paper, key):
                            "raw": h[m]["raw"], "ui": h[m]["ui"], "px": px, "val": 0.0, "why": "cüzdanda bulundu"}
             _note(R, "info", f"{m[:6]}… tokeni cüzdanda bulundu; masa yönetimine alındı")
     _bases(R, h)
+    try:
+        _flow_check(R, h, prices)
+    except Exception:
+        pass  # sonraki eşitlemede yeniden denenir; fren ayrıca kendisi bakar (_brake_ok)
     _hand_adopt(R, cfg, prices, h, sol_prev)
     for m, p in list(R["pos"].items()):  # deneme masası çalışmasa bile en uzun tutma süresi aşılırsa satılır
         if (time.time() * 1000 - p["ts"] > cfg.get("max_hold_h", 4) * 3600_000 + 600_000 and not p.get("part") and not p.get("hand")
@@ -1140,7 +1242,14 @@ def _sync(R, cfg, prices, held_paper, key):
                 _sell(key, R, m, R["pos"][m].get("closing") or "deneme masası sattı", cfg)
             except Exception as e:
                 R["err"] = f"{R['pos'].get(m, {}).get('sym', m[:4])} satılamadı: {e}"[:160]
-    if R["start"] and not R["dead"] and R.get("base1") and float(cfg.get("max_loss") or 0) > 0 and v - R["start"] <= -abs(cfg["max_loss"]):
+    if R["start"] and not R["dead"] and R.get("base1") and float(cfg.get("max_loss") or 0) > 0:
+        lim = -abs(cfg["max_loss"])
+        if v - R["start"] > lim:
+            R.pop("brk_n", None)
+        trip = v - R["start"] <= lim and _brake_ok(R, prices) and v - R["start"] <= lim
+    else:
+        trip = False
+    if trip:
         R["dead"] = f"toplam zarar {cfg['max_loss']:g} USDT sınırına ulaştı"
         _note(R, "risk", f"MASA DURDU: {R['dead']}. Açık tokenler satılıyor")
         for m in list(R["pos"]):
@@ -1324,10 +1433,13 @@ def step(state, S, paper_cfg, N=None):
         try:
             R["reset"], R["dead"], R["start"] = cfg.get("real_reset", 0), "", R["value"]
             R["start_ts"] = int(time.time() * 1000)
+            R.pop("flow_sig", None)
+            R.pop("brk_n", None)
             R["guard"] = {"on": False, "since": int(time.time() * 1000)}  # bekçi de temiz başlar (eski satışlar sayılmaz)
-            _note(R, "info", "Masa ayarlardan yeniden başlatıldı")
+            _note(R, "info", "Masa yeniden başlatıldı")
         finally:
             _LOCK.release()
+    _W["xfer"] = state.get("xfer")  # elle para çıkışı aranırken Masal'ın kendi aktarımları atlanır
     _base_once(state, R)
     cfg["_held"] = list(M.get("positions") or {})
     _W["cfg"] = cfg
