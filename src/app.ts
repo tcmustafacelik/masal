@@ -1,4 +1,4 @@
-const APP_VERSION='1.190.1';
+const APP_VERSION='1.191.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -651,8 +651,7 @@ document.addEventListener('click', async e => {
   const rows = journalRows(x, spot);
   const iso = (t: number) => { const d = new Date(t), p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
   const csv = 'saat;masa;cift;islem;sebep;ucret_usdt;tutar_usdt\n' + rows.map(([ts, d, inst, side, why, fee, amt]) => [iso(ts), d, inst, side, why, nf(fee, 4), nf(amt, 2)].join(';')).join('\n');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], {type: 'text/csv;charset=utf-8'}));
-  a.download = `masal-emir-gunlugu-${iso(Date.now()).slice(0, 10)}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => {URL.revokeObjectURL(a.href); a.remove()}, 1500);
+  if (!saveFile(`masal-emir-gunlugu-${iso(Date.now()).slice(0, 10)}.csv`, '\ufeff' + csv, 'text/csv')) { toast('Dosya kaydedilemedi'); return; }
   toast(`${rows.length} satır dışa aktarıldı`);
 });
 /** Masa kartı üst kısmı (Varlık özetiyle aynı dil): büyük değer + kâr/zarar rozeti + kalan risk çubuğu + küçük bilgiler */
@@ -3681,6 +3680,22 @@ function bindNotify(){
     toast(r.ok?'Test bildirimi gönderildi':'Gönderilemedi ('+r.status+')')}catch(e){toast('Gönderilemedi, bağlantını kontrol et')}});
 }
 
+/* ---------- Android uygulaması (android/ kabuğu, 1.191.0) ----------
+ * Kabuk sayfaya MasalApk köprüsünü verir: WebView'da olmayan pano okuma, paylaşma ve dosya kaydetme buradan; tarayıcıda yoktur. */
+const APK: any = (window as any).MasalApk;
+if (APK) try {
+  const def = (o: any, k: string, v: any) => Object.defineProperty(o, k, {value: v, configurable: true});
+  def(navigator.clipboard, 'readText', async () => {const t = APK.paste(); if (!t) throw new Error('pano boş'); return t});
+  def(navigator.clipboard, 'writeText', async (t: string) => APK.copy(String(t)));
+  def(navigator, 'share', async (d: any) => APK.share(String(d.url || d.text || '')));
+} catch (e) { /* eski WebView: sayfanın kendi yolu kullanılır */ }
+/** Metni dosya olarak indir (APK'da İndirilenler klasörüne) */
+function saveFile(name: string, text: string, mime: string): boolean {
+  if (APK) return !!APK.save(name, mime, text);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type: mime + ';charset=utf-8'})); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => {URL.revokeObjectURL(a.href); a.remove()}, 1500);
+  return true;
+}
 /* ---------- ana ekrana ekleme ---------- */
 let installEvt=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(!document.getElementById('setv').hidden&&draft)renderForm()});
@@ -3689,14 +3704,17 @@ const standalone = () => matchMedia('(display-mode: standalone)').matches || (na
 function themeMode(){try{return localStorage.getItem('masal-tema')||'auto'}catch(e){return 'auto'}}
 const darkMQ=matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(){const m=themeMode(),d=m==='dark'||(m==='auto'&&darkMQ.matches);document.documentElement.dataset.theme=d?'dark':'light';
-  document.querySelector<HTMLMetaElement>('meta[name=theme-color]').content=d?'#232842':'#E8EBFC'}
+  document.querySelector<HTMLMetaElement>('meta[name=theme-color]').content=d?'#232842':'#E8EBFC';APK?.bar(d)}
 delete document.documentElement.dataset.accent;
 function setTheme(m){try{localStorage.setItem('masal-tema',m)}catch(e){}applyTheme()}
 darkMQ.addEventListener?.('change',applyTheme);applyTheme();
 function installSection(){
   const tmn={light:'Açık',dark:'Koyu',auto:'Otomatik'}[themeMode()];
   let h=accOpen('app','Görünüm','i-phone','gray',`Tema ${tmn} · cihaz ${({auto:'otomatik',phone:'telefon',tablet:'tablet',desktop:'bilgisayar'} as any)[devMode()]} · sürüm ${APP_VERSION} · ${LANG==='en'?'English':'Türkçe'}${remoteVer&&vcmp(remoteVer.version,APP_VERSION)>0?' · yeni sürüm var':''}`,false)+`<div class="card">`;
-  if(standalone())h+=`<div style="display:flex;gap:8px;align-items:center;color:var(--acc-ink);font-weight:600;font-size:13.5px">${ic('i-check')}Masal ana ekranında uygulama olarak yüklü</div>`;
+  if(APK){const lk=APK.lock();h+=`<div style="display:flex;gap:8px;align-items:center;color:var(--acc-ink);font-weight:600;font-size:13.5px">${ic('i-check')}Android uygulaması · ${escH(APK.version())}</div>
+    <div class="field" style="margin-top:10px"><div class="lb"><b>Parmak izi kilidi</b><span class="h">${lk==='none'?'Önce telefonuna ekran kilidi koy; sonra buradan açılır':'Masal açılırken ve 1 dakikadan uzun kapalı kalınca telefonunun kilidi sorulur'}</span></div>
+    ${lk==='none'?'':`<button class="btn sm" id="apkLock" aria-pressed="${lk==='on'}">${ic(lk==='on'?'i-lock':'i-minus')}${lk==='on'?'Açık':'Kapalı'}</button>`}</div>`}
+  else if(standalone())h+=`<div style="display:flex;gap:8px;align-items:center;color:var(--acc-ink);font-weight:600;font-size:13.5px">${ic('i-check')}Masal ana ekranında uygulama olarak yüklü</div>`;
   else if(installEvt)h+=`<div style="font-size:13px;margin-bottom:10px">Masal'ı ana ekrana ekle; kendi simgesiyle uygulama gibi açılır, internet yokken de son verileri gösterir.</div><button class="btn primary" id="instBtn" style="width:100%">${ic('i-phone')}Ana ekrana ekle</button>`;
   else h+=`<ol class="steps" style="margin-top:0"><li><b>Android (Chrome):</b> sağ üstteki ⋮ → <b>Ana ekrana ekle</b></li><li><b>iPhone (Safari):</b> Paylaş → <b>Ana Ekrana Ekle</b></li><li><b>Bilgisayar (Chrome/Edge):</b> adres çubuğundaki <b>Yükle</b> simgesi</li></ol>`;
   const tm=themeMode();
@@ -3711,7 +3729,8 @@ function installSection(){
 function bindInstall(){document.querySelectorAll<HTMLElement>('#langTiles button').forEach(t=>t.onclick=async()=>{const l=t.dataset.lg as 'tr'|'en';if(l===LANG)return;
     // dil bulutta tutulur: bütün cihazlar ve bildirimler aynı dilde
     localStore('masal_pref_ts',String(Date.now()));await cloudPatch(o=>{o.lang=l},'Dil değişti');
-    setLang(l)});document.querySelectorAll<HTMLElement>('#devTiles button').forEach(t=>t.onclick=()=>{setDev(t.dataset.dv);document.querySelectorAll<HTMLElement>('#devTiles button').forEach(x=>x.classList.toggle('on',x===t))});document.querySelectorAll<HTMLElement>('#themeTiles button').forEach(t=>t.onclick=()=>{setTheme(t.dataset.th);localStore('masal_pref_ts',String(Date.now()));cloudPatch(o=>{(o as any).theme=t.dataset.th},'Tema değişti');document.querySelectorAll<HTMLElement>('#themeTiles button').forEach(x=>x.classList.toggle('on',x===t))});const v=document.getElementById('verBtn');if(v)v.onclick=()=>{if(remoteVer&&vcmp(remoteVer.version,APP_VERSION)>0)applyUpdate();else checkVersion(true)};const b=document.getElementById('instBtn');if(b)b.onclick=async()=>{installEvt.prompt();await installEvt.userChoice;installEvt=null;renderForm()}}
+    setLang(l)});document.querySelectorAll<HTMLElement>('#devTiles button').forEach(t=>t.onclick=()=>{setDev(t.dataset.dv);document.querySelectorAll<HTMLElement>('#devTiles button').forEach(x=>x.classList.toggle('on',x===t))});document.querySelectorAll<HTMLElement>('#themeTiles button').forEach(t=>t.onclick=()=>{setTheme(t.dataset.th);localStore('masal_pref_ts',String(Date.now()));cloudPatch(o=>{(o as any).theme=t.dataset.th},'Tema değişti');document.querySelectorAll<HTMLElement>('#themeTiles button').forEach(x=>x.classList.toggle('on',x===t))});const v=document.getElementById('verBtn');if(v)v.onclick=()=>{if(remoteVer&&vcmp(remoteVer.version,APP_VERSION)>0)applyUpdate();else checkVersion(true)};const b=document.getElementById('instBtn');if(b)b.onclick=async()=>{installEvt.prompt();await installEvt.userChoice;installEvt=null;renderForm()}
+  {const l=document.getElementById('apkLock');if(l)l.onclick=()=>{APK.setLock(APK.lock()!=='on');renderForm();toast(APK.lock()==='on'?'Parmak izi kilidi açık':'Parmak izi kilidi kapalı')}}}
 
 /* ---------- sürüm ---------- */
 let remoteVer=null;

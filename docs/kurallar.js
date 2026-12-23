@@ -566,12 +566,10 @@ async function kmDownload(b) {
     try {
         const box = await seal({ masal_yedek: 1, t: b.t, name: b.name, rules: b.rules, ...(b.set ? { set: b.set } : {}) }, pw);
         const d = new Date((+b.t || Date.now() / 1000) * 1000), fn = `masal-yedek-${d.getFullYear()}${kmP2(d.getMonth() + 1)}${kmP2(d.getDate())}-${kmP2(d.getHours())}${kmP2(d.getMinutes())}.json`;
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([JSON.stringify({ masal_yedek: 1, box })], { type: 'application/json' }));
-        a.download = fn;
-        document.body.appendChild(a);
-        a.click();
-        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+        if (!saveFile(fn, JSON.stringify({ masal_yedek: 1, box }), 'application/json')) {
+            toast('Dosya kaydedilemedi');
+            return;
+        }
         toast('Yedek dosyası indirildi (şifreli)');
     }
     catch (e) {

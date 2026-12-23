@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="bg">#E8EBFC</color><color name="fg">#1F2540</color><color name="muted">#5B6380</color><color name="acc">#5B5FD6</color>
+  <style name="Masal" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:windowBackground">@color/bg</item><item name="android:colorBackground">@color/bg</item>
+    <item name="android:colorAccent">@color/acc</item>
+    <item name="android:statusBarColor">@color/bg</item><item name="android:navigationBarColor">@color/bg</item>
+    <item name="android:windowLightStatusBar">true</item>
+  </style>
+</resources>

@@ -2199,6 +2199,10 @@ EN.update({  # 1.183.13: Ajan masası, durum penceresi ve kazanç kapıları
     "Alım": "Buy", "Simya cüzdanından alınıyor": "buying from the Simya wallet", "tamam": "done", "sırada": "next", "sonuç gelmedi; canlı akışa bak": "no result; see the live feed",
     "Elle satmak için satırı sola kaydır. Çubuk: zarar kes ↔ hedef; çizgiler kâr al kademeleri. Halka: RugCheck güven puanı ({0} en iyi, {1} altı alınmaz), alım anında.":
         "Swipe a row left to sell by hand. Bar: stop loss ↔ target; lines are take-profit steps. Ring: RugCheck trust score ({0} is best, below {1} is not bought) at purchase.",
+    # 1.191.0: Android uygulaması
+    "Android uygulaması · {0}": "Android app · {0}", "Parmak izi kilidi": "Fingerprint lock", "Önce telefonuna ekran kilidi koy; sonra buradan açılır": "Set a screen lock on your phone first; then turn it on here",
+    "Masal açılırken ve {0} dakikadan uzun kapalı kalınca telefonunun kilidi sorulur": "Your phone's lock is asked when Masal opens and after more than {0} minute away",
+    "Parmak izi kilidi açık": "Fingerprint lock on", "Parmak izi kilidi kapalı": "Fingerprint lock off", "Dosya kaydedilemedi": "File could not be saved",
 })
 
 def main():

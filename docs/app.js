@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.190.1';
+const APP_VERSION = '1.191.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -1079,12 +1079,10 @@ document.addEventListener('click', async (e) => {
     const rows = journalRows(x, spot);
     const iso = (t) => { const d = new Date(t), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
     const csv = 'saat;masa;cift;islem;sebep;ucret_usdt;tutar_usdt\n' + rows.map(([ts, d, inst, side, why, fee, amt]) => [iso(ts), d, inst, side, why, nf(fee, 4), nf(amt, 2)].join(';')).join('\n');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
-    a.download = `masal-emir-gunlugu-${iso(Date.now()).slice(0, 10)}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    if (!saveFile(`masal-emir-gunlugu-${iso(Date.now()).slice(0, 10)}.csv`, '\ufeff' + csv, 'text/csv')) {
+        toast('Dosya kaydedilemedi');
+        return;
+    }
     toast(`${rows.length} satır dışa aktarıldı`);
 });
 const usdTL = (v) => { const r = +(S?.xfer?.usdtry || USDTTRY || 0); return r && isFinite(v) ? tl(v * r, 0) : ''; };
@@ -6312,6 +6310,27 @@ function bindNotify() {
         }
     });
 }
+const APK = window.MasalApk;
+if (APK)
+    try {
+        const def = (o, k, v) => Object.defineProperty(o, k, { value: v, configurable: true });
+        def(navigator.clipboard, 'readText', async () => { const t = APK.paste(); if (!t)
+            throw new Error('pano boş'); return t; });
+        def(navigator.clipboard, 'writeText', async (t) => APK.copy(String(t)));
+        def(navigator, 'share', async (d) => APK.share(String(d.url || d.text || '')));
+    }
+    catch (e) { }
+function saveFile(name, text, mime) {
+    if (APK)
+        return !!APK.save(name, mime, text);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: mime + ';charset=utf-8' }));
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    return true;
+}
 let installEvt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (!document.getElementById('setv').hidden && draft)
     renderForm(); });
@@ -6329,6 +6348,7 @@ function applyTheme() {
     const m = themeMode(), d = m === 'dark' || (m === 'auto' && darkMQ.matches);
     document.documentElement.dataset.theme = d ? 'dark' : 'light';
     document.querySelector('meta[name=theme-color]').content = d ? '#232842' : '#E8EBFC';
+    APK?.bar(d);
 }
 delete document.documentElement.dataset.accent;
 function setTheme(m) { try {
@@ -6340,7 +6360,13 @@ applyTheme();
 function installSection() {
     const tmn = { light: 'Açık', dark: 'Koyu', auto: 'Otomatik' }[themeMode()];
     let h = accOpen('app', 'Görünüm', 'i-phone', 'gray', `Tema ${tmn} · cihaz ${{ auto: 'otomatik', phone: 'telefon', tablet: 'tablet', desktop: 'bilgisayar' }[devMode()]} · sürüm ${APP_VERSION} · ${LANG === 'en' ? 'English' : 'Türkçe'}${remoteVer && vcmp(remoteVer.version, APP_VERSION) > 0 ? ' · yeni sürüm var' : ''}`, false) + `<div class="card">`;
-    if (standalone())
+    if (APK) {
+        const lk = APK.lock();
+        h += `<div style="display:flex;gap:8px;align-items:center;color:var(--acc-ink);font-weight:600;font-size:13.5px">${ic('i-check')}Android uygulaması · ${escH(APK.version())}</div>
+    <div class="field" style="margin-top:10px"><div class="lb"><b>Parmak izi kilidi</b><span class="h">${lk === 'none' ? 'Önce telefonuna ekran kilidi koy; sonra buradan açılır' : 'Masal açılırken ve 1 dakikadan uzun kapalı kalınca telefonunun kilidi sorulur'}</span></div>
+    ${lk === 'none' ? '' : `<button class="btn sm" id="apkLock" aria-pressed="${lk === 'on'}">${ic(lk === 'on' ? 'i-lock' : 'i-minus')}${lk === 'on' ? 'Açık' : 'Kapalı'}</button>`}</div>`;
+    }
+    else if (standalone())
         h += `<div style="display:flex;gap:8px;align-items:center;color:var(--acc-ink);font-weight:600;font-size:13.5px">${ic('i-check')}Masal ana ekranında uygulama olarak yüklü</div>`;
     else if (installEvt)
         h += `<div style="font-size:13px;margin-bottom:10px">Masal'ı ana ekrana ekle; kendi simgesiyle uygulama gibi açılır, internet yokken de son verileri gösterir.</div><button class="btn primary" id="instBtn" style="width:100%">${ic('i-phone')}Ana ekrana ekle</button>`;
@@ -6378,6 +6404,11 @@ function bindInstall() {
     const b = document.getElementById('instBtn');
     if (b)
         b.onclick = async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; renderForm(); };
+    {
+        const l = document.getElementById('apkLock');
+        if (l)
+            l.onclick = () => { APK.setLock(APK.lock() !== 'on'); renderForm(); toast(APK.lock() === 'on' ? 'Parmak izi kilidi açık' : 'Parmak izi kilidi kapalı'); };
+    }
 }
 let remoteVer = null;
 const vcmp = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) {

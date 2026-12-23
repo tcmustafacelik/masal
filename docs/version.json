@@ -1,10 +1,17 @@
 {
-  "version": "1.190.1",
+  "version": "1.191.0",
   "date": "2026-12-23",
   "notes": [
-    "Akışta gerçek masanın aldığı ve almadığı sinyaller, ret sebepleriyle; her elle emrin kendi kartı, uygulama kapanıp açılınca sürer"
+    "Masal'ın Android uygulaması: kendi penceresinde açılır, parmak izi kilidi; Ayarlar › Uygulama › Görünüm'den açılıp kapanır"
   ],
   "history": [
+    {
+      "version": "1.191.0",
+      "date": "2026-12-23",
+      "notes": [
+        "Masal'ın Android uygulaması: kendi penceresinde açılır, parmak izi kilidi; Ayarlar › Uygulama › Görünüm'den açılıp kapanır"
+      ]
+    },
     {
       "version": "1.190.1",
       "date": "2026-12-23",
@@ -107,13 +114,6 @@
       "date": "2026-12-22",
       "notes": [
         "OKX TR gecikince öbür masalar beklemez; Futures'tan Global'e geçiş reddedilirse istek kaybolmaz, 5 dk sonra yeniden denenir; botta sessiz kalan kod hatası olursa telefona bildirim gelir"
-      ]
-    },
-    {
-      "version": "1.184.2",
-      "date": "2026-12-22",
-      "notes": [
-        "Spot: OKX TR kısa süre yanıt vermezse bakiye ve emir durumu okuması bir kez daha denenir (emirler yinelenmez)"
       ]
     }
   ]
