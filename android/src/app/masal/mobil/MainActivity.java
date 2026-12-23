@@ -9,7 +9,6 @@ import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
-import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.Typeface;
@@ -66,8 +65,9 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private ValueCallback<Uri[]> fileCb;
     private CancellationSignal bio;
-    private boolean unlocked, asking, loaded, failed;
-    private long leftAt, backAt;
+    private boolean unlocked, asking, loaded, failed, slow;
+    private final Runnable slowly = () -> { slow = true; refresh(); };
+    private long leftAt, backAt, crashAt;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -92,7 +92,7 @@ public class MainActivity extends Activity {
         unlocked = b != null && b.getBoolean("unlocked");
         String link = linkOf(getIntent());
         if (link != null) open(link);
-        else if (b == null || web.restoreState(b) == null) web.loadUrl(BASE);
+        else if (b == null || web.restoreState(b) == null) load(BASE);
         hideRecents();
         refresh();
     }
@@ -101,6 +101,7 @@ public class MainActivity extends Activity {
         web = new WebView(this);
         web.setBackgroundColor(getColor(R.color.bg));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        web.setDefaultFocusHighlightEnabled(false);  // tuşla gezinince Android bütün sayfayı griye boyuyordu
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -116,14 +117,17 @@ public class MainActivity extends Activity {
                 if (r.isForMainFrame()) external(u.toString());
                 return true;  // köprü yalnız Masal sayfasına açık: başka adres bu pencerede hiç yüklenmez
             }
-            @Override public void onPageStarted(WebView v, String url, Bitmap i) { failed = false; }
             @Override public void onPageFinished(WebView v, String url) { if (!failed) { loaded = true; refresh(); } }
             @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
                 if (r.isForMainFrame()) { failed = true; loaded = false; refresh(); }
             }
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
-                root.removeView(web); web.destroy(); loaded = failed = false;
-                makeWeb(); root.removeView(web); root.addView(web, 0); web.loadUrl(BASE); refresh();
+                root.removeView(web); web.destroy(); loaded = false;
+                failed = crashAt > 0 && SystemClock.elapsedRealtime() - crashAt < 120_000;  // arka arkaya çökerse kendiliğinden denemez, düğme çıkar
+                crashAt = SystemClock.elapsedRealtime();
+                makeWeb(); root.removeView(web); root.addView(web, 0);
+                if (!failed) load(BASE);
+                refresh();
                 return true;
             }
         });
@@ -138,6 +142,13 @@ public class MainActivity extends Activity {
             }
         });
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private void load(String url) {
+        failed = slow = false;
+        root.removeCallbacks(slowly);
+        root.postDelayed(slowly, 25_000);
+        web.loadUrl(url);
     }
 
     private static boolean inApp(Uri u) {
@@ -173,7 +184,7 @@ public class MainActivity extends Activity {
         Matcher m = t == null ? null : LINK.matcher(t);
         return m != null && m.find() ? m.group(1) : null;
     }
-    private void open(String key) { loaded = false; web.loadUrl(BASE + "?b=" + System.currentTimeMillis() + "#" + key); refresh(); }
+    private void open(String key) { loaded = false; load(BASE + "?b=" + System.currentTimeMillis() + "#" + key); refresh(); }
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         String l = linkOf(i);
@@ -230,7 +241,7 @@ public class MainActivity extends Activity {
         g.setColor(0xFF5B5FD6);
         g.setCornerRadius(12 * d);
         coverBtn.setBackground(g);
-        coverBtn.setOnClickListener(v -> { if (lockOn() && !unlocked) ask(); else { failed = false; refresh(); web.loadUrl(BASE); } });
+        coverBtn.setOnClickListener(v -> { if (lockOn() && !unlocked) ask(); else { load(BASE); refresh(); } });
         cover.addView(coverBtn, new LinearLayout.LayoutParams((int) (200 * d), (int) (48 * d)));
         root.addView(cover, new FrameLayout.LayoutParams(-1, -1));
     }
@@ -238,9 +249,9 @@ public class MainActivity extends Activity {
         boolean locked = lockOn() && !unlocked;
         cover.setVisibility(locked || !loaded ? View.VISIBLE : View.GONE);
         web.setImportantForAccessibility(locked ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
-        coverText.setText(locked ? "Masal kilitli" : failed ? "Masal'a bağlanılamadı.\nİnternetini kontrol et; bot bulutta çalışmaya devam ediyor." : "Açılıyor…");
+        coverText.setText(locked ? "Masal kilitli" : failed ? "Masal'a bağlanılamadı.\nİnternetini kontrol et; bot bulutta çalışmaya devam ediyor." : slow ? "Açılması uzun sürüyor.\nBağlantı yavaş olabilir." : "Açılıyor…");
         coverBtn.setText(locked ? "Kilidi aç" : "Yeniden dene");
-        coverBtn.setVisibility(locked || failed ? View.VISIBLE : View.INVISIBLE);
+        coverBtn.setVisibility(locked || failed || slow ? View.VISIBLE : View.INVISIBLE);
     }
     private void opened() { asking = false; unlocked = true; refresh(); }
 
@@ -286,7 +297,7 @@ public class MainActivity extends Activity {
         web.saveState(b);
         b.putBoolean("unlocked", unlocked && isChangingConfigurations());  // yalnız açık/koyu geçişinde kilit yeniden sorulmaz
     }
-    @Override protected void onDestroy() { if (fileCb != null) fileCb.onReceiveValue(null); root.removeAllViews(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (fileCb != null) fileCb.onReceiveValue(null); root.removeCallbacks(slowly); root.removeAllViews(); web.destroy(); super.onDestroy(); }
 
     @Override protected void onActivityResult(int q, int r, Intent d) {
         if (q == REQ_FILE && fileCb != null) {
