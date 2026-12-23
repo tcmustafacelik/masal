@@ -22,7 +22,7 @@ başına %2–3 riskte en yüksek, üstünde azalıyor (%5: düşüş %80+): "da
 import threading
 import time
 
-from . import config, httpcache
+from . import akis, config, httpcache
 
 BASE = "https://www.okx.com"
 DEFAULT = {
@@ -572,6 +572,8 @@ def _decide(L, state, c, rows, px, ts, cfg, lev, win, coins, mod, rule):
         bad = "fiyat yok"
     elif side < 0 and not config.CROSS_OK and f"{c}-USDT" in ((state.get("gspotr") or {}).get("positions") or {}):
         bad = "Global spot'ta elde (yükselişe oynuyor); ters pozisyon açılmaz"
+    if not L.get("replay"):
+        akis.note(L, c, ts, bad, FLOW)
     if bad:
         L["stats"]["blocked"] += 1
         _note(L, ts, "risk", f"ENGEL {c} {name}: {bad}")
@@ -608,6 +610,8 @@ def _enter(L, c, side, k, x, cfg, lev, ts, why):
 # Hisse masası açıkken pozisyon hakları ayrılır: kripto en çok max_pos, hisseler en çok HISSE_MAX pozisyon (biri ötekinin
 # hakkını doldurmaz). HISSE_MAX = 0 ise eski ortak sınır (toplam max_pos). run.lev_view doldurur.
 HISSE = set()
+FLOW = (("kural yenileyici", "yenileyici kapalı"), ("günlük zarar", "günlük sınır"), ("en fazla", "yer dolu"), ("aynı yönde", "aynı yön dolu"),
+        ("seans", "seans kapalı"), ("fiyat yok", "fiyat yok"), ("Global spot", "ters yön"))  # akış çubuğundaki kısa sebepler (akis.note)
 # Hisse kırılımı (saat): haftalık hisse testi (hisse_sec) seçer; None → Futures çekirdeğinin kırılımı (CORE). 1.160: 48
 HISSE_BRK = {"v": 48}
 HISSE_MAX = 0
@@ -779,4 +783,5 @@ def public(state):
             "trades": done[-40:][::-1], "log": L["log"][-40:][::-1], "equity_series": L["equity"][-200:], "fav": config.top_earners(done),
             "watch": watch_list(L, {c: p for c, p in _SNAP.get("px", {}).items()}),
             "closed": len(pos_pnl), "win_rate": round(len(wins) / len(pos_pnl) * 100) if pos_pnl else None,
-            "updated": L.get("snap"), "err": _SNAP.get("err") or ""}
+            "updated": L.get("snap"), "err": _SNAP.get("err") or "",
+            "flow": akis.public(L, lambda c: c not in HISSE), "flow_h": akis.public(L, lambda c: c in HISSE)}

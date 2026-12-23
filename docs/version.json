@@ -1,10 +1,17 @@
 {
-  "version": "1.189.0",
+  "version": "1.190.0",
   "date": "2026-12-23",
   "notes": [
-    "Simya: en genç havuz sınırı ayarlanabilir (5 / 30 / 60 dk) ve yaşa göre deneme sonucu yazar; alım yoksa sebebi Simya ekranında tek satırda görünür"
+    "Simya, Futures ve Hisse'de sinyal akışı ve elenme sebepleri; Simya'da güven puanı halkası; elle emirlerde canlı adımlar; yeni pozisyon vurgusu"
   ],
   "history": [
+    {
+      "version": "1.190.0",
+      "date": "2026-12-23",
+      "notes": [
+        "Simya, Futures ve Hisse'de sinyal akışı ve elenme sebepleri; Simya'da güven puanı halkası; elle emirlerde canlı adımlar; yeni pozisyon vurgusu"
+      ]
+    },
     {
       "version": "1.189.0",
       "date": "2026-12-23",
@@ -107,14 +114,6 @@
       "date": "2026-12-22",
       "notes": [
         "Para aktarımı daha güvenli: borsa yanıt vermezse (502 / zaman aşımı) işlem reddedilmiş sayılmaz, önce borsaya sorulur, ikinci kez gönderilmez; eksik İngilizce yazılar tamamlandı"
-      ]
-    },
-    {
-      "version": "1.184.0",
-      "date": "2026-12-22",
-      "notes": [
-        "Hepsini durdur: üstteki durum düğmesinden tek dokunuşla Spot, Global, Futures, Hisse ve Simya'da yeni işlem durur; eldekiler kâr al ve zarar durdurla korunur",
-        "Emir güvenliği: borsa emri geç listelediğinde ya da meşgul yanıtı verdiğinde aynı emir ikinci kez verilmez; bu durumlar artık her güncellemede kendiliğinden sınanır"
       ]
     }
   ]

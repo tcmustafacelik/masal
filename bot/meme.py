@@ -23,7 +23,7 @@ import time
 import urllib.parse
 import zlib
 
-from . import config, httpcache
+from . import akis, config, httpcache
 
 DS = "https://api.dexscreener.com"
 RC = "https://api.rugcheck.xyz/v1/tokens/{}/report"  # tam rapor: yetkiler, ilk cüzdanlar ve havuz kilidi özet raporda yok
@@ -441,6 +441,17 @@ GOLGE_MARKS = ((1, 3600_000), (6, 6 * 3600_000))
 GOLGE_KEEP = 400
 
 
+FLOW = (("çok yeni", "çok yeni"), ("likidite", "havuz küçük"), ("havuz kili", "havuz kilitsiz"), ("ilk 10", "cüzdan yoğun"), ("cüzdan dağ", "cüzdan yoğun"),
+        ("eski havuz", "eski havuz"), ("RugCheck raporu yok", "rapor yok"), ("RugCheck", "tehlike raporu"), ("mint yetkisi", "yetkisi açık"), ("dondurma yetkisi", "yetkisi açık"),
+        ("piyasa değeri", "değeri yüksek"), ("son 5 dk", "alıcı az"))  # akış çubuğundaki kısa sebepler (akis.note)
+
+
+def _safe(rug):
+    """RugCheck güven puanı 0–100 (yüksek iyi); rapor yoksa None."""
+    v = _num((rug or {}).get("score_normalised"))
+    return None if v is None else int(max(0, min(100, 100 - v)))
+
+
 def _young_at(p, cfg, ts):
     """Havuzu henüz çok genç token için "son bakış" zamanı: 15 dk'lık bekleme, yaş şartının dolduğu ana denk gelir
     (1.188.2: önceden 5. dakikasını dolduran token 15 dk boyunca hiç görülmüyordu)."""
@@ -824,7 +835,7 @@ def _manual_apply(state, M, cfg, r, res, pairs, rug, ts):
         why = "elle eklendi"
     else:
         M["positions"][m] = {"sym": sym, "ts": ts, "entry": eff, "now": price, "peak": price, "qty": qty, "cost": size,
-                             "liq0": liq, "why": "elle alındı", "url": p.get("url"), "man": True, "mk": _metrics(p)}
+                             "liq0": liq, "why": "elle alındı", "url": p.get("url"), "man": True, "mk": _metrics(p), "safe": _safe(rug.get(m))}
         M["stats"]["entered"] += 1
         why = "elle alındı"
     M["trades"].append({"ts": ts, "sym": sym, "mint": m, "side": "AL", "usd": round(size, 2), "reason": why})
@@ -989,6 +1000,7 @@ def step(state, S):
         # 1.188.2: toplam zarar freni burada YOK. Bu kayıt 100 USDT'lik sanal kasadır; kullanıcının gerçek para sınırıyla
         # (max_loss) karşılaştırılınca sanal zarar 15 USDT'yi geçtiğinde sinyal kalıcı kesiliyordu (alım olmayınca satış da
         # olmaz, toplam hiç düzelmez). Gerçek frenler gerçek masada: meme_gercek max_loss (dead), _edge_bad, _guard.
+        akis.note(M, m, ts, bad, FLOW)
         if bad:
             M["stats"]["blocked"] += 1
             ag["guard"] = {"last": ts, "sym": sym, "why": bad}
@@ -1007,7 +1019,7 @@ def step(state, S):
         qty = size * (1 - fee) / eff
         M["cash"] -= size
         M["positions"][m] = {"sym": sym, "ts": ts, "entry": eff, "now": price, "peak": price, "qty": qty, "cost": size,
-                             "liq0": (p.get("liquidity") or {}).get("usd") or 0, "why": sig, "url": p.get("url"), "mk": _metrics(p)}
+                             "liq0": (p.get("liquidity") or {}).get("usd") or 0, "why": sig, "url": p.get("url"), "mk": _metrics(p), "safe": _safe(rug.get(m))}
         M["stats"]["entered"] += 1
         ag["size"] = {"last": ts, "sym": sym, "pct": cfg["size_pct"]}
         M["trades"].append({"ts": ts, "sym": sym, "mint": m, "side": "AL", "usd": round(size, 2), "reason": sig})
@@ -1062,11 +1074,11 @@ def public(state, S=None):
             sg, sk, sold = None, "sl", 0
         return {"mint": m, **{k: p[k] for k in ("sym", "ts", "entry", "now", "peak", "cost", "why", "url")},
                 "value": round(p["qty"] * p["now"], 2), "part": bool(p.get("part")), "be": bool(p.get("be")), "sold": sold,
-                "sg": sg, "sk": sk, "mk": p.get("mk") or None, "man": bool(p.get("man"))}
+                "sg": sg, "sk": sk, "mk": p.get("mk") or None, "safe": p.get("safe"), "man": bool(p.get("man"))}
     return {"cash": round(M["cash"], 2), "equity": round(eq, 2), "start": M["start"], "stats": M["stats"],
             "positions": [row(m, p) for m, p in M["positions"].items()],
             "mreq": [{"q": str(r.get("q"))[:44], "ts": r.get("ts")} for r in M.get("mreq") or []],
             "trades": M["trades"][-40:][::-1], "log": M["log"][-40:][::-1], "equity_series": M["equity"][-200:], "fav": config.top_earners(M["trades"]),
             "sells": len(sells), "win_rate": round(len(wins) / len(sells) * 100) if sells else None,
             "updated": M.get("snap"), "err": _SNAP.get("err") or "", "agents": M.get("agents") or {}, "golge": golge_public(M),
-            "liq": liq_public(M, S), "yas": age_public(M, S)}
+            "liq": liq_public(M, S), "yas": age_public(M, S), "flow": akis.public(M)}

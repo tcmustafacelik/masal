@@ -2183,6 +2183,17 @@ EN.update({  # 1.183.13: Ajan masası, durum penceresi ve kazanç kapıları
     "Token verisi gecikmeli; yeni alım bekliyor": "Token data is delayed; new buys wait",
     "Alıma hazır · uygun sinyal bekleniyor": "Ready to buy · waiting for a suitable signal",
     "Şu anki sınır {0} dk": "Current limit {0} min",
+    # 1.190.0: Simya akışı, güven halkası, elle alım adımları
+    "Akış": "Flow", "son 24 saat": "last 24 hours", "sinyal": "signals", "güvenli": "safe", "alınan": "bought", "Elenme sebebi": "Why rejected",
+    "havuz küçük": "pool small", "havuz kilitsiz": "pool unlocked", "cüzdan yoğun": "concentrated wallets", "tehlike raporu": "danger report",
+    "yetkisi açık": "authority active", "değeri yüksek": "high market cap", "alıcı az": "few buyers", "fren": "brake", "çok yeni": "too new", "eski havuz": "old pool",
+    "Hiçbiri elenmedi": "None rejected", "Henüz sinyal yok": "No signals yet", "sayım {0} sonrası": "counting since {0}", "Güven puanı": "Trust score", "{0} · emir gerçekleşti": "{0} · order filled", "rapor yok": "no report",
+    "geçen": "passed", "açılan": "opened", "yenileyici kapalı": "renewer closed", "günlük sınır": "daily limit", "yer dolu": "slots full", "aynı yön dolu": "side full", "seans kapalı": "market closed", "ters yön": "opposite side",
+    "elle emir": "manual order", "Kontrol ve emir": "Check and order", "bot açıyor": "bot is opening", "bot ekliyor": "bot is adding", "bot alıyor": "bot is buying",
+    "Elle emir yapılmadı": "Manual order not placed", "sonuç gelmedi; bot notlarına bak": "no result; see bot notes", "İstek": "Request", "bota gidiyor": "going to the bot", "Bekçi kontrolü": "Guard check", "havuz ve rapor okunuyor": "reading pool and report",
+    "Alım": "Buy", "Simya cüzdanından alınıyor": "buying from the Simya wallet", "tamam": "done", "sırada": "next", "sonuç gelmedi; canlı akışa bak": "no result; see the live feed",
+    "Elle satmak için satırı sola kaydır. Çubuk: zarar kes ↔ hedef; çizgiler kâr al kademeleri. Halka: RugCheck güven puanı ({0} en iyi), alım anında.":
+        "Swipe a row left to sell by hand. Bar: stop loss ↔ target; lines are take-profit steps. Ring: RugCheck trust score ({0} is best) at purchase.",
 })
 
 def main():

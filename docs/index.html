@@ -371,9 +371,15 @@ details.setup summary::-webkit-details-marker{display:none}
 .hero .hk span{display:block;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hero .hk b{display:block;font-size:14.5px;font-weight:650;margin-top:1px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Ajan masası */
-.mflow{display:flex;align-items:center;justify-content:center;gap:2px;margin:12px 0 10px;font-size:11px;color:var(--muted);flex-wrap:nowrap;white-space:nowrap}
-.mflow span{padding:3px 6px;border:1px solid var(--line);border-radius:7px;background:var(--surface)}.mflow svg{width:10px;height:10px;flex:none;color:var(--faint)}
-@media (max-width:360px){.mflow{font-size:10px}.mflow span{padding:2px 4px}}
+.mflw{padding:12px 14px}.fls{display:flex;align-items:center;gap:4px}.fls>div{flex:1;min-width:0;text-align:center}.fls b{display:block;font-size:19px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}.fls span{font-size:11px;color:var(--muted)}.fls>svg{width:13px;height:13px;flex:none;color:var(--faint)}
+.fls .fl-a b{color:var(--text)}.fls .fl-b b{color:var(--blue)}.fls .fl-c b{color:var(--green)}
+.flb{display:flex;gap:2px;height:7px;margin:10px 0 0;border-radius:4px;overflow:hidden}.flb i{min-width:0;transition:flex .5s}.flb .fl-c{background:var(--green)}.flb .fl-b{background:var(--blue)}.flb .fl-x{background:var(--line)}
+.flr{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:10px}.flr>span{flex:1 0 100%;font-size:11px;color:var(--muted)}.flr em{font-style:normal;font-size:11px;padding:3px 7px;border-radius:6px;background:var(--amber-bg);color:var(--amber-ink)}.flr em b{font-variant-numeric:tabular-nums}.mflw .mnote{margin:10px 0 0;text-align:center}
+.gv{--c:var(--blue);display:inline-grid;place-items:center;width:25px;height:25px;margin-left:7px;border-radius:50%;vertical-align:middle;flex:none;background:conic-gradient(var(--c) calc(var(--g)*1%),var(--line) 0)}.gv.up{--c:var(--green)}.gv.dn{--c:var(--amber-ink)}.gv s{display:grid;place-items:center;width:19px;height:19px;border-radius:50%;background:var(--surface);font-size:9px;font-weight:700;font-style:normal;text-decoration:none;color:var(--c);font-variant-numeric:tabular-nums}
+.mjob{padding:11px 14px;margin:10px 0}.mjob.good{border-color:var(--green)}.mjob.bad{border-color:var(--red-line)}.mjt{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}.mjt span{font-size:11px;color:var(--muted)}
+.js{display:flex;align-items:flex-start;gap:9px;padding:5px 0;font-size:12.5px}.js i{flex:none;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--line);font-style:normal;font-size:11px;font-weight:700;color:var(--red)}.js i svg{width:11px;height:11px}.js b{flex:none;font-weight:600}.js span{margin-left:auto;text-align:right;font-size:11.5px;color:var(--muted)}.js.w{opacity:.5}.js.ok i{border-color:var(--green);background:var(--green-bg);color:var(--green)}.js.no i{border-color:var(--red)}.js.no span{color:var(--red)}.js.run i{border-color:var(--line);border-top-color:var(--blue);animation:mjs .8s linear infinite}
+@keyframes mjs{to{transform:rotate(1turn)}}.swr[style*="--nd"]::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;border-radius:8px;background:color-mix(in srgb,var(--green) 13%,transparent);box-shadow:inset 3px 0 0 var(--green);opacity:0;animation:swnew 4s ease-out var(--nd) both}@keyframes swnew{0%,60%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.js.run i{animation:none}.flb i{transition:none}}
 .agrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 @media (min-width:760px){.agrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .agent{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:11px 11px 9px;border-top:3px solid var(--ac,var(--line));min-width:0}
@@ -1742,7 +1748,7 @@ main .nwr.nopen>.ni{background:var(--acc);color:#fff;border-color:var(--acc)}
 em:has(+ .xsync.ok){display:none}
 .masaGo{min-height:0!important;padding:8px 12px!important;font-size:12.5px!important;border-radius:11px!important}
 .mmacts button{padding:7px 4px!important;min-height:0!important;gap:2px!important}.mmacts button small{display:none}
-.catt .car{padding-top:7px;padding-bottom:7px}
+.car>div{flex:1;min-width:0}.catt .car{padding-top:7px;padding-bottom:7px}
 /* 1.176.7: Global sonuç dökümü kartı (satır satır, hizalı, renkli) */
 .gsb{margin:10px 0 4px;padding:6px 12px 8px;border:1px solid var(--line2);border-radius:12px;background:var(--bg)}
 .gsb-h{display:flex;align-items:center;gap:7px;padding:6px 0 4px;font-size:12.5px}
@@ -2039,9 +2045,9 @@ em:has(+ .xsync.ok){display:none}
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script src="hisse.js?v=1.189.0"></script>
-<script src="meme.js?v=1.189.0"></script>
-<script src="kurallar.js?v=1.189.0"></script>
-<script src="app.js?v=1.189.0"></script>
+<script src="hisse.js?v=1.190.0"></script>
+<script src="meme.js?v=1.190.0"></script>
+<script src="kurallar.js?v=1.190.0"></script>
+<script src="app.js?v=1.190.0"></script>
 </body>
 </html>

@@ -85,7 +85,7 @@ function renderHisse() {
       <div>${ic('i-stop')}<span>Toplam zarar sınırı</span><b>${U(levLoss(lvs), 2)} · ortak</b></div>
       <div>${ic('i-clock')}<span>İşlem saati</span><b>7/24 · hafta sonu yeni giriş yok</b></div></div></div>`;
     const pos = locked ? [] : (R?.positions || []).filter((p) => hsIsStock(p.sym));
-    const prow = pos.map((p) => levRow(p)).join(''), upl = pos.reduce((a, p) => a + (+p.pnl || 0), 0);
+    const fr = freshFx('hs', pos.map((p) => p.sym)), prow = pos.map((p) => levRow(p, fr(p.sym))).join(''), upl = pos.reduce((a, p) => a + (+p.pnl || 0), 0);
     const trades = locked ? [] : (R?.trades || []).filter((t) => hsIsStock(t.sym));
     return `${typeof cmdScoped === 'function' ? cmdScoped('hs') : ''}
     <h2 class="mh">${ic('i-trend')}Hisse vadelisi<span class="hsum">OKX Global · USDT</span></h2>
@@ -93,8 +93,8 @@ function renderHisse() {
       <div class="vihd"><b>${st}</b><em class="${v.on ? 'on' : ''}">${v.on ? 'AÇIK' : 'KAPALI'}</em></div>
       <div class="visteps">${steps}</div>${tiles}${info}
       <p class="mnote">${ic('i-shield')}Futures masasının stop, hedef ve korumaları geçerli (kırılım hisseye özel, haftada bir test edilir): zarar durdur borsada kayıtlı, günlük ve toplam zarar sınırı ortak. Hisse sınırı seçilen kaldıraçtan düşükse o kullanılır.</p></div>
-    ${prow ? `<h2 class="mh">${ic('i-coins')}Hisse pozisyonları<span class="hsum ${cls(upl)}">${pos.length} pozisyon · ${sgnU(upl)}</span></h2><div class="card list gpos">${prow}</div><p class="hint" style="margin:6px 2px 0">Eklemek için satırdaki Ekle'ye, kapatmak için satırı sola kaydır. Yeni pozisyon için yukarıdaki hisse kutusuna dokun.</p>` : ''}
-    ${deskTrades('hstr', trades, 'lev', v.on ? 'Henüz kapanan hisse işlemi yok; sinyal gelince açılır' : '')}`;
+    ${jobCard('lev', true)}${prow ? `<h2 class="mh">${ic('i-coins')}Hisse pozisyonları<span class="hsum ${cls(upl)}">${pos.length} pozisyon · ${sgnU(upl)}</span></h2><div class="card list gpos">${prow}</div><p class="hint" style="margin:6px 2px 0">Eklemek için satırdaki Ekle'ye, kapatmak için satırı sola kaydır. Yeni pozisyon için yukarıdaki hisse kutusuna dokun.</p>` : ''}
+    ${v.on ? levFlow(true) : ''}${deskTrades('hstr', trades, 'lev', v.on ? 'Henüz kapanan hisse işlemi yok; sinyal gelince açılır' : '')}`;
 }
 function hsTile(s, on) {
     const t = HS_TEST[s], l = hsLev(s);
