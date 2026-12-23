@@ -232,8 +232,9 @@ function kmHistH(): string {
   const F: [string, string, string, string][] = [['', 'Tümü', 'i-clock', 'm'], ['kyen', 'Futures', 'i-layers', 'v'], ['gyen', 'Global', 'i-globe', 't'], ['hsec', 'Hisse', 'i-trend', 'b'], ['syen', 'Spot', 'i-coins', 'g'], ['smy', 'Simya', 'i-shield', 'a']];
   let h = `<div class="kmhf kmhf6" id="kmHf">${F.map(([k, n, i, c]) => `<button type="button" class="k-${c} ${KM_HF === k ? 'on' : ''}" data-hf="${k}"><span>${ic(i)}</span><b>${n}</b></button>`).join('')}</div>`;
   if (!rows.length) return h + `<div class="card"><div class="empty">${ic('i-clock')}<div>${all.length ? 'Bu süzgeçte kayıt yok' : 'Henüz kural değişikliği yok'}</div></div></div>`;
+  h += nBar('krh', rows.length);
   let day = '';
-  for (const x of rows) {
+  for (const x of nCut('krh', rows)) {
     const d = new Date(+x.t * 1000), dk = d.toDateString(), [txt, , col] = KM_ACT[x.a] || [String(x.a || ''), 'i-info', 'm'];
     const [dc, di] = KM_HD[x.d] || ['m', 'i-info'];
     if (dk !== day) {day = dk; h += `<div class="dayh"><span>${d.toLocaleDateString(LANG === 'en' ? 'en-GB' : 'tr-TR', {day: 'numeric', month: 'long', year: 'numeric', weekday: 'long'})}</span></div>`}
@@ -271,7 +272,7 @@ function kmBakH(): string {
   h += `<section><h2>${ic('i-vault')}Yedekler<span class="hsum">${list.length}</span></h2>`;
   if (KM_LOCK) return h + `<div class="card"><div class="empty">${ic('i-lock')}<div>Yedekler şifreli. Görmek için önce gerçek hesabın kilidini aç.</div></div></div></section>`;
   if (!list.length) return h + `<div class="card"><div class="empty">${ic('i-vault')}<div>${KM_BAK == null ? 'Yükleniyor…' : 'Henüz yedek yok. Bot bir kuralı değiştirmeden önce kendisi yedek alır.'}</div></div></div></section>`;
-  return h + `<div class="card kml">${list.map(b => kmBakRow(b)).join('')}</div>
+  return h + `<div class="card kml">${nBar('krb', list.length)}${nCut('krb', list).map(b => kmBakRow(b)).join('')}</div>
     <p class="hint kmhint">Geri dön: bot kuralları yedekteki hâline getirir, önce şimdiki hâli yedekler, geçmişe yazar. Testi 75 günden eski bir yedek Global'i ya da Spot'u yeni alıma açmaz. Futures'ta geri dönüş ve şartları sağlamayan öneriyi zorla uygulamak yeni kripto girişini hemen açmaz; bot kuralı hemen yeniden sınar, sağlam bulursa açılır. Haftalık otomatik test sürer.</p></section>`;
 }
 

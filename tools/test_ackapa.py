@@ -20,4 +20,12 @@ for i in ("sptr", "jrn", "msf", "ftn", "gln"):
 for i in ("mmtr", "mmlg"):
     ok(f"'{i}'" in mm, "liste seçimi yok: " + i)
 ok(".acg.acg.acg.acg{display:none!important}" in css, "kapalı bölüm gizlenmiyor")
+ok(app.count('data-al="1"') >= 3 and mm.count('data-al="1"') >= 3, "uyarı işareti eksik: durdu / para çıktı yazısı kapalı bölümde kalır")
+ok("open=al||" in app and "Uyarı varken bu bölüm kapanmaz" in app, "uyarılı bölüm zorla açık değil")
+ok("'Simya',sell?" in app, "Son hareketler'de Simya yok")
+km = open(os.path.join(R, "src/kurallar.ts"), encoding="utf-8").read()
+for i in ("hom", "xlg"):
+    ok(f"'{i}'" in app, "liste seçimi yok: " + i)
+for i in ("krh", "krb"):
+    ok(f"'{i}'" in km, "liste seçimi yok: " + i)
 print(f"tamam: {n} denetim")

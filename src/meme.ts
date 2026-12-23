@@ -154,7 +154,7 @@ function mmOuts(): any[] {
 }
 function mmOutCard(): string {
   const L = mmOuts(); if (!L.length) return '';
-  return `<div class="mmbind bad"><span class="mbi">${ic('i-stop')}</span><div class="mbx"><b>Simya cüzdanından para çıktı</b>
+  return `<div class="mmbind bad" data-al="1"><span class="mbi">${ic('i-stop')}</span><div class="mbx"><b>Simya cüzdanından para çıktı</b>
       ${L.map(o => `<small>${U(+o[1] || 0, 2)} · ${ago(+o[0])}</small>`).join('')}<small>Sen yapmadıysan kalan parayı hemen Geri al ile Global'e çek ve cüzdanı değiştir.</small></div>
       <button type="button" class="btn" id="mmOutOk">${ic('i-check')}Ben yaptım</button></div>`;
 }
@@ -186,7 +186,7 @@ function mmCmd(only?: boolean, raw?: boolean): string {
   if (only) return bento || tiles;
   const att = mmNobet().filter(r => r[3] !== 'sakin');
   const tone = (x: string) => x === 'devrede' ? 'bad' : 'wn';
-  return `${bento ? `<div class="ctg dbx">${bento}</div>` : ''}<div class="card catt"><div class="cah"><b>${att.length ? `${att.length} konu dikkat istiyor` : 'Her şey sakin'}</b><span>riske göre sıralı</span></div>
+  return `${bento ? `<div class="ctg dbx">${bento}</div>` : ''}<div class="card catt"${att.some(r => ['devrede', 'kontrol et', 'masa durdu'].includes(r[3])) ? ' data-al="1"' : ''}><div class="cah"><b>${att.length ? `${att.length} konu dikkat istiyor` : 'Her şey sakin'}</b><span>riske göre sıralı</span></div>
     ${att.length ? att.map(([, , n, x, d], j) => `<div class="car"><em class="crk ${tone(x)}">${j + 1}</em><div><b>${n} · ${x}</b><small>${d}</small></div></div>`).join('')
       : `<div class="car"><em class="crk ok">${ic('i-check')}</em><div><b>Cüzdan, fren ve veri temiz</b><small>Ajanlar kendi kuralıyla çalışıyor</small></div></div>`}</div>
     ${bento ? '' : `<div class="ctg">${tiles}</div>`}
@@ -216,7 +216,7 @@ function renderMeme(): string {
       <button type="button" class="btn" id="mmUnbind">${ic('i-del')}Bağlantıyı kaldır</button></div>` : '';
   // Cüzdan farkı = değer − başlangıç: cüzdandan elle gönderilen para da eksi görünür. Alım satımdan = satışlar + eldekiler
   const trd = real ? ((R.coins || []) as any[]).reduce((a, c) => a + (+c.realized || 0), 0) + ((R.positions || []) as any[]).reduce((a, p) => a + (+p.val || 0) - (+p.cost || 0), 0) : 0;
-  const rst = real && R.dead ? `<p class="mnote">${ic('i-info')}Yeniden başlatınca masa yeniden alım yapar ve bugünden itibaren ${U(+v.max_loss || 0, 0)} daha kaybedebilir.</p>
+  const rst = real && R.dead ? `<p class="mnote" data-al="1">${ic('i-info')}Yeniden başlatınca masa yeniden alım yapar ve bugünden itibaren ${U(+v.max_loss || 0, 0)} daha kaybedebilir.</p>
       <button type="button" class="btn${MM_RST ? ' kwarn' : ' primary'}" id="mmRst">${ic('i-refresh')}${MM_RST ? 'Emin misin? Tekrar dokun' : 'Yeniden başlat'}</button>`
     : real && R.start && Math.abs(pnl - trd) >= 2 ? `<p class="mnote">${ic('i-info')}Cüzdan farkı, cüzdana giren çıkan parayı da içerebilir. Botun alım satım sonucu ayrı satırda.</p>
       <button type="button" class="btn${MM_RST ? ' kwarn' : ''}" id="mmRst">${ic('i-refresh')}${MM_RST ? 'Emin misin? Tekrar dokun' : 'Cüzdan farkını bugünden say'}</button>` : '';

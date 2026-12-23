@@ -1726,9 +1726,6 @@ html[data-dev=phone] .dbg{grid-template-columns:repeat(2,minmax(0,1fr))}
 .hdesk button::before{display:none}.hdesk .hi{background:color-mix(in srgb,var(--dk) 18%,var(--surface))!important;color:var(--dk)!important}
 .ct{background:color-mix(in srgb,var(--tc,var(--muted)) 9%,var(--surface));border-color:color-mix(in srgb,var(--tc,var(--muted)) 18%,var(--line2));border-radius:13px}
 /* uzayan listeler: ilk üç satır, gerisi tek dokunuşla açılır */
-.hfeed:not(.open) .hr:nth-child(n+4){display:none}
-.hmore{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:4px;padding:8px;border:0;border-top:1px solid var(--line2);background:none;font:inherit;font-size:12px;font-weight:650;color:var(--acc-ink,var(--acc));-webkit-tap-highlight-color:transparent;user-select:none}
-.hmore svg{width:13px;height:13px;transition:transform .2s ease}.hfeed.open .hmore svg{transform:rotate(180deg)}
 /* hafif geçiş: ekran değişince kısa süzülme (ağır 3B hareket yok) */
 main.wrap:not([hidden]){animation:vin .18s ease-out}@keyframes vin{from{opacity:.55;transform:translateY(5px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){main.wrap:not([hidden]){animation:none}}
@@ -1883,9 +1880,14 @@ h2.ach .mset{flex:none;margin-left:0}h2.ach .qm{flex:none}
 .nseg button.on{--b:var(--acc);border-color:color-mix(in srgb,var(--b) 50%,transparent);background:color-mix(in srgb,var(--b) 12%,var(--surface));color:color-mix(in srgb,var(--b) 80%,var(--text));font-weight:750}
 .nseg button.nk.on{--b:var(--green)}.nseg button.nz.on{--b:var(--red)}
 .empty.nno{padding:16px 10px}
+main .card>.empty{padding:16px 12px}.kby.man{color:color-mix(in srgb,var(--amber) 72%,var(--text))}
 .card.list>.nbar{padding-top:4px}.nbar+.row{border-top:0!important}
 /* kısa bilgi kutucukları: her satır kenardan kenara dolar, yarım boş satır ve kesik yazı kalmaz */
 .fcs,.mmtr .mid .fcs{display:flex!important;flex-wrap:wrap;gap:4px}.fcs .fc{flex:1 1 auto;max-width:100%}.fcs .fc.fc-w{text-align:center}
+.nbar+.hr,.nbar+.xl,.nbar+.kmbk{border-top:0!important}.kmhf+.nbar{border:0;padding:2px 0 4px}
+.nwr[data-al]>.ncl,.nwr:has([data-al])>.ncl{white-space:normal!important;overflow:visible!important;display:block!important;-webkit-line-clamp:unset}.nwr[data-al]>button,.nwr:has([data-al])>button{display:none!important}
+.cah{cursor:pointer;-webkit-tap-highlight-color:transparent}.cah .hac{align-self:center}.cah>b{flex:1;min-width:0}.catt.ack>:not(.cah),.cday.ack>:not(.cah){display:none!important}.acc1.ack>.cah{margin-bottom:0}.ack>.cah>.hac svg.i{transform:rotate(90deg)}
+.mfeed .fr.fuz{cursor:pointer}.mfeed .fr.fuz>div{padding-right:30px}.mfeed .fr>.hac{position:absolute;right:0;top:8px}
 @media (max-width:380px){h2.ach{gap:6px;white-space:nowrap}h2.ach .hsum{font-size:11px}h2.ach .mset[data-sett]{font-size:0;gap:0;width:30px;height:28px;padding:0;display:grid;place-items:center}}
 </style>
 </head>
@@ -2104,9 +2106,9 @@ h2.ach .mset{flex:none;margin-left:0}h2.ach .qm{flex:none}
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script src="hisse.js?v=1.193.0"></script>
-<script src="meme.js?v=1.193.0"></script>
-<script src="kurallar.js?v=1.193.0"></script>
-<script src="app.js?v=1.193.0"></script>
+<script src="hisse.js?v=1.193.1"></script>
+<script src="meme.js?v=1.193.1"></script>
+<script src="kurallar.js?v=1.193.1"></script>
+<script src="app.js?v=1.193.1"></script>
 </body>
 </html>

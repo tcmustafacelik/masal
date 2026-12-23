@@ -1,4 +1,4 @@
-const APP_VERSION='1.193.0';
+const APP_VERSION='1.193.1';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -725,7 +725,7 @@ function nCut<T>(id: string,a: T[],pnl?: (t: T)=>number|null): T[]{
 const nNone=(id: string): string=>`<div class="empty nno">${nfOf(id)==='k'?'Kârlı işlem yok':'Zararlı işlem yok'}</div>`;
 document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest?.('[data-nn],[data-nfl]') as HTMLElement;if(!b)return;
   if(b.dataset.nn!=null)localStore('masal_n_'+b.dataset.nn,b.dataset.v);else localStore('masal_nf_'+b.dataset.nfl,b.dataset.v);
-  render();renderDeck();if(masaOn)renderMasa()});
+  render();renderDeck();renderXfer();if(masaOn)renderMasa();if(typeof kmDraw==='function'&&!document.getElementById('kuralv')?.hidden)kmDraw()});
 const dCut=(id: string,a: string[])=>(DALL.has(id)?a:a.slice(0,5)).join('')+dMore(id,a.length);
 /** Coin bazında kâr/zarar: gerçekleşen + eldeki/açıktaki (Spot'taki bölümün aynısı) */
 function deskCoins(id: string,coins: any[],open: Record<string,number>,kind: 'gspot'|'lev',favs: any[]=[]): string{
@@ -858,7 +858,7 @@ function renderLevR(part?: boolean): string {
   const pc = PS.filter((p: any) => !isS(p)), ph = PS.filter(isS), fsp = futSplit(), split = fsp[1] > 0 || ph.length > 0, cU = pc.reduce((a: number, p: any) => a + (+p.pnl || 0), 0);
   // Hisse pozisyonları kendi sekmesinde (tam satır, kapat/ekle orada); burada yalnız kripto + Hisse'ye bağlantı
   const fr = freshFx('lev', pc.map((p: any) => p.sym)), pos = pc.map((p: any) => levRow(p, fr(p.sym))).join(''); // Hisse pozisyonları yalnız Hisse sekmesinde (kullanıcı isteği: Futures'ta kısayol yok)
-  const st = R.dead ? `<b class="dn">Durdu: ${esc(R.dead)}. Ayarlar → Futures → Yeniden başlat.</b>` : R.halt ? `<b class="dn">Bugün durduruldu: günlük zarar sınırı.</b>` : !R.on ? '<b>Kapalı.</b> Ayarlar → Futures\'tan açılır.' : (S as any)?.kyen?.closed === true ? ((typeof (S as any)?.kyen?.untested === 'boolean' ? (S as any).kyen.untested : /^(Elle uygulandı|Yedek|yedek|Geri)/.test(String((S as any)?.kyen?.why || ''))) ? '<b>Yeni kripto girişi kapalı:</b> uygulanan kural henüz sınanmadı, bot şimdi sınıyor (birkaç saat); açık' : '<b>Yeni kripto girişi kapalı:</b> kural son 180 günlük testte eksi; açık')+' pozisyonlar kurallarıyla yönetilir, test artıya dönünce kendiliğinden açılır. Hisse açık.' : '';
+  const st = R.dead ? `<b class="dn" data-al="1">Durdu: ${esc(R.dead)}. Ayarlar → Futures → Yeniden başlat.</b>` : R.halt ? `<b class="dn" data-al="1">Bugün durduruldu: günlük zarar sınırı.</b>` : !R.on ? '<b>Kapalı.</b> Ayarlar → Futures\'tan açılır.' : (S as any)?.kyen?.closed === true ? ((typeof (S as any)?.kyen?.untested === 'boolean' ? (S as any).kyen.untested : /^(Elle uygulandı|Yedek|yedek|Geri)/.test(String((S as any)?.kyen?.why || ''))) ? '<b>Yeni kripto girişi kapalı:</b> uygulanan kural henüz sınanmadı, bot şimdi sınıyor (birkaç saat); açık' : '<b>Yeni kripto girişi kapalı:</b> kural son 180 günlük testte eksi; açık')+' pozisyonlar kurallarıyla yönetilir, test artıya dönünce kendiliğinden açılır. Hisse açık.' : '';
   // hero/sum/pos: canlı fiyat geldikçe yalnız bu üç parça (ve üstteki kutucuklar) yerinde güncellenir (bkz. lvDraw)
   const hero = `
       ${split ? deskHero('Kripto masası', fsp[0], `kripto payı %${Math.round((1 - hp) * 100)} · ${lv.real_lev ?? 3}x izole<br>hisse ${usd(fsp[1])} ayrı · hesap ${usd(R.equity)}`, fpn[0], (+R.funded || 0) * (1 - hp), left, ml,
@@ -1601,7 +1601,7 @@ function renderXfer(){
     return `<div class="xr" data-xj="${escH(j.id)}" role="button"><span class="xs ${st[2]}">${ic(st[1])}</span><div class="xm"><b>${xjName(j)}<i>${U(+j.amt||0,2)}</i></b>
       <small>${masaClock(j.ts)} · ${escH(st[0])}${j.stage!=='done'&&j.msg&&j.msg!=='sırada'?' · '+ut(escH(j.msg)):''}${j.src==='split'?'<span> · otomatik bölüştürme</span>':j.src==='pay'?'<span> · Simya birikimi</span>':''}</small>${xjBar(j)}</div>${j.stage==='new'?`<button class="xc" data-xc="${escH(j.id)}">İptal</button>`:''}</div>`}).join('');
   const live=(X?.jobs||[]).filter((j: any)=>!['done','failed'].includes(j.stage)).length;
-  const logRows=((X?.log||[]) as any[]).slice(0,8).map(([t,m0]: [number,string])=>{const m=String(m0).replace(/\bMEME\b/g,'Simya').replace(/\(~([\d.,]+) \$\)/g,'(~$1 USDT)');const parts=escH(String(m).replace(/^(HATA|İptal:) /,'')).split(' · ');
+  const logRows=nCut('xlg',(X?.log||[]) as any[]).map(([t,m0]: [number,string])=>{const m=String(m0).replace(/\bMEME\b/g,'Simya').replace(/\(~([\d.,]+) \$\)/g,'(~$1 USDT)');const parts=escH(String(m).replace(/^(HATA|İptal:) /,'')).split(' · ');
     const [c,lb]: [string,string]=/^İptal/i.test(m)?['wn','İPTAL']:/çevrildi.*çevrilemedi/i.test(m)?['wn','KISMEN']:/başarısız|hata|reddetti|yapılamadı|ulaşmadı|çevrilemedi/i.test(m)?['dn','HATA']:/uzlaştırıldı|silindi/i.test(m)?['ac','TEMİZ']:/alınamadı|edilemedi|edilecek/i.test(m)?['wn','BEKLE']:/ulaştı|tamamlandı/i.test(m)?['up','ULAŞTI']:/gönderildi|aktarıldı/i.test(m)?['b','GÖNDER']
       :/çevrildi|satıldı|alındı/i.test(m)?['ac','ÇEVİR']:/bekle|sınır|iptal/i.test(m)?['wn','BEKLE']:['z','BİLGİ'];
     return `<div class="xl lg"><time>${masaClock(t)}</time><em class="lk ${c}">${lb}</em><div><b>${parts[0]}</b>${parts.length>1?`<small>${parts.slice(1).join(' · ')}</small>`:''}</div></div>`}).join('');
@@ -1629,7 +1629,7 @@ function renderXfer(){
     ${fold('aj','Aktarımlar',jobs?(live?`${live} süren`:'son işler'):'yok',jobs?`<div class="xj">${jobs}</div>`:'<p class="hint">Süren aktarım yok.</p>','f1')}
     ${fold('gi','OKX Global\'in içi','Fon · İşlem',xGlobalIc(X)+`<div class="xt x2" style="margin-top:8px">${desk}</div><p class="hint">Masa bütçesi aktarımları: Futures ve Global spot'a para ayırmak ya da geri almak için.</p>`,'f2')}
     ${fold('du','Küçük bakiyeler','tek dokunuşla çevir',`<div class="xt x2">${dustBtns}</div><p class="hint">${ic('i-info')} KASA'daki küçük bakiyeler burada çevrilemez: KASA'nın anahtarı sistemde yok, Trust Wallet'ta çevrilir.</p>`,'f3')}
-    ${logRows?fold('lg','Kayıt','son olaylar',`<div class="xlogc">${logRows}</div>`,'f4'):''}`))return;
+    ${logRows?fold('lg','Kayıt','son olaylar',`<div class="xlogc">${nBar('xlg',(X?.log||[]).length)}${logRows}</div>`,'f4'):''}`))return;
   box.querySelectorAll<HTMLElement>('[data-kvf]').forEach(b=>b.onclick=()=>{KV_FROM=b.dataset.kvf;if(KV_TO===KV_FROM)KV_TO=KVS.find(k=>k!==KV_FROM&&k!=='k')||'g';renderXfer()});
   box.querySelectorAll<HTMLElement>('[data-kvt]').forEach(b=>b.onclick=()=>{KV_TO=b.dataset.kvt;renderXfer()});
   box.querySelectorAll<HTMLElement>('[data-kvp]').forEach(b=>b.onclick=()=>kvSend(+b.dataset.kvp));
@@ -2108,15 +2108,17 @@ function renderHome(){
     `<button type="button" data-goto="${v}"><span class="hi ${c}">${ic(i as string)}</span>${p}<span class="hn">${n}</span><span class="hv">${val}</span><span class="hs"><i class="${d}"></i>${st}</span></button>`).join('')}</div>`;
   // son hareketler: spot işlemleri + futures kayıtları, zamana göre
   type F=[number,string,string,string,string,string];const fd: F[]=[];
-  for(const t of (sp.recent||[]).slice(0,10)){const sell=t.side==='SAT';fd.push([t.ts,'h1','i-coins',`${sym(t.inst)} ${sell?'satıldı':'alındı'}`,`Spot · ${t.reason||''}`,sell?`<span class="hx ${cls(t.pnl)||'z'}">${sgn(t.pnl)} TL</span>`:`<span class="hx b">${tl(t.amount,0)}</span>`])}
-  for(const [ts,k,t] of ((R?.log)||[]).slice(0,10) as [number,string,string][]){if(k!=='buy'&&k!=='exit')continue;const v=notePnl(t);
+  for(const t of (sp.recent||[]).slice(0,40)){const sell=t.side==='SAT';fd.push([t.ts,'h1','i-coins',`${sym(t.inst)} ${sell?'satıldı':'alındı'}`,`Spot · ${t.reason||''}`,sell?`<span class="hx ${cls(t.pnl)||'z'}">${sgn(t.pnl)} TL</span>`:`<span class="hx b">${tl(t.amount,0)}</span>`])}
+  for(const [ts,k,t] of ((R?.log)||[]).slice(0,40) as [number,string,string][]){if(k!=='buy'&&k!=='exit')continue;const v=notePnl(t);
     const hd=ut(t).replace(/^GERÇEK\s+/,'').split(' · ')[0],stk=isStk(hd.split(' ')[1]);
     fd.push([ts,stk?'h6':'h2',stk?'i-trend':'i-layers',hd,stk?'Hisse':'Futures',k==='exit'?`<span class="hx ${cls(v)||'z'}">${v>=0?'+':'−'}${U(Math.abs(v),2)}</span>`:`<span class="hx b">açıldı</span>`])}
-  {const G: any=(S as any).gspotr;for(const [ts,k,t] of ((G?.log)||[]).slice(0,10) as [number,string,string][]){if(k!=='buy'&&k!=='exit')continue;const v=notePnl(t);
+  {const G: any=(S as any).gspotr;for(const [ts,k,t] of ((G?.log)||[]).slice(0,40) as [number,string,string][]){if(k!=='buy'&&k!=='exit')continue;const v=notePnl(t);
     fd.push([ts,'h5','i-globe',t.split(' · ')[0].replace(/ (?:\$[\d.]+|[\d.,]+ USDT)$/,'').replace(/^AL /,'').replace(/^SAT /,'')+(k==='buy'?' alındı':' satıldı'),'Global',k==='exit'?`<span class="hx ${cls(v)||'z'}">${v>=0?'+':'−'}${U(Math.abs(v),2)}</span>`:`<span class="hx b">alındı</span>`])}}
+  for(const t of ((S as any).memer?.trades||[]).slice(0,40)){const sell=t.side==='SAT',v=+t.pnl||0;
+    fd.push([+t.ts,'h4','i-bolt',`${mmShort(String(t.sym||''))} ${sell?'satıldı':'alındı'}`,'Simya',sell?`<span class="hx ${cls(v)||'z'}">${v>=0?'+':'−'}${U(Math.abs(v),2)}</span>`:`<span class="hx b">${U(+t.usd||0,2)}</span>`])}
   fd.sort((a,b)=>b[0]-a[0]);
-  h+=`<h2 class="mh">${ic('i-list')}Son hareketler<span class="hsum">bütün masalar</span></h2><div class="card hfeed${HF_OPEN?' open':''}">${fd.length?fd.slice(0,8).map(([ts,c,i,t,sub,x])=>
-    `<div class="hr"><span class="hk hi ${c}">${ic(i)}</span><div class="hm"><b>${String(t).replace(/</g,'&lt;')}</b><small>${ago(ts)} · ${hcut(String(sub)).replace(/</g,'&lt;')}</small></div>${x}</div>`).join('')+(Math.min(8,fd.length)>3?`<button type="button" class="hmore" data-hmore="1">${HF_OPEN?'Daha az göster':`${Math.min(8,fd.length)-3} hareket daha`}${ic('i-chev')}</button>`:''):`<div class="empty">${ic('i-clock')}<div>Henüz hareket yok</div></div>`}</div>`;
+  h+=`<h2 class="mh">${ic('i-list')}Son hareketler<span class="hsum">bütün masalar</span></h2><div class="card hfeed">${nBar('hom',fd.length)}${fd.length?nCut('hom',fd).map(([ts,c,i,t,sub,x])=>
+    `<div class="hr"><span class="hk hi ${c}">${ic(i)}</span><div class="hm"><b>${String(t).replace(/</g,'&lt;')}</b><small>${ago(ts)} · ${hcut(String(sub)).replace(/</g,'&lt;')}</small></div>${x}</div>`).join(''):`<div class="empty">${ic('i-clock')}<div>Henüz hareket yok</div></div>`}</div>`;
   {const nw=!!(remoteVer&&vcmp(remoteVer.version,APP_VERSION)>0);
    // alt bilgi: küçük M logosu + sürüm rozeti + durum (yeşil güncel / turuncu yeni sürüm); dokununca sürüm ayarları açılır
    h+=`<button type="button" class="fv3${nw?' nw':''}" data-sett="app"><b>Masal</b> v${APP_VERSION} · ${nw?'yeni sürüm hazır: '+remoteVer.version:'güncel'+(remoteVer?.date?' · '+remoteVer.date.split('-').reverse().join('.'):'')}</button>`}
@@ -2140,8 +2142,6 @@ document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest?
   if((e.target as HTMLElement).closest('button:not(.ni),a,input'))return;const k=noteKey(b);if(b.classList.toggle('nopen'))NOPEN.add(k);else NOPEN.delete(k)});
 let NWT=0;new MutationObserver(()=>{if(NWT)return;noteWrap();NWT=requestAnimationFrame(()=>{NWT=0;noteWrap()})}).observe(document.body,{childList:true,subtree:true});
 /** Son hareketler yığını: ilk üç satır görünür, düğmeyle tamamı açılır (cihazda oturum boyunca kalır) */
-let HF_OPEN=false;
-document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest?.('[data-hmore]') as HTMLElement;if(b){HF_OPEN=!HF_OPEN;renderHome()}});
 
 /** Ana sayfa üstü: bütün kasaların toplamı ve her masanın kâr/zararı ayrı ayrı (dolar ve TL) */
 /** Toplam varlık para birimi (USDT / BTC / TRY) ve gizle-göster: bu cihazda hatırlanır */
@@ -4135,7 +4135,7 @@ function cmdH(x: any, eq: number, today: number, feed: any[], sc = 'all', only?:
   const RANK: Record<string, number> = { 'devrede': 0, 'yasak var': 1, 'eşitleme bekler': 2, 'kapı kapalı': 3, 'uyarı var': 4, 'al demez': 5, 'yarım lot': 6, 'kademede': 7 };
   const att = nobetRows(x, sc).filter(r => r[3] !== 'sakin').sort((a, b) => (RANK[a[3]] ?? 9) - (RANK[b[3]] ?? 9));
   const tone = (v: string) => v === 'devrede' || v === 'yasak var' ? 'bad' : v === 'kademede' ? 'ok' : 'wn';
-  const attH = `<div class="card catt"><div class="cah"><b>${att.length ? `${att.length} konu dikkat istiyor` : 'Her şey sakin'}</b><span>riske göre sıralı</span></div>
+  const attH = `<div class="card catt"${att.some(r => r[3] === 'devrede') ? ' data-al="1"' : ''}><div class="cah"><b>${att.length ? `${att.length} konu dikkat istiyor` : 'Her şey sakin'}</b><span>riske göre sıralı</span></div>
     ${att.length ? att.slice(0, 4).map(([, , n, v, d], j) => `<div class="car"><em class="crk ${tone(v)}">${j + 1}</em><div><b>${n} · ${v}</b><small>${d}</small></div></div>`).join('')
       : `<div class="car"><em class="crk ok">${ic('i-check')}</em><div><b>Fren, kilit ve haber temiz</b><small>Bot kendi kuralıyla çalışıyor; sana iş düşmüyor</small></div></div>`}</div>`;
   // bugünün saat şeridi
@@ -4282,11 +4282,13 @@ try { applyDev(); } catch (e) {}
  * Her bölüm başlığı (h2) dokunulunca altındaki bölümü açar / kapatır; ajan, masa ve kural kartları tek tek açılır; uzun bilgi
  * listeleri ilk dört satırı, uzun notlar iki satırı gösterir. Durum cihazda saklanır (masal_ac). Ekranlar sık sık yeniden
  * çizildiği için sınıflar çizimin hemen ardından (boyanmadan önce) gözcüyle yeniden konur; çizim koduna dokunulmaz. */
-const AC_ROOT='#homev,#mainv,#gspotv,#futv,#viopv,#memev,#kasav,#masav';
+const AC_ROOT='#homev,#mainv,#gspotv,#futv,#viopv,#memev,#kasav,#masav,#kuralv';
 /** İlk açılışta kapalı gelen uzun bölümler (açık pozisyonlar ve masa özetleri hep açık gelir) */
 const AC_SHUT=['İşlemler','Son işlemler','Canlı akış','Ajanlar','Coin bazında kâr/zarar','Bakiye seyri','Bot notları','Piyasa','İzlenen coinler','Alım adayları','Emir günlüğü','Sonuçlar','Ayrıntılar'];
 const acMap=(): Record<string,number>=>{try{return JSON.parse(localStore('masal_ac')||'{}')||{}}catch(e){return {}}};
 let AC=acMap();
+/** Uyarı işareti: içinde bunlardan biri olan bölüm kapanmaz, kapalıysa kendiliğinden açılır */
+const AC_AL='[data-al],.mjob';
 const AC_TXT=new Set<string>();
 const acTitle=(h: Element): string=>[...h.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim().replace(/ · .*/,'');
 const acShutT=(t: string): boolean=>AC_SHUT.includes(t)||LANG!=='tr'&&AC_SHUT.some(x=>tx(x)===t);
@@ -4298,7 +4300,8 @@ function acKur(){
     root.querySelectorAll<HTMLElement>('h2').forEach(h=>{
       const M: Element[]=[];for(let n=h.nextElementSibling;n&&n.tagName!=='H2'&&!n.classList.contains('fv3');n=n.nextElementSibling)M.push(n);
       const t=acTitle(h);if(!t||!M.length)return;
-      const k=root.id+':'+t,open=k in AC?!!AC[k]:!acShutT(t);
+      const k=root.id+':'+t,al=M.some(m=>m.matches(AC_AL)||!!m.querySelector(AC_AL)),open=al||(k in AC?!!AC[k]:!acShutT(t));
+      acAttr(h,'data-kal',al?'1':'');
       acAttr(h,'data-ac',k);acAttr(h,'role','button');acAttr(h,'tabindex','0');acAttr(h,'aria-expanded',String(open));
       acChev(h);acCls(h,'ach',true);acCls(h,'ack',!open);M.forEach(m=>acCls(m,'acg',!open))});
   });
@@ -4312,16 +4315,22 @@ function acKur(){
     let b=x.querySelector<HTMLElement>(':scope>.xmo');if(n<=5){b?.remove();acCls(x,'xkis',false);return}
     if(!b){b=document.createElement('button');(b as HTMLButtonElement).type='button';b.className='xmo';x.appendChild(b)}
     b.dataset.ac=k;acCls(x,'xkis',!open);const h=`${open?'Daha az göster':`${n-4} satır daha`}${ic('i-chev')}`;if((b as any)._h!==h){b.innerHTML=h;(b as any)._h=h}});
-  document.querySelectorAll<HTMLElement>('.mfeed .fr .fh').forEach(f=>acCls(f,'fop',AC_TXT.has((f.textContent||'').slice(0,60))));
+  // üst kartlar (dikkat isteyenler, bugün saat saat): fren devredeyken dikkat kartı kapanmaz
+  document.querySelectorAll<HTMLElement>('.catt,.cday').forEach(c=>{const k='k:'+(c.classList.contains('catt')?'dikkat':'gün'),al=c.matches(AC_AL),open=al||!(k in AC)||!!AC[k],hd=c.querySelector<HTMLElement>('.cah');if(!hd)return;
+    acAttr(c,'data-ac',k);acAttr(c,'data-kal',al?'1':'');acCls(c,'acc1',true);acCls(c,'ack',!open);acChev(hd)});
+  // iki satırdan uzun not: sağında ok çıkar (satır başına bir kez ölçülür)
+  document.querySelectorAll<HTMLElement>('.mfeed .fr .fh').forEach(f=>{const op=AC_TXT.has((f.textContent||'').slice(0,60)),r=f.closest('.fr') as any;
+    if(r._u==null&&f.clientHeight){acCls(f,'fop',false);r._u=f.scrollHeight>f.clientHeight+2}
+    acCls(f,'fop',op);if(r._u){acCls(r,'fuz',true);acCls(r,'ack',!op);acChev(r)}});
 }
 function acSet(k: string,open: boolean){AC=acMap();AC[k]=open?1:0;localStore('masal_ac',JSON.stringify(AC));acKur()}
 document.addEventListener('click',e=>{const t=e.target as HTMLElement;
   const f=t.closest?.('.mfeed .fr') as HTMLElement;
-  if(f&&!t.closest('button,a')){const h=f.querySelector('.fh');if(h){const k=(h.textContent||'').slice(0,60);if(AC_TXT.has(k))AC_TXT.delete(k);else AC_TXT.add(k);acKur()}return}
+  if(f&&f.classList.contains('fuz')&&!t.closest('button,a')){const h=f.querySelector('.fh');if(h){const k=(h.textContent||'').slice(0,60);if(AC_TXT.has(k))AC_TXT.delete(k);else AC_TXT.add(k);acKur()}return}
   const x=t.closest?.('.xmo') as HTMLElement;if(x){acSet(x.dataset.ac!,x.parentElement!.classList.contains('xkis'));return}
   if(t.closest?.('button,a,input,.live'))return;
-  const h=t.closest?.('h2[data-ac]') as HTMLElement;if(h){const o=h.classList.contains('ack');acSet(h.dataset.ac!,o);
+  const h=t.closest?.('h2[data-ac]') as HTMLElement;if(h){const o=h.classList.contains('ack');if(!o&&h.dataset.kal){toast('Uyarı varken bu bölüm kapanmaz');return}acSet(h.dataset.ac!,o);
     if(o)for(let n=h.nextElementSibling;n&&n.tagName!=='H2';n=n.nextElementSibling){const m=n;m.classList.add('acin');setTimeout(()=>m.classList.remove('acin'),260)}return}
-  const c=t.closest?.('.acc1[data-ac]') as HTMLElement;if(c&&(c.classList.contains('ack')||t.closest('.ah2,.kmh,.hac,.ast')))acSet(c.dataset.ac!,c.classList.contains('ack'))});
+  const c=t.closest?.('.acc1[data-ac]') as HTMLElement;if(c&&(c.classList.contains('ack')||t.closest('.ah2,.kmh,.hac,.ast,.cah'))){if(c.dataset.kal&&!c.classList.contains('ack')){toast('Uyarı varken bu bölüm kapanmaz');return}acSet(c.dataset.ac!,c.classList.contains('ack'))}});
 document.addEventListener('keydown',e=>{const h=(e.target as HTMLElement);if((e.key==='Enter'||e.key===' ')&&h.matches?.('h2[data-ac]')){e.preventDefault();h.click()}});
 let ACT=0;new MutationObserver(()=>{if(ACT)return;acKur();ACT=requestAnimationFrame(()=>{ACT=0;acKur()})}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
