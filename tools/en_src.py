@@ -2240,6 +2240,11 @@ EN.update({  # 1.183.13: Ajan masası, durum penceresi ve kazanç kapıları
     'Yeniden başlatınca masa yeniden alım yapar ve bugünden itibaren 10 USDT daha kaybedebilir.': 'After a restart the desk buys again and can lose another 10 USDT from today.',
     'Simya · cüzdandan para çıktı': 'Simya · money left the wallet',
     'Simya cüzdanından 15,00 USDT çıktı. Sen yapmadıysan hemen kontrol et.': "15.00 USDT left the Simya wallet. If it wasn't you, check right away.",
+    "OKX Global'den para çıktı: −15 USDT": 'Money left OKX Global: −15 USDT',
+    "OKX Global'den 15 USDT çekildi; bunu Masal yapmadı. Sen yapmadıysan hemen kontrol et.": "15 USDT was withdrawn from OKX Global; Masal did not do it. If it wasn't you, check right away.",
+    "KASA'dan para çıktı: −15 USDT": 'Money left KASA: −15 USDT',
+    "KASA cüzdanından 15 USDT çıktı; Masal KASA'dan para gönderemez. Sen yapmadıysan hemen kontrol et.": "15 USDT left the KASA wallet; Masal cannot send from KASA. If it wasn't you, check right away.",
+    'OKX TR hesabından 15 USDT çekildi. Sen yapmadıysan hemen kontrol et.': "15 USDT was withdrawn from OKX TR. If it wasn't you, check right away.",
 })
 
 def main():

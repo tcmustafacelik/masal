@@ -1329,6 +1329,10 @@ def _turn(state, S, N, t_start):
         gd = _CACHE.pop("gmoney_out", None)
         if gd is not None:
             money.gscan(state, L, N, note, gd)  # OKX Global'e doğrudan gelen yatırma
+        gw = _CACHE.pop("gwd_out", None)
+        if gw is not None:
+            money.gwscan(state, L, N, note, gw)  # Masal'ın yapmadığı Global çekimi: uyarı
+        money.kscan(state, L, N, note)  # KASA'dan para çıktıysa uyarı
         th = _CACHE.get("money_t")
         if time.time() - _CACHE.get("money", 0) >= 30 and not (th and th.is_alive()):
             _CACHE["money"] = time.time()
@@ -1342,6 +1346,10 @@ def _turn(state, S, N, t_start):
                     _CACHE["gmoney_out"] = money.gfetch()
                 except Exception as e:
                     print("Global yatırma geçmişi okunamadı:", e)
+                try:
+                    _CACHE["gwd_out"] = money.gwfetch()
+                except Exception as e:
+                    print("Global çekim geçmişi okunamadı:", e)
             _CACHE["money_t"] = threading.Thread(target=_mbg, daemon=True)
             _CACHE["money_t"].start()
     except Exception as e:

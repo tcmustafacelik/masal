@@ -1,10 +1,17 @@
 {
-  "version": "1.192.5",
+  "version": "1.192.6",
   "date": "2026-12-23",
   "notes": [
-    "Simya cüzdanından elle para çıkarsa telefona uyarı gelir; zarar freni daha hızlı ve zincirle doğrulanır"
+    "OKX hesaplarından ya da KASA'dan Masal'ın yapmadığı bir para çıkışı olursa telefona uyarı gelir"
   ],
   "history": [
+    {
+      "version": "1.192.6",
+      "date": "2026-12-23",
+      "notes": [
+        "OKX hesaplarından ya da KASA'dan Masal'ın yapmadığı bir para çıkışı olursa telefona uyarı gelir"
+      ]
+    },
     {
       "version": "1.192.5",
       "date": "2026-12-23",
@@ -101,13 +108,6 @@
       "date": "2026-12-23",
       "notes": [
         "Simya en az likidite: kutularda ham sonucun yanında botun stop, kademe ve ücretiyle sonucu da yazar (parasız, canlı fiyatla ölçülür)"
-      ]
-    },
-    {
-      "version": "1.187.0",
-      "date": "2026-12-23",
-      "notes": [
-        "Simya en az likidite: 50k seçeneği ve elle yazılan değer eklendi; bot 25k üstü havuzları da alım yapmadan ölçüyor, kutularda gerçek sonuç yazar"
       ]
     }
   ]

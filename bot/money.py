@@ -20,7 +20,7 @@ def _amt(x):
 
 
 def _fmt(ccy, amt):
-    return f"{para(amt)} TL" if ccy == config.CASH else f"{amt:.8f}".rstrip("0").rstrip(".") + f" {ccy}"
+    return f"{para(amt)} TL" if ccy == config.CASH else f"{amt:.8f}".rstrip("0").rstrip(".").replace(".", ",") + f" {ccy}"
 
 
 def fetch_events(api):
@@ -44,7 +44,8 @@ def fetch_events(api):
         rows = api._req("GET", "/api/v5/asset/withdrawal-history?limit=20")
         for r in rows:
             if str(r.get("state")) == "2":
-                out.append((f"wd:{r.get('wdId')}", "cekme", r.get("ccy"), _amt(r.get("amt")), int(r.get("ts") or 0)))
+                out.append((f"wd:{r.get('wdId')}", "cekme", r.get("ccy"), _amt(r.get("amt")), int(r.get("ts") or 0),
+                            {"wd": r.get("wdId"), "cid": r.get("clientId")}))
         if len(rows) >= 20:
             floor["cekme"] = min(int(r.get("ts") or 0) for r in rows)
     except Exception as e:
@@ -93,6 +94,17 @@ MSG = {
 SIGN = {"yatirma": "+", "cekme": "−", "alimsatima": "", "fonlamaya": ""}
 
 
+HAND = "Sen yapmadıysan hemen kontrol et."
+
+
+def _own_wd(state, wd, cid):
+    """Çekim Masal'ın bir aktarım işine mi ait (borsanın çekim kimliği ya da bizim verdiğimiz kimlik)."""
+    for j in (state.get("xfer") or {}).get("jobs") or []:
+        if wd and str(j.get("wdId") or "") == str(wd) or cid and str(j.get("id") or "")[:32] == str(cid):
+            return True
+    return False
+
+
 def fetch():
     """Ağ kısmı (arka planda çalışabilir): hareketler ve TL bakiyeleri. Anahtar yoksa None."""
     import os
@@ -135,8 +147,12 @@ def scan(state, L, N, note, data=None):
             # Otomatik bölüştürme açıkken para Spot botuna verilmez: "Alım-satım hesabına aktar" yönlendirmesi yanlış olurdu
             body = "OKX TR hesabına {x} geldi. Otomatik bölüştürme açık: yeni yatırma yarı yarıya Futures ve Global spot masalarına gönderilir."
         x = _fmt(ccy, amt)
+        if kind == "cekme":  # Masal'ın kendi aktarımı değilse (kimlikle bilinir; TL çekimi hep elle) uyarı eklenir
+            meta = ev[5] if len(ev) > 5 and isinstance(ev[5], dict) else None
+            if (meta and not _own_wd(state, meta.get("wd"), meta.get("cid"))) or (meta is None and ccy == config.CASH):
+                body, tags = body + " " + HAND, ["rotating_light"]
         note(L, f"{title}: {SIGN[kind]}{x}")
-        N.add("money", f"{title}: {SIGN[kind]}{x}", body.format(x=x), 4, tags)
+        N.add("money", f"{title}: {SIGN[kind]}{x}", body.format(x=x), 5 if HAND in body else 4, tags)
     # Kaynaklardan biri TL hareketini göstermezse bakiye farkından yakalanır
     prev = mem.get("bal") or {}
     if mem.get("init") and not found:
@@ -208,3 +224,61 @@ def gscan(state, L, N, note, rows):
     cur = [r[0] for r in rows]
     mem["gseen"] = [k for k in (mem.get("gseen") or []) if k not in set(cur)][-100:] + cur
     mem["ginit"] = True
+
+
+# --- Elle çıkan para uyarısı (1.192.6): OKX Global çekimleri ve KASA (yalnız okur, para göndermez) ---
+
+def gwfetch():
+    """Global çekim geçmişi (arka planda). Global anahtarı yoksa None. [(anahtar, ccy, miktar, zaman, wdId, clientId)]"""
+    from .transfer import Ex
+    ex = Ex("https://www.okx.com", "OKXG")
+    if not ex.ok:
+        return None
+    return sorted(((f"gwd:{r.get('wdId')}", r.get("ccy"), _amt(r.get("amt")), int(r.get("ts") or 0), r.get("wdId"), r.get("clientId"))
+                   for r in ex.req("GET", "/api/v5/asset/withdrawal-history?limit=20")
+                   if str(r.get("state")) not in ("-1", "-2", "-3")), key=lambda e: e[3])  # reddedilen / iptal sayılmaz
+
+
+def gwscan(state, L, N, note, rows):
+    """Masal'ın aktarımı olmayan yeni Global çekimi: telefona uyarı. Tamamlanması beklenmez (erken haber verilsin)."""
+    if rows is None:
+        return
+    mem = state.setdefault("money", {"seen": [], "init": False})
+    first, seen = "gwseen" not in mem, set(mem.get("gwseen") or [])
+    now = int(time.time() * 1000)
+    for key, ccy, amt, ts, wd, cid in rows:
+        if key in seen or first and now - ts > 6 * 3600 * 1000 or _own_wd(state, wd, cid) or ccy in ("USDT", "USDC") and amt < 0.01:
+            continue
+        x = _fmt(ccy, amt)
+        note(L, f"OKX Global'den para çıktı: −{x}")
+        N.add("alerts", f"OKX Global'den para çıktı: −{x}", f"OKX Global'den {x} çekildi; bunu Masal yapmadı. {HAND}", 5, ["rotating_light"])
+    cur = [r[0] for r in rows]
+    mem["gwseen"] = [k for k in (mem.get("gwseen") or []) if k not in set(cur)][-100:] + cur
+
+
+KASA_MIN = {"usdt": 0.5, "eth": 0.002}  # bundan küçük azalma (ağ ücreti) bildirilmez
+
+
+def kscan(state, L, N, note):
+    """KASA bakiyesi azaldıysa uyarı. Masal KASA'dan para gönderemez (anahtarı yok): her azalma elledir. Zincir düğümü bazen
+    eski bakiye verir: azalma iki ayrı okumada görülmeden bildirilmez."""
+    k = (state.get("xfer") or {}).get("kasa")
+    if not isinstance(k, dict) or not k.get("ts"):
+        return
+    mem = state.setdefault("money", {"seen": [], "init": False})
+    m = mem.get("kasa")
+    if not isinstance(m, dict):
+        mem["kasa"] = {"ts": k["ts"], **{c: _amt(k.get(c)) for c in KASA_MIN}, "low": 0}
+        return
+    if k["ts"] == m.get("ts"):
+        return
+    m["ts"] = k["ts"]
+    down = {c: round(m.get(c, 0) - _amt(k.get(c)), 6) for c in KASA_MIN}
+    if any(down[c] >= KASA_MIN[c] for c in KASA_MIN):
+        m["low"] = int(m.get("low") or 0) + 1
+        if m["low"] < 2:
+            return
+        x = " ve ".join(_fmt(c.upper(), round(down[c], 2 if c == "usdt" else 6)) for c in KASA_MIN if down[c] >= KASA_MIN[c])
+        note(L, f"KASA'dan para çıktı: −{x}")
+        N.add("alerts", f"KASA'dan para çıktı: −{x}", f"KASA cüzdanından {x} çıktı; Masal KASA'dan para gönderemez. {HAND}", 5, ["rotating_light"])
+    m.update({c: _amt(k.get(c)) for c in KASA_MIN}, low=0)
