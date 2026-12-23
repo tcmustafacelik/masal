@@ -145,13 +145,7 @@ function mmAgents(): any[][] {
 function mmAgentCards(): string {
   return mmAgents().map(([k, i, n, r, s, body]) => `<div class="agent a-${k}${/ast on/.test(s) ? ' alive' : ' aidle'}"><div class="ah2"><span class="aic">${ic(i)}</span><b>${n}</b></div>${s}<small class="arole">${r}</small>${body}</div>`).join('');
 }
-/** Simya akışı: alınan = gerçek masanın otomatik alımları (elde + 24 saat içinde alınıp satılan); masa kilitliyken — */
-function mmFlow(): string {
-  const R = mmR(), D = Date.now() - 864e5;
-  const got = !R || mmLocked() ? null : new Set([...((R.positions || []) as any[]).filter((p: any) => !p.man && !p.hand && +p.ts > D).map((p: any) => p.mint),
-    ...((R.trades || []) as any[]).filter((t: any) => t.side === 'SAT' && !t.own && +t.bts > D).map((t: any) => t.mint)]).size;
-  return flowCard((mmP() || {}).flow, got, 'güvenli', 'alınan');
-}
+const mmFlow = () => flowCard((mmP() || {}).flow, 'güvenli', 'alınan');
 
 /** Simya nöbetçileri (komuta özeti): cüzdan, fren, veri */
 function mmNobet(): [string, string, string, string, string][] {
@@ -246,8 +240,8 @@ function renderMeme(): string {
       <p class="mnote">${ic('i-shield')}Bütçe cüzdandaki gerçek para; kâr masada kalır. ${mp?.on ? `Yatırdığın her paranın ${mmPct(+mp.pct || 0)} kadarı buraya gelir.` : 'Para yalnız senin gönderdiğin kadardır.'}</p></div>
     ${mmFlow()}
     <h2 class="mh">${ic('i-coins')}Elde tokenler<span class="hsum">${pos.length} token${real ? '' : lk ? ' · sinyal masası (kilitli)' : ' · sinyal masası'}</span><button class="mset" type="button" id="mmBuyBtn">${ic('i-buy')}Elle al</button></h2>
-    ${jobCard('meme')}${wait.length && !JOB ? `<p class="mnote">${ic('i-shield')}Elle alım isteği Bekçi kontrolünde: ${wait.map((x: any) => `<b>${escH(mmShort(String(x.q || '')))}</b>`).join(', ')}. Geçerse birkaç saniyede alınır; geçmezse sebebi canlı akışta yazar.</p>` : ''}
-    ${prow ? `<div class="card list gpos">${prow}</div><p class="hint" style="margin:6px 2px 0">Elle satmak için satırı sola kaydır. Çubuk: zarar kes ↔ hedef; çizgiler kâr al kademeleri. Halka: RugCheck güven puanı (100 en iyi), alım anında.</p>` : `<div class="card"><div class="empty">${ic('i-eye')}<div>${v.on ? 'Gözcü pump arıyor; şart oluşunca alır' : 'Masa kapalı'}</div></div></div>`}
+    ${jobCard('meme')}${wait.length && !jobOf('meme') ? `<p class="mnote">${ic('i-shield')}Elle alım isteği Bekçi kontrolünde: ${wait.map((x: any) => `<b>${escH(mmShort(String(x.q || '')))}</b>`).join(', ')}. Geçerse birkaç saniyede alınır; geçmezse sebebi canlı akışta yazar.</p>` : ''}
+    ${prow ? `<div class="card list gpos">${prow}</div><p class="hint" style="margin:6px 2px 0">Elle satmak için satırı sola kaydır. Çubuk: zarar kes ↔ hedef; çizgiler kâr al kademeleri. Halka: RugCheck güven puanı (100 en iyi, 70 altı alınmaz), alım anında.</p>` : `<div class="card"><div class="empty">${ic('i-eye')}<div>${v.on ? 'Gözcü pump arıyor; şart oluşunca alır' : 'Masa kapalı'}</div></div></div>`}
     ${trow ? `<h2 class="mh">${ic('i-list')}İşlemler<span class="hsum">son ${tr.length}</span></h2><div class="card list">${trow}</div>` : ''}
     <h2 class="mh">${ic('i-spark')}Ajanlar<span class="hsum">${wr == null ? 'henüz satış yok' : 'kazanma %' + nf(+wr, 0)}</span></h2>
     <div class="agrid">${mmAgentCards()}</div>
@@ -356,28 +350,29 @@ function mmBuy(mint0: string) {
     const ok = await mmCmdSend({desk: 'meme', act: 'buy', sym, amt}, held ? 'Simya elle ekle' : 'Simya elle al', `${held ? String(held.sym || '').slice(0, 14) : sym.length > 12 ? mmShort(sym) : sym} isteği gönderildi; Bekçi kontrolünden geçerse birkaç saniyede alınır`);
     if (ok) {q.hidden = true; // o ana kadar görünen notlar bu isteğin sonucu sayılmaz (telefon saati botunkinden farklı olabilir: zaman yerine sıra)
       const last = [...(((mmP() || {}).log || []) as any[]), ...((mmR()?.log || []) as any[])].reduce((m: number, l: any) => Math.max(m, +l?.[0] || 0), 0);
-      MM_PEND = {ts: Date.now(), seen: last}; JOB = {desk: 'meme', n: held ? String(held.sym || '').slice(0, 14) : sym.length > 12 ? mmShort(sym) : sym, ts: Date.now(), st: 0, seen: last, steps: [['İstek', 'bota gidiyor'], ['Bekçi kontrolü', 'havuz ve rapor okunuyor'], ['Alım', 'Simya cüzdanından alınıyor']]}; if (typeof fastWatch === 'function') fastWatch()} else go.disabled = false;
+      MM_PEND = {ts: Date.now(), seen: last}; jobAdd({desk: 'meme', n: held ? String(held.sym || '').slice(0, 14) : sym.length > 12 ? mmShort(sym) : sym, ts: Date.now(), st: 0, seen: last, steps: [['İstek', 'bota gidiyor'], ['Bekçi kontrolü', 'havuz ve rapor okunuyor'], ['Alım', 'Simya cüzdanından alınıyor']]}); if (typeof fastWatch === 'function') fastWatch()} else go.disabled = false;
   };
   q.hidden = false;
 }
 /** Elle alım isteğinin sonucu, bir kez bildirilir: Bekçi engeli (sinyal akışı) ya da gerçek masanın alım / engel notu */
 function mmWatch() {
+  if (!MM_PEND) {const j = jobOf('meme'); if (j) MM_PEND = {ts: j.ts, seen: j.seen, ok: j.st > 1}} // uygulama yeniden açıldıysa süren istek (bu dosya app.js'ten önce yüklenir)
   const P = MM_PEND;
   if (!P) return;
-  if (Date.now() - P.ts > 240000) {MM_PEND = null; if (JOB?.desk === 'meme') {JOB.err = 'sonuç gelmedi; canlı akışa bak'; JOB.end = Date.now()} return}
-  if (JOB?.desk === 'meme' && !JOB.st && ((mmP() || {}).mreq || []).length) JOB.st = 1;
+  if (Date.now() - P.ts > 240000) {MM_PEND = null; const j = jobOf('meme'); jobEnd(j, j?.st || 0, 'sonuç gelmedi; canlı akışa bak'); return}
+  const J = jobOf('meme'); if (J && !J.st && ((mmP() || {}).mreq || []).length) {J.st = 1; jobSave()}
   const fresh = (l: any) => Array.isArray(l) && +l[0] > P.seen;
   const tell = (raw: any) => {MM_PEND = null; const t = mmNote(raw), i = t.indexOf(' · '), j = t.indexOf(': '), w = i > 0 ? t.slice(i + 3) : j > 0 ? t.slice(j + 2) : t;
-    if (JOB?.desk === 'meme') {JOB.st = P.ok ? 2 : 1; JOB.err = w.slice(0, 80); JOB.end = Date.now()} toast('Elle alım yapılmadı', w)};
+    jobEnd(J, P.ok ? 2 : 1, w); toast('Elle alım yapılmadı', w)};
   for (const l of (((mmP() || {}).log || []) as any[]).filter(fresh).sort((a: any, b: any) => +a[0] - +b[0])) {
     const t = String(l[2]);
     if (/elle alım yapılmadı|elle alım: istek okunamadı/.test(t)) return tell(t);
-    if (/^AL .* · elle (alındı|eklendi)$/.test(t)) {P.seen = +l[0]; P.ok = true; if (JOB?.desk === 'meme') JOB.st = 2}
+    if (/^AL .* · elle (alındı|eklendi)$/.test(t)) {P.seen = +l[0]; P.ok = true; if (J) {J.st = 2; J.seen = P.seen; jobSave()}}
   }
   if (!P.ok || mmLocked()) return;
   for (const l of ((mmR()?.log || []) as any[]).filter(fresh).sort((a: any, b: any) => +a[0] - +b[0])) {
     const t = String(l[2]);
-    if (/^GERÇEK AL /.test(t)) {MM_PEND = null; if (JOB?.desk === 'meme') {JOB.st = 2; JOB.end = Date.now()} toast('Elle alım yapıldı'); return}
+    if (/^GERÇEK AL /.test(t)) {MM_PEND = null; jobEnd(J, 2); toast('Elle alım yapıldı'); return}
     if (/^GERÇEK (ENGEL |\S+ alınamadı)/.test(t)) return tell(t);
   }
 }

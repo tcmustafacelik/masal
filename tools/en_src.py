@@ -2190,10 +2190,15 @@ EN.update({  # 1.183.13: Ajan masası, durum penceresi ve kazanç kapıları
     "Hiçbiri elenmedi": "None rejected", "Henüz sinyal yok": "No signals yet", "sayım {0} sonrası": "counting since {0}", "Güven puanı": "Trust score", "{0} · emir gerçekleşti": "{0} · order filled", "rapor yok": "no report",
     "geçen": "passed", "açılan": "opened", "yenileyici kapalı": "renewer closed", "günlük sınır": "daily limit", "yer dolu": "slots full", "aynı yön dolu": "side full", "seans kapalı": "market closed", "ters yön": "opposite side",
     "elle emir": "manual order", "Kontrol ve emir": "Check and order", "bot açıyor": "bot is opening", "bot ekliyor": "bot is adding", "bot alıyor": "bot is buying",
-    "Elle emir yapılmadı": "Manual order not placed", "sonuç gelmedi; bot notlarına bak": "no result; see bot notes", "İstek": "Request", "bota gidiyor": "going to the bot", "Bekçi kontrolü": "Guard check", "havuz ve rapor okunuyor": "reading pool and report",
+    "{0} · emir yapılmadı": "{0} · order not placed", "{0} {1} · emir yapılmadı": "{0} {1} · order not placed", "{0} {1} · emir gerçekleşti": "{0} {1} · order filled", "Geçti ama masa almadı": "Passed but desk did not buy",
+    "masa durdu": "desk stopped", "zaten açık": "already open", "zaten var": "already held", "bütçe bekliyor": "awaiting budget", "boş para yok": "no free funds", "pay dolu": "share full", "haber yasağı": "news ban",
+    "fonlama yüksek": "high funding", "stop çok uzak": "stop too far", "tutar küçük": "amount too small", "borsa almadı": "exchange declined", "sözleşme yok": "no contract", "sonuç bekleniyor": "awaiting result",
+    "boş SOL yok": "no free SOL", "kazanç kapısı": "profit gate", "fiyat etkisi": "price impact", "alım olmadı": "buy failed",
+    "Bütçe cüzdandaki gerçek para; kâr masada kalır. Para yalnız senin gönderdiğin kadardır.": "The budget is the real money in the wallet; profit stays at the desk. Only what you send is here.",
+    "hacim {0}x · alıcı {1}/{2} · {3} dk {4}": "volume {0}x · buyers {1}/{2} · {3} min {4}", "sonuç gelmedi; bot notlarına bak": "no result; see bot notes", "İstek": "Request", "bota gidiyor": "going to the bot", "Bekçi kontrolü": "Guard check", "havuz ve rapor okunuyor": "reading pool and report",
     "Alım": "Buy", "Simya cüzdanından alınıyor": "buying from the Simya wallet", "tamam": "done", "sırada": "next", "sonuç gelmedi; canlı akışa bak": "no result; see the live feed",
-    "Elle satmak için satırı sola kaydır. Çubuk: zarar kes ↔ hedef; çizgiler kâr al kademeleri. Halka: RugCheck güven puanı ({0} en iyi), alım anında.":
-        "Swipe a row left to sell by hand. Bar: stop loss ↔ target; lines are take-profit steps. Ring: RugCheck trust score ({0} is best) at purchase.",
+    "Elle satmak için satırı sola kaydır. Çubuk: zarar kes ↔ hedef; çizgiler kâr al kademeleri. Halka: RugCheck güven puanı ({0} en iyi, {1} altı alınmaz), alım anında.":
+        "Swipe a row left to sell by hand. Bar: stop loss ↔ target; lines are take-profit steps. Ring: RugCheck trust score ({0} is best, below {1} is not bought) at purchase.",
 })
 
 def main():

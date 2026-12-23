@@ -1081,4 +1081,4 @@ def public(state, S=None):
             "trades": M["trades"][-40:][::-1], "log": M["log"][-40:][::-1], "equity_series": M["equity"][-200:], "fav": config.top_earners(M["trades"]),
             "sells": len(sells), "win_rate": round(len(wins) / len(sells) * 100) if sells else None,
             "updated": M.get("snap"), "err": _SNAP.get("err") or "", "agents": M.get("agents") or {}, "golge": golge_public(M),
-            "liq": liq_public(M, S), "yas": age_public(M, S), "flow": akis.public(M)}
+            "liq": liq_public(M, S), "yas": age_public(M, S), "flow": akis.public(M, None, state.get("memer"))}

@@ -22,7 +22,7 @@ import re
 import threading
 import time
 
-from . import config, transfer, haber
+from . import akis, config, transfer, haber
 
 DEFAULT = {"real": False, "real_budget": 30.0, "real_lev": 3, "max_loss": 10.0, "real_reset": 0, "ret": 0, "hand_sync": True}
 LEVS = (1, 2, 3, 5, 10, 20)  # 5: uygulamadaki kaldıraç seçenekleri (varsayılan 3x)
@@ -1297,6 +1297,28 @@ def _hand_link(L, R, cfg):
         del L["positions"][c]  # borsada kapandı (elle ya da stop): motorda hak tutmasın
 
 
+FLOW = (("masa durdu", "masa durdu"), ("günlük zarar", "günlük sınır"), ("kural yenileyici", "yenileyici kapalı"), ("zaten açık", "zaten açık"),
+        ("bütçe henüz", "bütçe bekliyor"), ("masada boş", "boş para yok"), ("hisse payı", "pay dolu"), ("kripto payı", "pay dolu"),
+        ("seans", "seans kapalı"), ("haber", "haber yasağı"), ("fonlama", "fonlama yüksek"), ("stop %", "stop çok uzak"),
+        ("en küçük", "tutar küçük"), ("borsa", "borsa almadı"), ("sözleşme", "sözleşme yok"))  # akış çubuğundaki kısa sebepler
+
+
+def _last(R):
+    return R["log"][-1] if R.get("log") else None
+
+
+def _flow(R, ev, had, n0):
+    """Akış sayımı (akis.real): açma isteğinin sonucu masanın kendi notundan okunur. Elle açma sayılmaz; karar vermez, hata vermez."""
+    try:
+        if str(ev[6]).startswith("elle"):
+            return
+        n = _last(R)
+        t = str(n[2]) if n is not None and n is not n0 else ""
+        akis.real(R, ev[1], had, t.split(": ", 1)[1] if t.startswith("GERÇEK ENGEL ") and ": " in t else "borsa almadı", FLOW)
+    except Exception as e:
+        print("Akış sayımı yazılamadı:", e)
+
+
 def _loop():
     D = _Desk()
     last = 0.0
@@ -1312,9 +1334,11 @@ def _loop():
                     if time.time() - last >= 3:
                         _sync(D, R, cfg)
                         last = time.time()
+                    had, n0 = ev[1] in R["pos"], _last(R)
                     try:
                         _open(D, R, cfg, ev)
                     finally:
+                        _flow(R, ev, had, n0)
                         if ev[1] not in R["pos"] and ev[1] not in (R.get("opening") or {}):
                             _REJ.put((ev[1], ev[2]))
                 elif ev and ev[0] == "add":

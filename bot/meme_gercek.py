@@ -37,7 +37,7 @@ import urllib.request
 
 from cryptography.hazmat.primitives import serialization
 
-from . import config
+from . import akis, config
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 RPC = os.environ.get("MEME_SOL_RPC") or "https://api.mainnet-beta.solana.com"  # isteğe bağlı özel RPC (gizli ayar)
@@ -806,6 +806,10 @@ def _edge_bad(R, now=None):
     return None
 
 
+FLOW = (("masa durdu", "masa durdu"), ("zaten var", "zaten var"), ("boş SOL", "boş SOL yok"), ("son ", "kazanç kapısı"), ("en fazla", "yer dolu"),
+        ("fiyat etkisi", "fiyat etkisi"), ("alınamadı", "alım olmadı"))  # akış çubuğundaki kısa sebepler (akis.real)
+
+
 def _buy(key, R, ev, cfg):
     _, m, sym, why = ev[:4]
     opt = ev[4] if len(ev) > 4 and isinstance(ev[4], dict) else {}
@@ -846,6 +850,8 @@ def _buy(key, R, ev, cfg):
     if not bad and not add and len(R["pos"]) >= cfg["max_pos"]:
         bad = f"en fazla {cfg['max_pos']} token"
     if bad:
+        if not man:
+            akis.real(R, m, True, bad, FLOW)  # yalnız sayım (bot/akis.py)
         if bad.startswith(f"son {EDGE_DAYS} günde") and not man:
             now = time.time()
             if now - float(R.get("edgew_ts") or 0) < 6 * 3600:
@@ -870,9 +876,13 @@ def _buy(key, R, ev, cfg):
         imp = max(0.0, (1 - float(o["outUsdValue"]) / float(o["inUsdValue"])) * 100)
     else:
         _note(R, "risk", f"GERÇEK ENGEL {sym}: fiyat etkisi okunamadı; alım yapılmadı")
+        if not man:
+            akis.real(R, m, True, "fiyat etkisi", FLOW)
         return
     if imp > cfg["max_slip"]:
         _note(R, "risk", f"GERÇEK ENGEL {sym}: fiyat etkisi %{imp:.1f}, sınır %{cfg['max_slip']:g}")
+        if not man:
+            akis.real(R, m, True, "fiyat etkisi", FLOW)
         return
     R.setdefault("buy_pend", {})[m] = int(time.time() * 1000)  # yanıt gelmezse eşitleme yalnız bu tokeni sahiplenir
     r = _execute(key, o)
@@ -897,6 +907,8 @@ def _buy(key, R, ev, cfg):
                        "ui": 0.0, "px": 0.0, "val": 0.0, "why": why, "buy_ts": int(time.time() * 1000), **({"man": True} if man else {})}
     R["sol"] -= amt
     _note(R, "buy", f"GERÇEK AL {sym} {amt:.4f} SOL ({config.usdt(amt * R['solpx'])}) · etki %{imp:.1f} · {why}")
+    if not man:
+        akis.real(R, m, False, None, FLOW)
 
 
 BUY_SETTLE = 600_000  # ms: alım / eklemeden sonra cüzdan okuması bu süre kısmi satış sayılmaz
@@ -1259,6 +1271,8 @@ def _loop():
                 R["err"] = str(e)[:160]
                 if ev and ev[0] == "buy":
                     _note(R, "risk", f"GERÇEK {ev[2]} alınamadı: {str(e)[:100]}")
+                    if not (len(ev) > 4 and isinstance(ev[4], dict) and "usd" in ev[4]):
+                        akis.real(R, ev[1], True, "alınamadı", FLOW)
                 elif ev and ev[0] == "sell" and ev[1] in R["pos"] and len(ev) > 3 and ev[3] < 1:
                     R["pos"][ev[1]]["tp_due"] = ev[3]  # kısmi kâr al yeniden denenir (hepsi satılmaz)
                     R["pos"][ev[1]]["tp_due_ts"] = int(time.time() * 1000)

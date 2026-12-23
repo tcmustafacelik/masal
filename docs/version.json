@@ -1,10 +1,17 @@
 {
-  "version": "1.190.0",
+  "version": "1.190.1",
   "date": "2026-12-23",
   "notes": [
-    "Simya, Futures ve Hisse'de sinyal akışı ve elenme sebepleri; Simya'da güven puanı halkası; elle emirlerde canlı adımlar; yeni pozisyon vurgusu"
+    "Akışta gerçek masanın aldığı ve almadığı sinyaller, ret sebepleriyle; her elle emrin kendi kartı, uygulama kapanıp açılınca sürer"
   ],
   "history": [
+    {
+      "version": "1.190.1",
+      "date": "2026-12-23",
+      "notes": [
+        "Akışta gerçek masanın aldığı ve almadığı sinyaller, ret sebepleriyle; her elle emrin kendi kartı, uygulama kapanıp açılınca sürer"
+      ]
+    },
     {
       "version": "1.190.0",
       "date": "2026-12-23",
@@ -107,13 +114,6 @@
       "date": "2026-12-22",
       "notes": [
         "Spot: OKX TR kısa süre yanıt vermezse bakiye ve emir durumu okuması bir kez daha denenir (emirler yinelenmez)"
-      ]
-    },
-    {
-      "version": "1.184.1",
-      "date": "2026-12-22",
-      "notes": [
-        "Para aktarımı daha güvenli: borsa yanıt vermezse (502 / zaman aşımı) işlem reddedilmiş sayılmaz, önce borsaya sorulur, ikinci kez gönderilmez; eksik İngilizce yazılar tamamlandı"
       ]
     }
   ]

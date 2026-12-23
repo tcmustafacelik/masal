@@ -784,4 +784,4 @@ def public(state):
             "watch": watch_list(L, {c: p for c, p in _SNAP.get("px", {}).items()}),
             "closed": len(pos_pnl), "win_rate": round(len(wins) / len(pos_pnl) * 100) if pos_pnl else None,
             "updated": L.get("snap"), "err": _SNAP.get("err") or "",
-            "flow": akis.public(L, lambda c: c not in HISSE), "flow_h": akis.public(L, lambda c: c in HISSE)}
+            "flow": akis.public(L, lambda c: c not in HISSE, state.get("levr")), "flow_h": akis.public(L, lambda c: c in HISSE, state.get("levr"))}

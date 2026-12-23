@@ -1,4 +1,4 @@
-const APP_VERSION='1.190.0';
+const APP_VERSION='1.190.1';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -762,47 +762,51 @@ function deskMarket(x: 'g'|'sw'): string{
       <div class="end"><b>${px(q.last)}</b><span class="pill ${cls(q.ch)||'z'}"><i>${q.ch>=0?'▲':'▼'}</i>%${nf(Math.abs(q.ch))}</span></div></div>`);
   return `<h2 class="mh">${ic('i-chart')}Piyasa<span class="hsum">OKX Global ${x==='g'?'spot':'futures'} · canlı</span></h2><div class="card list mk">${rows.length?dCut('mk'+x,rows):`<div class="empty">${ic('i-pnl')}<div>Fiyatlar yükleniyor…</div></div>`}</div><p class="hint" style="margin:6px 2px 0">Grafiği görmek için coine dokun.</p>`;
 }
-/** 1.190.0 · Masa akışı (bot/akis.py): sinyal → kontrolden geçen → alınan, altında elenme sebepleri. got null: masa kilitli */
-function flowCard(F: any, got: number|null, mid: string, last: string): string {
+/** 1.190.0 · Masa akışı (bot/akis.py): sinyal → kontrolden geçen → gerçek masanın aldığı (got null: masa kapalı); altında elenme ve masa ret sebepleri */
+function flowCard(F: any, mid: string, last: string): string {
   if (!F || typeof F !== 'object') return '';
-  const sig = +F.sig || 0, ok = +F.ok || 0, g = Math.min(got || 0, ok), red: any[] = (Array.isArray(F.red) ? F.red : []).slice(0, 4);
+  const sig = +F.sig || 0, ok = +F.ok || 0, got = F.got == null ? null : +F.got || 0, g = Math.min(got || 0, ok);
   const st = (c: string, n: string, v: string) => `<div class="fl-${c}"><b>${v}</b><span>${n}</span></div>`;
+  const why = (t: string, l: any, c = '') => Array.isArray(l) && l.length ? `<div class="flr${c}"><span>${t}</span>${l.slice(0, 4).map((x: any) => `<em>${escH(String(x[0]).slice(0, 18))} <b>${nf(+x[1] || 0, 0)}</b></em>`).join('')}</div>` : '';
+  const w = why('Elenme sebebi', F.red) + why('Geçti ama masa almadı', F.no, ' no');
   return `<h2 class="mh">${ic('i-chart')}Akış<span class="hsum">${Date.now() - (+F.t0 || 0) < 864e5 ? `sayım ${new Date(+F.t0).toLocaleTimeString('tr-TR', {hour: '2-digit', minute: '2-digit'})} sonrası` : 'son 24 saat'}</span></h2><div class="card mflw">
     <div class="fls">${st('a', 'sinyal', nf(sig, 0))}${ic('i-chev')}${st('b', mid, nf(ok, 0))}${ic('i-chev')}${st('c', last, got == null ? '—' : nf(got, 0))}</div>
     <div class="flb"><i class="fl-c" style="flex:${g}"></i><i class="fl-b" style="flex:${ok - g}"></i><i class="fl-x" style="flex:${sig ? sig - ok : 1}"></i></div>
-    ${red.length ? `<div class="flr"><span>Elenme sebebi</span>${red.map((x: any) => `<em>${escH(String(x[0]).slice(0, 18))} <b>${nf(+x[1] || 0, 0)}</b></em>`).join('')}</div>` : `<p class="mnote">${sig ? 'Hiçbiri elenmedi' : 'Henüz sinyal yok'}</p>`}</div>`;
+    ${w || `<p class="mnote">${sig ? 'Hiçbiri elenmedi' : 'Henüz sinyal yok'}</p>`}</div>`;
 }
-/** Futures / Hisse akışı: açılan = sinyalle açılmış gerçek pozisyonlar (açık + 24 saat içinde açılıp kapanan) */
-function levFlow(stk: boolean): string {
-  const L: any = (S as any)?.lev, R: any = liveF((S as any)?.levr), D = Date.now() - 864e5, mine = (s: string) => (typeof hsIsStock === 'function' && hsIsStock(s)) === stk;
-  const got = !R ? null : new Set([...((R.positions || []) as any[]).filter((p: any) => !p.hand && !/^elle/.test(p.why || '') && +p.ts > D), ...((R.trades || []) as any[]).filter((t: any) => +t.open > D)].map((p: any) => p.sym).filter(mine)).size;
-  return flowCard(stk ? L?.flow_h : L?.flow, got, 'geçen', 'açılan');
-}
-/** Elle verilen emrin canlı adımları (Simya, Futures, Hisse, Global). st: çalışan adım; sonuç 20 sn görünür kalır.
- *  Simya'yı mmWatch, diğerlerini jobWatch ilerletir. seen: istek anındaki son bot notu (telefon saati değil, sıra) */
-let JOB: {desk: string, n: string, ts: number, st: number, seen: number, steps: string[][], sym?: string, end?: number, err?: string} | null = null;
+const levFlow = (stk: boolean) => flowCard((S as any)?.lev?.[stk ? 'flow_h' : 'flow'], 'geçen', 'açılan');
+/** Elle verilen emirlerin canlı adımları (Simya, Futures, Hisse, Global); her emrin kendi kartı var, uygulama kapanıp açılınca sürer.
+ *  st: çalışan adım; sonuç 20 sn görünür kalır. Simya'yı mmWatch, diğerlerini jobWatch ilerletir. seen: istek anındaki son
+ *  bot notu (telefon saati değil, sıra) */
+interface Job {desk: string, n: string, ts: number, st: number, seen: number, steps: string[][], sym?: string, end?: number, err?: string}
+let JOBS: Job[] = (() => {try {return (JSON.parse(localStore('masal_jobs') || '[]') as Job[]).filter(j => j && j.desk && Array.isArray(j.steps) && Date.now() - j.ts < 270000)} catch (e) {return []}})();
+const jobSave = () => localStore('masal_jobs', JSON.stringify(JOBS));
+const jobOf = (d: string) => JOBS.find(j => j.desk === d && !j.end);
+function jobAdd(j: Job) {JOBS = [...JOBS.filter(x => !(x.desk === j.desk && (j.desk === 'meme' || x.sym === j.sym))), j].slice(-4); jobSave()}
+function jobEnd(J: Job|undefined, st: number, err?: string) {if (!J) return; J.st = st; J.end = Date.now(); if (err) J.err = err.slice(0, 90); jobSave()}
 const jobLogs = (d: string): any[] => (d === 'lev' ? [...((S as any)?.lev?.log || []), ...((S as any)?.levr?.log || [])] : (S as any)?.gspotr?.log || []).filter((l: any) => Array.isArray(l));
 function jobStart(desk: string, sym: string, n: string, run: string) {
-  JOB = {desk, sym, n, ts: Date.now(), st: 1, seen: jobLogs(desk).reduce((m: number, l: any) => Math.max(m, +l[0] || 0), 0), steps: [['İstek', ''], ['Kontrol ve emir', run]]}; renderDeck();
+  jobAdd({desk, sym, n, ts: Date.now(), st: 1, seen: jobLogs(desk).reduce((m: number, l: any) => Math.max(m, +l[0] || 0), 0), steps: [['İstek', ''], ['Kontrol ve emir', run]]}); renderDeck();
 }
 function jobWatch() {
-  const J = JOB; if (!J || J.end || J.desk === 'meme') return;
-  const s = J.sym.replace(/[^A-Za-z0-9]/g, ''), done = (e?: string) => {J.end = Date.now(); if (e) {J.err = e.slice(0, 90); toast('Elle emir yapılmadı', J.err)}};
-  if (Date.now() - J.ts > 240000) return done('sonuç gelmedi; bot notlarına bak');
+  for (const J of JOBS) if (!J.end && J.desk !== 'meme') jobStep(J);
+}
+function jobStep(J: Job) {
+  const s = J.sym.replace(/[^A-Za-z0-9]/g, ''), no = (e: string) => {jobEnd(J, 1, e); toast(`${J.n} · emir yapılmadı`, J.err)};
+  if (Date.now() - J.ts > 240000) return no('sonuç gelmedi; bot notlarına bak');
   for (const l of jobLogs(J.desk).filter((l: any) => +l[0] > J.seen).sort((a: any, b: any) => +a[0] - +b[0])) {
     const t = String(l[2]), bad = (J.desk === 'lev' ? new RegExp(`^(?:ENGEL ${s} \\S+ \\(elle\\)|GERÇEK (?:EKLEME )?ENGEL ${s}(?: \\S+)?|GERÇEK ${s} (?:eklenemedi|açılamadı)): (.+)$`)
       : new RegExp(`^(?:${s}: elle alım yapılmadı ·|ENGEL ${s}:|HATA alım ${s}:) (.+)$`)).exec(t);
-    if (bad) return done(bad[1]);
-    if (new RegExp(J.desk === 'lev' ? `^GERÇEK (?:AÇ|EKLE) ${s}[ :]` : `^AL ${s} `).test(t)) {done(); return toast(`${J.n} · emir gerçekleşti`)}
+    if (bad) return no(bad[1]);
+    if (new RegExp(J.desk === 'lev' ? `^GERÇEK (?:AÇ|EKLE) ${s}[ :]` : `^AL ${s} `).test(t)) {jobEnd(J, 1); return toast(`${J.n} · emir gerçekleşti`)}
   }
 }
 function jobCard(desk: string, stk?: boolean): string {
-  const J = JOB;
-  if (!J || J.desk !== desk || (stk != null && (typeof hsIsStock === 'function' && hsIsStock(J.sym)) !== stk)) return '';
-  if ((J.end && Date.now() - J.end > 20000) || Date.now() - J.ts > 270000) {JOB = null; return ''}
-  return `<div class="card mjob${J.end ? J.err ? ' bad' : ' good' : ''}"><div class="mjt"><b>${escH(J.n)}</b><span>elle emir</span></div>${J.steps.map(([t, d], i) => {
+  const now = Date.now(), keep = JOBS.filter(J => !(J.end && now - J.end > 20000) && now - J.ts < 270000);
+  if (keep.length !== JOBS.length) {JOBS = keep; jobSave()}
+  return JOBS.filter(J => J.desk === desk && (stk == null || (typeof hsIsStock === 'function' && hsIsStock(J.sym)) === stk)).map(J => `<div class="card mjob${J.end ? J.err ? ' bad' : ' good' : ''}"><div class="mjt"><b>${escH(J.n)}</b><span>elle emir</span></div>${J.steps.map(([t, d], i) => {
     const s = J.err && i === J.st ? 'no' : i < J.st || (i === J.st && J.end) ? 'ok' : i === J.st ? 'run' : 'w';
-    return `<div class="js ${s}"><i>${s === 'ok' ? ic('i-check') : s === 'no' ? '!' : ''}</i><b>${t}</b><span>${s === 'run' ? d : s === 'ok' ? 'tamam' : s === 'no' ? escH(J.err) : 'sırada'}</span></div>`}).join('')}</div>`;
+    return `<div class="js ${s}"><i>${s === 'ok' ? ic('i-check') : s === 'no' ? '!' : ''}</i><b>${escH(t)}</b><span>${s === 'run' ? escH(d) : s === 'ok' ? 'tamam' : s === 'no' ? escH(J.err) : 'sırada'}</span></div>`}).join('')}</div>`).join('');
 }
 /** Yeni gelen satır 4 sn vurgulanır; sekme ilk açıldığında elde olanlar vurgulanmaz. Dönen işlev satırın style'ını verir */
 const FRESH: Record<string, Map<string, number>> = {};
