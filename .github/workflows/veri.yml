@@ -1,0 +1,20 @@
+name: Gecici fiyat verisi
+# Gecici dal: yalniz herkese acik OKX fiyat verisini okur. Gizli ayar kullanmaz, bota ve ana dala dokunmaz.
+on:
+  push:
+    branches: ["gecici-hisse-verisi"]
+permissions:
+  contents: write
+jobs:
+  veri:
+    if: ${{ !contains(github.event.head_commit.message, 'veri hazir') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - run: python3 sinama/veri.py cikti
+      - name: Bu gecici dala yaz
+        run: |
+          git config user.name gecici-veri
+          git config user.email gecici-veri@users.noreply.github.com
+          git add cikti && git commit -qm "veri hazir" && git push -q origin HEAD:gecici-hisse-verisi
