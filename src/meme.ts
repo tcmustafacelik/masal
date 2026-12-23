@@ -147,11 +147,24 @@ function mmAgentCards(): string {
 }
 const mmFlow = () => flowCard((mmP() || {}).flow, 'güvenli', 'alınan');
 
+/** Cüzdandan elle çıkan para (bot zincirden okur): 3 gün içinde ve "Ben yaptım" denmemişse uyarı gösterilir */
+function mmOuts(): any[] {
+  if (mmLocked()) return []; const ack = +(localStore('masal_mmout') || 0);
+  return ((mmR()?.outs || []) as any[]).filter(o => Array.isArray(o) && +o[0] > ack && Date.now() - +o[0] < 3 * 864e5);
+}
+function mmOutCard(): string {
+  const L = mmOuts(); if (!L.length) return '';
+  return `<div class="mmbind bad"><span class="mbi">${ic('i-stop')}</span><div class="mbx"><b>Simya cüzdanından para çıktı</b>
+      ${L.map(o => `<small>${U(+o[1] || 0, 2)} · ${ago(+o[0])}</small>`).join('')}<small>Sen yapmadıysan kalan parayı hemen Geri al ile Global'e çek ve cüzdanı değiştir.</small></div>
+      <button type="button" class="btn" id="mmOutOk">${ic('i-check')}Ben yaptım</button></div>`;
+}
+
 /** Simya nöbetçileri (komuta özeti): cüzdan, fren, veri */
 function mmNobet(): [string, string, string, string, string][] {
   const v = mmSet(), R = mmR(), M = mmP() || {}, [s, d, ok] = mmState();
   const lim = +v.max_loss || 0, pnl = R && !mmLocked() ? +R.pnl || 0 : 0;
   return [
+    ...(mmOuts().length ? [['mo', 'i-stop', 'Cüzdandan para çıktı', 'kontrol et', 'Simya sekmesine bak; sen yapmadıysan parayı geri çek'] as [string, string, string, string, string]] : []),
     ['mw', 'i-wallet', 'Simya cüzdanı', ok ? 'sakin' : v.on ? (R?.dead ? 'masa durdu' : R?.gate ? 'yeni alım kapalı' : 'para bekliyor') : 'sakin', ok ? `Simya cüzdanı bağlı · ${U(mmVal(), 2)}` : `${s}: ${d}`],
     ['mf', 'i-power', 'Fren', R?.dead ? 'devrede' : 'sakin', R?.dead ? `Simya masası durdu: ${escH(String(R.dead))}` : lim > 0 ? `Toplam zarar ${U(lim, 0)} olunca durur · şu an ${sgn(pnl)}` : 'Toplam zarar sınırı kapalı'],
     ['md', 'i-eye', 'Veri', M.err ? 'uyarı var' : 'sakin', M.err ? 'DexScreener / RugCheck verisi gecikmeli; yeni giriş beklenir' : 'Token verisi güncel'],
@@ -203,7 +216,7 @@ function renderMeme(): string {
       <button type="button" class="btn" id="mmUnbind">${ic('i-del')}Bağlantıyı kaldır</button></div>` : '';
   // Cüzdan farkı = değer − başlangıç: cüzdandan elle gönderilen para da eksi görünür. Alım satımdan = satışlar + eldekiler
   const trd = real ? ((R.coins || []) as any[]).reduce((a, c) => a + (+c.realized || 0), 0) + ((R.positions || []) as any[]).reduce((a, p) => a + (+p.val || 0) - (+p.cost || 0), 0) : 0;
-  const rst = real && R.dead ? `<p class="mnote">${ic('i-info')}Yeniden başlatınca masa yeniden alım yapar; zarar sınırı bugünkü değerden sayılır.</p>
+  const rst = real && R.dead ? `<p class="mnote">${ic('i-info')}Yeniden başlatınca masa yeniden alım yapar ve bugünden itibaren ${U(+v.max_loss || 0, 0)} daha kaybedebilir.</p>
       <button type="button" class="btn${MM_RST ? ' kwarn' : ' primary'}" id="mmRst">${ic('i-refresh')}${MM_RST ? 'Emin misin? Tekrar dokun' : 'Yeniden başlat'}</button>`
     : real && R.start && Math.abs(pnl - trd) >= 2 ? `<p class="mnote">${ic('i-info')}Cüzdan farkı, cüzdana giren çıkan parayı da içerebilir. Botun alım satım sonucu ayrı satırda.</p>
       <button type="button" class="btn${MM_RST ? ' kwarn' : ''}" id="mmRst">${ic('i-refresh')}${MM_RST ? 'Emin misin? Tekrar dokun' : 'Cüzdan farkını bugünden say'}</button>` : '';
@@ -242,7 +255,7 @@ function renderMeme(): string {
     <div class="card mdesk">
       <div class="vihd"><b>${escH(st)}</b><em class="${live ? 'on' : ''}">${live ? 'CANLI' : v.real ? 'BEKLİYOR' : 'KAPALI'}</em></div>
       <p class="mmsd">${escH(sd)}</p>
-      ${bind}<div class="visteps">${steps}</div>${info}${rst}${acts}
+      ${mmOutCard()}${bind}<div class="visteps">${steps}</div>${info}${rst}${acts}
       ${mp && mpWhy ? `<p class="mnote">${ic('i-info')}Simya payı bekliyor: ${escH(typeof noteNum === 'function' ? noteNum(mpWhy) : mpWhy)}</p>` : ''}
       <p class="mnote">${ic('i-shield')}Bütçe cüzdandaki gerçek para; kâr masada kalır. ${mp?.on ? `Yatırdığın her paranın ${mmPct(+mp.pct || 0)} kadarı buraya gelir.` : 'Para yalnız senin gönderdiğin kadardır.'}</p></div>
     ${mmFlow()}
@@ -283,6 +296,8 @@ function mmBind() {
     const ok = await mmPatch(m => {m.real = on; m.on = true}, on ? 'Simya gerçek masa açıldı' : 'Simya gerçek masa kapatıldı');
     if (ok) {toast(on ? 'Gerçek masa açıldı: sinyal gelince Simya cüzdanından alır' : 'Gerçek masa kapatıldı: eldeki tokenler satılır'); mmDraw()} else toast('Kaydedilemedi, tekrar dene', patchWhy());
   };
+  const oo = document.getElementById('mmOutOk');
+  if (oo) oo.onclick = () => {localStore('masal_mmout', String(Date.now())); mmDraw()};
   const rs = document.getElementById('mmRst');
   if (rs) rs.onclick = async () => {
     if (!MM_RST) {MM_RST = true; mmDraw(); setTimeout(() => {MM_RST = false; mmDraw()}, 5000); return}

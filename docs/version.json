@@ -1,10 +1,17 @@
 {
-  "version": "1.192.4",
+  "version": "1.192.5",
   "date": "2026-12-23",
   "notes": [
-    "Simya zincir kontrolü Solana'nın yeni işlem türünü de okur"
+    "Simya cüzdanından elle para çıkarsa telefona uyarı gelir; zarar freni daha hızlı ve zincirle doğrulanır"
   ],
   "history": [
+    {
+      "version": "1.192.5",
+      "date": "2026-12-23",
+      "notes": [
+        "Simya cüzdanından elle para çıkarsa telefona uyarı gelir; zarar freni daha hızlı ve zincirle doğrulanır"
+      ]
+    },
     {
       "version": "1.192.4",
       "date": "2026-12-23",
@@ -101,13 +108,6 @@
       "date": "2026-12-23",
       "notes": [
         "Simya en az likidite: 50k seçeneği ve elle yazılan değer eklendi; bot 25k üstü havuzları da alım yapmadan ölçüyor, kutularda gerçek sonuç yazar"
-      ]
-    },
-    {
-      "version": "1.186.0",
-      "date": "2026-12-22",
-      "notes": [
-        "Simya: en az likidite sınırı artık elle kilitlenebilir (10k / 15k / 20k / 25k) ya da Otomatik'e bırakılır; her aralığın deneme sonucu yanında yazar"
       ]
     }
   ]

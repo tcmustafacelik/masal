@@ -25,7 +25,9 @@ def rpc(m, p):
         for x in CH:
             if x["signature"] == p[1].get("until"): break
             o.append({"signature": x["signature"], "err": None})
-        return o
+        b = p[1].get("before")
+        if b: o = o[[z["signature"] for z in o].index(b) + 1:]
+        return o[:p[1].get("limit", 50)]
     return next(x["t"] for x in CH if x["signature"] == p[0])
 M._rpc = rpc; M._jup_prices = lambda L: {}
 def new(**k):
@@ -61,14 +63,31 @@ PX = {"v": 100.0}; W = {"sol": .26}; SOLD = []
 M._solpx = lambda: PX["v"]; M._sol = lambda a: W["sol"]; M._holdings = lambda a: {}
 M._sell = lambda *a, **k: SOLD.append(a[2])
 cfg = {"real": True, "max_loss": 10, "max_hold_h": 6, "sl_pct": 25}
-def run(r, n=1):
-    for _ in range(n): M._sync(r, cfg, {}, set(), None)
-W["sol"] = .26; r = new(sol=.26, value=26.0); run(r); tx("w", -0.15); W["sol"] = .11; run(r, 8)
+M.BRK_SURE, M.BRK_MAX = 0.05, 0.4
+import time as _t
+def run(r, n=1, w=0.0):
+    for _ in range(n): M._sync(r, cfg, {}, set(), None); _t.sleep(w)
+W["sol"] = .26
+def bal(v):
+    m = CH[0]["t"]["meta"]; d = round(v * 1e9) - m["postBalances"][-1]
+    m["postBalances"][-1] += d; m["preBalances"][-1] += d
+r = new(sol=.26, value=26.0); bal(.26); run(r); tx("w", -0.15); bal(.11); W["sol"] = .11; run(r, 4, .06)
 chk(not r["dead"] and near(r["start"], 11), "15 USDT elle çekildi: fren çalışmaz")
-W["sol"] = .26; r = new(sol=.26, value=26.0); run(r); PX["v"] = 50.0; run(r)
-chk(not r["dead"], "ilk aşımda beklenir"); run(r); chk("toplam zarar" in r["dead"], "gerçek zararda ikinci eşitlemede durur")
-PX["v"] = 100.0; r = new(sol=.26, value=26.0); run(r); PX["v"] = 50.0; FAIL[0] = True; run(r, 5)
-chk(not r["dead"], "zincir okunamazken kısa süre beklenir"); run(r); chk(bool(r["dead"]), "okunamasa da fren sonunda çalışır")
+chk(r["outs"][-1][1] == 15.0 and any(o[0] == "gone" for o in r["out"]), "elle çıkış bildirilir")
+# bakiye düştü ama işlem listesi gecikti, araya başka işlem girdi: satılmaz, işlem gelince düzelir
+W["sol"] = .26; r = new(sol=.26, value=26.0); bal(.26); run(r); W["sol"] = .11; tx("spam", 0, signed=False); bal(.26); run(r, 3, .06)
+chk(not r["dead"], "liste gecikirken satılmaz"); tx("w", -0.15); bal(.11); run(r, 2, .06); chk(not r["dead"] and near(r["start"], 11), "gecikme sonrası düzelir")
+W["sol"] = .26; r = new(sol=.26, value=26.0); bal(.26); run(r); PX["v"] = 50.0; run(r)
+chk(not r["dead"], "anlık fiyatla hemen satılmaz"); _t.sleep(.06); run(r); chk("toplam zarar" in r["dead"], "gerçek zararda doğrulanınca durur")
+PX["v"] = 100.0; r = new(sol=.26, value=26.0); bal(.26); run(r); PX["v"] = 50.0; run(r); PX["v"] = 100.0; run(r); PX["v"] = 50.0; _t.sleep(.06); run(r)
+chk(not r["dead"], "geçici düşüş süreyi sıfırlar")
+PX["v"] = 100.0; r = new(sol=.26, value=26.0); bal(.26); run(r); PX["v"] = 50.0; FAIL[0] = True; run(r, 3, .06)
+chk(not r["dead"], "zincir okunamazken kısa süre beklenir"); _t.sleep(.4); run(r); chk(bool(r["dead"]), "okunamasa da fren sonunda çalışır")
+r = new()
+for i in range(120): tx(f"s{i+1}x", 0, signed=False)
+CH.insert(100, None); CH.pop(100); tx("son", 0, signed=False)
+CH[90]["t"]["meta"].update(preBalances=[10**9], postBalances=[9 * 10**8 - 5000]); CH[90]["t"]["transaction"]["message"]["accountKeys"] = [{"pubkey": A, "signer": True}]
+M._ext_flow(r, {}); chk(near(r["start"], 16) and r["flow_sig"] == "son", "50'den çok işlemde eskiler de okunur")
 PX["v"] = 100.0; r = new(sol=.26, value=26.0); run(r, 4); c = len(CALL); run(r, 5); chk(len(CALL) == c, "bakiye değişmeyince zincire sorulmaz")
 
 s = S._merge(S.DEFAULTS, {"meme": {"sl_pct": 40, "max_loss": 0, "safe_fix": 1}, "lev": {"loss_fix": 1}}); S.scale(s)

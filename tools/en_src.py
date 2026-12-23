@@ -2231,6 +2231,15 @@ EN.update({  # 1.183.13: Ajan masası, durum penceresi ve kazanç kapıları
     'Masa yeniden başlatıldı': 'Desk restarted',
     'masa durdu; Yeniden başlat ile açılır': 'desk stopped; use Restart to reopen',
     'masa durdu': 'desk stopped',
+    'Simya cüzdanından para çıktı': 'Money left the Simya wallet',
+    'Cüzdandan para çıktı': 'Money left the wallet',
+    'Ben yaptım': 'It was me',
+    'kontrol et': 'check it',
+    "Sen yapmadıysan kalan parayı hemen Geri al ile Global'e çek ve cüzdanı değiştir.": "If it wasn't you, move the rest to Global with Withdraw right away and change the wallet.",
+    'Simya sekmesine bak; sen yapmadıysan parayı geri çek': "See the Simya tab; if it wasn't you, pull the money back",
+    'Yeniden başlatınca masa yeniden alım yapar ve bugünden itibaren 10 USDT daha kaybedebilir.': 'After a restart the desk buys again and can lose another 10 USDT from today.',
+    'Simya · cüzdandan para çıktı': 'Simya · money left the wallet',
+    'Simya cüzdanından 15,00 USDT çıktı. Sen yapmadıysan hemen kontrol et.': "15.00 USDT left the Simya wallet. If it wasn't you, check right away.",
 })
 
 def main():

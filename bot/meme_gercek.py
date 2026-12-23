@@ -603,6 +603,10 @@ def _ext_flow(R, prices):
     if R.get("flow_sig"):
         par["until"] = R["flow_sig"]
     new = _rpc("getSignaturesForAddress", [addr, par]) or []
+    page = new
+    while R.get("flow_sig") and len(page) == 50 and len(new) < 500:  # arada 50'den çok işlem olduysa eskileri de okunur
+        page = _rpc("getSignaturesForAddress", [addr, {**par, "before": page[-1]["signature"]}]) or []
+        new = new + page
     if not R.get("flow_sig"):  # ilk okuma: yalnız bundan sonrakiler sayılır
         R["flow_sig"] = new[0]["signature"] if new else ""
         return 0
@@ -640,6 +644,9 @@ def _ext_flow(R, prices):
             if abs(move) >= OUT_MIN and R.get("start"):
                 R["start"] = round(max(0.01, R["start"] + move), 2)
                 _note(R, "info", f"Cüzdan{'dan elle gönderilen' if move < 0 else 'a dışarıdan gelen'} {config.usdt(abs(move))} {'zarar' if move < 0 else 'kâr'} sayılmadı")
+                if move < 0:  # telefona bildirim + ekranda uyarı: kullanıcı yapmadıysa cüzdan tehlikede olabilir
+                    R["outs"] = ((R.get("outs") or []) + [[int((x.get("blockTime") or time.time()) * 1000), round(-move, 2)]])[-10:]
+                    R.setdefault("out", []).append(["gone", f"Simya cüzdanından {config.usdt(-move)} çıktı. Sen yapmadıysan hemen kontrol et."])
         R["flow_sig"] = sig
     return len(new)
 
@@ -656,15 +663,35 @@ def _flow_check(R, h, prices):
         _W["flow_k"], _W["flow_n"] = k, 0
 
 
+BRK_SURE, BRK_MAX = 3, 60  # sn: fren, zincir doğrulanınca 3 sn sonra (anlık yanlış fiyat elensin), doğrulanamazsa en geç 60 sn'de
+
+
+def _flow_sure(R):
+    """Zincirdeki son işlemden sonraki SOL bakiyesi şimdiki bakiyeyle aynı mı: aynıysa okunmamış para çıkışı yoktur
+    (token göndermek de ağ ücreti yüzünden SOL'u değiştirir)."""
+    if not R.get("flow_sig"):
+        return False
+    tx = _rpc("getTransaction", [R["flow_sig"], {"encoding": "jsonParsed", "commitment": "confirmed", "maxSupportedTransactionVersion": 1}]) or {}
+    keys = (((tx.get("transaction") or {}).get("message") or {}).get("accountKeys") or [])
+    for i, k in enumerate(keys):
+        if (k.get("pubkey") if isinstance(k, dict) else k) == R["addr"]:
+            return abs(((tx.get("meta") or {}).get("postBalances") or [])[i] / 1e9 - float(R.get("sol") or 0)) < 1e-6
+    return False
+
+
 def _brake_ok(R, prices):
-    """Toplam zarar freninden hemen önce: düşüş elle para çekmekten mi? Zincir okunur; sınır iki eşitleme üst üste aşılmadan
-    satılmaz. Zincir okunamazsa en çok 6 eşitleme (~1 dk) beklenir, sonra fren yine çalışır (koruma kapanmaz)."""
-    R["brk_n"] = int(R.get("brk_n") or 0) + 1
+    """Toplam zarar freninden hemen önce: düşüş elle para çekmekten mi? Zincir okunur; son işlemle bakiye tutuyorsa sınır
+    3 sn sonra da aşılıyorken satılır. Tutmuyorsa ya da zincir okunamıyorsa en çok 60 sn beklenir, sonra fren yine çalışır."""
+    now = time.time()
+    t0 = R.setdefault("brk_t", now)
+    if now - t0 < 6:
+        _Q.put(("sync",))  # olağan 10 sn'lik eşitleme beklenmez
     try:
         _ext_flow(R, prices)
+        sure = _flow_sure(R)
     except Exception:
-        return R["brk_n"] >= 6
-    return R["brk_n"] >= 2
+        sure = False
+    return now - t0 >= (BRK_SURE if sure else BRK_MAX)
 
 
 def _value(R, prices):
@@ -1251,7 +1278,7 @@ def _sync(R, cfg, prices, held_paper, key):
     if R["start"] and not R["dead"] and R.get("base1") and float(cfg.get("max_loss") or 0) > 0:
         lim = -abs(cfg["max_loss"])
         if v - R["start"] > lim:
-            R.pop("brk_n", None)
+            R.pop("brk_t", None)
         trip = v - R["start"] <= lim and _brake_ok(R, prices) and v - R["start"] <= lim
     else:
         trip = False
@@ -1440,7 +1467,7 @@ def step(state, S, paper_cfg, N=None):
             R["reset"], R["dead"], R["start"] = cfg.get("real_reset", 0), "", R["value"]
             R["start_ts"] = int(time.time() * 1000)
             R.pop("flow_sig", None)
-            R.pop("brk_n", None)
+            R.pop("brk_t", None)
             R["guard"] = {"on": False, "since": int(time.time() * 1000)}  # bekçi de temiz başlar (eski satışlar sayılmaz)
             _note(R, "info", "Masa yeniden başlatıldı")
         finally:
@@ -1469,6 +1496,9 @@ def step(state, S, paper_cfg, N=None):
             print("Simya bekçisi hatası:", e)
         for kind, text in R.pop("out", []):
             if N:
+                if kind == "gone":
+                    N.add("alerts", f"{TITLE} · cüzdandan para çıktı", text, 5, ["rotating_light"])
+                    continue
                 t = text.replace("GERÇEK ", "")
                 N.add("money" if kind == "dust" else "trades" if kind != "risk" else "alerts",
                       f"{TITLE} · küçük bakiyeler" if kind == "dust" else f"{TITLE} · {t.split(' ')[0].capitalize()}", t, 4,
@@ -1624,7 +1654,7 @@ def public(state):
             "est": bool(p.get("hand") or p.get("est"))} for m, p in R["pos"].items()],
             "trades": R["trades"][-40:][::-1], "log": R["log"][-40:][::-1], "equity_series": R["equity"][-200:], "fav": config.top_earners(R["trades"]),
             "sells": len(sells), "npos": len(ppl), "win_rate": round(sum(1 for v in ppl if v > 0) / len(ppl) * 100) if ppl else None, "coins": _coins(R["trades"]),
-            "guard": guard_public(state), "base_usd": R.get("base_usd") or 0,
+            "outs": (R.get("outs") or [])[-3:], "guard": guard_public(state), "base_usd": R.get("base_usd") or 0,
             "dust": sorted(({"ccy": m, "sym": d.get("sym"), "amt": d.get("amt"), "usd": round(float(d.get("usd") or 0), 2)}
                             for m, d in (R.get("dust") or {}).items()), key=lambda x: -x["usd"])[:30]}
 
