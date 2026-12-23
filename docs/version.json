@@ -1,10 +1,17 @@
 {
-  "version": "1.191.0",
+  "version": "1.191.1",
   "date": "2026-12-23",
   "notes": [
-    "Masal'ın Android uygulaması: kendi penceresinde açılır, parmak izi kilidi; Ayarlar › Uygulama › Görünüm'den açılıp kapanır"
+    "Simya daha çok token tarar (trend listesi eklendi, güvenlik kuralları aynı); gerçekte alınmamış tokenler artık yer kaplayıp yeni alımı kesmez"
   ],
   "history": [
+    {
+      "version": "1.191.1",
+      "date": "2026-12-23",
+      "notes": [
+        "Simya daha çok token tarar (trend listesi eklendi, güvenlik kuralları aynı); gerçekte alınmamış tokenler artık yer kaplayıp yeni alımı kesmez"
+      ]
+    },
     {
       "version": "1.191.0",
       "date": "2026-12-23",
@@ -107,13 +114,6 @@
       "notes": [
         "Spot'ta borsada elle satılan USDT paritesindeki coin TL olarak doğru yazılıyor",
         "Futures ve hisse: kademe satışının kârı tam kapanışta ikinci kez sayılmıyor"
-      ]
-    },
-    {
-      "version": "1.184.3",
-      "date": "2026-12-22",
-      "notes": [
-        "OKX TR gecikince öbür masalar beklemez; Futures'tan Global'e geçiş reddedilirse istek kaybolmaz, 5 dk sonra yeniden denenir; botta sessiz kalan kod hatası olursa telefona bildirim gelir"
       ]
     }
   ]

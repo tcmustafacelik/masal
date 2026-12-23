@@ -84,6 +84,36 @@ def _get(url, timeout=8, limit=0):
                          headers={"User-Agent": "masal/1.0", "Accept": "application/json"})
 
 
+# 1.191.1: ikinci aday kaynağı. DexScreener'ın reklam / yeni profil listeleri ~40 token verir ve çoğunun havuzu sınırın altındadır;
+# GeckoTerminal'in hacme göre trend listesi aynı Bekçi kurallarından geçmek üzere en çok TREND_MAX aday ekler.
+GT = "https://api.geckoterminal.com/api/v2/networks/solana/trending_pools"
+TREND_Q = ("duration=1h&page=1", "duration=5m&page=1", "duration=1h&page=2")
+TREND_EVERY, TREND_KEEP, TREND_MAX = 30, 600, 50  # sn: sırayla bir sayfa (dakikada 2 istek); 10 dk'dan eski sayfa kullanılmaz
+_TREND = {"i": 0, "last": 0.0, "pages": {}}
+
+
+def _trend(now):
+    """Trend listesindeki tokenler. Kaynak yanıt vermezse eski sayfa (en çok 10 dk) sürer; hata taramayı durdurmaz."""
+    if now - _TREND["last"] >= TREND_EVERY:
+        _TREND["last"] = now
+        q = TREND_Q[_TREND["i"] % len(TREND_Q)]
+        _TREND["i"] += 1
+        try:
+            out = []
+            for x in (_get(f"{GT}?{q}", timeout=4) or {}).get("data") or []:
+                m = str((((x.get("relationships") or {}).get("base_token") or {}).get("data") or {}).get("id") or "").removeprefix("solana_")
+                if is_mint(m) and m not in out:
+                    out.append(m)
+            _TREND["pages"][q] = (now, out)
+        except Exception:
+            pass
+    out = []
+    for ts, L in list(_TREND["pages"].values()):
+        if now - ts < TREND_KEEP:
+            out += [m for m in L if m not in out]
+    return out[:TREND_MAX]
+
+
 def is_mint(s):
     return isinstance(s, str) and 32 <= len(s) <= 44 and all(c in B58 for c in s)
 
@@ -201,7 +231,9 @@ def _fetch(held, man=()):
                         mints.append(x["tokenAddress"])
             except Exception as e:
                 _SNAP["err"] = f"{path}: {e}"
-        want = list(dict.fromkeys(list(held) + [r["q"] for r in man if is_mint(r.get("q"))] + mints))[:135]
+        rek = set(mints)
+        mints += [m for m in _trend(time.time()) if m not in rek]
+        want = list(dict.fromkeys(list(held) + [r["q"] for r in man if is_mint(r.get("q"))] + mints))[:170]
         pairs, asked = {}, set()  # asked: borsa verisi yanıt verdi (listede olup çifti gelmeyen token artık yok demektir)
         for i in range(0, len(want), 30):
             chunk = want[i:i + 30]
@@ -246,7 +278,7 @@ def _fetch(held, man=()):
             del _RUG_FAIL[k]
         done = {str(r.get("id")): _man_fetch(r, pairs, rug, now) for r in list(man)[:5]}
         with _LOCK:
-            _SNAP.update(ts=int(now * 1000), pairs=pairs, cands=mints, rug=rug, man=done, asked=asked)
+            _SNAP.update(ts=int(now * 1000), pairs=pairs, cands=mints, rug=rug, man=done, asked=asked, rek=rek)
     except Exception as e:
         _SNAP["err"] = str(e)
 
@@ -483,7 +515,7 @@ def _golge_add(M, m, p, rug, cfg, ts, sym, sig):
     if px <= 0:
         return
     G["rows"][m] = {"sym": sym, "ts": ts, "liq": round(liq), "px": px, "why": sig, "in": liq >= cfg["min_liq"],
-                    "age": int((ts - (p.get("pairCreatedAt") or ts)) / 60000),
+                    "age": int((ts - (p.get("pairCreatedAt") or ts)) / 60000), "src": 0 if m in (_SNAP.get("rek") or ()) else 1,
                     "s": {"entry": px * (1 + cfg["slip_pct"] / 100), "peak": px, "qty": 1.0, "got": 0.0}}
     if len(G["rows"]) > GOLGE_KEEP:
         for k in sorted(G["rows"], key=lambda k: G["rows"][k]["ts"])[:len(G["rows"]) - GOLGE_KEEP]:
@@ -672,6 +704,17 @@ def _liq_bands(M, ts, cfg=None):
 AGE_EDGES = (5, 30, 60)  # dakika: havuzun sinyal anındaki yaşı (1.189.0)
 
 
+def src_public(M, S=None):
+    """Aday kaynağının deneme sonucu: "0" reklam / yeni profil, "1" trend listesi (yalnız sayılar; kullanıcının yaş sınırı geçerli)."""
+    try:
+        cfg = {**DEFAULT, **((S or {}).get("meme") or {})}
+        return {str(k): v for k, v in _bands(M or {}, time.time() * 1000, cfg, (0, 1),
+                                             lambda r: r.get("src") if (r.get("age") or 0) >= float(cfg["min_age_min"]) else None).items()}
+    except Exception as e:
+        print("Kaynak deneme sonuçları okunamadı:", e)
+        return {}
+
+
 def age_public(M, S=None):
     """Ayarlar › En genç havuz: yaş aralıklarının deneme sonucu (yalnız sayılar). Seçilen sınır ne olursa olsun 5 dk'dan ölçülür."""
     sm = (S or {}).get("meme") if isinstance(S, dict) else None
@@ -832,6 +875,7 @@ def _manual_apply(state, M, cfg, r, res, pairs, rug, ts):
         pos.update(now=price, peak=price, liq0=liq or pos.get("liq0") or 0, sold=0, adds=int(pos.get("adds") or 0) + 1)
         pos.pop("part", None)
         pos.pop("be", None)
+        pos.pop("nr", None)
         why = "elle eklendi"
     else:
         M["positions"][m] = {"sym": sym, "ts": ts, "entry": eff, "now": price, "peak": price, "qty": qty, "cost": size,
@@ -841,6 +885,30 @@ def _manual_apply(state, M, cfg, r, res, pairs, rug, ts):
     M["trades"].append({"ts": ts, "sym": sym, "mint": m, "side": "AL", "usd": round(size, 2), "reason": why})
     _note(M, ts, "buy", f"AL {sym} {size:.2f} USDT · {why}")
     M.setdefault("ev", []).append(["buy", m, sym, why, {"usd": round(usd, 2), "id": str(r.get("id"))}])
+
+
+GHOST = 10 * 60000
+
+
+def _ghosts(state, M, snap, ts):
+    """Sinyal kaydında durup gerçek masada olmayan token yer kaplamasın (1.191.1): gerçek masanın reddettiği, satışı masa dışında
+    olan ya da borsadan kalkan token kayıtta kalıp token sınırını dolduruyor, yeni sinyali kesiyordu. Satış emri üretmez;
+    gerçek masanın elindeki tokene dokunmaz."""
+    R = state.get("memer")
+    live = isinstance(R, dict) and R.get("on") and isinstance(R.get("pos"), dict)
+    for m, p in list(M["positions"].items()):
+        if live and (m in R["pos"] or m in (R.get("buy_pend") or {})):
+            p.pop("nr", None)
+            continue
+        gone = m in (snap.get("asked") or ()) and m not in snap["pairs"]
+        if not live and not gone:
+            p.pop("nr", None)
+            continue
+        if ts - p.setdefault("nr", ts) < (GHOST if live else 3 * GHOST):
+            continue
+        del M["positions"][m]
+        M["cash"] += 0 if gone else p["cost"]
+        M["seen"][m] = ts
 
 
 def step(state, S):
@@ -936,6 +1004,8 @@ def step(state, S):
             M["seen"][m] = ts  # satıştan hemen sonra aynı tokene yeniden girilmez (15 dk)
             M.setdefault("ev", []).append(["sell", m, reason])  # gerçek masa aynı kararı uygular
 
+    _ghosts(state, M, snap, ts)
+
     # Elle alım / ekleme istekleri (uygulamadan): verisi geldiyse Bekçi'den geçer, geçerse alınır
     for r in list(M.get("mreq") or []):
         res = (snap.get("man") or {}).get(str(r.get("id")))
@@ -1006,8 +1076,8 @@ def step(state, S):
             ag["guard"] = {"last": ts, "sym": sym, "why": bad}
             _note(M, ts, "risk", f"ENGEL {sym}: {bad}")
             continue
-        if M["cash"] < 5 and not M["positions"]:
-            M["cash"] = cfg["bank"]  # sinyal kaydının sanal kasası tükendi: yenilenir (gerçek cüzdanda para varken sinyal kesilmesin)
+        if M["cash"] * cfg["size_pct"] / 100 < 1:
+            M["cash"] = cfg["bank"]  # sanal kasa tükendi: yenilenir. Elde sanal token varken yenilenmiyor, sinyal sessizce kesiliyordu (1.191.1)
         size = M["cash"] * cfg["size_pct"] / 100 if M["cash"] > 0 else 0
         size = min(size, M["cash"])
         if size < 1:
@@ -1081,4 +1151,4 @@ def public(state, S=None):
             "trades": M["trades"][-40:][::-1], "log": M["log"][-40:][::-1], "equity_series": M["equity"][-200:], "fav": config.top_earners(M["trades"]),
             "sells": len(sells), "win_rate": round(len(wins) / len(sells) * 100) if sells else None,
             "updated": M.get("snap"), "err": _SNAP.get("err") or "", "agents": M.get("agents") or {}, "golge": golge_public(M),
-            "liq": liq_public(M, S), "yas": age_public(M, S), "flow": akis.public(M, None, state.get("memer"))}
+            "liq": liq_public(M, S), "yas": age_public(M, S), "kay": src_public(M, S), "flow": akis.public(M, None, state.get("memer"))}
