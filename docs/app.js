@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.192.6';
+const APP_VERSION = '1.193.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -769,19 +769,18 @@ function render() {
     renderChart();
     renderPositions(x);
     renderCoins(x);
-    const tr = x.recent.slice(0, 12);
+    const trA = x.recent.slice(0, 40), tr = nCut('sptr', trA, (t) => t.side === 'SAT' ? +t.pnl || 0 : null);
     {
-        const bos = !(+x.equity > 0.5) && !(x.positions || []).length && !tr.length && !(+x.trades > 0);
+        const bos = !(+x.equity > 0.5) && !(x.positions || []).length && !trA.length && !(+x.trades > 0);
         document.body.classList.toggle('spot-bos', bos);
     }
-    setH(document.getElementById('trades'), tr.length ? tr.map(t => {
+    setH(document.getElementById('trades'), trA.length ? nBar('sptr', trA.length, true) + (tr.length ? '' : nNone('sptr')) + tr.map(t => {
         const sell = t.side === 'SAT';
         return `<div class="row">${cico(t.inst, t.side, t.pnl < 0)}
       <div class="mid"><b>${sym(t.inst)}${pq(t.inst)} ${sell ? 'satıldı' : 'alındı'}</b><span>${dt(t.ts)} · ${String(t.reason || '').replace(/</g, '&lt;')} · ${px(t.price)}</span></div>
       <div class="end"><b>${tl(t.amount, 0)}</b>${sell ? `<span class="pill ${cls(t.pnl) || 'z'}"><i>${t.pnl >= 0 ? '▲' : '▼'}</i>${nf(Math.abs(t.pnl))} TL<small>${t.pnl >= 0 ? 'kâr' : 'zarar'}</small></span>` : `<span class="pill buy">${ic('i-coins')}Alım</span>`}</div></div>`;
     }).join('')
         : `<div class="empty">${ic('i-list')}<div>Henüz işlem yok. Bot fırsat bekliyor.</div></div>`);
-    clipList('trades', 4);
     renderBacktest();
     renderLog(x);
     renderRules(x.risk || S.risk, x.cfg);
@@ -891,7 +890,7 @@ function renderMasa() {
     <h2 class="mh">${ic('i-grid')}Masalar<span class="hsum">net kâr, kazanma, durum</span></h2>
     <div class="agrid">${units.map(card).join('')}</div>
     <h2 class="mh">${ic('i-list')}Canlı akış<span class="hsum">${['TR', 'Global', 'Futures', ...((FR?.positions || []).some((p) => isStk(p.sym)) || (FR?.trades || []).some((t) => isStk(t.sym)) || (typeof hsSet === 'function' && hsSet().on) ? ['Hisse'] : [])].join(' · ')}</span></h2>
-    <div class="card mfeed">${feed.length ? feedRows(feed, 30) : `<div class="empty">${ic('i-list')}<div>Henüz kayıt yok</div></div>`}</div>`);
+    <div class="card mfeed">${feed.length ? nBar('msf', feed.length) + feedRows(feed, nOf('msf') || 60) : `<div class="empty">${ic('i-list')}<div>Henüz kayıt yok</div></div>`}</div>`);
 }
 function deskUnits(x, FR, GR, spOn) {
     const P = S?.pnl || {}, port = S?.port || {};
@@ -1051,7 +1050,7 @@ function journalRows(x, spot) {
     return out.sort((a, b) => b[0] - a[0]);
 }
 function journalH(x) {
-    const r = journalRows(x).slice(0, 25);
+    const all = journalRows(x).slice(0, 60), r = nCut('jrn', all);
     let day = '';
     const dh = (ts) => {
         const k = new Date(ts).toDateString();
@@ -1061,7 +1060,7 @@ function journalH(x) {
         return `<div class="jd">${k === new Date().toDateString() ? 'Bugün' : new Date(ts).toLocaleDateString(LANG === 'en' ? 'en-GB' : 'tr-TR', { day: 'numeric', month: 'long' })}<span>ücret · USDT</span></div>`;
     };
     return `<h2 class="mh">${ic('i-list')}Emir günlüğü<span class="hsum"><button class="mset" type="button" id="jExp">${ic('i-out')}Dışa aktar</button></span></h2>
-    <div class="card jrn">${r.length ? r.map(([ts, d, inst, side, why, fee]) => `${dh(ts)}<div class="jr"><time>${masaClock(ts)}</time><i class="dk ${d.toLowerCase()}">${d}</i><b>${escH(sym(inst))}</b><em class="js ${side === 'AL' ? 'al' : side === 'ENGEL' ? 'en' : 'sat'}">${side}</em><span class="jw w-${why.replace(/[^a-zçğıöşü]/g, '')}">${escH(why)}</span><small>${fee ? nf(fee, fee < 1 ? 3 : 2) : '—'}</small></div>`).join('')
+    <div class="card jrn">${nBar('jrn', all.length)}${r.length ? r.map(([ts, d, inst, side, why, fee]) => `${dh(ts)}<div class="jr"><time>${masaClock(ts)}</time><i class="dk ${d.toLowerCase()}">${d}</i><b>${escH(sym(inst))}</b><em class="js ${side === 'AL' ? 'al' : side === 'ENGEL' ? 'en' : 'sat'}">${side}</em><span class="jw w-${why.replace(/[^a-zçğıöşü]/g, '')}">${escH(why)}</span><small>${fee ? nf(fee, fee < 1 ? 3 : 2) : '—'}</small></div>`).join('')
         + '<p class="hint" style="margin:6px 0 2px">Ücret borsanın kestiği gerçek tutardır; eski kayıtlarda tahmindir.</p>'
         : `<div class="empty">${ic('i-list')}<div>Henüz kayıt yok</div></div>`}</div>`;
 }
@@ -1148,6 +1147,32 @@ document.addEventListener('click', e => { const b = e.target.closest?.('[data-da
     DALL.delete(k);
 else
     DALL.add(k); renderDeck(); });
+const nOf = (id) => { const v = localStore('masal_n_' + id); return v == null || v === '' ? 5 : +v || 0; };
+const nfOf = (id) => localStore('masal_nf_' + id) || '';
+function nBar(id, total, flt = false) {
+    if (total <= 5 && !flt || !total)
+        return '';
+    const n = nOf(id), f = nfOf(id);
+    return `<div class="nbar"><span class="nseg">${[[5, '5'], [10, '10'], [20, '20'], [0, 'Tümü']].map(([v, t]) => `<button type="button" data-nn="${id}" data-v="${v}" class="${n === v ? 'on' : ''}">${t}</button>`).join('')}</span>${flt ? `<span class="nseg nf">${[['', 'Hepsi'], ['k', 'Kâr'], ['z', 'Zarar']].map(([v, t]) => `<button type="button" data-nfl="${id}" data-v="${v}" class="${v ? 'n' + v + ' ' : ''}${f === v ? 'on' : ''}">${t}</button>`).join('')}</span>` : ''}</div>`;
+}
+function nCut(id, a, pnl) {
+    const f = pnl ? nfOf(id) : '', l = f ? a.filter(t => { const p = pnl(t); return p != null && (f === 'k' ? p > 0 : p < 0); }) : a, n = nOf(id);
+    return n ? l.slice(0, n) : l;
+}
+const nNone = (id) => `<div class="empty nno">${nfOf(id) === 'k' ? 'Kârlı işlem yok' : 'Zararlı işlem yok'}</div>`;
+document.addEventListener('click', e => {
+    const b = e.target.closest?.('[data-nn],[data-nfl]');
+    if (!b)
+        return;
+    if (b.dataset.nn != null)
+        localStore('masal_n_' + b.dataset.nn, b.dataset.v);
+    else
+        localStore('masal_nf_' + b.dataset.nfl, b.dataset.v);
+    render();
+    renderDeck();
+    if (masaOn)
+        renderMasa();
+});
 const dCut = (id, a) => (DALL.has(id) ? a : a.slice(0, 5)).join('') + dMore(id, a.length);
 function deskCoins(id, coins, open, kind, favs = []) {
     const fv = new Set((favs || []).map((f) => banKey(f.sym)));
@@ -1179,14 +1204,14 @@ function deskCoins(id, coins, open, kind, favs = []) {
 function deskTrades(id, trades, kind, empty = '') {
     if (!(trades || []).length)
         return empty ? `<h2 class="mh">${ic('i-list')}Son işlemler<span class="hsum">0 işlem</span></h2><div class="card"><div class="empty">${ic('i-eye')}<div>${empty}</div></div></div>` : '';
-    const rows = trades.slice(0, 40).map((t) => {
+    const pnlT = (t) => t.side === 'AL' ? null : +t.pnl || 0, rows = nCut(id, trades.slice(0, 40), pnlT).map((t) => {
         const inst = t.inst || `${t.sym}-USDT`, pnl = +t.pnl || 0, buy = t.side === 'AL';
         const what = kind === 'lev' ? `${t.side} kapandı` : buy ? 'alındı' : 'satıldı', why = escH(String(t.reason || ''));
         const end = buy ? `<b>${U(+t.usd || 0, 2)}</b><small class="etl">${usdTL(+t.usd || 0)}</small>`
             : `<span class="pill ${cls(pnl) || 'z'}"><i>${pnl >= 0 ? '▲' : '▼'}</i>${U(Math.abs(pnl), 2)}</span><span class="est ${cls(pnl)}">${t.pct != null ? spc(+t.pct, 1) + pTL(pnl) : pTL(pnl).replace(/^ · /, '')}</span>`;
         return `<div class="row">${cico(inst, kind === 'lev' ? undefined : (buy ? 'AL' : 'SAT'), !buy && pnl < 0)}<div class="mid"><b>${escH(sym(inst))} ${what}</b><span>${ago(t.ts)}${why ? ' · ' + why : ''}</span></div><div class="end">${end}</div></div>`;
     });
-    return `<h2 class="mh">${ic('i-list')}Son işlemler<span class="hsum">${trades.length} işlem</span></h2><div class="card list">${dCut(id, rows)}</div>`;
+    return `<h2 class="mh">${ic('i-list')}Son işlemler<span class="hsum">${trades.length} işlem</span></h2><div class="card list">${nBar(id, trades.length, true)}${rows.join('') || nNone(id)}</div>`;
 }
 const GMK = { g: { t: 0, l: [] }, sw: { t: 0, l: [] } };
 const GSTB = new Set(['USDC', 'DAI', 'FDUSD', 'TUSD', 'PYUSD', 'USDG', 'RLUSD', 'USDE', 'EURT', 'EUR', 'XAUT', 'PAXG', 'BUSD', 'USDP', 'USD1', 'USDQ']);
@@ -1334,11 +1359,11 @@ function renderLevR(part) {
       ${split ? `<p class="mnote">${ic('i-shield')}Kalan risk ve zarar sınırları hisseyle ortak (aynı borsa hesabı).</p>` : ''}
       <p class="mnote">${ic('i-lock')}Zarar durdur borsada kayıtlı. ${st}</p>
       ${deskReal('levr')}
-    `, sum = `${ic('i-coins')}Açık pozisyonlar<span class="hsum ${cls(ph.length ? cU : +R.upl || 0)}">${pc.length} pozisyon · ${sgnU(ph.length ? cU : +R.upl || 0)}</span>`;
+    `, sum = `${ic('i-coins')}Açık pozisyonlar<span class="hsum ${cls(ph.length ? cU : +R.upl || 0)}">${pc.length} açık · ${sgnU(ph.length ? cU : +R.upl || 0)}</span>`;
     if (part)
         return [cmdScoped('ft', true), hero, sum, pos].join('\u0001');
     const hsNote = (t) => { const m = /^GERÇEK (?:(?:AÇ|KAPAT|ENGEL) )?([A-Z0-9]+)/.exec(t || '') || /^([A-Z0-9]+) borsadaki stop /.exec(t || ''); return !!m && typeof hsIsStock === 'function' && hsIsStock(m[1]); };
-    const feed = noteFeed((R.log || []).filter((l) => l[1] !== 'buy' && l[1] !== 'exit' && !hsNote(l[2])), /^GERÇEK (?:(?:AÇ|KAPAT|ENGEL) )?/);
+    const feed = noteFeed((R.log || []).filter((l) => l[1] !== 'buy' && l[1] !== 'exit' && !hsNote(l[2])), /^GERÇEK (?:(?:AÇ|KAPAT|ENGEL) )?/, 'ftn');
     return `${cmdScoped('ft')}<h2 class="mh">${ic('i-layers')}Futures<span class="hsum"><em class="rbadge">GERÇEK</em>OKX Global</span><button class="mset" type="button" data-sett="fut">${ic('i-gear')}Ayarlar</button></h2>
     <div class="card mdesk lvh">${hero}</div>${jobCard('lev', false)}
     ${pos ? `<h2 class="mh lvs">${sum}</h2><div class="card list gpos lvp">${pos}</div><p class="hint" style="margin:6px 2px 0">Kapatmak için satırı sola kaydır; grafiği görmek için dokun. Çubuk: soldaki uç stop, sağdaki uç hedef.</p>` : ''}
@@ -1742,7 +1767,7 @@ function renderGspot(part) {
     `, sum = `${ic('i-coins')}Eldeki coinler<span class="hsum ${cls((G.positions || []).reduce((a, p) => a + (+p.pnl || 0), 0))}">${(G.positions || []).length} coin · ${sgnU((G.positions || []).reduce((a, p) => a + (+p.pnl || 0), 0))}</span>`;
     if (part)
         return [cmdScoped('gl', true), hero, sum, pos].join('\u0001');
-    const feed = noteFeed((G.log || []).filter((l) => l[1] !== 'buy' && l[1] !== 'exit'), /^(?:AL|SAT|HATA|ENGEL:?|DUR:) ?/);
+    const feed = noteFeed((G.log || []).filter((l) => l[1] !== 'buy' && l[1] !== 'exit'), /^(?:AL|SAT|HATA|ENGEL:?|DUR:) ?/, 'gln');
     return `${cmdScoped('gl')}<h2 class="mh">${ic('i-globe')}Global<span class="hsum"><em class="rbadge">GERÇEK</em>${hold ? 'yeni alım kapalı' : 'OKX Global'}</span><button class="mset" type="button" data-sett="gspot">${ic('i-gear')}Ayarlar</button></h2>
     <div class="card mdesk lvh">${hero}</div>${jobCard('gspotr')}
     ${pos ? `<h2 class="mh lvs">${sum}</h2><div class="card list gpos lvp">${pos}</div><p class="hint" style="margin:6px 2px 0">Satmak için satırı sola kaydır. Her kademe alışının %${nf(tp, 1)} üstünde satılır; çubuk ortalamaya göre. Grafiği görmek için dokun.</p>` : ''}
@@ -5387,7 +5412,7 @@ function renderForm() {
     for (const sec of SECTIONS) {
         if (SEC_TAB[sec.t] !== STAB)
             continue;
-        if (STAB !== 'spot' && !AUTO_OPEN.has(sec.t)) {
+        if (STAB !== 'spot' && !AUTO_OPEN.has(sec.t) && SECTIONS.filter(z => SEC_TAB[z.t] === STAB).length < 2) {
             AUTO_OPEN.add(sec.t);
             OPEN.add(sec.t);
         }
@@ -7180,7 +7205,7 @@ function feedRows(rows, n = 30) {
         return `${sep}<div class="fr"><time>${masaClock(r.ts)}</time>${noteTag(r.k, r.tag)}<div>${r.txt}${r.n > 1 ? `<small class="rep">${r.n} kez · ${masaClock(r.t0)}–${masaClock(r.ts)}</small>` : ''}</div></div>`;
     }).join('');
 }
-function noteFeed(log, strip, n = 12) {
+function noteFeed(log, strip, id = '') {
     const rows = [];
     for (const [ts, k, t] of log) {
         const kind = noteKind(k, String(t));
@@ -7189,7 +7214,7 @@ function noteFeed(log, strip, n = 12) {
             txt = trErr(txt);
         rows.push([ts, kind, '', feedTxt(txt)]);
     }
-    return feedRows(rows, n);
+    return rows.length ? nBar(id, rows.length) + feedRows(rows, nOf(id) || 99) : '';
 }
 let netT = 0;
 function netBack() {
@@ -7251,3 +7276,127 @@ try {
     applyDev();
 }
 catch (e) { }
+const AC_ROOT = '#homev,#mainv,#gspotv,#futv,#viopv,#memev,#kasav,#masav';
+const AC_SHUT = ['İşlemler', 'Son işlemler', 'Canlı akış', 'Ajanlar', 'Coin bazında kâr/zarar', 'Bakiye seyri', 'Bot notları', 'Piyasa', 'İzlenen coinler', 'Alım adayları', 'Emir günlüğü', 'Sonuçlar', 'Ayrıntılar'];
+const acMap = () => { try {
+    return JSON.parse(localStore('masal_ac') || '{}') || {};
+}
+catch (e) {
+    return {};
+} };
+let AC = acMap();
+const AC_TXT = new Set();
+const acTitle = (h) => [...h.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim().replace(/ · .*/, '');
+const acShutT = (t) => AC_SHUT.includes(t) || LANG !== 'tr' && AC_SHUT.some(x => tx(x) === t);
+const acCls = (e, c, on) => { if (e.classList.contains(c) !== on)
+    e.classList.toggle(c, on); };
+const acChev = (p) => { if (!p.querySelector(':scope>.hac')) {
+    const i = document.createElement('i');
+    i.className = 'hac';
+    i.innerHTML = ic('i-chev');
+    p.appendChild(i);
+} };
+const acAttr = (e, k, v) => { if (e.getAttribute(k) !== v)
+    e.setAttribute(k, v); };
+function acKur() {
+    document.querySelectorAll(AC_ROOT).forEach(root => {
+        if (root.hidden)
+            return;
+        root.querySelectorAll('h2').forEach(h => {
+            const M = [];
+            for (let n = h.nextElementSibling; n && n.tagName !== 'H2' && !n.classList.contains('fv3'); n = n.nextElementSibling)
+                M.push(n);
+            const t = acTitle(h);
+            if (!t || !M.length)
+                return;
+            const k = root.id + ':' + t, open = k in AC ? !!AC[k] : !acShutT(t);
+            acAttr(h, 'data-ac', k);
+            acAttr(h, 'role', 'button');
+            acAttr(h, 'tabindex', '0');
+            acAttr(h, 'aria-expanded', String(open));
+            acChev(h);
+            acCls(h, 'ach', true);
+            acCls(h, 'ack', !open);
+            M.forEach(m => acCls(m, 'acg', !open));
+        });
+    });
+    document.querySelectorAll('#memev .agent,#masav .agent,#kuralForm .kmc,#kuralBody .kmc').forEach(c => {
+        const b = c.querySelector('.ah2 b,.kmt b')?.textContent || '', k = 'k:' + b;
+        const must = !!c.querySelector('.kmp,.kmq'), open = must || !!AC[k];
+        acAttr(c, 'data-ac', k);
+        acCls(c, 'acc1', true);
+        acCls(c, 'ack', !open);
+        const hd = c.classList.contains('kmc') ? c.querySelector('.kmh') : c;
+        if (hd)
+            acChev(hd);
+    });
+    document.querySelectorAll('#memev .xinfo,#viopv .xinfo').forEach(x => {
+        const n = [...x.children].filter(e => !e.classList.contains('xmo')).length, k = 'x:' + (x.closest('main')?.id || ''), open = !!AC[k] || !!x.querySelector('.mmulk');
+        let b = x.querySelector(':scope>.xmo');
+        if (n <= 5) {
+            b?.remove();
+            acCls(x, 'xkis', false);
+            return;
+        }
+        if (!b) {
+            b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'xmo';
+            x.appendChild(b);
+        }
+        b.dataset.ac = k;
+        acCls(x, 'xkis', !open);
+        const h = `${open ? 'Daha az göster' : `${n - 4} satır daha`}${ic('i-chev')}`;
+        if (b._h !== h) {
+            b.innerHTML = h;
+            b._h = h;
+        }
+    });
+    document.querySelectorAll('.mfeed .fr .fh').forEach(f => acCls(f, 'fop', AC_TXT.has((f.textContent || '').slice(0, 60))));
+}
+function acSet(k, open) { AC = acMap(); AC[k] = open ? 1 : 0; localStore('masal_ac', JSON.stringify(AC)); acKur(); }
+document.addEventListener('click', e => {
+    const t = e.target;
+    const f = t.closest?.('.mfeed .fr');
+    if (f && !t.closest('button,a')) {
+        const h = f.querySelector('.fh');
+        if (h) {
+            const k = (h.textContent || '').slice(0, 60);
+            if (AC_TXT.has(k))
+                AC_TXT.delete(k);
+            else
+                AC_TXT.add(k);
+            acKur();
+        }
+        return;
+    }
+    const x = t.closest?.('.xmo');
+    if (x) {
+        acSet(x.dataset.ac, x.parentElement.classList.contains('xkis'));
+        return;
+    }
+    if (t.closest?.('button,a,input,.live'))
+        return;
+    const h = t.closest?.('h2[data-ac]');
+    if (h) {
+        const o = h.classList.contains('ack');
+        acSet(h.dataset.ac, o);
+        if (o)
+            for (let n = h.nextElementSibling; n && n.tagName !== 'H2'; n = n.nextElementSibling) {
+                const m = n;
+                m.classList.add('acin');
+                setTimeout(() => m.classList.remove('acin'), 260);
+            }
+        return;
+    }
+    const c = t.closest?.('.acc1[data-ac]');
+    if (c && (c.classList.contains('ack') || t.closest('.ah2,.kmh,.hac,.ast')))
+        acSet(c.dataset.ac, c.classList.contains('ack'));
+});
+document.addEventListener('keydown', e => { const h = e.target; if ((e.key === 'Enter' || e.key === ' ') && h.matches?.('h2[data-ac]')) {
+    e.preventDefault();
+    h.click();
+} });
+let ACT = 0;
+new MutationObserver(() => { if (ACT)
+    return; acKur(); ACT = requestAnimationFrame(() => { ACT = 0; acKur(); }); }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });

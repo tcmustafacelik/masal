@@ -1855,6 +1855,38 @@ h2 .hsum.up{color:var(--green)}h2 .hsum.dn{color:var(--red)}
 #mmRst{width:100%;margin:2px 0 8px}
 .mmacts+.mnote,.xfs+.mnote{margin-top:8px}
 .ksrc .ncl b{white-space:normal}
+/* 1.193.0 ortak aç / kapa: başlık çubuğu, kartlar, uzun listeler, liste seçimi */
+.acg.acg.acg.acg{display:none!important}
+h2.ach{position:relative;cursor:pointer;flex-wrap:nowrap!important;gap:8px;min-height:44px;margin:12px 0 8px;padding:6px 8px 6px 10px;border-radius:12px;border:1px solid var(--line2);background:var(--surface);box-shadow:var(--soft);
+ font-size:13px;letter-spacing:0;text-transform:none;color:var(--text);font-weight:680;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+h2.ach::after{border:0;background:none}h2.ach.ack{margin-bottom:0}h2.ach.ack+.acg~h2.ach,h2.ach.ack~h2.ach{margin-top:8px}
+h2.ach .hsum{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;font-size:11.5px}
+h2.ach .mset{flex:none;margin-left:0}h2.ach .qm{flex:none}
+.hac{order:9;flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:8px;background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--acc);font-style:normal}
+.hac svg.i,h2.ach .hac svg.i{width:13px;height:13px;padding:0;background:none;color:inherit;transform:rotate(-90deg);transition:transform .2s ease}
+.ack>.hac svg.i,h2.ach.ack .hac svg.i,.ack .kmh>.hac svg.i{transform:rotate(90deg)}
+@keyframes acin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}.acin{animation:acin .22s ease}
+@media (prefers-reduced-motion:reduce){.acin{animation:none}.hac svg.i{transition:none!important}}
+.agent.acc1{display:grid!important;grid-template-columns:minmax(0,1fr) auto 24px;column-gap:8px;align-items:center;cursor:pointer;padding:9px 10px}
+.agent.acc1>*{grid-column:1/-1}.agent.acc1>.ah2{grid-column:1;grid-row:1}.agent.acc1>.ast{grid-column:2;grid-row:1;margin:0}.agent.acc1>.hac{grid-column:3;grid-row:1}
+.agent.acc1.ack>.arole,.agent.acc1.ack>.al{display:none!important}#masav .agent.acc1.ack>.al:first-of-type{display:grid!important;border-top:1px solid var(--line2);margin-top:7px;padding-bottom:1px}
+#masav .agent.acc1.ack>.arole+.al{display:grid!important;border-top:1px solid var(--line2);margin-top:7px;padding-bottom:1px}
+.agrid{align-items:start}
+.kmc.acc1 .kmh{cursor:pointer}.kmc.acc1.ack{cursor:pointer}.kmc.acc1.ack>:not(.kmh):not(.kmh+.kmd){display:none!important}
+.xkis>:nth-child(n+5):not(.xmo){display:none!important}
+.xmo{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:34px;margin-top:2px;border:0;background:none;font:inherit;font-size:12px;font-weight:650;color:var(--acc);cursor:pointer}
+.xmo svg.i{width:13px;height:13px;transform:rotate(-90deg);color:inherit}.xkis .xmo svg.i{transform:rotate(90deg)}
+.mfeed .fr .fh{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.mfeed .fr .fh.fop{-webkit-line-clamp:unset;display:block}
+.nbar{display:flex;gap:8px;justify-content:space-between;padding:9px 0 8px;border-bottom:1px solid var(--line2)}
+.nseg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;flex:1 1 0;min-width:0}
+.nseg button{min-width:0;height:30px;padding:0 2px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);color:var(--muted);font:inherit;font-size:11.5px;font-weight:620;font-variant-numeric:tabular-nums;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.nseg button.on{--b:var(--acc);border-color:color-mix(in srgb,var(--b) 50%,transparent);background:color-mix(in srgb,var(--b) 12%,var(--surface));color:color-mix(in srgb,var(--b) 80%,var(--text));font-weight:750}
+.nseg button.nk.on{--b:var(--green)}.nseg button.nz.on{--b:var(--red)}
+.empty.nno{padding:16px 10px}
+.card.list>.nbar{padding-top:4px}.nbar+.row{border-top:0!important}
+/* kısa bilgi kutucukları: her satır kenardan kenara dolar, yarım boş satır ve kesik yazı kalmaz */
+.fcs,.mmtr .mid .fcs{display:flex!important;flex-wrap:wrap;gap:4px}.fcs .fc{flex:1 1 auto;max-width:100%}.fcs .fc.fc-w{text-align:center}
+@media (max-width:380px){h2.ach{gap:6px;white-space:nowrap}h2.ach .hsum{font-size:11px}h2.ach .mset[data-sett]{font-size:0;gap:0;width:30px;height:28px;padding:0;display:grid;place-items:center}}
 </style>
 </head>
 <body>
@@ -2072,9 +2104,9 @@ h2 .hsum.up{color:var(--green)}h2 .hsum.dn{color:var(--red)}
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script src="hisse.js?v=1.192.6"></script>
-<script src="meme.js?v=1.192.6"></script>
-<script src="kurallar.js?v=1.192.6"></script>
-<script src="app.js?v=1.192.6"></script>
+<script src="hisse.js?v=1.193.0"></script>
+<script src="meme.js?v=1.193.0"></script>
+<script src="kurallar.js?v=1.193.0"></script>
+<script src="app.js?v=1.193.0"></script>
 </body>
 </html>

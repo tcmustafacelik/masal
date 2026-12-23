@@ -241,14 +241,14 @@ function renderMeme(): string {
   const pos: any[] = (real ? R.positions : M.positions) || [];
   const fresh = freshFx(real ? 'mmR' : 'mm', pos.map((p: any) => String(p.mint))), prow = pos.map((p: any) => mmRow(p, !!real, fresh(String(p.mint)))).join('');
   const wait: any[] = ((M.mreq || []) as any[]).filter((x: any) => Date.now() - (+x.ts || 0) < 180000);
-  const tr: any[] = ((real ? R.trades : M.trades) || []).slice(0, 12);
+  const trA: any[] = ((real ? R.trades : M.trades) || []).slice(0, 40), tr: any[] = nCut('mmtr', trA, (t: any) => t.side === 'SAT' ? +t.pnl || 0 : null);
   const trow = tr.map((t: any) => {const sell = t.side === 'SAT';
     // sebep kısa çiplere bölünür: "1. kademe · %25'i satıldı, kalanı…" → "1. kademe" "%25 satıldı"; parantez içi ayrı çip
-    const why = String(t.reason || '').replace(/%(\d+)'i satıldı.*$/, '%$1 satıldı').replace(/\s*\(([^)]*)\)?\s*$/, ' · $1').replace(/^zirveden/, 'zirveden');
+    const why = String(t.reason || '').replace(/%(\d+)'i satıldı.*$/, '%$1 satıldı').replace(/\s*\(([^)]*)\)?\s*$/, ' · $1').replace(/%([-+−])(\d)/g, (_, k, d) => (k === '+' ? '+' : '−') + '%' + d);
     return `<div class="row mmtr">${mmTok(t.sym)}<div class="mid"><b><span class="sy">${mmSym(t.sym, t.mint)}</span><i class="kd ${sell ? 'ls' : 'lu'}">${sell ? 'SAT' : 'AL'}</i></b>${fChips(escH(ago(+t.ts) + (why ? ' · ' + why : '')))}</div>
       <div class="end"><b>${U(+t.usd || 0, 2)}</b>${sell ? `<span class="est ${cls(+t.pnl || 0)}">${sgn(+t.pnl || 0)} · ${spc(+t.pct || 0, 1)}</span>` : ''}</div></div>`}).join('');
-  const lg: any[] = ((real ? R.log : M.log) || []).slice(0, 30);
-  const lrow = feedRows(lg.map(([ts, k, t]: any) => [+ts, noteKind(k, String(t)), '', feedTxt(mmNote(t))]), 8);
+  const lg: any[] = ((real ? R.log : M.log) || []).slice(0, 40);
+  const lrow = feedRows(lg.map(([ts, k, t]: any) => [+ts, noteKind(k, String(t)), '', feedTxt(mmNote(t))]), nOf('mmlg') || 60);
   const wr = real ? R.win_rate : M.win_rate;
   return `${mmCmd()}
     <h2 class="mh">${ic('i-bolt')}Simya avcısı<span class="hsum">Solana · Simya cüzdanı</span></h2>
@@ -262,10 +262,10 @@ function renderMeme(): string {
     <h2 class="mh">${ic('i-coins')}Elde tokenler<span class="hsum">${pos.length} token${real ? '' : lk ? ' · sinyal masası (kilitli)' : ' · sinyal masası'}</span><button class="mset" type="button" id="mmBuyBtn">${ic('i-buy')}Elle al</button></h2>
     ${jobCard('meme')}${wait.length && !jobOf('meme') ? `<p class="mnote">${ic('i-shield')}Elle alım isteği Bekçi kontrolünde: ${wait.map((x: any) => `<b>${escH(mmShort(String(x.q || '')))}</b>`).join(', ')}. Geçerse birkaç saniyede alınır; geçmezse sebebi canlı akışta yazar.</p>` : ''}
     ${prow ? `<div class="card list gpos">${prow}</div><p class="hint" style="margin:6px 2px 0">Elle satmak için satırı sola kaydır. Çubuk: zarar kes ↔ hedef; çizgiler kâr al kademeleri. Halka: RugCheck güven puanı (100 en iyi, 70 altı alınmaz), alım anında.</p>` : `<div class="card"><div class="empty">${ic('i-eye')}<div>${!v.on ? 'Masa kapalı' : real && R.gate ? 'Yeni otomatik alım kapalı; elle alabilirsin' : 'Gözcü pump arıyor; şart oluşunca alır'}</div></div></div>`}
-    ${trow ? `<h2 class="mh">${ic('i-list')}İşlemler<span class="hsum">son ${tr.length}</span></h2><div class="card list">${trow}</div>` : ''}
+    ${trA.length ? `<h2 class="mh">${ic('i-list')}İşlemler<span class="hsum">${trA.length} işlem</span></h2><div class="card list">${nBar('mmtr', trA.length, true)}${trow || nNone('mmtr')}</div>` : ''}
     <h2 class="mh">${ic('i-spark')}Ajanlar<span class="hsum">${wr == null ? 'henüz satış yok' : 'kazanma %' + nf(+wr, 0)}</span></h2>
     <div class="agrid">${mmAgentCards()}</div>
-    ${lrow ? `<h2 class="mh">${ic('i-info')}Canlı akış<span class="hsum">ajanların kararları</span></h2><div class="card mfeed">${lrow}</div>` : ''}`;
+    ${lrow ? `<h2 class="mh">${ic('i-info')}Canlı akış<span class="hsum">ajanların kararları</span></h2><div class="card mfeed">${nBar('mmlg', lg.length)}${lrow}</div>` : ''}`;
 }
 
 /** Ayar kaydı (bulut): kısmi değişiklik; Kaydet düğmesi yerine tek dokunuşla geçerli olan anahtarlar */

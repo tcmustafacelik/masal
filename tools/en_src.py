@@ -2245,6 +2245,13 @@ EN.update({  # 1.183.13: Ajan masası, durum penceresi ve kazanç kapıları
     "KASA'dan para çıktı: −15 USDT": 'Money left KASA: −15 USDT',
     "KASA cüzdanından 15 USDT çıktı; Masal KASA'dan para gönderemez. Sen yapmadıysan hemen kontrol et.": "15 USDT left the KASA wallet; Masal cannot send from KASA. If it wasn't you, check right away.",
     'OKX TR hesabından 15 USDT çekildi. Sen yapmadıysan hemen kontrol et.': "15 USDT was withdrawn from OKX TR. If it wasn't you, check right away.",
+    'Zarar': 'Loss',
+    'Kâr': 'Profit',
+    'Kârlı işlem yok': 'No winning trades',
+    'Zararlı işlem yok': 'No losing trades',
+    'Daha az göster': 'Show less',
+    '{0} satır daha': '{0} more rows',
+    '{0} açık · {1} {2}': '{0} open · {1} {2}',
 })
 
 def main():
