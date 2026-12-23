@@ -327,6 +327,15 @@ def scale(s):
             lv["max_loss"] = round(max(float(lv.get("max_loss") or 0), kaldirac.CORE_MAX_LOSS * float(lv.get("real_budget") or 0)), 2)
         except (TypeError, ValueError):
             pass
+    m = s.get("meme")
+    if isinstance(m, dict) and not m.get("safe_fix"):
+        # 1.192.2 (Mustafa'nın isteği): zarar kes en çok %25, toplam zarar freni kapalıysa 10 USDT. Uygulama aynı değerleri bir kez
+        # ayara yazar ve "safe_fix" koyar; ondan sonra kullanıcının yazdığı geçerlidir (src/app.ts: memeSafe)
+        try:
+            m["sl_pct"] = min(float(m.get("sl_pct") or 25), 25)
+            m["max_loss"] = float(m.get("max_loss") or 0) or 10.0
+        except (TypeError, ValueError):
+            pass
     g = s.get("gspot")
     if isinstance(g, dict) and int(float(g.get("preset") or 0)) < GSPOT_PRESET[0]:
         g.update(GSPOT_PRESET[1])

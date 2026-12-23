@@ -2220,6 +2220,9 @@ EN.update({  # 1.183.13: Ajan masası, durum penceresi ve kazanç kapıları
     "En fazla kayıp bütçeden büyük; bot onun yerine masadaki paranın %70'ini (17,14 USDT) kullanır.": 'The maximum loss is larger than the budget; the bot uses 70% of the money on the desk (17.14 USDT) instead.',
     'Şu an 17 USDT: sınır masadaki paraya göre küçülür': 'Now 17 USDT: the limit shrinks to match the money on the desk',
     'Futures en fazla kayıp 17,14 USDT yapıldı': 'Futures maximum loss set to 17.14 USDT',
+    'Zarar sınırları düzeltildi: Futures ve Simya': 'Loss limits fixed: Futures and Simya',
+    'Boşta para': 'Idle money',
+    'Borsada bota verilmemiş 101 TL var; bot ona dokunmaz.': 'There is 101 TL on the exchange not given to the bot; the bot will not touch it.',
 })
 
 def main():

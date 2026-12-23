@@ -1,4 +1,4 @@
-const APP_VERSION='1.192.1';
+const APP_VERSION='1.192.2';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -243,9 +243,10 @@ function deskModes(): [string,string,string,string,string][]{
   const gs=st.gspot||{},lv=st.lev||{};
   if(stopAll())return [['spot','Spot','i-coins','stop','OKX TR · TL'],['gspot','Global','i-globe','stop','OKX Global · USDT spot'],['fut','Futures','i-layers','stop','OKX Global · hisse dahil'],['meme','Simya','i-bolt','stop','Solana · Simya cüzdanı']];
   return [
-    ['spot','Spot','i-coins',L?.halted?'halt':L?.paused?'pause':spotEmpty(L)?'empty':'real','OKX TR · TL'],
+    ['spot','Spot','i-coins',L?.halted?'halt':L?.paused?'pause':spotEmpty(L)?'empty':syHold()?'hold':'real','OKX TR · TL'],
     ['gspot','Global','i-globe',gs.on!==false&&gyHold()?'hold':one(gs.on),'OKX Global · USDT spot'],
-    ['fut','Futures','i-layers',lv.on!==false&&(S as any)?.kyen?.closed===true?'hold':one(lv.on),`OKX Global · kaldıraç ${(lv as any).real_lev||3}× · saatlik`]]}
+    ['fut','Futures','i-layers',lv.on!==false&&(S as any)?.kyen?.closed===true?'hold':one(lv.on),`OKX Global · kaldıraç ${(lv as any).real_lev||3}× · saatlik`],
+    ['meme','Simya','i-bolt',st.meme?.on===false||st.meme?.real===false?'off':((S as any)?.memer?.dead)?'stop':((S as any)?.memer?.gate)?'hold':'real','Solana · Simya cüzdanı']]}
 /** Üstteki durum düğmesi: her masanın durumu (çalışıyor / beklemede / kapalı); satıra dokununca o masa açılır */
 function openModes(){
   const NM: Record<string,[string,string]>={real:['g','Çalışıyor'],hold:['a','Yeni giriş kapalı'],halt:['r','Acil fren'],pause:['a','Beklemede'],off:['m','Kapalı'],stop:['r','Durduruldu'],empty:['m','Para yok']};
@@ -1404,9 +1405,10 @@ document.addEventListener('click',async e=>{const b=(e.target as HTMLElement).cl
 function realLine(x: any, now: number): string {
   const o: any = S?.okx||{},real=+(o.total_tl||x.real_total||0);if(!real)return '';
   const gap=now-real,f=+(o.fund_tl||0),bad=Math.abs(gap)>Math.max(50,real*.01);
-  const warn=bad?`<div class="xw dn">Uygulamadaki hesap borsadan ${tl(Math.abs(gap),0)} ${gap>0?'fazla':'az'}. ${gap>0?'Kasa/bütçe borsadakinden yüksek girilmiş olabilir; bot olmayan parayı kullanmaz.':'Borsaya eklenen para henüz bota verilmemiş.'}</div>`:'';
-  return `<div class="areal${bad?' bad':''}">${ic('i-bank')}<div><span>OKX TR'de gerçek</span><b>${tl(real,0)}</b>${f>=1?`<small>fon hesabında ${tl(f,0)}</small>`:''}</div>
-    <em>${bad?'Tutmuyor':ic('i-check')+'Eşleşik'}</em>${syncBtnH('',SYNC_AT&&Date.now()-SYNC_AT<60000?(S.updated>SYNC_AT+5000?'ok':'sent'):'','syncBtn')}</div>${warn}`;
+  const more=bad&&gap<0; // borsada fazla para: hata değil, bota verilmemiş
+  const warn=more?`<div class="xw">Borsada bota verilmemiş ${tl(-gap,0)} var; bot ona dokunmaz.</div>`:bad?`<div class="xw dn">Uygulamadaki hesap borsadan ${tl(Math.abs(gap),0)} fazla. Kasa/bütçe borsadakinden yüksek girilmiş olabilir; bot olmayan parayı kullanmaz.</div>`:'';
+  return `<div class="areal${bad&&!more?' bad':''}">${ic('i-bank')}<div><span>OKX TR'de gerçek</span><b>${tl(real,0)}</b>${f>=1?`<small>fon hesabında ${tl(f,0)}</small>`:''}</div>
+    <em>${more?'Boşta para':bad?'Tutmuyor':ic('i-check')+'Eşleşik'}</em>${syncBtnH('',SYNC_AT&&Date.now()-SYNC_AT<60000?(S.updated>SYNC_AT+5000?'ok':'sent'):'','syncBtn')}</div>${warn}`;
 }
 /** "Borsayla eşleştir": bütçe ve kasa borsadaki gerçek paraya göre ayarlanır.
  *  Bütçe öyle seçilir ki bottaki nakit = alım-satım hesabındaki gerçek boş para olur (kâr/zarar geçmişi bozulmaz);
@@ -3350,7 +3352,7 @@ function deskRun(k: 'gspot'|'lev'): string{
   const d: any=(draft as any)[k]||{},on=d.on!==false,R: any=(S as any)?.[k==='gspot'?'gspotr':'levr'],n=(R?.positions||[]).length,arm=!!DESK_ARM[k];
   const nm=k==='gspot'?'Global spot':'Futures',wh=k==='gspot'?'OKX Global spot hesabında':'OKX Global futures · izole';
   return `<section><h2><span class="hb c-green">${ic('i-power')}</span>Çalışma</h2>
-   <div class="runc${on?'':' pz'}"><div class="runh"><span class="rdot"></span><div><b>${nm} ${on?'canlı':'kapalı'}</b><small>${on?`${wh} gerçek emir`:k==='gspot'?'Yeni alım yok; eldeki coinler kurallarıyla satılır':'Yeni pozisyon açılmaz'}</small></div><em>${on?'GERÇEK':'KAPALI'}</em></div>
+   <div class="runc${on?'':' pz'}"><div class="runh"><span class="rdot"></span><div><b>${nm} ${on?'canlı':'kapalı'}</b><small>${on?k==='gspot'&&gyHold()?'Yeni alım kapalı (yenileyici); satışlar çalışıyor':`${wh} gerçek emir`:k==='gspot'?'Yeni alım yok; eldeki coinler kurallarıyla satılır':'Yeni pozisyon açılmaz'}</small></div><em>${on?'GERÇEK':'KAPALI'}</em></div>
    <div class="rung"><button type="button" class="rtile ${on?'pause':'go'}" id="run_${k}"><span>${ic(on?'i-pause':'i-power')}</span><b>${on?'Masayı durdur':'Masayı aç'}</b><small>${on?(k==='gspot'?'yeni alım yapılmaz':'pozisyonlar kapanır'):'gerçek işlem başlar'}</small></button>
    <button type="button" class="rtile sell${arm?' arm':''}" id="all_${k}"${n?'':' disabled'}><span>${ic('i-sell')}</span><b>${arm?'Emin misin? Dokun':k==='gspot'?'Hepsini sat':'Tümünü kapat'}</b><small>${arm?'4 sn içinde dokun':n?`${n} ${k==='gspot'?'coin satılır':'pozisyon kapanır'}`:(k==='gspot'?'elde coin yok':'açık pozisyon yok')}</small></button></div>
    ${on!==((orig as any)?.[k]?.on!==false)?`<p class="hint"><b>Kaydet</b>'e basınca uygulanır.${!on&&k==='lev'?' Açık futures pozisyonları piyasa fiyatından kapanır.':''}</p>`:''}</div></section>`}
@@ -3476,13 +3478,16 @@ type PatchFn = (o: Settings, remote?: boolean) => void;
 /** 1.192.1 (Mustafa'nın isteği): Futures "En fazla kayıp" bütçeden büyük kalmışsa ayar bir kez bütçenin %70'ine çekilir
  *  (bot zaten bunu kullanır: kaldirac_gercek.loss_cap); ekrandaki sayı da doğru olur. "loss_fix" ile bir daha yapılmaz. */
 let LOSS_FX = false;
+/** 1.192.2 (Mustafa'nın isteği): Simya zarar kes en çok %25, kapalı toplam zarar freni 10 USDT; bir kez ("safe_fix"). Bot aynısını uygular: settings.scale */
+const memeSafe = (o: any): boolean => {const m = o?.meme; if (!m || typeof m !== 'object' || m.safe_fix) return false;
+  m.sl_pct = Math.min(+m.sl_pct || 25, 25); m.max_loss = +m.max_loss || 10; m.safe_fix = 1; return true};
 const lossFixed = (o: any): number => {const l = o?.lev, b = +l?.real_budget || 0; return l && !l.loss_fix && b > 0 && +l.max_loss >= b ? Math.round(70 * b) / 100 : 0};
 async function lossFix(): Promise<void> {
   if (LOSS_FX || !pw || !token) return; LOSS_FX = true;
   try {
-    await ayarReady; const [o] = await cloudGet(), v = lossFixed(o); if (!v) return;
-    const ok = await cloudPatch((x, remote) => {const l = (x as any).lev; if (l && (!remote || lossFixed(x))) {l.max_loss = v; l.loss_fix = 1}}, 'Futures en fazla kayıp bütçeye göre düzeltildi');
-    if (ok) {toast(`Futures en fazla kayıp ${U(v, 2)} yapıldı`); if (!document.getElementById('setv')?.hidden) renderForm(); render()} else LOSS_FX = false;
+    await ayarReady; const [o] = await cloudGet(), v = lossFixed(o), ms = !!(o as any).meme && !(o as any).meme.safe_fix; if (!v && !ms) return;
+    const ok = await cloudPatch((x, remote) => {const l = (x as any).lev; if (v && l && (!remote || lossFixed(x))) {l.max_loss = v; l.loss_fix = 1} memeSafe(x)}, 'Zarar sınırları düzeltildi');
+    if (ok) {toast(ms ? 'Zarar sınırları düzeltildi: Futures ve Simya' : `Futures en fazla kayıp ${U(v, 2)} yapıldı`); if (!document.getElementById('setv')?.hidden) renderForm(); render()} else LOSS_FX = false;
   } catch (e) {LOSS_FX = false}
 }
 /** 1.176.7: ayar dosyasının şifreli kutusu eski tur sayısıyla (150 bin) yazılmışsa bir kez aynı içerikle yeniden kaydedilir
@@ -4009,7 +4014,12 @@ function dotsH(vals: number[], cols = 14, rows = 5): string {
 /** 1.179 Bento: masa ekranlarının üstünde tek büyük özet kartı (masanın değeri, bugün / toplam, pozisyondaki pay halkası,
  *  nakit-pozisyon çubuğu) ve altında dört küçük pastel kart (açık pozisyon, kazanma, kapanan işlem, son 7 gün çubukları).
  *  Her masa kendi renginde; veriler masanın kendi kaydından (bot) gelir, burada hesap yeniden yapılmaz. */
-interface DB { k: string; n: string; i: string; val: number; cur: 'tl' | 'usd'; today: number; total: number; inPos: number; pos: number[]; tr: [number, number][]; win: number | null; st: string; on: boolean }
+interface DB { k: string; n: string; i: string; val: number; cur: 'tl' | 'usd'; today: number; total: number; inPos: number; pos: number[]; tr: [number, number][]; cnt?: number; win: number | null; st: string; on: boolean }
+/** Kapanan pozisyonlar: aynı pozisyonun kademe satışları ve son kapanışı tek işlem (bot: config.by_position). Dönen: toplam kâr/zararlar */
+const byPos = (a: any[]): number[] => {const m = new Map<string, number>(); let i = 0;
+  for (const t of a || []) {if (!t || !isFinite(+t.pnl)) continue; const o = t.open || t.bts, k = o ? `${t.mint || t.sym || t.inst}|${t.side}|${o}` : `#${i++}`; m.set(k, (m.get(k) || 0) + (+t.pnl || 0))}
+  return [...m.values()]};
+const winP = (a: number[]): number | null => a.length ? a.filter(v => v > 0).length / a.length * 100 : null;
 function deskData(sc: string): DB | null {
   const day = (a: any[], f: (t: any) => boolean = () => true): [number, number][] => (a || []).filter((t: any) => t && isFinite(+t.pnl) && f(t)).map((t: any) => [+t.ts || 0, +t.pnl || 0]);
   const win = (a: [number, number][]) => a.length ? a.filter(t => t[1] > 0).length / a.length * 100 : null;
@@ -4029,18 +4039,19 @@ function deskData(sc: string): DB | null {
   if (sc === 'ft' || sc === 'hs') {
     const F: any = liveF((S as any)?.levr); if (!F || !(F.on || F.funded)) return null;
     const hs = sc === 'hs', f = (s: any) => hs ? isStk(s) : !isStk(s), P = (F.positions || []).filter((p: any) => f(p.sym)), tr = day(F.trades, (t: any) => f(t.sym));
+    const PS = byPos((F.trades || []).filter((t: any) => f(t.sym)));
     const fs = futSplit(), fp = futPnlSplit(), hsOn = typeof hsPct === 'function' && hsPct() > 0, d0 = new Date().setHours(0, 0, 0, 0);
     if (hs && !hsOn && !P.length && !(typeof hsSet === 'function' && hsSet().on)) return null;
     return {k: sc, n: hs ? 'Hisse' : 'Futures', i: hs ? 'i-trend' : 'i-layers', val: hs ? fs[1] : hsOn ? fs[0] : +F.equity || 0, cur: 'usd', today: tr.filter(t => t[0] >= d0).reduce((a, t) => a + t[1], 0),
-      total: hs ? fp[1] : fp[0], inPos: P.reduce((a: number, p: any) => a + (+p.margin || 0) + (+p.pnl || 0), 0), pos: P.map((p: any) => +p.pnl || 0), tr, win: win(tr),
+      total: hs ? fp[1] : fp[0], inPos: P.reduce((a: number, p: any) => a + (+p.margin || 0) + (+p.pnl || 0), 0), pos: P.map((p: any) => +p.pnl || 0), tr, cnt: PS.length, win: winP(PS),
       st: F.dead ? 'durdu' : !F.on ? 'kapalı' : !hs && (S as any)?.kyen?.closed === true ? 'yeni giriş kapalı' : 'çalışıyor',
       on: !!F.on && !F.dead && (hs || (S as any)?.kyen?.closed !== true)};
   }
   if (sc === 'mm') {
     if (typeof mmR !== 'function' || (typeof mmLocked === 'function' && mmLocked())) return null; const R: any = mmR(), v: any = mmSet(); if (!R) return null;
-    const tr = day(R.trades, (t: any) => t.side === 'SAT'), d0 = new Date().setHours(0, 0, 0, 0), P = R.positions || [];
+    const tr = day(R.trades, (t: any) => t.side === 'SAT'), d0 = new Date().setHours(0, 0, 0, 0), P = R.positions || [], PM = byPos((R.trades || []).filter((t: any) => t.side === 'SAT'));
     return {k: 'mm', n: 'Simya', i: 'i-bolt', val: +R.value || 0, cur: 'usd', today: tr.filter(t => t[0] >= d0).reduce((a, t) => a + t[1], 0), total: R.start ? +R.pnl || 0 : 0,
-      inPos: P.reduce((a: number, p: any) => a + (+p.val || +p.value || 0), 0), pos: P.map((p: any) => (+p.val || +p.value || 0) - (+p.cost || 0)), tr, win: R.win_rate ?? win(tr),
+      inPos: P.reduce((a: number, p: any) => a + (+p.val || +p.value || 0), 0), pos: P.map((p: any) => (+p.val || +p.value || 0) - (+p.cost || 0)), tr, cnt: PM.length, win: winP(PM),
       st: !v.on ? 'kapalı' : !v.wallet ? 'cüzdanı bağla' : !v.real ? 'gerçek masa kapalı' : R.gate ? 'yeni alım kapalı' : 'ajanlar avda',
       on: !!(v.on && v.wallet && v.real && !R.gate)};
   }
@@ -4069,7 +4080,7 @@ function deskBento(sc: string): string {
     <div class="dbbar" title="nakit / pozisyonda"><i class="np" style="flex:${rk.toFixed(1)} 1 0"></i><i class="nc" style="flex:${(100 - rk).toFixed(1)} 1 0"></i></div>
     <div class="dbl"><span><i class="np"></i>pozisyonda ${fm(d.inPos)}</span><span><i class="nc"></i>boşta ${fm(Math.max(0, d.val - d.inPos))}</span></div></div>
   <div class="dbg">${mini('a', 'i-target', 'Açık pozisyon', String(d.pos.length), d.pos.length ? [up ? up + ' kârda' : '', dn ? dn + ' zararda' : ''].filter(Boolean).join(' · ') || 'başa baş' : 'şu an yok')}
-    ${mini('b', 'i-check', 'Kazanma', d.win == null ? '—' : '%' + nf(d.win, 0), d.tr.length ? d.tr.length + ' kapanış' : 'henüz kapanış yok')}
+    ${mini('b', 'i-check', 'Kazanma', d.win == null ? '—' : '%' + nf(d.win, 0), (d.cnt ?? d.tr.length) ? (d.cnt ?? d.tr.length) + ' kapanış' : 'henüz kapanış yok')}
     ${mini('c', 'i-clock', 'Son 7 gün', `<span class="${cls(ws)}">${(ws > 0.004 ? '+' : ws < -0.004 ? '−' : '') + fm(Math.abs(ws))}</span>`, n7 + ' kapanış')}
     <div class="dbm dbm-d"><span class="dbh"><i>${ic('i-chart')}</i>Günlük</span>${wk}</div></div>`;
 }

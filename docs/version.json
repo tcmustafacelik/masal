@@ -1,10 +1,17 @@
 {
-  "version": "1.192.1",
+  "version": "1.192.2",
   "date": "2026-12-23",
   "notes": [
-    "Futures zarar sınırı masadaki paraya göre düzeltildi; Simya cüzdan farkı bugünden sayılıyor; kalan soluk yazılar okunur oldu"
+    "Simya zarar kes %25 ve toplam zarar freni açık; kazanma oranı kademeleri tek işlem sayar; masaların durumunda Simya; pencereler ve Ajan masası hizalandı"
   ],
   "history": [
+    {
+      "version": "1.192.2",
+      "date": "2026-12-23",
+      "notes": [
+        "Simya zarar kes %25 ve toplam zarar freni açık; kazanma oranı kademeleri tek işlem sayar; masaların durumunda Simya; pencereler ve Ajan masası hizalandı"
+      ]
+    },
     {
       "version": "1.192.1",
       "date": "2026-12-23",
@@ -101,15 +108,6 @@
       "date": "2026-12-22",
       "notes": [
         "Kullanılmayan kod artıkları temizlendi"
-      ]
-    },
-    {
-      "version": "1.185.1",
-      "date": "2026-12-22",
-      "notes": [
-        "Kurallar: elle başlatılan testlere Durdur, Sıradan çıkar ve Hepsini durdur",
-        "Bu sürüme geçince sıradaki ve süren elle testler bir kez durdu; eski kademeyle hesaplanmış bekleyen öneri geçersiz sayıldı",
-        "Futures kuralı ve hisse seçimi yeni kademelerle bir kez yeniden sınanır"
       ]
     }
   ]

@@ -37,7 +37,7 @@ SET_MAX = 60_000        # yedekteki şifreli ayar kutusunun en büyük boyutu (k
 REQ_AGE = 30 * 60       # sn: bundan eski istek işlenmez
 Q_AGE = 6 * 3600        # sn: sırada bundan uzun bekleyen elle test düşer
 PEND_AGE = 7 * 86400    # sn: bundan eski öneri düşer (test bayatladı)
-TRIES = 3               # elle tarama en çok kaç kez başlatılır (oturum kapanınca yeniden)
+TRIES = 6               # elle tarama en çok kaç kez başlatılır (oturum kapanınca yeniden)
 OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "kurallar.json")
 _W = {}                 # son yazılan dosyanın imzası
 

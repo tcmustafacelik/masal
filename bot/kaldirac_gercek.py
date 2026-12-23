@@ -289,13 +289,14 @@ def _day():
 
 def _coins(done):
     """Coin bazında kâr/zarar (Spot'taki bölüm): kapanan işlem sayısı, kârlı olan, toplam gerçekleşen."""
-    agg = {}
+    by = {}
     for t in done:
-        a = agg.setdefault(t["sym"], {"inst": f"{t['sym']}-USDT", "sells": 0, "w": 0, "realized": 0.0})
-        a["sells"] += 1
-        a["w"] += 1 if (t.get("pnl") or 0) > 0 else 0
-        a["realized"] = round(a["realized"] + (t.get("pnl") or 0), 2)
-    return list(agg.values())
+        by.setdefault(t["sym"], []).append(t)
+    out = []
+    for c, L in by.items():
+        p = config.by_position(L)  # bir pozisyonun kademe satışları ve kapanışı tek işlem (1.192.2)
+        out.append({"inst": f"{c}-USDT", "sells": len(p), "w": sum(1 for v in p if v > 0), "realized": round(sum(p), 2)})
+    return out
 
 
 def _record(R, c, p, pnl, px, reason):

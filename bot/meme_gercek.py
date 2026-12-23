@@ -519,7 +519,7 @@ def _jup_prices(mints):
 
 def _new(cfg):
     return {"addr": "", "how": "", "sol": 0.0, "solpx": 0.0, "value": 0.0, "start": 0.0, "pos": {}, "trades": [], "log": [],
-            "equity": [], "dead": "", "err": "", "sync": 0, "reset": cfg.get("real_reset", 0), "on": False}
+            "equity": [], "dead": "", "err": "", "sync": 0, "reset": cfg.get("real_reset", 0), "on": False, "base1": True}
 
 
 def _note(R, kind, text):
@@ -1140,7 +1140,7 @@ def _sync(R, cfg, prices, held_paper, key):
                 _sell(key, R, m, R["pos"][m].get("closing") or "deneme masası sattı", cfg)
             except Exception as e:
                 R["err"] = f"{R['pos'].get(m, {}).get('sym', m[:4])} satılamadı: {e}"[:160]
-    if R["start"] and not R["dead"] and float(cfg.get("max_loss") or 0) > 0 and v - R["start"] <= -abs(cfg["max_loss"]):
+    if R["start"] and not R["dead"] and R.get("base1") and float(cfg.get("max_loss") or 0) > 0 and v - R["start"] <= -abs(cfg["max_loss"]):
         R["dead"] = f"toplam zarar {cfg['max_loss']:g} USDT sınırına ulaştı"
         _note(R, "risk", f"MASA DURDU: {R['dead']}. Açık tokenler satılıyor")
         for m in list(R["pos"]):
@@ -1497,7 +1497,7 @@ def public(state):
     if not R:
         return None
     sells = [t for t in R["trades"] if t["side"] == "SAT"]
-    wins = [t for t in sells if t["pnl"] > 0]
+    ppl = config.by_position([{**t, "open": t.get("bts"), "sym": t.get("mint") or t.get("sym")} for t in sells])  # kademeler tek işlem
     return {"on": R.get("on"), "gate": _edge_bad(R), "addr": R.get("addr"), "addrs": R.get("addrs") or [], "sol": round(R["sol"], 4), "solpx": R["solpx"], "value": R["value"],
             "start": R["start"], "pnl": round(R["value"] - R["start"], 2) if R["start"] else 0, "dead": R["dead"], "err": R["err"],
             "sync": R.get("sync"), "positions": [{"mint": m, "sym": p["sym"], "ts": p["ts"], "cost": round(p["cost"], 2),
@@ -1505,7 +1505,7 @@ def public(state):
                                                   "sold": round(_sold(p), 1), "man": bool(p.get("man")), "hand": bool(p.get("hand")),
             "est": bool(p.get("hand") or p.get("est"))} for m, p in R["pos"].items()],
             "trades": R["trades"][-40:][::-1], "log": R["log"][-40:][::-1], "equity_series": R["equity"][-200:], "fav": config.top_earners(R["trades"]),
-            "sells": len(sells), "win_rate": round(len(wins) / len(sells) * 100) if sells else None, "coins": _coins(R["trades"]),
+            "sells": len(sells), "npos": len(ppl), "win_rate": round(sum(1 for v in ppl if v > 0) / len(ppl) * 100) if ppl else None, "coins": _coins(R["trades"]),
             "guard": guard_public(state), "base_usd": R.get("base_usd") or 0,
             "dust": sorted(({"ccy": m, "sym": d.get("sym"), "amt": d.get("amt"), "usd": round(float(d.get("usd") or 0), 2)}
                             for m, d in (R.get("dust") or {}).items()), key=lambda x: -x["usd"])[:30]}
