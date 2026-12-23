@@ -42,5 +42,27 @@ chk(len(R["log"]) == 2 and "98" in R["log"][-1][2] and R["pos"]["AAA"]["stop"] =
 S.AUTO_PICK, S.STOCKS, S.HELD = ["NVDA"], {"NVDA", "CRWV"}, {"CRWV", "BTC"}
 L = S.hisse_list({"hisse": {"on": True, "auto": True}})
 chk("CRWV" in L and "BTC" not in L, "listeden çıkan ama açık olan hisse, hisse sayılır")
+# 1.192.1 zarar sınırı masadaki parayı aşamaz
+def fl(ml, funded, loss=0.0, **k):
+    r = {"funded": funded, "harvest": 0.0, "peak": 0.0}
+    return K._loss_floor(r, {"max_loss": ml, "real_budget": funded, "_harvest": False, **k}, loss)
+near = lambda a, b: abs(a - b) < 0.01
+chk(near(fl(40, 24)[1], 16.8) and near(fl(40, 24)[0], -16.8), "sınır paradan büyük: paranın %70'i")
+chk(near(fl(20, 24)[1], 20), "paradan küçük ama %70'ten büyük sınır aynı")
+chk(near(fl(5, 24)[1], 16.8), "otomatik kuralda taban eskisi gibi %70")
+chk(near(fl(40, 24, auto=False)[1], 16.8) and near(fl(5, 24, auto=False)[1], 5), "elle kuralda küçük sınır korunur, büyük sınır küçülür")
+chk(near(fl(40, 24, 10)[1], 40 if 40 < 34 else 23.8), "kârla büyüyen kasada da paradan büyük olamaz")
+# 1.192.1 Simya cüzdan farkı bir kez bugünden
+def b1(jobs=(), **k):
+    r = {"start": 100.0, "value": 30.0, "dead": "", "log": [], "trades": [1], **k}
+    return M._base_once({"xfer": {"jobs": list(jobs)}}, r), r
+d, r = b1()
+chk(d and r["start"] == 30.0 and r["start0"] == 100.0 and r["trades"] == [1], "başlangıç bugünkü değer")
+r["value"] = 25.0
+chk(M._base_once({}, r) is False and r["start"] == 30.0, "yalnız bir kez")
+chk(b1([{"dir": "g2m", "stage": "sent"}])[0] is False, "aktarım sürerken bekler")
+chk(b1([{"dir": "g2m", "stage": "done"}, {"dir": "m2g", "stage": "failed"}])[0] is True, "biten aktarım engellemez")
+chk(b1(dead="toplam zarar")[0] is False, "durmuş masaya dokunmaz")
+chk(M._LOCK.acquire(False), "kilit bırakılır"); M._LOCK.release()
 print(f"{ok} geçti, {len(bad)} kaldı", bad)
 sys.exit(1 if bad else 0)

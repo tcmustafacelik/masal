@@ -1,4 +1,4 @@
-const APP_VERSION='1.192.0';
+const APP_VERSION='1.192.1';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -150,7 +150,7 @@ async function openLive(s: Summary){
   if(!pw)return;
   try{const o=await unsealLive(s,pw);applyBox(s,o)}
   catch(e){if(pw&&!pwOld){pwOld=pw;localStore('masal_pw_eski',pw)}pw='';localStorage.removeItem('masal_pw');toast('Şifre uyuşmadı, gerçek hesap kilitli kaldı')}
-  if(pw)setTimeout(()=>{sealUpgrade()},8000);
+  if(pw)setTimeout(()=>{sealUpgrade().then(lossFix)},8000);
 }
 
 /** Gerçek hesap kutusu: bot sıkıştırılıp şifrelenmiş tek kutu (live_z) yazar */
@@ -2681,7 +2681,8 @@ function levEff(l: any): any{l=l||{};const b=+l.real_budget||0,a=splitAdd('fut',
 function rawSet(st: any): any{if(!st)return null;const o=JSON.parse(JSON.stringify(st));for(const k of ['lev','gspot'])if(o[k]?.raw){Object.assign(o[k],o[k].raw);delete o[k].raw}return o}
 /** Futures'ta masayı durduran kayıp: ayardaki bütçeye göre hesaplanan sınır, masaya bütçeden az para geçtiyse aynı oranla
  *  küçülür (bot: kaldirac_gercek._loss_floor). 5 USDT'lik masada 28 USDT'lik sınır hiç tetiklenmezdi. */
-function levLoss(l: any): number{const e=+levEff(l).max_loss||0,b=futBudget(l||{}),f=+(S as any)?.levr?.funded||0;return f>0&&f<b?Math.round(e*f/b*100)/100:e}
+function levLoss(l: any): number{const e=+levEff(l).max_loss||0,b=futBudget(l||{}),f=+(S as any)?.levr?.funded||0,x=f>0&&f<b?e*f/b:e,p=f>0?f:b;
+  return Math.round((p>0&&x>=p?.7*p:x)*100)/100} // masadaki paradan büyük sınır hiç çalışmaz: paranın %70'i (bot: kaldirac_gercek.loss_cap)
 const levLossT=(v: number): string=>U(v,v<10&&v%1?2:0);
 /** Kazanç ayarı (bot/settings.py GSPOT_PRESET ile aynı): kayıtlı ayarda bu sürüm yoksa bir kez uygulanır; sonra kullanıcı istediği gibi değiştirir. */
 const GS_PRESET={v:2,set:{max_coins:6,lot_tp_pct:1.8,step_pct:2.5,step3_pct:6,use_pct:95,stop_pct:10,vol_filter:2,max_loss:20}},LEV_PRESET={v:1,set:{real_lev:5}};
@@ -2790,7 +2791,7 @@ const SECTIONS=[
   ['target.amount','Hedef kâr',()=>`Bu kârda her şey satılır, bot durur`,'TL',500,100,1e8,0]]},
  {t:'Futures',i:'i-layers',sw:[['lev.hand_sync','Borsadaki elle pozisyonlar','Açık: OKX Global vadelide elle açtığın pozisyon masaya katılır ("borsadan alındı" yazar); bot kendi zarar durdur, kâr al, kademe ve risk kurallarını uygular · kaldıraç ve teminat türüne dokunmaz'],['lev.auto','Otomatik kurallar','Açık: bot 2,5 yıllık geçmiş testle seçilen kurallarla çalışır ve her şey kasaya oranlanır; para ekleyince ayar gerekmez. Kapalı: aşağıdaki değerler elle girilir'],['lev.lad_on','Kademeli kâr alma','Açık: hisse 2 / 4 ATR kârda pozisyonun %33 / %66\'sını, kripto 4 / 10 ATR\'de %50 / %75\'ini satar; ilk satıştan sonra stop girişe çekilir (zararla kapanmaz), kalan iz süren stopla yükselişte tutulur · küçük pozisyonda ilk kademede en az bir birim satılır · kapalı: eski çıkış (tek hedef). Kademeler pozisyon çubuğunda yeşil çentik'],['lev.cross_ok','Ters pozisyona izin','Açık: Global spot uzun + Futures kısa aynı coinde durabilir (çift ücret) · kapalı: aynı coinde ters pozisyon açılmaz']],f:[
   ['lev.real_budget','Bütçe',()=>budgetHint('fut','Global fon hesabından futures\'a geçecek para'),'USDT',5,5,10000,0],
-  ['lev.max_loss','En fazla kayıp',()=>{const l=(draft as any).lev||{},e=levEff(l),x=levLoss(l),f=+(S as any)?.levr?.funded||0;return x<+e.max_loss?`Şu an ${levLossT(x)}: masada ${U(f,2)} var, sınır aynı oranla küçülür`:l.auto!==false&&+e.max_loss>(+l.max_loss||0)?`Otomatik: şu an ${U(e.max_loss,0)} (bütçeyle büyür)`:+e.max_loss>(+l.max_loss||0)?`Eklenen parayla şu an ${U(e.max_loss,0)} (bütçeyle aynı oranda büyür)`:'Toplam zarar buna ulaşınca masa tamamen durur'},'USDT',5,1,10000,0],
+  ['lev.max_loss','En fazla kayıp',()=>{const l=(draft as any).lev||{},e=levEff(l),x=levLoss(l);return x<+e.max_loss?`Şu an ${levLossT(x)}: sınır masadaki paraya göre küçülür`:l.auto!==false&&+e.max_loss>(+l.max_loss||0)?`Otomatik: şu an ${U(e.max_loss,0)} (bütçeyle büyür)`:+e.max_loss>(+l.max_loss||0)?`Eklenen parayla şu an ${U(e.max_loss,0)} (bütçeyle aynı oranda büyür)`:'Toplam zarar buna ulaşınca masa tamamen durur'},'USDT',5,1,10000,0],
   ['lev.real_lev','Kaldıraç','İzole marjin','x',1,1,20,0],
   ['lev.risk_pct','İşlem başına risk','Zarar durdurmaya kadar kaybedilecek; kasanın','%',.5,.5,5,1],
   ['lev.max_pos','En fazla pozisyon','Aynı anda açık','adet',1,1,10,0],
@@ -3403,7 +3404,7 @@ function futExtra(){const R=(S as any)?.levr,l=(draft as any).lev||{},e=levEff(l
     <div class="cbg"><div><span>İşlem başına risk</span><b>%${nf(e.risk_pct,0)}</b></div><div><span>Zarar durdur</span><b>${nf(e.sl_atr,0)} ATR</b></div><div><span>En fazla pozisyon</span><b>${hsPct() ? `${hsMx(hsSet().kripto_max)} kripto · ${hsMx(hsSet().max_pos)} hisse` : e.max_pos}</b></div>
     <div><span>Günlük zarar sınırı</span><b>%${e.daily_loss_pct}</b></div><div><span>Kırılım · eğilim</span><b>${e.brk_h} · ${e.trend_h} sa</b></div><div><span>Masayı durduran kayıp</span><b>${levLossT(levLoss(l))}</b></div></div>
     <p class="hint">Düşen piyasada KISA, yükselende UZUN açar; rejime göre ayar değiştirmek gerekmez. Masayı durduran kayıp, bütçenin %70'inden küçük kalmaz${levLoss(l)<+e.max_loss?`; masada şu an ${U(+R?.funded||0,2)} olduğu için aynı oranla küçüldü`:''}.</p></div>`;
-  if(+l.max_loss>+l.real_budget)h+=`<div class="warn">${ic('i-info')}<div>En fazla kayıp bütçeden büyük; bütçeden fazlası zaten kaybedilemez.</div></div>`;
+  if(+l.max_loss>+l.real_budget)h+=`<div class="warn">${ic('i-info')}<div>En fazla kayıp bütçeden büyük; bot onun yerine masadaki paranın %70'ini (${levLossT(levLoss(l))}) kullanır.</div></div>`;
   if(R?.dead)h+=`<div style="margin:4px 0 8px"><button class="btn xsync" type="button" id="levReset">${ic('i-refresh')}Yeniden başlat</button><p class="hint">Masa durdu: ${String(R.dead).replace(/</g,'&lt;')}. Yeniden başlatınca kayıp sayacı sıfırlanır ve bütçe fon hesabından yeniden tamamlanır.</p></div>`;
   return h}
 /** Kademe merdiveni: ayarlara göre bir coinde her kademenin nerede, ne kadarla alınıp nerede satılacağı */
@@ -3472,6 +3473,18 @@ function patchWhy(): string {const e = patchErr; return e === 'kilit' ? '(önce 
 /** Bulut yazmaları (istekler, ayar kaydı, eşleştirme) tek sıradan gider: üst üste dokunuşlarda (409 çakışması) hiçbiri kaybolmaz.
  *  fn önce buluttaki güncel ayarlara (remote=true), kayıt başarılıysa bu cihazdaki kopyalara (remote=false) uygulanır. */
 type PatchFn = (o: Settings, remote?: boolean) => void;
+/** 1.192.1 (Mustafa'nın isteği): Futures "En fazla kayıp" bütçeden büyük kalmışsa ayar bir kez bütçenin %70'ine çekilir
+ *  (bot zaten bunu kullanır: kaldirac_gercek.loss_cap); ekrandaki sayı da doğru olur. "loss_fix" ile bir daha yapılmaz. */
+let LOSS_FX = false;
+const lossFixed = (o: any): number => {const l = o?.lev, b = +l?.real_budget || 0; return l && !l.loss_fix && b > 0 && +l.max_loss >= b ? Math.round(70 * b) / 100 : 0};
+async function lossFix(): Promise<void> {
+  if (LOSS_FX || !pw || !token) return; LOSS_FX = true;
+  try {
+    await ayarReady; const [o] = await cloudGet(), v = lossFixed(o); if (!v) return;
+    const ok = await cloudPatch((x, remote) => {const l = (x as any).lev; if (l && (!remote || lossFixed(x))) {l.max_loss = v; l.loss_fix = 1}}, 'Futures en fazla kayıp bütçeye göre düzeltildi');
+    if (ok) {toast(`Futures en fazla kayıp ${U(v, 2)} yapıldı`); if (!document.getElementById('setv')?.hidden) renderForm(); render()} else LOSS_FX = false;
+  } catch (e) {LOSS_FX = false}
+}
 /** 1.176.7: ayar dosyasının şifreli kutusu eski tur sayısıyla (150 bin) yazılmışsa bir kez aynı içerikle yeniden kaydedilir
  *  (yeni kutu 600 bin turla şifrelenir; ayarlarda hiçbir şey değişmez). Kilit açık ve GitHub bağlantısı varken çalışır. */
 let SEAL_UP = false;

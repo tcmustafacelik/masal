@@ -1328,6 +1328,7 @@ def step(state, S, paper_cfg, N=None):
             _note(R, "info", "Masa ayarlardan yeniden başlatıldı")
         finally:
             _LOCK.release()
+    _base_once(state, R)
     cfg["_held"] = list(M.get("positions") or {})
     _W["cfg"] = cfg
     if _W["t"] is None or not _W["t"].is_alive():
@@ -1373,6 +1374,23 @@ def trim_log(trades=False):
 
 
 _ADJ = []
+
+
+def _base_once(state, R):
+    """1.192.1 (Mustafa'nın isteği): cüzdan farkı bir kez bugünkü değerden başlar (elle çıkan para zarar görünüyordu).
+    İşlem kayıtları değişmez; eski başlangıç "start0"da kalır. Süren Simya aktarımı varken yapılmaz (para iki kez sayılmasın)."""
+    if R.get("base1") or R.get("dead") or not R.get("start") or not (R.get("value") or 0) > 0 or _ADJ:
+        return False
+    if any(j.get("dir") in ("g2m", "m2g") and j.get("stage") not in ("done", "failed") for j in (state.get("xfer") or {}).get("jobs") or []):
+        return False
+    if not _LOCK.acquire(False):
+        return False
+    try:
+        R["base1"], R["start0"], R["start"], R["start_ts"] = True, R["start"], R["value"], int(time.time() * 1000)
+        _note(R, "info", "Cüzdan farkı bugünkü değerden sayılmaya başladı")
+    finally:
+        _LOCK.release()
+    return True
 
 
 SWEEP_MIN = 0.3  # USDT; bundan küçük kırıntı çevrilmez (ücreti değerinden büyük)

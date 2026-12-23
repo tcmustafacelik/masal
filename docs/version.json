@@ -1,10 +1,17 @@
 {
-  "version": "1.192.0",
+  "version": "1.192.1",
   "date": "2026-12-23",
   "notes": [
-    "Simya otomatik alımı yeniden açıldı; hisse/kripto karışması, çelişen durum yazıları, soluk ve hizasız yerler düzeltildi"
+    "Futures zarar sınırı masadaki paraya göre düzeltildi; Simya cüzdan farkı bugünden sayılıyor; kalan soluk yazılar okunur oldu"
   ],
   "history": [
+    {
+      "version": "1.192.1",
+      "date": "2026-12-23",
+      "notes": [
+        "Futures zarar sınırı masadaki paraya göre düzeltildi; Simya cüzdan farkı bugünden sayılıyor; kalan soluk yazılar okunur oldu"
+      ]
+    },
     {
       "version": "1.192.0",
       "date": "2026-12-23",
@@ -103,16 +110,6 @@
         "Kurallar: elle başlatılan testlere Durdur, Sıradan çıkar ve Hepsini durdur",
         "Bu sürüme geçince sıradaki ve süren elle testler bir kez durdu; eski kademeyle hesaplanmış bekleyen öneri geçersiz sayıldı",
         "Futures kuralı ve hisse seçimi yeni kademelerle bir kez yeniden sınanır"
-      ]
-    },
-    {
-      "version": "1.185.0",
-      "date": "2026-12-22",
-      "notes": [
-        "Futures ve hisse: kademeli kâr al yakınlaştı (hisse 2/4 ATR'de %33/%66, kripto 4/10 ATR'de %50/%75); ilk satıştan sonra stop girişe çekilir",
-        "Küçük pozisyonda ilk kademede en az bir birim satılır; satılamazsa pozisyon olağan izle sürer",
-        "Pozisyon çubuğunda kademe çentikleri ve sıradaki kâr al fiyatı",
-        "Hepsini durdur, aktarım kimliği, borsa hata kodu ve kayıt düzeltmeleri"
       ]
     }
   ]

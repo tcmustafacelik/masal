@@ -2216,6 +2216,10 @@ EN.update({  # 1.183.13: Ajan masası, durum penceresi ve kazanç kapıları
     'Bakiye seyri · hisse dahil': 'Balance history · incl. stocks',
     'Test yarıda kaldı (bot yeniden başladı); kural değişmedi. Yeniden deneyebilirsin.': 'The test was cut short (bot restarted); the rule did not change. You can try again.',
     'Test sırası gelmedi, istek düştü; kural değişmedi. Yeniden deneyebilirsin.': 'The test never got its turn and was dropped; the rule did not change. You can try again.',
+    'Cüzdan farkı bugünkü değerden sayılmaya başladı': "Wallet change is now counted from today's value",
+    "En fazla kayıp bütçeden büyük; bot onun yerine masadaki paranın %70'ini (17,14 USDT) kullanır.": 'The maximum loss is larger than the budget; the bot uses 70% of the money on the desk (17.14 USDT) instead.',
+    'Şu an 17 USDT: sınır masadaki paraya göre küçülür': 'Now 17 USDT: the limit shrinks to match the money on the desk',
+    'Futures en fazla kayıp 17,14 USDT yapıldı': 'Futures maximum loss set to 17.14 USDT',
 })
 
 def main():

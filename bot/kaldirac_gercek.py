@@ -805,6 +805,13 @@ def _sync(D, R, cfg):
         R["equity"] = R["equity"][-700:]
 
 
+def loss_cap(ml, base):
+    """1.192.1: masadaki paraya eşit ya da ondan büyük sınır hiç tetiklenmez (kaybedilemeyecek tutar); yerine paranın
+    CORE_MAX_LOSS oranı kullanılır. Yalnız küçültür; paradan küçük sınıra dokunmaz. Uygulama: levLoss."""
+    from . import kaldirac
+    return round(kaldirac.CORE_MAX_LOSS * base, 4) if base > 0 and ml >= base else ml
+
+
 def _loss_floor(R, cfg, loss):
     """Masayı tamamen durduran sonuç seviyesi (işlemlerin toplam kâr/zararı bunun altına inerse masa durur) ve sınır.
     Eski kural: başlangıçtan "max_loss" kadar zarar (floor = −max_loss). Kâr masada bileşirken bu kural kazanılmış
@@ -819,13 +826,15 @@ def _loss_floor(R, cfg, loss):
     want = float(cfg.get("real_budget") or 0)
     if 0 < R["funded"] < want:
         ml = ml * R["funded"] / want
-    if cfg.get("_harvest", True) or cfg.get("auto", True) is False:
-        return -ml, ml
     from . import kaldirac
+    if cfg.get("_harvest", True) or cfg.get("auto", True) is False:
+        ml = loss_cap(ml, R["funded"])
+        return -ml, ml
     R["peak"] = round(max(float(R.get("peak") or 0.0), loss), 4)
     # zirvedeki kasa = başlangıç + zirve kâr − masadan çıkmış kâr (fona alınan / elle çekilen): masada olmayan para
     # sayılmaz (yoksa Çekim izni açık→kapalı geçişinde sınır masadaki paradan büyük çıkar, masa hiç durmazdı)
-    limit = max(ml, kaldirac.CORE_MAX_LOSS * max(0.0, R["funded"] + R["peak"] - R["harvest"] - R.get("taken", 0.0)))
+    base = max(0.0, R["funded"] + R["peak"] - R["harvest"] - R.get("taken", 0.0))
+    limit = max(loss_cap(ml, base), kaldirac.CORE_MAX_LOSS * base)
     return R["peak"] - limit, limit
 
 
