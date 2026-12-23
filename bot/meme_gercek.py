@@ -610,7 +610,13 @@ def _ext_flow(R, prices):
     for x in reversed(new):  # eskiden yeniye
         sig = x["signature"]
         if not x.get("err") and sig not in own:
-            tx = _rpc("getTransaction", [sig, {"encoding": "jsonParsed", "commitment": "confirmed", "maxSupportedTransactionVersion": 0}])
+            try:
+                tx = _rpc("getTransaction", [sig, {"encoding": "jsonParsed", "commitment": "confirmed", "maxSupportedTransactionVersion": 1}])
+            except RuntimeError as e:
+                if "not supported" not in str(e):
+                    raise
+                R["flow_sig"] = sig  # ileride çıkacak, okunamayan yeni işlem türü: takılıp kalmasın, atlanır
+                continue
             if not tx:
                 raise RuntimeError("işlem ayrıntısı henüz okunamadı")
             signed, d, tok = _tx_flow(tx, addr)

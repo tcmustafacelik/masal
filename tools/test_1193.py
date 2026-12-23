@@ -50,6 +50,12 @@ try: M._ext_flow(r, {}); chk(False, "hata yükselmeli")
 except RuntimeError: chk(r["flow_sig"] == "s0", "okunamazsa yer ilerlemez")
 FAIL[0] = False; M._ext_flow(r, {}); chk(near(r["start"], 16), "sonra ikisi de sayılır")
 
+r = new(); tx("yeni", 0, signed=False); tx("b", -0.1); _r = M._rpc
+def rpc2(m, p):
+    if m == "getTransaction" and p[0] == "yeni": raise RuntimeError("RPC getTransaction: Transaction version (2) is not supported")
+    return _r(m, p)
+M._rpc = rpc2; M._ext_flow(r, {}); M._rpc = _r
+chk(near(r["start"], 16) and r["flow_sig"] == "b", "okunamayan yeni işlem türü kontrolü kilitlemez")
 # fren: gerçek _sync ile
 PX = {"v": 100.0}; W = {"sol": .26}; SOLD = []
 M._solpx = lambda: PX["v"]; M._sol = lambda a: W["sol"]; M._holdings = lambda a: {}

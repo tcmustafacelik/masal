@@ -1,10 +1,17 @@
 {
-  "version": "1.192.3",
+  "version": "1.192.4",
   "date": "2026-12-23",
   "notes": [
-    "Simya: elle çektiğin para zarar sayılmaz, fren satmadan önce zinciri kontrol eder; masa durursa Yeniden başlat düğmesi; kazanma oranı bütün geçmişten"
+    "Simya zincir kontrolü Solana'nın yeni işlem türünü de okur"
   ],
   "history": [
+    {
+      "version": "1.192.4",
+      "date": "2026-12-23",
+      "notes": [
+        "Simya zincir kontrolü Solana'nın yeni işlem türünü de okur"
+      ]
+    },
     {
       "version": "1.192.3",
       "date": "2026-12-23",
@@ -101,13 +108,6 @@
       "date": "2026-12-22",
       "notes": [
         "Simya: en az likidite sınırı artık elle kilitlenebilir (10k / 15k / 20k / 25k) ya da Otomatik'e bırakılır; her aralığın deneme sonucu yanında yazar"
-      ]
-    },
-    {
-      "version": "1.185.3",
-      "date": "2026-12-22",
-      "notes": [
-        "İstediğin geçmiş temizliği yapıldı; güvenlik kuralları için son günlerin işlemleri korunur"
       ]
     }
   ]

@@ -66,7 +66,7 @@ def _sent_before(addr, dep, since_ms, used=()):
         if x.get("err") or (x.get("blockTime") or 0) * 1000 < since_ms - 60_000 or x.get("signature") in used:
             continue  # (başka işin kendi gönderimi bu işin sayılmaz)
         tx = G._rpc("getTransaction", [x["signature"], {"encoding": "jsonParsed", "commitment": "confirmed",
-                                                         "maxSupportedTransactionVersion": 0}])
+                                                         "maxSupportedTransactionVersion": 1}])
         for ins in ((((tx or {}).get("transaction") or {}).get("message") or {}).get("instructions") or []):
             inf = (ins.get("parsed") or {}).get("info") if isinstance(ins.get("parsed"), dict) else None
             if (ins.get("program") == "system" and (ins.get("parsed") or {}).get("type") == "transfer" and inf
