@@ -36,16 +36,41 @@ def hist(i, bar, since):
         after = rows[-1][0]
         if int(after) <= since:
             break
-        time.sleep(0.11)
     return [out[k] for k in sorted(out)]
 
-for bar in ("1H", "15m"):
-    for m in meta:
-        try:
-            h = hist(m["id"], bar, m["list"])
-        except Exception as e:
-            bad.append([m["id"], bar, str(e)[:200]]); print("HATA", m["id"], bar, e, flush=True); continue
-        with gzip.open(f"{OUT}/{m['id'].split('-')[0]}_{bar}.csv.gz", "wt") as f:
-            f.writelines(",".join(map(str, r)) + "\n" for r in h)
-        print(m["id"], bar, len(h), flush=True)
-json.dump({"ts": int(time.time()), "meta": meta, "bad": bad}, open(f"{OUT}/meta.json", "w"))
+from concurrent.futures import ThreadPoolExecutor
+import threading, calendar
+_lk, _nx = threading.Lock(), [0.0]
+_get = get
+def get(path, n=6):   # butun is parcaciklari birlikte en cok ~8 istek/sn (OKX siniri 10/sn)
+    with _lk:
+        w = max(0.0, _nx[0] - time.time()); _nx[0] = max(_nx[0], time.time()) + 0.125
+    time.sleep(w)
+    return _get(path, n)
+
+def day(s): return calendar.timegm(time.strptime(s, "%Y-%m-%d")) * 1000
+V = {}
+def one(a):
+    m, bar = a; c = m["id"].split("-")[0]
+    try:
+        h = hist(m["id"], bar, m["list"])
+    except Exception as e:
+        bad.append([m["id"], bar, str(e)[:200]]); print("HATA", m["id"], bar, e, flush=True); return
+    with gzip.open(f"{OUT}/{c}_{bar}.csv.gz", "wt") as f:
+        f.writelines(",".join(map(str, r)) + "\n" for r in h)
+    if bar == "1H":
+        V[c] = [(r[0], float(r[5] or 0)) for r in h]
+    print(m["id"], bar, len(h), flush=True)
+
+with ThreadPoolExecutor(5) as ex:
+    if sys.argv[2] == "1H":
+        list(ex.map(one, [(m, "1H") for m in meta]))
+        pick = set()
+        for t0 in map(day, ("2026-04-01", "2026-06-28", "2026-09-23")):
+            v = {c: sum(q for t, q in x if t0 - 14 * 86400000 <= t < t0) for c, x in V.items()}
+            pick |= set(sorted((c for c in v if v[c] > 0), key=lambda c: -v[c])[:30])
+        json.dump({"ts": int(time.time()), "meta": meta, "bad": bad, "pick": sorted(pick)}, open(f"{OUT}/meta.json", "w"))
+    else:
+        pick = set(json.load(open(f"{OUT}/meta.json"))["pick"])
+        list(ex.map(one, [(m, "15m") for m in meta if m["id"].split("-")[0] in pick]))
+        json.dump(bad, open(f"{OUT}/bad15.json", "w"))

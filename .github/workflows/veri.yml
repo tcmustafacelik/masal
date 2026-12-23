@@ -7,14 +7,14 @@ permissions:
   contents: write
 jobs:
   veri:
-    if: ${{ !contains(github.event.head_commit.message, 'veri hazir') }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
-      - run: python3 sinama/veri.py cikti
-      - name: Bu gecici dala yaz
-        run: |
+      - run: |
           git config user.name gecici-veri
           git config user.email gecici-veri@users.noreply.github.com
-          git add cikti && git commit -qm "veri hazir" && git push -q origin HEAD:gecici-hisse-verisi
+      - name: 1 saatlik mumlar, yalniz bu gecici dala yazilir
+        run: python3 sinama/veri.py cikti 1H && git add cikti && git commit -qm "veri 1H" && git push -q origin HEAD:gecici-hisse-verisi
+      - name: 15 dakikalik mumlar, yalniz bu gecici dala yazilir
+        run: python3 sinama/veri.py cikti 15m && git add cikti && git commit -qm "veri 15m" && git push -q origin HEAD:gecici-hisse-verisi
