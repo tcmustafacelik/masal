@@ -79,7 +79,12 @@ SIDE_MAX = 3
 #    düşük ama iki yarı en dengeli ve düşüş en küçük olan bu. 1,5 ATR gibi daha yakın kripto kademeleri ikinci yarıda −%8–10.
 LAD_STEPS = ((4.0, 0.50), (10.0, 0.75))   # (kâr ATR, o ana kadar satılan ilk tutar oranı)
 LAD_TR = 5.0
-LAD_H_STEPS = ((2.0, 0.33), (4.0, 0.66))
+# 1.194.0 (kullanıcı kararı): hissede kademeli kâr alma KAPALI (boş = kademe satışı yok). Seçimde kullanılmamış dönemde
+# (Nisan–22 Eylül 2026; bölünmeler düzeltilmiş, canlıdaki hafta sonu yasağı ve stop sınırı, 15 dk mumla çıkış) 2 / 4 ATR
+# kademe −%41, kademesiz −%25 (ikisi de zararda; farkın şans olma payı ~beşte bir). 1.185.0'daki +%71'in üstünlüğü canlıda
+# yasak olan hafta sonu girişlerinden geliyordu: aynı 90 günde onlar çıkınca +%26'ya karşı kademesiz +%31.
+# Değişiklikten önce kademesi satılmış açık pozisyon korumasını korur: LAD_H_TR izi ve LAD_H_BE başa başı onun içindir.
+LAD_H_STEPS = ()
 LAD_H_TR = 3.0
 LAD_VER = 2  # 1.185.0 kademe düzeni; açık pozisyonlar bu sürüme bir kez satışsız geçirilir (step → _lad_migrate)
 LAD_SKIP = set()  # gerçek masanın en küçük miktar yüzünden kademe satamadığı coinler: motor olağan izi kullanır
@@ -92,7 +97,9 @@ def lad_of(cfg, c):
     cfg'deki lad_steps / lad_tr / lad_be (hisse: lad_h_*) yalnız geçmiş testte denenen ayarlar içindir."""
     h = c in HISSE
     k = "lad_h_" if h else "lad_"
-    steps = cfg.get(k + "steps") or (LAD_H_STEPS if h else LAD_STEPS)
+    steps = cfg.get(k + "steps")
+    if steps is None:
+        steps = LAD_H_STEPS if h else LAD_STEPS  # boş: kademe yok (hisse, 1.194.0)
     tr = cfg.get(k + "tr") or (LAD_H_TR if h else LAD_TR)
     be = cfg[k + "be"] if k + "be" in cfg else (LAD_H_BE if h else LAD_BE)
     return tuple((float(a), float(b)) for a, b in steps), float(tr), be
@@ -403,7 +410,7 @@ def lad_on(cfg):
 def lad_want(gain_atr, steps=None):
     """Kâr (ATR cinsinden) bu seviyedeyken ilk tutarın satılmış olması gereken oranı."""
     w = 0.0
-    for lv, tot in (steps or LAD_STEPS):
+    for lv, tot in (LAD_STEPS if steps is None else steps):
         if gain_atr >= lv:
             w = max(w, tot)
     return w

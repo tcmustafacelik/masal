@@ -14,7 +14,8 @@ def chk(c, n):
         bad.append(n)
 
 
-cfg = {**K.DEFAULT, **K.CORE, "lad_on": True}
+# hisse kademesi 1.194.0'dan beri canlıda kapalı; geçiş mekaniği eski iki kademeyle (cfg) sınanır
+cfg = {**K.DEFAULT, **K.CORE, "lad_on": True, "lad_h_steps": ((2.0, 0.33), (4.0, 0.66))}
 K.HISSE = {"NVDA"}
 
 

@@ -15,7 +15,9 @@ def chk(c, n):
         bad.append(n)
 
 
-cfg = {**K.DEFAULT, **K.CORE, "lad_on": True}
+# 1.194.0: hissede kademe canlıda kapalı (LAD_H_STEPS boş, bkz. test_hisse_kademe.py); buradaki hisse satırları iki kademeli
+# düzenin mekaniğini geçmiş testte denendiği gibi cfg ile sınar
+cfg = {**K.DEFAULT, **K.CORE, "lad_on": True, "lad_h_steps": ((2.0, 0.33), (4.0, 0.66))}
 K.HISSE = {"NVDA"}
 
 

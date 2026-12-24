@@ -1323,7 +1323,7 @@ EN = {
     "· %{0} alındı": "· {0}% taken",
     "Kâr alındı · %{0}": "Profit taken · {0}%",
     "· kalan iz süren stopla": "· rest on trailing stop",
-    "Açık: hisse 2 / 4 ATR kârda pozisyonun %33 / %66'sını, kripto 4 / 10 ATR'de %50 / %75'ini satar; ilk satıştan sonra stop girişe çekilir (zararla kapanmaz), kalan iz süren stopla yükselişte tutulur · küçük pozisyonda ilk kademede en az bir birim satılır · kapalı: eski çıkış (tek hedef). Kademeler pozisyon çubuğunda yeşil çentik": "On: stocks sell 33% / 66% of the position at 2 / 4 ATR profit, crypto 50% / 75% at 4 / 10 ATR; after the first sale the stop moves to entry (no loss), the rest rides the rise with a trailing stop · small positions sell at least one unit at the first step · off: old exit (single target). Steps show as green ticks on the position bar",
+    "Yalnız kripto. Açık: 4 / 10 ATR kârda pozisyonun %50 / %75'ini satar; ilk satıştan sonra stop girişe çekilir (zararla kapanmaz), kalan iz süren stopla yükselişte tutulur · küçük pozisyonda ilk kademede en az bir birim satılır · kapalı: eski çıkış (tek hedef). Kademeler pozisyon çubuğunda yeşil çentik · hissede kademe yok: tek hedef ve iz süren stop": "Crypto only. On: sells 50% / 75% of the position at 4 / 10 ATR profit; after the first sale the stop moves to entry (no loss), the rest rides the rise with a trailing stop · small positions sell at least one unit at the first step · off: old exit (single target). Steps show as green ticks on the position bar · stocks have no steps: single target and trailing stop",
     "Kâr {0}": "Profit {0}",
     "Zarar {0}": "Loss {0}",
     "Stop {0}": "Stop {0}",
