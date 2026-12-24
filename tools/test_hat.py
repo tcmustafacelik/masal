@@ -104,15 +104,15 @@ notes = []
 note = lambda X, t: notes.append(t)
 DESK = {"levr": {"on": True}}
 
-# --- 1) Kullanıcının hatası: para İşlem hesabında, Fon boş, açık pozisyon yok → Simya'ya gider ---
+# --- 1) Kullanıcının hatası: para İşlem hesabında, Fon boş, açık pozisyon yok → Simya'ya gider ---  (1.194.1: %0,5 alım payı kalır)
 reset()
 g, X = G(fund=0.0, avail=8.39), {"jobs": []}
 job = g2m(8.39)
 A._g2m(g, job, X, N(), note, DESK)
-chk(job["stage"] == "sent" and g.orders and abs(g.orders[0][2] - 8.39) < 1e-9, f"İşlem'deki 8,39 USDT ile SOL alındı {job.get('msg')} {g.orders}")
+chk(job["stage"] == "sent" and g.orders and abs(g.orders[0][2] - 8.34) < 1e-9, f"İşlem'deki 8,39 USDT ile SOL alındı {job.get('msg')} {g.orders}")
 chk(not any(m[0] == "USDT" for m in g.moves), f"Fon boşken USDT taşınmaz (yerinde kullanılır) {g.moves}")
-chk(abs(K._OUT["v"] - 8.39) < 1e-9, f"Futures masasına önceden bildirildi {K._OUT['v']}")
-chk(abs(X.get("fcut_d", 0) - 8.39) < 1e-9 and job.get("tcut") == 8.39, f"Futures bütçesinden düşülecek {X.get('fcut_d')}")
+chk(abs(K._OUT["v"] - 8.34) < 1e-9, f"Futures masasına önceden bildirildi {K._OUT['v']}")
+chk(abs(X.get("fcut_d", 0) - 8.34) < 1e-9 and job.get("tcut") == 8.34, f"Futures bütçesinden düşülecek {X.get('fcut_d')}")
 chk("teminat" not in str(job.get("msg")), "eski 'teminatına dokunulmaz' hatası yok")
 
 # --- 2) Fon + İşlem birlikte; Global spot'un nakdi alınmaz ---
@@ -137,14 +137,14 @@ chk(not g.orders and not g.moves and K._OUT["v"] == 0, "hiçbir şey harcanmadı
 # Hepsi (%100): canlı boş bakiye = Fon 1 + İşlem 2 (Global spot'un 1'i hariç)
 job = g2m(1.0, pct=100, cap=10000)
 A._g2m(g, job, X, N(), note, DESK)
-chk(abs(job["amt"] - 3.0) < 1e-9 and job["plan"] == {"f": 1.0, "t": 2.0}, f"Hepsi = 3,00 {job['amt']} {job.get('plan')}")
+chk(abs(job["amt"] - 2.98) < 1e-9 and job["plan"] == {"f": 1.0, "t": 2.0}, f"Hepsi = 3,00 − alım payı {job['amt']} {job.get('plan')}")
 reset()
-g, X = G(fund=10.0, avail=0.0), {"jobs": []}
+g, X = G(fund=10.0, avail=5.0), {"jobs": []}
 job = g2m(1.0, pct=25, cap=10000)
 A._g2m(g, job, X, N(), note, DESK)
-chk(abs(job["amt"] - 2.5) < 1e-9, f"%25 = 2,50 {job['amt']}")
+chk(abs(job["amt"] - 3.75) < 1e-9, f"%25 = 3,75 {job['amt']}")
 job = g2m(1.0, pct=50, cap=3.0)
-g = G(fund=10.0)
+g = G(fund=10.0, avail=1.0)
 A._g2m(g, job, X, N(), note, DESK)
 chk(abs(job["amt"] - 3.0) < 1e-9, f"%50 günlük sınırla 3,00 {job['amt']}")
 

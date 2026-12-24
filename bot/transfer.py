@@ -266,20 +266,51 @@ def _free_tr(ex, state):
 
 # ---------- Global'in iki cüzdanı: Fon (Funding) ve İşlem (Trading) ----------
 # 1.178.0 (kullanıcı kararı 18.12): Global'den çıkan her aktarım (Simya, OKX TR, KASA) önce Fon'daki boş USDT'yi, yetmezse
-# İşlem hesabındaki BOŞ USDT'yi kullanır. Boş = availBal − Global spot masasının nakdi (gspot.PHYS). Futures yalıtılmış
+# İşlem hesabındaki BOŞ USDT'yi kullanır. Boş = OKX'in kullanılabilir dediği (g_trade_free) − Global spot masasının nakdi (gspot.PHYS). Futures yalıtılmış
 # teminatla (isolated) çalışır: açık pozisyonun teminatı availBal'da yoktur, alınmaz. Açık pozisyon yokken Futures'ın
 # bütün boş USDT'si alınabilir. Alınan kısım Futures masasına önceden bildirilir (kaldirac_gercek.note_out: başlangıç
 # ve gün başı o kadar düşer, zarar sayılmaz) ve masanın bütçesinden düşülür (fut_cut: masa parayı fondan geri çekmez).
 HOLD = {"v": 0.0}  # Global fon hesabına gelmesi beklenen zincirleme aktarım parası (TR → Global → KASA/Simya): Futures almaz
 
 
-def g_trade_free(g):
-    """OKX Global işlem hesabındaki gerçekten boş USDT (Global spot'un nakdi ve açık pozisyon teminatı hariç).
+_ASK = {}  # sınır -> son okuma durumu (günlüğe yalnız durum değişince yazılır; tutar yazılmaz)
+
+
+def _g_ask(g, path, key):
+    """OKX'in kendi bildirdiği sınır (USDT). Okunamazsa / alan boşsa None: o sınır uygulanmaz (eski hesap kalır)."""
+    v, st = None, "okunuyor"
+    try:
+        v = float(g.req("GET", path)[0][key])
+        if not math.isfinite(v):
+            v, st = None, "okunamadı (değer)"
+    except Exception as e:
+        st = f"okunamadı ({type(e).__name__})"
+    if _ASK.get(key) != st:
+        _ASK[key] = st
+        print(f"Global kullanılabilir tutar · {key}: {st}")
+    return None if v is None else max(0.0, v)
+
+
+def g_buyable(g, avail=None):
+    """İşlem hesabında spot alıma OKX'in GERÇEKTEN izin verdiği USDT (Global spot'un nakdi hariç). availBal tek başına
+    yetmez: açık pozisyonların zararı / çapraz teminatı ondan düşülmemiş olabilir ve emir "bakiye yetersiz" diye reddedilir."""
+    from . import gspot
+    a = g.trading("USDT") if avail is None else float(avail)
+    b = _g_ask(g, "/api/v5/account/max-avail-size?instId=SOL-USDT&tdMode=cash", "availBuy")
+    return max(0.0, (a if b is None else min(a, b)) - max(0.0, gspot.PHYS.get("v", 0.0)))
+
+
+def g_trade_free(g, avail=None):
+    """OKX Global işlem hesabındaki gerçekten boş USDT (Global spot'un nakdi ve açık pozisyondaki para hariç).
+    1.194.1: bot kendi hesaplamaz, OKX'e sorar: bakiye, alınabilir (max-avail-size) ve hesaptan çıkarılabilir
+    (max-withdrawal) tutarların EN KÜÇÜĞÜ. Ekrandaki "boşta" da budur. avail: az önce okunan availBal (yeniden sorulmaz).
     Global spot emri sürerken 0: o an okunan bakiye ara durumdadır."""
     from . import gspot
     if gspot.PHYS.get("busy"):
         return 0.0
-    return max(0.0, g.trading("USDT") - max(0.0, gspot.PHYS.get("v", 0.0)))
+    b = g_buyable(g, avail)
+    w = _g_ask(g, "/api/v5/account/max-withdrawal?ccy=USDT", "maxWd")
+    return b if w is None else min(b, max(0.0, w - max(0.0, gspot.PHYS.get("v", 0.0))))
 
 
 def g_fund_free(g, pay=False, own=0.0):
@@ -988,6 +1019,8 @@ def _run_jobs(X, C, cfg, state, N, now):
                             continue
                 need = job["amt"] + (ex.chain()[1] if dest is None else 0)
                 if not _prepare(ex, src, need, job, X, state):
+                    if pct and src == "g" and not job.get("mv") and not job.get("locked"):
+                        job.pop("pct_ok", None)  # boş tutar arada azaldı (para taşınmadı): %'li tutar canlı bakiyeden yeniden hesaplanır
                     if now * 1000 - job["ts"] > (7 if job.get("locked") else 1) * 86400_000:
                         raise RuntimeError(job["msg"])
                     continue
@@ -1841,7 +1874,7 @@ def _balances(C, o, bot_cash):
                     out["g_trade"] = round(float(x.get("eq") or 0), 2)  # işlem (Trading) hesabı: futures/hisse teminatı + kâr/zarar, Global spot'un boş USDT'si
                     # İşlem hesabındaki boş USDT (teminat ve Global spot'un nakdi hariç): aktarımlar bunu da kullanabilir
                     if not gspot.PHYS.get("busy"):
-                        out["g_tfree"] = round(max(0.0, float(x.get("availBal") or 0) - max(0.0, gspot.PHYS.get("v", 0.0))), 2)
+                        out["g_tfree"] = math.floor(g_trade_free(C["g"], x.get("availBal") or 0) * 100 + 1e-6) / 100
         except Exception as e:
             print("Global bakiye okunamadı:", e)
     # küçük bakiye listesi ve KASA (Arbitrum) daha seyrek: dakikada bir (borsa bakiyeleri 15 sn'de bir)

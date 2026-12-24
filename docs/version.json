@@ -1,10 +1,17 @@
 {
-  "version": "1.194.0",
+  "version": "1.194.1",
   "date": "2026-12-24",
   "notes": [
-    "Hissede kademeli kâr alma kapandı: hisse pozisyonu tek hedef ve iz süren stopla yönetilir. Daha önce kademesi satılmış açık pozisyonun stop koruması aynen sürer. Kripto kademeleri aynı."
+    "OKX Global'de boşta yazan tutar artık doğrudan OKX'ten okunur; açık pozisyondaki para boşta sayılmaz. Simya'ya Hepsi gönderirken borsanın istediği küçük pay (yaklaşık %0,5) bırakılır, yetersiz bakiye hatası verirse bir kez biraz azıyla yeniden denenir."
   ],
   "history": [
+    {
+      "version": "1.194.1",
+      "date": "2026-12-24",
+      "notes": [
+        "OKX Global'de boşta yazan tutar artık doğrudan OKX'ten okunur; açık pozisyondaki para boşta sayılmaz. Simya'ya Hepsi gönderirken borsanın istediği küçük pay (yaklaşık %0,5) bırakılır, yetersiz bakiye hatası verirse bir kez biraz azıyla yeniden denenir."
+      ]
+    },
     {
       "version": "1.194.0",
       "date": "2026-12-24",
@@ -101,13 +108,6 @@
       "date": "2026-12-23",
       "notes": [
         "Simya, Futures ve Hisse'de sinyal akışı ve elenme sebepleri; Simya'da güven puanı halkası; elle emirlerde canlı adımlar; yeni pozisyon vurgusu"
-      ]
-    },
-    {
-      "version": "1.189.0",
-      "date": "2026-12-23",
-      "notes": [
-        "Simya: en genç havuz sınırı ayarlanabilir (5 / 30 / 60 dk) ve yaşa göre deneme sonucu yazar; alım yoksa sebebi Simya ekranında tek satırda görünür"
       ]
     }
   ]

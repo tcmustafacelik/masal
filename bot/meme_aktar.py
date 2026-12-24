@@ -181,6 +181,75 @@ def _g2m_plan(g, job, X, mn, need, note):
     return usd
 
 
+BUY_RES = 0.005   # alımda bırakılan pay: OKX piyasa alımında ücret payını da arar; boş paranın son kuruşu kabul edilmez
+NEED_OK = 0.97    # pay düşülünce tutar en az çekim eşiğinin (sol_floor: %5 paylı) en çok bu kadar altına inebilir; SOL yine çekilebilir
+BUY_WAIT = 6      # Fon → İşlem aktarımının alımda kullanılabilir olması en çok bu kadar (sn) beklenir
+
+
+def _shrink(job, usd, v, X, note):
+    """Alım tutarını usd'den v'ye indirir. Alınmayacak kısım İşlem hesabında kalır; Futures'a bildirilen çıkış o kadar geri alınır."""
+    d = round(usd - v, 2)
+    if d <= 0:
+        return usd
+    transfer.untake_trade(job, d, X)
+    job["amt"] = v
+    note(X, f"Simya'ya {v:.2f} USDT gidiyor; {d:.2f} USDT alım payı olarak OKX Global'de kaldı")
+    return v
+
+
+def _fit_buy(g, job, usd, need, X, note):
+    """Emirden hemen önce OKX'e alınabilir tutar sorulur; emir hep onun biraz altında verilir. Fon'dan taşınan para henüz
+    görünmüyorsa kısa süre beklenir. Fark büyükse (%3'ten çok) emir verilmez: RuntimeError (para geri konur)."""
+    for i in range(BUY_WAIT):
+        free = transfer.g_buyable(g)
+        if free >= usd - 0.02 or i == BUY_WAIT - 1:
+            break
+        time.sleep(1)
+    v = min(usd, math.floor((free - max(0.02, free * BUY_RES)) * 100 + 1e-6) / 100)
+    if v < usd * 0.97 or v < need * NEED_OK:
+        raise RuntimeError(f"OKX şu an en fazla {free:.2f} USDT'lik alıma izin veriyor; {usd:.2f} USDT gönderilemedi "
+                           "(açık pozisyondaki para kullanılmaz)")
+    return _shrink(job, usd, v, X, note)
+
+
+def _undo_buy(g, job, usd, X):
+    """SOL alınmadı: Futures'a bildirilen çıkış geri alınır, Fon'dan İşlem'e taşınan kısım Fon'a döner."""
+    plan = job.get("plan") or {"f": usd, "t": 0.0}
+    transfer.untake_trade(job, float(job.get("tpull") or 0), X)  # yalnız kayıt: aşağıdaki aktarım takılsa da geri alınır
+    try:
+        if job.get("moved") and plan["f"] >= 0.01:
+            g.move("USDT", plan["f"], transfer.TRADING, transfer.FUNDING)
+        (job.get("mv") or {}).pop("u", None)
+        job.pop("moved", None)
+    except Exception as e2:
+        print("Aktarım: USDT fona geri alınamadı:", str(e2)[:120])
+
+
+def _buy_sol(g, job, usd, need, X, note):
+    """SOL alımı. Borsa "bakiye yetersiz" diye reddederse yalnız BİR kez, %2 azıyla ve AYNI emir kimliğiyle yeniden denenir
+    (aynı kimlikle iki emir oluşamaz). RuntimeError: alım kesin olmadı. OSError: sonucu bilinmiyor, kimlikle aranır."""
+    cl = job["clOrd"]
+    usd = _fit_buy(g, job, usd, need, X, note)
+    try:
+        return g.market("SOL-USDT", "buy", f"{usd:.2f}", quote=True, cl=cl)
+    except RuntimeError as e:
+        v = math.floor(usd * 98 + 1e-6) / 100
+        if "insufficient" not in str(e).lower() or v < max(1.0, need * NEED_OK):
+            raise
+    usd = _shrink(job, usd, v, X, note)
+    time.sleep(1)
+    try:
+        return g.market("SOL-USDT", "buy", f"{usd:.2f}", quote=True, cl=cl)
+    except RuntimeError:
+        try:
+            o = g.find_order("SOL-USDT", cl)  # "bu kimlik zaten var" reddi de olabilir: emir borsada mı?
+        except RuntimeError as e:
+            raise OSError(f"alım emri kontrol edilemedi: {str(e)[:80]}")
+        if o:
+            return o
+        raise
+
+
 def _g2m(g, job, X, N, note, state=None):
     addr = (G._W.get("R") or {}).get("addr")
     if not addr:
@@ -227,19 +296,12 @@ def _g2m(g, job, X, N, note, state=None):
                     job["moved"] = True
                 job["clOrd"] = cl = _cl(job, "g")  # iş başına tek emir kimliği
                 try:
-                    o = g.market("SOL-USDT", "buy", f"{usd:.2f}", quote=True, cl=cl)
+                    o = _buy_sol(g, job, usd, need, X, note)
                 except RuntimeError:
                     # borsa emri açıkça reddetti (alım olmadı): Fon'dan gelen kısım fona geri, İşlem'deki kısım zaten yerinde.
                     # Ağ hatasında geri alınmaz; emir verilmiş olabilir, bir sonraki kontrolde clOrd ile aranır.
                     job.pop("clOrd", None)
-                    try:
-                        if plan["f"] >= 0.01:
-                            g.move("USDT", plan["f"], transfer.TRADING, transfer.FUNDING)
-                        (job.get("mv") or {}).pop("u", None)
-                        transfer.untake_trade(job, float(job.get("tpull") or 0), X)
-                        job.pop("moved", None)
-                    except Exception as e2:
-                        print("Aktarım: USDT fona geri alınamadı:", str(e2)[:120])
+                    _undo_buy(g, job, usd, X)
                     raise
                 job["ordId"] = o["ordId"]
                 time.sleep(2)
@@ -248,15 +310,7 @@ def _g2m(g, job, X, N, note, state=None):
             if got <= 0:
                 if str(d.get("state")) in ("canceled", "mmp_canceled"):
                     # 1.183.2: alım olmadı: Fon'dan İşlem'e taşınan kısım fona geri, Futures'a bildirilen çıkış geri alınır
-                    plan = job.get("plan") or {"f": usd, "t": 0.0}
-                    try:
-                        if job.get("moved") and plan["f"] >= 0.01:
-                            g.move("USDT", plan["f"], transfer.TRADING, transfer.FUNDING)
-                        (job.get("mv") or {}).pop("u", None)
-                        transfer.untake_trade(job, float(job.get("tpull") or 0), X)
-                        job.pop("moved", None)
-                    except Exception as e2:
-                        print("Aktarım: USDT fona geri alınamadı:", str(e2)[:120])
+                    _undo_buy(g, job, usd, X)
                     raise RuntimeError("SOL alınamadı (emir iptal edildi)")
                 job["msg"] = "SOL alımı doluyor; bekleniyor"
                 return
