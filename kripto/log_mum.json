@@ -1,0 +1,41 @@
+{
+ "ts": 1798198244,
+ "ids": [
+  "BTC-USDT-SWAP",
+  "ETH-USDT-SWAP",
+  "SOL-USDT-SWAP",
+  "HYPE-USDT-SWAP",
+  "XRP-USDT-SWAP",
+  "ZEC-USDT-SWAP",
+  "DOGE-USDT-SWAP",
+  "PEPE-USDT-SWAP",
+  "BNB-USDT-SWAP",
+  "ADA-USDT-SWAP",
+  "LINK-USDT-SWAP",
+  "SUI-USDT-SWAP",
+  "AVAX-USDT-SWAP",
+  "LTC-USDT-SWAP",
+  "DOT-USDT-SWAP",
+  "WIF-USDT-SWAP",
+  "BCH-USDT-SWAP",
+  "TRX-USDT-SWAP",
+  "BZ-USDT-SWAP",
+  "CL-USDT-SWAP"
+ ],
+ "petrol": [
+  "BZ-USDT-SWAP",
+  "CL-USDT-SWAP"
+ ],
+ "hata": [],
+ "diger": [
+  "BZ-USDT-SWAP",
+  "CL-USDT-SWAP",
+  "H100-USDT-SWAP",
+  "NG-USDT-SWAP",
+  "XAG-USDT-SWAP",
+  "XAU-USDT-SWAP",
+  "XCU-USDT-SWAP",
+  "XPD-USDT-SWAP",
+  "XPT-USDT-SWAP"
+ ]
+}
