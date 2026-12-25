@@ -1,10 +1,21 @@
 {
-  "version": "1.194.1",
-  "date": "2026-12-24",
+  "version": "1.194.2",
+  "date": "2026-12-25",
   "notes": [
-    "OKX Global'de boşta yazan tutar artık doğrudan OKX'ten okunur; açık pozisyondaki para boşta sayılmaz. Simya'ya Hepsi gönderirken borsanın istediği küçük pay (yaklaşık %0,5) bırakılır, yetersiz bakiye hatası verirse bir kez biraz azıyla yeniden denenir."
+    "Portföy freni düzeltildi: Simya ya da Futures başlangıcı sıfırlanınca fren artık yanlış devreye girmez. Takılı kalan fren kalktı, düşüş bu sürümden itibaren yeniden sayılır; zarar sınırları aynı.",
+    "Fren devreye girince ve kalkınca telefona bildirim gelir.",
+    "Bildirim servisi botu engellerse 'Bot durdu' uyarısı başka bir yoldan ertelenir; yanlış uyarı büyük ölçüde önlenir."
   ],
   "history": [
+    {
+      "version": "1.194.2",
+      "date": "2026-12-25",
+      "notes": [
+        "Portföy freni düzeltildi: Simya ya da Futures başlangıcı sıfırlanınca fren artık yanlış devreye girmez. Takılı kalan fren kalktı, düşüş bu sürümden itibaren yeniden sayılır; zarar sınırları aynı.",
+        "Fren devreye girince ve kalkınca telefona bildirim gelir.",
+        "Bildirim servisi botu engellerse 'Bot durdu' uyarısı başka bir yoldan ertelenir; yanlış uyarı büyük ölçüde önlenir."
+      ]
+    },
     {
       "version": "1.194.1",
       "date": "2026-12-24",
@@ -101,13 +112,6 @@
       "date": "2026-12-23",
       "notes": [
         "Akışta gerçek masanın aldığı ve almadığı sinyaller, ret sebepleriyle; her elle emrin kendi kartı, uygulama kapanıp açılınca sürer"
-      ]
-    },
-    {
-      "version": "1.190.0",
-      "date": "2026-12-23",
-      "notes": [
-        "Simya, Futures ve Hisse'de sinyal akışı ve elenme sebepleri; Simya'da güven puanı halkası; elle emirlerde canlı adımlar; yeni pozisyon vurgusu"
       ]
     }
   ]

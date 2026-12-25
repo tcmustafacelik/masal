@@ -239,11 +239,11 @@ def heartbeat(n, minutes=30):
     if not (n.on and n.cats.get("alerts", True)):
         return True
     m = {"topic": n.topic, "title": "Bot durdu", "priority": 5, "tags": ["rotating_light"],
-         "message": f"Masal botu {minutes} dakikadır çalışmıyor. Uygulamayı açıp kontrol et. "
+         "message": f"Masal botundan {minutes} dakikadır haber alınamadı. Uygulamada 'son tur' birkaç saniye önceyse bot çalışıyordur. "
                     "OKX'teki zarar durdur emirleri (Spot, Global, Futures) çalışmaya devam ediyor.",
          "delay": f"{minutes}m", "sequence_id": HB_ID}
     if n.en:
-        m["title"], m["message"] = "Bot stopped", (f"The Masal bot has not run for {minutes} minutes. Open the app to check. "
+        m["title"], m["message"] = "Bot stopped", (f"No sign from the Masal bot for {minutes} minutes. If the app shows a last run seconds ago, it is running. "
                                                     "Stop-loss orders on OKX (Spot, Global, Futures) keep working.")
     try:
         open_url("https://ntfy.sh/", json.dumps(m).encode(), base={"Content-Type": "application/json"}).read()

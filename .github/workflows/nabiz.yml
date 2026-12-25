@@ -1,0 +1,40 @@
+name: Nabız yedeği
+
+# Botun makinesi ntfy sınırına takılınca bot bu işi ister: "Bot durdu" uyarısı başka bir makineden ertelenir (bot/nabiz.py).
+# Emir ve aktarım yapmaz, kayıt yazmaz. Zamanlayıcısı yoktur: bot durursa çalışmaz, uyarı düşer.
+on:
+  workflow_dispatch:
+    inputs:
+      deneme:
+        description: "Kaçıncı deneme"
+        default: "1"
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: masal-nabiz
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (sabit sürüm)
+        with:
+          ref: main
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7 (sabit sürüm)
+        with:
+          python-version: "3.15"
+      - run: pip install --quiet cryptography==51.0.1
+      - name: Nabız
+        env:
+          # yalnız ayar dosyasındaki bildirim kanalını açmak için (vault.password); borsa anahtarı verilmez
+          MASAL_VERI_SIFRE: ${{ secrets.MASAL_VERI_SIFRE }}
+          OKX_API_PASSPHRASE: ${{ secrets.OKX_API_PASSPHRASE }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DENEME: ${{ inputs.deneme }}
+        run: python -m bot.nabiz

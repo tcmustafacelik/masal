@@ -353,11 +353,14 @@ def resume_desks():
         print("Masalar devam ettirilemedi:", e)
 
 
-_HB = {"ok": True, "busy": False, "last": 0, "fail": 0, "streak": 0}  # nabız durumu (uygulamada görünür)
+_HB = {"ok": True, "busy": False, "last": 0, "fail": 0, "streak": 0, "rel": 0}  # nabız durumu (uygulamada görünür)
 
 
 def main():
+    from . import nabiz
     from .notify import heartbeat
+    hb0 = (read_json("docs/data/summary.json").get("perf") or {}).get("hb") or {}
+    _HB["last"], _HB["rel"] = int(hb0.get("last") or 0), int(hb0.get("rel") or 0)  # önceki oturumun son nabzı: uyarının düşeceği an
     start, last_sig, last_push, n, errors, last_hb = float(os.environ.get("MASAL_T0") or time.time()), None, 0, 0, 0, 0
     start_rev = os.environ.get("MASAL_REV") or code_rev("HEAD")
     try:
@@ -393,7 +396,7 @@ def main():
                 ok = sh("git", "checkout", sha, "--", "bot").returncode == 0
                 sh("git", "reset", "-q", "bot")
                 # yeni kod açılabiliyor mu? açılamıyorsa eski kodla devam (bozuk gönderim botu kilitlemesin)
-                if ok and sh(sys.executable, "-c", "import bot.loop, bot.run, bot.transfer, bot.dust, bot.money, bot.kaldirac, bot.kaldirac_gercek, bot.gspot, bot.meme, bot.meme_gercek, bot.meme_aktar, bot.hisse_sec, bot.baskatip, bot.kural_yen, bot.global_yen, bot.spot_yen, bot.kurallar, bot.hata", timeout=120).returncode == 0:
+                if ok and sh(sys.executable, "-c", "import bot.loop, bot.run, bot.transfer, bot.dust, bot.money, bot.kaldirac, bot.kaldirac_gercek, bot.gspot, bot.meme, bot.meme_gercek, bot.meme_aktar, bot.hisse_sec, bot.baskatip, bot.kural_yen, bot.global_yen, bot.spot_yen, bot.kurallar, bot.hata, bot.nabiz", timeout=120).returncode == 0:
                     try:
                         flush_desks()
                         push_data(wait=True)
@@ -434,8 +437,10 @@ def main():
                     else:
                         _HB["fail"] += 1
                         _HB["streak"] += 1
+                        if nabiz.due(_HB["last"], _HB["rel"]) and nabiz.relay():  # bu makine sınırlı: başka makineden yenilenir
+                            _HB["rel"] = int(time.time() * 1000)
                     from .notify import HB_ERR
-                    run.PERF["hb"] = {"last": _HB["last"], "fail": _HB["fail"], "ok": _HB["ok"], "err": "" if _HB["ok"] else HB_ERR[0]}
+                    run.PERF["hb"] = {"last": _HB["last"], "fail": _HB["fail"], "ok": _HB["ok"], "err": "" if _HB["ok"] else HB_ERR[0], "rel": _HB["rel"]}
                     _HB["busy"] = False
                 _HB["busy"] = True
                 threading.Thread(target=_hb, daemon=True).start()  # ntfy yavaşsa tur beklemesin

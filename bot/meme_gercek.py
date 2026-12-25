@@ -642,7 +642,7 @@ def _ext_flow(R, prices):
             elif not signed and tok and all(m in BASES and v > 0 for m, v in tok.items()):
                 move = sum(val(m, v) for m, v in tok.items())
             if abs(move) >= OUT_MIN and R.get("start"):
-                R["start"] = round(max(0.01, R["start"] + move), 2)
+                _shift(R, move, 0.01)
                 _note(R, "info", f"Cüzdan{'dan elle gönderilen' if move < 0 else 'a dışarıdan gelen'} {config.usdt(abs(move))} {'zarar' if move < 0 else 'kâr'} sayılmadı")
                 if move < 0:  # telefona bildirim + ekranda uyarı: kullanıcı yapmadıysa cüzdan tehlikede olabilir
                     R["outs"] = ((R.get("outs") or []) + [[int((x.get("blockTime") or time.time()) * 1000), round(-move, 2)]])[-10:]
@@ -1466,6 +1466,7 @@ def step(state, S, paper_cfg, N=None):
         try:
             R["reset"], R["dead"], R["start"] = cfg.get("real_reset", 0), "", R["value"]
             R["start_ts"] = int(time.time() * 1000)
+            R.pop("taken", None)
             R.pop("flow_sig", None)
             R.pop("brk_t", None)
             R["guard"] = {"on": False, "since": int(time.time() * 1000)}  # bekçi de temiz başlar (eski satışlar sayılmaz)
@@ -1534,6 +1535,7 @@ def _base_once(state, R):
     if not _LOCK.acquire(False):
         return False
     try:
+        R.pop("taken", None)
         R["base1"], R["start0"], R["start"], R["start_ts"] = True, R["start"], R["value"], int(time.time() * 1000)
         _note(R, "info", "Cüzdan farkı bugünkü değerden sayılmaya başladı")
     finally:
@@ -1592,6 +1594,15 @@ def _sweep_do(key, R, cfg):
     return left
 
 
+def _shift(R, a, low=0.0):
+    """Başlangıcı a kadar kaydırır. Başlangıçtan fazlası çekildiyse aşan kısım kârdır: "taken"de durur, yoksa portföy
+    freni (bot.port) çekilen kârı kayıp sanıyordu (1.194.2)."""
+    s = R["start"] + a
+    if s < low:
+        R["taken"] = round(float(R.get("taken") or 0) + low - s, 2)
+    R["start"] = round(max(low, s), 2)
+
+
 def _apply_adj(R):
     """Aktarımla gelen/çıkan para (aktarım iş parçacığından): masanın kâr-zararı sayılmasın. Başlangıç değeri paranın
     gönderilmesinden SONRA kurulduysa (ilk yatırma: cüzdan boşken SOL düştü, değer onunla ölçüldü) gelen para zaten
@@ -1603,7 +1614,7 @@ def _apply_adj(R):
             continue
         if a > 0 and since and R.get("start_ts", 0) >= since:
             continue
-        R["start"] = round(max(0.0, R["start"] + a), 2)
+        _shift(R, a)
 
 
 def quiesce(timeout=20):

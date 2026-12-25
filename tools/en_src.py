@@ -680,6 +680,10 @@ EN = {
     "Masal · günün özeti": "Masal · daily summary",
     "Acil fren devrede ": "Emergency brake on", "Hesapta yeterli TL yok": "Not enough TL in the account",
     "Borsa koruması kurulamadı": "Exchange protection could not be set",
+    "Portföy freni devrede": "Portfolio brake on", "Portföy freni kalktı": "Portfolio brake off",
+    "Bütün masalarda yeni alım yeniden açık.": "New entries are open again on all desks.",
+    "günlük portföy düşüşü {0} (sınır {1}). Bütün masalarda yeni alım durdu; açık pozisyonlar kurallarıyla sürer.": "daily portfolio drop {0} (limit {1}). New entries stopped on all desks; open positions continue under their rules.",
+    "haftalık portföy düşüşü {0} (sınır {1}). Bütün masalarda yeni alım durdu; açık pozisyonlar kurallarıyla sürer.": "weekly portfolio drop {0} (limit {1}). New entries stopped on all desks; open positions continue under their rules.",
     "OKX bağlantısı çalışmıyor": "OKX connection not working", "OKX hesabında borç görünüyor": "OKX account shows debt",
     "Hedef tuttu: kâr": "Target reached: profit", "Hedef tuttu: kasa dahil toplam": "Target reached: total incl. treasury",
     # ---- ayarlar

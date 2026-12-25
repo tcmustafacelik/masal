@@ -1428,6 +1428,7 @@ def _turn(state, S, N, t_start):
     try:
         from . import pnl, port
         port.tick(state, S)
+        port.tell(state, N)
         pnl.ingest(state)
     except Exception as e:
         print("Kâr defteri / portföy freni yazılamadı:", e)

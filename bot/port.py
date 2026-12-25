@@ -5,6 +5,9 @@ gerçekleşmiş + gerçekleşmemiş düşüşü ölçer. Sınır aşılırsa bü
 açık pozisyonlar kendi stop / kâr al kurallarıyla yönetilmeye devam eder.
 "Hepsini durdur" (ayar stop_all) aynı yolu kullanır: sen açana kadar bütün masalarda yeni giriş ve elle alım durur.
 Yatırma / çekme tabanı kaydırır (kâr-zarar sayılmaz). Sınır 0 ise o ufuk kapalıdır.
+1.194.2: masanın başlangıcı sıfırlanınca (yeniden başlatma, "bugünden say") para girip çıkmış sayılmaz (_resets). Eskiden
+taban o kadar kayıyordu: 23.12.2026 18:19'da Simya başlangıcı yenilenince fren yanlış devreye girdi ve bütün masalarda
+yeni girişi kesti.
 """
 import time
 from datetime import datetime, timezone, timedelta
@@ -34,6 +37,53 @@ def _usdtry(state):
     return 0.0
 
 
+_FUND = {"gspotr": "start", "levr": "funded", "memer": "start"}  # masanın yatırılmış parasının alanı
+# Masanın başlangıcını para hareketi olmadan yeniden yazan olayın izi (_resets)
+_MARK = {"levr": "reset", "memer": "start_ts"}
+
+
+def _desk(state, key):
+    return state.get(key) if isinstance(state.get(key), dict) else {}
+
+
+def _desk_eq(state, key):
+    """Bir masanın özkaynağa katkısı."""
+    R = _desk(state, key)
+    try:
+        v = max(0.0, float(R.get("value" if key == "memer" else "eq") or R.get("value") or 0))
+    except (TypeError, ValueError):
+        v = 0.0
+    try:  # 1.183.2: masadan çıkmış kâr kayıp değil: fona alınan (harvest), elle çekilen (taken; Simya'da 1.194.2)
+        v += max(0.0, float(R.get("harvest") or 0)) + max(0.0, float(R.get("taken") or 0))
+    except (TypeError, ValueError):
+        pass
+    return v
+
+
+def _desk_fund(state, key):
+    R = _desk(state, key)
+    try:
+        return float(R.get(_FUND[key]) or R.get("funded") or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _resets(state, P):
+    """Masanın başlangıcı sıfırlandıysa (yeniden başlat, "bugünden say", ilk değer) başlangıçtaki değişim yatırma / çekme
+    sayılmaz: taban yalnız o masanın özkaynağındaki değişim kadar kayar, ölçülen düşüş aynı kalır."""
+    old, new = P.get("mk") if isinstance(P.get("mk"), dict) else {}, {}
+    for key, mark in _MARK.items():
+        now = new[key] = [_desk(state, key).get(mark) or 0, round(_desk_eq(state, key), 4), round(_desk_fund(state, key), 4)]
+        was = old.get(key)
+        if not (isinstance(was, list) and len(was) == 3) or was[0] == now[0]:
+            continue
+        for tag in ("day", "week"):
+            if P.get(f"{tag}_eq"):
+                P[f"{tag}_eq"] = round(float(P[f"{tag}_eq"]) + now[1] - was[1], 4)
+                P[f"{tag}_fund"] = round(float(P.get(f"{tag}_fund") or 0) + now[2] - was[2], 4)
+    P["mk"] = new
+
+
 def equity(state):
     """Birleşik özkaynak (USDT). Kur yoksa Spot katılmaz (yanlış fren olmasın)."""
     eq = 0.0
@@ -52,19 +102,8 @@ def equity(state):
             eq += max(0.0, float(L.get("cash_gap") or 0)) / rate
         except (TypeError, ValueError):
             pass
-    for key, field in (("gspotr", "eq"), ("levr", "eq"), ("memer", "value")):
-        R = state.get(key) if isinstance(state.get(key), dict) else {}
-        try:
-            v = float(R.get(field) or R.get("value") or 0)
-        except (TypeError, ValueError):
-            v = 0.0
-        if v > 0:
-            eq += v
-    FR = state.get("levr") if isinstance(state.get("levr"), dict) else {}
-    try:  # 1.183.2: Futures'tan fona alınan kâr (harvest) ve elle çekilen kâr (taken) masadan çıktı ama kayıp değil
-        eq += max(0.0, float(FR.get("harvest") or 0)) + max(0.0, float(FR.get("taken") or 0))
-    except (TypeError, ValueError):
-        pass
+    for key in _FUND:
+        eq += _desk_eq(state, key)
     return round(eq, 4)
 
 
@@ -78,12 +117,8 @@ def _funded(state):
             tot += float(L.get("start_cash") or 0) / rate
         except (TypeError, ValueError):
             pass
-    for key, field in (("gspotr", "start"), ("levr", "funded"), ("memer", "start")):
-        R = state.get(key) if isinstance(state.get(key), dict) else {}
-        try:
-            tot += float(R.get(field) or R.get("funded") or 0)
-        except (TypeError, ValueError):
-            pass
+    for key in _FUND:
+        tot += _desk_fund(state, key)
     return round(tot, 4)
 
 
@@ -105,6 +140,9 @@ def tick(state, S=None, now=None):
     state["port"] = P
     day, week = _keys(now)
     eq, fund = equity(state), _funded(state)
+    if P.get("v") != 2:  # 1.194.2: yanlış kaymış eski taban (fren takılı kalmıştı) bir kez şimdiki değerden kurulur
+        P.update(v=2, day=None, week=None)
+    _resets(state, P)
     if P.get("day") != day or not P.get("day_eq"):
         P["day"], P["day_eq"], P["day_fund"] = day, eq, fund
     if P.get("week") != week or not P.get("week_eq"):
@@ -117,6 +155,8 @@ def tick(state, S=None, now=None):
             P[f"{tag}_fund"] = fund
         elif fund:
             P[f"{tag}_fund"] = fund
+        if float(P.get(f"{tag}_eq") or 0) <= 0:  # taban sıfırın altına inmiş: yüzde hesaplanamaz (her değer dev düşüş görünürdü)
+            P[f"{tag}_eq"], P[f"{tag}_fund"] = eq, fund
     day_lim, week_lim = _pct(S, "port_day_pct", DAY_DEF), _pct(S, "port_week_pct", WEEK_DEF)
     day_dd = ((eq / P["day_eq"]) - 1) * 100 if P.get("day_eq") else 0.0
     week_dd = ((eq / P["week_eq"]) - 1) * 100 if P.get("week_eq") else 0.0
@@ -131,6 +171,20 @@ def tick(state, S=None, now=None):
              day_lim=day_lim, week_lim=week_lim, hold=bool(why), why=why)
     state["port"] = P
     return P
+
+
+def tell(state, N):
+    """Düşüş freni devreye girince ve kalkınca telefona bir kez bildirir ("Hepsini durdur" kullanıcının kendi işi: bildirilmez)."""
+    P = _desk(state, "port")
+    on, stop = P.get("hold") is True, P.get("stop") is True
+    if stop or on == bool(P.get("told")):
+        return
+    P["told"] = on
+    if on:
+        N.add("alerts", "Portföy freni devrede", f"{P.get('why')}. Bütün masalarda yeni alım durdu; açık pozisyonlar kurallarıyla sürer.",
+              5, ["warning"])
+    else:
+        N.add("alerts", "Portföy freni kalktı", "Bütün masalarda yeni alım yeniden açık.", 4, ["white_check_mark"])
 
 
 def hold(state):
