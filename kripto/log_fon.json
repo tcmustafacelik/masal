@@ -1,0 +1,87 @@
+{
+ "ts": 1798198133,
+ "ids": [
+  "BTC-USDT-SWAP",
+  "ETH-USDT-SWAP",
+  "SOL-USDT-SWAP",
+  "HYPE-USDT-SWAP",
+  "XRP-USDT-SWAP",
+  "ZEC-USDT-SWAP",
+  "DOGE-USDT-SWAP",
+  "PEPE-USDT-SWAP",
+  "BNB-USDT-SWAP",
+  "ADA-USDT-SWAP",
+  "LINK-USDT-SWAP",
+  "SUI-USDT-SWAP",
+  "AVAX-USDT-SWAP",
+  "LTC-USDT-SWAP",
+  "DOT-USDT-SWAP",
+  "WIF-USDT-SWAP",
+  "BCH-USDT-SWAP",
+  "TRX-USDT-SWAP",
+  "BZ-USDT-SWAP",
+  "CL-USDT-SWAP"
+ ],
+ "petrol": [
+  "BZ-USDT-SWAP",
+  "CL-USDT-SWAP"
+ ],
+ "hata": [],
+ "diger": [
+  "BZ-USDT-SWAP",
+  "CL-USDT-SWAP",
+  "H100-USDT-SWAP",
+  "NG-USDT-SWAP",
+  "XAG-USDT-SWAP",
+  "XAU-USDT-SWAP",
+  "XCU-USDT-SWAP",
+  "XPD-USDT-SWAP",
+  "XPT-USDT-SWAP"
+ ],
+ "arsiv": {
+  "url": 320,
+  "ornek": [
+   "[{\"dateAggrType\": \"monthly\", \"details\": [{\"ccy\": \"\", \"dateRangeEnd\": \"1767196800000\", \"dateRangeStart\": \"1751299200000\", \"groupDetails\": [{\"dateTs\": \"1767196800000\", \"filename\": \"BTC-USDT-SWAP-fundingrates-2026-01.zip\", \"sizeMB\": \"0\", \"url\": \"https://static.okx.com/cdn/okex/traderecords/swaprates/monthly/202601/BTC-USDT-SWAP-fundingrates-2026-01.zip?v=1001\"}, {\"dateTs\": \"1764518400000\", \"filename\": \"BTC-USDT-SWAP-fundingrates-2025-12.zip\", \"sizeMB\": \"0\", \"url\": \"https://static.okx.com/cdn/okex/traderecords/swaprates/monthly/202512/BTC-USDT-SWAP-fundingrates-2025-12.zip?v=1001\"}, {\"dateTs\": \"1761926400000\", \"filename\": \"BTC-USDT-SWAP-fundingrates-2025-11.zip\", \"sizeMB\": \"0\", \"url\": \"https://static.okx.com/cdn/okex/traderecords/swaprates/monthly/202511/BTC-USDT-SWAP-fundingrates-2025-11.zip?v=1001\"}, {\"dateTs\": \"1759248000000\", \"filename\": \"BTC-USDT-SWAP-fundingrates-2025-10.zip\", \"sizeMB\": \"0\", \"url\": \"https://static.okx.com/cdn/okex/traderecords/swaprates/monthly/202510/BTC-USDT-SWAP-fundingrates-2025-10.zip?v=1001\"}, {\"dateTs\": \"1756656000000\", \"filename\": \"BTC-USDT-SWAP-fundingrates-2025-09.zip\", \"sizeMB\": \"0\", \"url\": \"https://static.okx.com/cdn/okex/traderecords/swaprates/monthly/202509/BTC-USDT-SWAP-fundingrates-2025-09.zip?v=1001\"}, {\"dateTs\": \"1753977600000\", \"filename\": \"BTC-USDT-SWAP-fundingrates-2025-08.zip\", \"sizeMB\": \"0\", \"url\": \"https://static.okx.com/cdn/okex/traderecords/swaprates/monthly/202508/BTC-USDT-SWAP-fundingrates-2025-08.zip?v=1001\"}, {\"dateTs\": \"175129",
+   [
+    "https://static.okx.com/cdn/okex/traderecords/swaprates/monthly/202601/BTC-USDT-SWAP-fundingrates-2026-01.zip?v=1001",
+    [
+     "instrument_name",
+     "funding_rate",
+     "funding_time"
+    ]
+   ],
+   [
+    "https://static.okx.com/cdn/okex/traderecords/swaprates/monthly/202512/BTC-USDT-SWAP-fundingrates-2025-12.zip?v=1001",
+    [
+     "instrument_name",
+     "funding_rate",
+     "funding_time"
+    ]
+   ],
+   [
+    "https://static.okx.com/cdn/okex/traderecords/swaprates/monthly/202511/BTC-USDT-SWAP-fundingrates-2025-11.zip?v=1001",
+    [
+     "instrument_name",
+     "funding_rate",
+     "funding_time"
+    ]
+   ],
+   [
+    "https://static.okx.com/cdn/okex/traderecords/swaprates/monthly/202510/BTC-USDT-SWAP-fundingrates-2025-10.zip?v=1001",
+    [
+     "instrument_name",
+     "funding_rate",
+     "funding_time"
+    ]
+   ],
+   [
+    "https://static.okx.com/cdn/okex/traderecords/swaprates/monthly/202509/BTC-USDT-SWAP-fundingrates-2025-09.zip?v=1001",
+    [
+     "instrument_name",
+     "funding_rate",
+     "funding_time"
+    ]
+   ]
+  ]
+ }
+}
