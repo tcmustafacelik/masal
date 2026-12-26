@@ -1,12 +1,17 @@
 {
-  "version": "1.194.2",
+  "version": "1.194.3",
   "date": "2026-12-25",
   "notes": [
-    "Portföy freni düzeltildi: Simya ya da Futures başlangıcı sıfırlanınca fren artık yanlış devreye girmez. Takılı kalan fren kalktı, düşüş bu sürümden itibaren yeniden sayılır; zarar sınırları aynı.",
-    "Fren devreye girince ve kalkınca telefona bildirim gelir.",
-    "Bildirim servisi botu engellerse 'Bot durdu' uyarısı başka bir yoldan ertelenir; yanlış uyarı büyük ölçüde önlenir."
+    "Kesik yazılar düzeldi: bot notlarındaki AKTARIM etiketi tam görünür, Kurallar'daki sırada açıklaması düğmenin altına indi; pozisyon satırları, bölüm başlıkları ve dar telefonlardaki sığmayan yazılar da düzeltildi."
   ],
   "history": [
+    {
+      "version": "1.194.3",
+      "date": "2026-12-25",
+      "notes": [
+        "Kesik yazılar düzeldi: bot notlarındaki AKTARIM etiketi tam görünür, Kurallar'daki sırada açıklaması düğmenin altına indi; pozisyon satırları, bölüm başlıkları ve dar telefonlardaki sığmayan yazılar da düzeltildi."
+      ]
+    },
     {
       "version": "1.194.2",
       "date": "2026-12-25",
@@ -105,13 +110,6 @@
       "date": "2026-12-23",
       "notes": [
         "Masal'ın Android uygulaması: kendi penceresinde açılır, parmak izi kilidi; Ayarlar › Uygulama › Görünüm'den açılıp kapanır"
-      ]
-    },
-    {
-      "version": "1.190.1",
-      "date": "2026-12-23",
-      "notes": [
-        "Akışta gerçek masanın aldığı ve almadığı sinyaller, ret sebepleriyle; her elle emrin kendi kartı, uygulama kapanıp açılınca sürer"
       ]
     }
   ]

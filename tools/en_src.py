@@ -1572,7 +1572,7 @@ for _k, _v in {
     "en iyi ayar; şartları sağlayan yok": "best setting; none meets the conditions", "{0} / {1} hisse şartları sağladı": "{0} / {1} stocks met the conditions",
     "TEST SÜRÜYOR": "TEST RUNNING", "TEST SIRADA": "TEST QUEUED", "KAPALI": "OFF", "DEĞİŞTİRDİ": "CHANGED", "İZLİYOR": "WATCHING", "KAPALI TUTUYOR": "KEEPING CLOSED",
     "Şimdi test et": "Test now", "Test sürüyor…": "Test running…", "Sırada…": "Queued…", "İstek gönderildi…": "Request sent…",
-    "Sırada · bot sonraki oturumda başlatır": "Queued · the bot starts it next session", "Sırada · süren test bitince başlar": "Queued · starts when the running test ends",
+    "Bot sonraki oturumda başlatır.": "The bot starts it next session.", "Süren test bitince başlar.": "Starts when the running test ends.",
     "Global testi yaklaşık {0} dakika sürer; bot yalnız oturumunun başında başlatabilir.": "The Global test takes about {0} minutes; the bot can only start it at the beginning of its session.",
     "Haftalık otomatik test şartları sağlayan kuralı kendisi uygular. Elle testte bot uygulamaz: sonucu gösterir, kararı sen verirsin. Şartlar: iki yarı artı · komşular artı · {0} kat ücretle artı.":
         "The weekly automatic test applies a rule that meets the conditions by itself. On a manual test the bot does not apply: it shows the result and you decide. Conditions: both halves up · neighbours up · up with {0}x fees.",

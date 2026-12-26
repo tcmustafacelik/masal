@@ -179,7 +179,8 @@ function kmRulesH(): string {
     const [name, icn, col, sub] = KM_DESK[who], [stt, stc] = kmStatus(who), rec: any = (S as any)?.[who], [res, note] = kmLast(who);
     const q = k.q?.[who], sent = Date.now() - (KM_SENT[who] || 0) < 60000, on = kmOn(who), m = k.msg?.[who], p = k.pend?.[who];
     const next = +k.next?.[who] || 0;
-    const btn = q?.st ? 'Test sürüyor…' : q ? (q.w === 'wait' ? 'Sırada · bot sonraki oturumda başlatır' : q.w === 'busy' ? 'Sırada · süren test bitince başlar' : 'Sırada…') : sent ? 'İstek gönderildi…' : 'Şimdi test et';
+    const btn = q?.st ? 'Test sürüyor…' : q ? 'Sırada' : sent ? 'İstek gönderildi…' : 'Şimdi test et';
+    const qn = !q || q.st ? '' : q.w === 'wait' ? 'Bot sonraki oturumda başlatır.' : q.w === 'busy' ? 'Süren test bitince başlar.' : ''; // düğmeye sığmayan açıklama altta
     h += `<div class="card kmc k-${col}"><div class="kmh"><span class="kmi">${ic(icn)}</span><div class="kmt"><b>${name}</b><small>${sub}</small></div><em class="kst s-${stc}"><i></i>${stt}</em></div>
       <div class="kmd"><span>Şu anki kural</span><b>${kmRule(who, kmCur(who))}</b></div>
       ${res || note ? `<div class="kmd kmdb"><span>Test sonucu</span>${note ? `<small>${note}</small>` : ''}${res ? kmTiles(res) : ''}</div>` : ''}
@@ -189,7 +190,7 @@ function kmRulesH(): string {
         const okc = m.tone ? m.tone === 'ok' : m.ok;
         return `<p class="kmn ${nt ? '' : okc ? 'ok' : 'bad'}">${ic(nt ? 'i-minus' : okc ? 'i-check' : 'i-info')}<span>${escH(m.txt)}</span></p>`})() : ''}
       ${p ? kmPendH(who, p) : ''}
-      ${q ? `<div class="kmb kmq"><button type="button" class="btn" data-km="test" data-w="${who}" disabled>${ic('i-refresh')}${btn}</button><button type="button" class="btn kstop" data-km="stop" data-w="${who}"${KM_STOP[who] ? ' disabled' : ''}>${ic('i-minus')}${KM_STOP[who] ? 'Durduruluyor…' : q.st ? 'Durdur' : 'Sıradan çıkar'}</button></div>`
+      ${q ? `<div class="kmb kmq"><button type="button" class="btn" data-km="test" data-w="${who}" disabled>${ic('i-refresh')}${btn}</button><button type="button" class="btn kstop" data-km="stop" data-w="${who}"${KM_STOP[who] ? ' disabled' : ''}>${ic('i-minus')}${KM_STOP[who] ? 'Durduruluyor…' : q.st ? 'Durdur' : 'Sıradan çıkar'}</button></div>${qn ? `<p class="kmn">${ic('i-clock')}<span>${qn}</span></p>` : ''}`
         : `<button type="button" class="btn kmgo" data-km="test" data-w="${who}"${sent || (!on && who !== 'hsec') ? ' disabled' : ''}>${ic('i-refresh')}${btn}</button>`}
       ${who === 'gyen' && on && !q ? `<p class="hint kmhint">Global testi yaklaşık 25 dakika sürer; bot yalnız oturumunun başında başlatabilir.</p>` : ''}
       ${who === 'syen' && on && !q ? `<p class="hint kmhint">Spot testi yaklaşık 10 dakika sürer; bot yalnız oturumunun başında başlatabilir. Kapıyı seçili paritenin türü belirler.</p>` : ''}</div>`;

@@ -1,4 +1,4 @@
-const APP_VERSION='1.194.2';
+const APP_VERSION='1.194.3';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -781,7 +781,7 @@ function flowCard(F: any, mid: string, last: string): string {
   if (!F || typeof F !== 'object') return '';
   const sig = +F.sig || 0, ok = +F.ok || 0, got = F.got == null ? null : +F.got || 0, g = Math.min(got || 0, ok);
   const st = (c: string, n: string, v: string) => `<div class="fl-${c}"><b>${v}</b><span>${n}</span></div>`;
-  const why = (t: string, l: any, c = '') => Array.isArray(l) && l.length ? `<div class="flr${c}"><span>${t}</span>${l.slice(0, 4).map((x: any) => `<em>${escH(String(x[0]).slice(0, 18))} <b>${nf(+x[1] || 0, 0)}</b></em>`).join('')}</div>` : '';
+  const why = (t: string, l: any, c = '') => Array.isArray(l) && l.length ? `<div class="flr${c}"><span>${t}</span>${l.slice(0, 4).map((x: any) => `<em>${escH(String(x[0]).slice(0, 40))} <b>${nf(+x[1] || 0, 0)}</b></em>`).join('')}</div>` : '';
   const w = why('Elenme sebebi', F.red) + why('Geçti ama masa almadı', F.no, ' no');
   return `<h2 class="mh">${ic('i-chart')}Akış<span class="hsum">${Date.now() - (+F.t0 || 0) < 864e5 ? `sayım ${new Date(+F.t0).toLocaleTimeString('tr-TR', {hour: '2-digit', minute: '2-digit'})} sonrası` : 'son 24 saat'}</span></h2><div class="card mflw">
     <div class="fls">${st('a', 'sinyal', nf(sig, 0))}${ic('i-chev')}${st('b', mid, nf(ok, 0))}${ic('i-chev')}${st('c', last, got == null ? '—' : nf(got, 0))}</div>
@@ -1087,12 +1087,12 @@ function renderGspot(part?: boolean): string {
   // Eldeki coinler: Spot ekranındaki satırın aynısı (coin simgesi, alış → şimdi, kâr al / zarar sınırı çubuğu, sola kaydır: Sat)
   const tpP = tp / 100, slP = +(gs.stop_pct ?? 10) / 100;
   const fr = freshFx('gl', (G.positions || []).map((p: any) => p.inst));
-  const pos = (G.positions || []).map((p: any) => {const g = p.cost ? p.pnl / p.cost * 100 : 0, sl = p.avg * (1 - slP), tpx = p.avg * (1 + tpP);
+  const pos = (G.positions || []).map((p: any) => {const g = p.cost ? p.pnl / p.cost * 100 : 0, sl = p.avg * (1 - slP), tpx = p.avg * (1 + tpP), lg = (pf(sl) + pf(tpx)).length > 14; // uzun fiyatta kısa ad (Spot satırıyla aynı kural)
     const k = (v: number) => Math.max(0, Math.min(100, (v - sl) / (tpx - sl) * 100)), busy = p.pending || (DESK_BUSY[desk + ':' + p.inst] && Date.now() - DESK_BUSY[desk + ':' + p.inst] < 60000);
     const row = `<div class="row pos swc">${cico(p.inst)}
       <div class="mid"><b><span class="sy">${esc(p.sym)}</span>${pq(p.inst)}${p.lots > 1 ? `<i class="kd">${p.lots} kademe</i>` : ''}${p.hand ? `<i class="kd hd">borsadan alındı</i>` : ''}</b><span>Alış ${pf(p.avg)} → şimdi ${pf(p.px)}<br>${ago(p.ts)} alındı<br>maliyet ${usd(p.cost)}${p.est ? ' · katılma anı fiyatı' : ''}${p.gs ? `<br><i class="gst">${ic('i-shield')}Borsada stop ${pf(p.gs)}</i>` : ''}</span>
         <div class="rng"><i class="av" style="left:${k(p.avg).toFixed(1)}%"></i><i class="mk ${cls(p.pnl)}" style="left:${k(p.px).toFixed(1)}%"></i></div>
-        <div class="rngl"><em class="dn">Zarar sınırı ${pf(sl)}</em><em class="up">Kâr al ${pf(tpx)}</em></div></div>
+        <div class="rngl"><em class="dn">${lg ? 'Zarar' : 'Zarar sınırı'} ${pf(sl)}</em><em class="up">${lg ? 'Kâr' : 'Kâr al'} ${pf(tpx)}</em></div></div>
       <div class="end"><b>${usd(p.val)}</b><small class="etl">${usdTL(p.val)}</small>${busy ? `<span class="sellst"><i class="spn"></i>Satılıyor</span>` : `<span class="pill ${cls(p.pnl) || 'z'}"><i>${p.pnl >= 0 ? '▲' : '▼'}</i>${usd(Math.abs(p.pnl))}</span><span class="est ${cls(p.pnl)}">${spc(g, 1)}${pTL(p.pnl)}</span><button type="button" class="ladd" data-g="${esc(p.inst)}">${ic('i-plus')}Ekle</button>`}</div></div>`;
     return `<div class="swr${swOpen === 'g:' + p.inst ? ' open' : ''}${busy ? ' busy' : ''}" data-i="g:${esc(p.inst)}"${fr(p.inst)}><button class="swb" type="button" data-desk="${desk}" data-sym="${esc(p.inst)}">${ic('i-sell')}${busy ? 'Satılıyor' : 'Sat'}</button>${row}</div>`}).join('');
   const full = (G.positions || []).length >= +(gs.max_coins ?? 5);
