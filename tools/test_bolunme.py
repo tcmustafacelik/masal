@@ -245,6 +245,30 @@ d.gone, d.n, d.avg, d.mark = False, 1.2, 840.0, 840.0
 G._sync(d, R, CF)
 chk(d.prot == [(736.0, 944.0)], f"ayarlama bitince yeni fiyatla kuruldu: {d.prot}")
 
+# 1.202.0: ayarlama bitti ama miktar beklenen 20 değil (ör. arada kısmi tasfiye): beklenmez, eldeki miktar korunur
+for st_ in ("COMPLETED", "PROGRESSING"):
+    for n_ in (13.0, 10.0, 26.0):
+        kur_olay(olay("1", "2", "STOCK_SPLIT", st=st_, at=now() - H))
+        R, d = masa(1), D(n_, 52.5)
+        G._sync(d, R, {**CF, "_stops": {"SNXX": 92.0}})
+        p = R["pos"].get("SNXX")
+        chk(p and not d.closed and d.prot == [(46.0, 59.0)] and p["contracts"] == n_, f"miktar tutmasa da koruma yeni fiyatla kurulur {st_} {n_}: {d.prot} {d.placed} {d.closed}")
+        G._sync(d, R, {**CF, "_stops": {"SNXX": 92.0}})
+        chk(len(d.prot) == 1 and not d.closed, "ikinci eşitlemede yeniden ayarlanmaz")
+# giriş fiyatı değişmeden küçülme (bölünmeden hemen önce elle satış): ayarlama sayılmaz, beklenir
+kur_olay(olay("1", "2", "STOCK_SPLIT", st="PROGRESSING", at=now() - 60_000))
+R, d = masa(1), D(6.0, 100.0, 105.0)
+G._sync(d, R, CF)
+chk(not R["pos"]["SNXX"].get("ca") and not d.prot and not d.placed, "eski düzeydeki pozisyon bölünmüş sayılmaz")
+chk(not B.moved_to(50.0, 50.0, 100.0, 0.5) and B.moved_to(52.5, 100.0, 105.0, 0.5), "yalnız gerçekten değişen giriş sayılır")
+# olay "sürüyor"da takılı kaldı ya da tamamlandı ama pozisyon eski düzeyde duruyor: süresiz stopsuz kalmaz
+for st_, h_ in (("PROGRESSING", 7), ("COMPLETED", 1)):
+    kur_olay(olay("1", "2", "STOCK_SPLIT", st=st_, at=now() - h_ * H + 1000 * (h_ == 7)))
+    R, d = masa(1), D(10.0, 100.0, 105.0)
+    R["pos"]["SNXX"]["ts"] = now() - 20 * H
+    G._sync(d, R, {**CF, "_stops": {"SNXX": 92.0}})
+    chk(d.placed == [92.0] and not d.closed, f"{st_} {h_} sa: stop yeniden kurulur {d.placed}")
+
 # OKX'e sorulamıyor: fiyat ve miktar aynı oranla (×8) değiştiyse yine bölünme sayılır
 kur_olay(None, ok_=False)
 R, d = masa(1), D(1.2, 840.0)

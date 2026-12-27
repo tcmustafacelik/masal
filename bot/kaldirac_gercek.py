@@ -461,6 +461,15 @@ def _split(D, R, c, p, x):
         if e and moved and bolunme.fits(n_live, p["contracts"], e["k"], lot):
             _split_apply(D, R, c, p, x, e["k"], e["id"])
             return "done"
+        if e and n_live and bolunme.moved_to(avg, p["entry"], float(p.get("now") or 0), e["k"]):
+            # 1.202.0: fiyat düzeyi değişti, miktar beklenenle tutmuyor: beklemek pozisyonu stopsuz bırakırdı
+            _note(R, "risk", f"GERÇEK {c}: bölünmeden sonra {n_live:g} sözleşme var, beklenen {p['contracts'] / e['k']:g}; "
+                             f"koruma borsadaki miktara göre kuruluyor, OKX geçmişinden kontrol et")
+            _split_apply(D, R, c, p, x, e["k"], e["id"])
+            return "done"
+        if (e and x and e["st"] == "COMPLETED" and now >= e["at"] + bolunme.SOON * 1000 and avg
+                and abs(avg / p["entry"] - 1) < 0.02):
+            return ""  # olay bitti, pozisyon eski düzeyde duruyor: olağan yönetim (stop kontrolü) sürsün
         if e and bolunme.waiting(e, now, moved):
             if p.get("ca_told") != e["id"]:
                 p["ca_told"] = e["id"]

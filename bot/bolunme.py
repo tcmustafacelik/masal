@@ -21,7 +21,8 @@ PATH = "/api/v5/public/corporate-actions"
 GAP = 2.2          # uç nokta sınırı: IP başına 2 sn'de 1 istek
 EVERY = 6 * 3600   # her hissenin olay listesi bu sıklıkla yenilenir (arka planda)
 FORCE_GAP = 120    # şüphede (fiyat / miktar sıçradı) zorla yenileme en sık
-HOLD = 6 * 3600    # bölünme saatinden sonra ayarlama bu kadar beklenir; sonra olağan yönetim
+HOLD = 6 * 3600    # bölünme saatinden sonra ayarlama en çok bu kadar beklenir (olay "sürüyor" görünse de); sonra olağan yönetim
+SOON = 1800        # olay "tamamlandı" ama borsadaki pozisyon hâlâ eski fiyat düzeyinde: en çok bu kadar beklenir
 KEEP = 30 * 86400  # tamamlanmış olay bu kadar süre mumlar için hatırlanır
 EARLY = 2 * 3600   # olay saatinden bu kadar önce görülen sıçrama da bölünme sayılır (kayıt birkaç dk eski olabilir)
 JUMP = 1.5         # fiyat bir okumadan ötekine bu kattan fazla değişirse bölünme şüphesi
@@ -135,7 +136,18 @@ def waiting(e, now=None, jump=False):
     """Bu olay için ayarlama beklenir mi: ayarlama sürüyor, saatinden bu yana HOLD dolmadı ya da (jump) saatine
     EARLY sn kala fiyat / miktar sıçradı."""
     now = now if now is not None else time.time() * 1000
-    return e["st"] in BUSY or (e["at"] - (EARLY * 1000 if jump else 0) <= now < e["at"] + HOLD * 1000)
+    if now >= e["at"] + HOLD * 1000:
+        return False  # 1.202.0: olay kaydı "sürüyor"da takılı kalsa da pozisyon süresiz stopsuz beklemez
+    return e["st"] in BUSY or e["at"] - (EARLY * 1000 if jump else 0) <= now
+
+
+def moved_to(avg, entry, last, k):
+    """Borsadaki giriş fiyatı bölünmenin yeni düzeyine geçmiş mi: giriş değişmiş ve son görülen eski fiyata oranı 1'den çok
+    k'ya yakın. Miktar beklenenle tutmasa da (ayarlamada kısmi tasfiye, elle ekleme / satış) ayarlamanın bittiğini gösterir."""
+    if not (avg > 0 and entry > 0 and last > 0 and k > 0) or abs(avg / entry - 1) < 0.02:
+        return False
+    r = avg / last
+    return near(r, k) and abs(math.log(r / k)) < abs(math.log(r))
 
 
 def near(r, k, tol=1.3):

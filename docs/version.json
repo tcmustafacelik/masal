@@ -1,11 +1,17 @@
 {
-  "version": "1.201.0",
+  "version": "1.202.0",
   "date": "2026-12-27",
   "notes": [
-    "Hisse bölünmesi ve ters bölünmede Masal artık pozisyonu kapatmaz ve korumasız bırakmaz: OKX ayarlamayı bitirince zarar durdur ve kâr al yeni fiyat ve miktarla yeniden kurulur.",
-    "Canlı fiyat akışı OKX'in 11 Ocak 2027'de kapatacağı 8443 portundan standart bağlantıya geçti."
+    "Hisse bölünmesinde stop boşluğu kapandı: miktar beklenenden farklı çıksa da zarar durdur yeni fiyatla hemen kurulur, bekleme süresiz uzamaz."
   ],
   "history": [
+    {
+      "version": "1.202.0",
+      "date": "2026-12-27",
+      "notes": [
+        "Hisse bölünmesinde stop boşluğu kapandı: miktar beklenenden farklı çıksa da zarar durdur yeni fiyatla hemen kurulur, bekleme süresiz uzamaz."
+      ]
+    },
     {
       "version": "1.201.0",
       "date": "2026-12-27",
@@ -108,13 +114,6 @@
       "date": "2026-12-23",
       "notes": [
         "Bütün ekranlarda aç / kapa: uzun bölümler başlığa dokununca açılır ve kapanır, uygulama hatırlar. İşlem listelerinde son 5 / 10 / 20 / Tümü ve Kâr / Zarar seçimi."
-      ]
-    },
-    {
-      "version": "1.192.6",
-      "date": "2026-12-23",
-      "notes": [
-        "OKX hesaplarından ya da KASA'dan Masal'ın yapmadığı bir para çıkışı olursa telefona uyarı gelir"
       ]
     }
   ]
