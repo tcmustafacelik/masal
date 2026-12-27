@@ -260,7 +260,7 @@ kur_olay(olay("1", "2", "STOCK_SPLIT", st="PROGRESSING", at=now() - 60_000))
 R, d = masa(1), D(6.0, 100.0, 105.0)
 G._sync(d, R, CF)
 chk(not R["pos"]["SNXX"].get("ca") and not d.prot and not d.placed, "eski düzeydeki pozisyon bölünmüş sayılmaz")
-chk(not B.moved_to(50.0, 50.0, 100.0, 0.5) and B.moved_to(52.5, 100.0, 105.0, 0.5), "yalnız gerçekten değişen giriş sayılır")
+chk(B.level(0.8, 0.8) and not B.level(0.93, 0.8) and not B.level(1.0, 0.8) and B.level(8.2, 8) and not B.level(1.3, 8), "yeni fiyat düzeyi sürüklenmeden ayrılır")
 # olay "sürüyor"da takılı kaldı ya da tamamlandı ama pozisyon eski düzeyde duruyor: süresiz stopsuz kalmaz
 for st_, h_ in (("PROGRESSING", 7), ("COMPLETED", 1)):
     kur_olay(olay("1", "2", "STOCK_SPLIT", st=st_, at=now() - h_ * H + 1000 * (h_ == 7)))
@@ -268,6 +268,61 @@ for st_, h_ in (("PROGRESSING", 7), ("COMPLETED", 1)):
     R["pos"]["SNXX"]["ts"] = now() - 20 * H
     G._sync(d, R, {**CF, "_stops": {"SNXX": 92.0}})
     chk(d.placed == [92.0] and not d.closed, f"{st_} {h_} sa: stop yeniden kurulur {d.placed}")
+
+def sahne(k, giris, son, n, avg, mark, stop, st="COMPLETED", yas=1, side=1, motor_stop=None):
+    """giris/son/stop: bölünmeden önceki masa; n/avg/mark: borsadaki şimdiki hâl."""
+    a_, b_ = (1, 2) if k == .5 else (4, 5) if k == .8 else (2, 3) if k < 1 else (5, 4)
+    kur_olay(olay(str(a_), str(b_), "STOCK_SPLIT" if k < 1 else "REVERSE_STOCK_SPLIT", st=st, at=now() - int(yas * H)))
+    e_ = B._C["SNXX"]["ev"][0]["k"]
+    assert abs(e_ - k) < 1e-6, (e_, k)
+    R, d = masa(side, entry=giris, mark=son), D(n, avg, mark)
+    R["pos"]["SNXX"].update(ts=now() - 20 * H, stop=stop, tp=son * (1 + side * .5))
+    G._sync(d, R, {**CF, "_stops": {"SNXX": motor_stop or stop}})
+    return R, d, R["pos"]["SNXX"]
+
+
+# denetimde bulunanlar: bölünmeden ÖNCE elle ekleme / yarı satış bölünme sanılmaz (stop eski yerinde, sahte sonuç yok)
+for k_, avg_, son_, n_ in ((.8, 103.0, 120.0, 11.0), (.5, 103.0, 160.0, 11.0), (.5, 100.0, 105.0, 5.0)):
+    R, d, p = sahne(k_, 100.0, son_, n_, avg_, son_, son_ - 20, st="PRE_PAUSE", yas=-.5)
+    chk(not p.get("ca") and p["stop"] == son_ - 20 and not d.closed and not d.prot and R["realized"] == 0, f"bölünmeden önceki elle işlem {k_} {n_}")
+R, d, p = sahne(1.25, 100.0, 105.0, 8.0, 100.0, 105.0, 92.0, st="PRE_PAUSE", yas=-.5)
+chk(not p.get("ca") and p["stop"] == 92.0 and not d.closed, "miktar rastlantıyla tutsa da fiyat değişmeden ayarlanmaz")
+# yeni giriş eski girişe eşit çıktı, miktar farklı: sağlam pozisyon kapanmaz, koruma yeni fiyatla
+for ms in (92.0, 46.0):
+    R, d, p = sahne(.5, 50.0, 100.0, 13.0, 50.0, 50.0, 92.0, motor_stop=ms)
+    chk(p.get("ca") and not d.closed and d.prot and d.prot[0][0] == 46.0, f"giriş aynı kalsa da ayarlanır {d.prot} {d.closed}")
+# 5:4 ve kısa: motorun eski stopu kabul edilmez, koruma bir kez kurulamasa da pozisyon kapanmaz
+for side_, st0, mst in ((1, 92.0, 92.0), (-1, 108.0, 108.0)):
+    R, d, p = sahne(.8, 100.0, 100.0, 12.5, 80.0, 80.0, st0, side=side_)
+    chk(abs(p["stop"] - st0 * .8) < 1e-9 and not d.closed, f"5:4 {side_}")
+    d.stop, p["stop_chk"] = False, 0
+    G._sync(d, R, {**CF, "_stops": {"SNXX": mst}})
+    chk(not d.closed and abs(p["stop"] - st0 * .8) < 1e-9 and d.placed and abs(d.placed[-1] - st0 * .8) < 1e-9, f"5:4 motorun eski stopu kullanılmaz {d.placed} {d.closed}")
+# beklerken fiyat sürüklenir, sonra 5:4 bölünür
+kur_olay(olay("4", "5", "STOCK_SPLIT", st="PROGRESSING", at=now() - 60_000))
+R, d = masa(1), D(10.0, 100.0, 105.0)
+R["pos"]["SNXX"]["ts"] = now() - 20 * H
+for m_ in (110.0, 115.0, 120.0):
+    d.mark = m_
+    G._sync(d, R, CF)
+d.n, d.avg, d.mark = 11.0, 96.0, 96.0
+G._sync(d, R, CF)
+chk(R["pos"]["SNXX"].get("ca") and not d.closed and abs(R["pos"]["SNXX"]["stop"] - 73.6) < 1e-9, f"sürüklenmeden sonra 5:4 tanınır {d.prot}")
+# motor: 5:4 ve sürüklenmiş 3:2
+for fr_, to_, k_, xs in (("4", "5", .8, (100, 80)), ("2", "3", 2 / 3, (100, 104, 70)), ("4", "5", .8, (103, 82))):
+    kur_olay(olay(fr_, to_, "STOCK_SPLIT", st="PROGRESSING", at=now() - 60_000))
+    L = motor(1)
+    for x_ in xs:
+        tur(L, float(x_))
+    p = L["positions"].get("SNXX")
+    chk(p and p.get("ca") and abs(p["entry"] - 100 * k_) < 1e-9 and 92 * k_ - 1e-9 <= p["stop"] < p["now"], f"motor küçük oran {k_:.2f}: {p}")
+kur_olay(olay("4", "5", "STOCK_SPLIT", at=now() - 10 * H))  # bot bölünme sırasında kapalıydı
+L = motor(1)
+L["positions"]["SNXX"]["ts"] = now() - 20 * H
+tur(L, 80.0)
+chk("SNXX" in L["positions"] and abs(L["positions"]["SNXX"]["stop"] - 73.6) < 1e-9, "motor kapalıyken geçen 5:4 tanınır")
+kur_olay(olay("4", "5", "STOCK_SPLIT", st="PRE_PAUSE", at=now() + 40 * H))
+chk(not B.waiting(B.cached("SNXX")[0]), "günler önceki olay için beklenmez")
 
 # OKX'e sorulamıyor: fiyat ve miktar aynı oranla (×8) değiştiyse yine bölünme sayılır
 kur_olay(None, ok_=False)

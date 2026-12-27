@@ -501,7 +501,8 @@ def _split(L, c, p, x, ts):
     if jump and not e:
         ev = bolunme.get(c, force=True)
         e = bolunme.pending(ev, p["ts"], p.get("ca"), ts)
-    if e and jump and bolunme.near(r, e["k"]):
+    seen, p["nt"] = p.get("nt") or p["ts"], ts  # son bakış: bot kapalıyken geçen bölünme de tanınır
+    if e and bolunme.level(r, e["k"]) and (jump or seen < e["at"] or bolunme.waiting(e, ts, True)):
         bolunme.scale_engine(p, e["k"])
         p.setdefault("ca", []).append(e["id"])
         p.pop("ca_wait", None)
@@ -511,6 +512,7 @@ def _split(L, c, p, x, ts):
     if e and bolunme.waiting(e, ts, jump):
         if not jump:
             bolunme.watch([c], force=True)  # olay saati / durumu değişmiş olabilir: kayıt arka planda tazelenir
+            p["now"] = x  # beklerken son fiyat tazelenir: küçük oranlı (5:4) bölünme sürüklenmeden ayırt edilsin
         return True
     if jump and ev is None:
         # OKX'e sorulamadı: 30 dk beklenir (bölünme olabilir), sonra olağan yönetim

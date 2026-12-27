@@ -138,15 +138,12 @@ def waiting(e, now=None, jump=False):
     now = now if now is not None else time.time() * 1000
     if now >= e["at"] + HOLD * 1000:
         return False  # 1.202.0: olay kaydı "sürüyor"da takılı kalsa da pozisyon süresiz stopsuz beklemez
-    return e["st"] in BUSY or e["at"] - (EARLY * 1000 if jump else 0) <= now
+    return now >= e["at"] - (EARLY * 1000 if jump or e["st"] in BUSY else 0)
 
 
-def moved_to(avg, entry, last, k):
-    """Borsadaki giriş fiyatı bölünmenin yeni düzeyine geçmiş mi: giriş değişmiş ve son görülen eski fiyata oranı 1'den çok
-    k'ya yakın. Miktar beklenenle tutmasa da (ayarlamada kısmi tasfiye, elle ekleme / satış) ayarlamanın bittiğini gösterir."""
-    if not (avg > 0 and entry > 0 and last > 0 and k > 0) or abs(avg / entry - 1) < 0.02:
-        return False
-    r = avg / last
+def level(r, k):
+    """Fiyat oranı r (şimdiki / son görülen) bölünmenin yeni düzeyine geçildiğini mi gösteriyor: k'ya yakın ve 1'den çok k'ya
+    yakın (5:4 gibi küçük oranlarda da ayırır). Son görülen fiyat beklerken de tazelenir: olağan sürüklenme sıçrama sayılmaz."""
     return near(r, k) and abs(math.log(r / k)) < abs(math.log(r))
 
 
