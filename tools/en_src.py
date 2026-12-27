@@ -2304,12 +2304,11 @@ EN.update({  # 1.183.13: Ajan masası, durum penceresi ve kazanç kapıları
 
 # Deneme masası (src/deneme.ts, bot/deneme.py)
 EN.update({
-    'Deneme masası': 'Trial desk',
-    'Ayrı deneme': 'Separate trial',
+    'Atılım masası': 'Atılım desk', 'Ayrı masa': 'Separate desk', 'Atılım': 'Atılım',
     'kendi bütçesiyle': 'with its own budget',
     'ayrı bütçe · videodaki giriş fikirleri': 'own budget · entry ideas from the video',
     'KAPANIYOR': 'CLOSING', 'ÇALIŞIYOR': 'RUNNING', 'PARA BEKLİYOR': 'WAITING FOR FUNDS', 'BAŞLIYOR': 'STARTING',
-    'Deneme masasını görmek için önce gerçek hesabın kilidini aç.': 'Unlock the real account first to see the trial desk.',
+    'Atılım masasını görmek için önce gerçek hesabın kilidini aç.': 'Unlock the real account first to see the Atılım desk.',
     '{0} Global vadeli · ayrı bütçe, ayrı kaldıraç': '{0} Global futures · own budget, own leverage',
     'Videodaki kesin kurallar bilinmiyor. Buradakiler, anlatılan üç giriş fikrinin bizim yorumumuz.': "The video's exact rules are not known. These are our own reading of the three entry ideas it describes.",
     'Global Fon hesabında yeterli boş {0} yok. Para gelince kendiliğinden başlar.': 'Not enough free {0} in the Global funding account. It starts by itself when money arrives.',
@@ -2344,7 +2343,7 @@ EN.update({
     'Kırılım · Fonlama': 'Breakout · Funding', 'Kırılım · {0}': 'Breakout · {0}', 'Fonlama · {0}': 'Funding · {0}', 'Kırılım · Fonlama · {0}': 'Breakout · Funding · {0}',
     'Bütçe en az {0} {1} olmalı': 'The budget must be at least {0} {1}', 'En az bir giriş kuralı seç': 'Pick at least one entry rule', 'Bütçe çok yüksek': 'The budget is too high',
     "Global Fon hesabında boşta {0} {1} var; bütçeyi düşür ya da Kasalar'dan para gönder": 'The Global funding account has {0} {1} free; lower the budget or send money from Vaults',
-    'Deneme masası açıldı; bot birkaç saniyede başlar': 'Trial desk opened; the bot starts in a few seconds',
+    'Atılım masası açıldı; bot birkaç saniyede başlar': 'Atılım desk opened; the bot starts in a few seconds',
     'Kaydedildi. Masa kapalı': 'Saved. The desk is closed', 'Kapatılamadı, tekrar dene': 'Could not close, try again',
     'Masa kapanıyor; kalan para Global Fon hesabına dönecek': 'The desk is closing; the remaining money will go back to the Global funding account',
     'Durdu: zarar sınırı doldu ({0} {1}). Kalan para Global Fon hesabına döner. Yeniden açmak senin elinde.': 'Stopped: loss limit reached ({0} {1}). The remaining money goes back to the Global funding account. Opening it again is up to you.',
@@ -2370,7 +2369,7 @@ for _a, _b, _n in (('kırılım', 'breakout', 2), ('{2}', '{2}', 3), ('fonlama d
         _f = lambda t: t.replace('{V}', '{%d}' % _n).replace('{W}', '{%d}' % (_n + 1))
         EN[f"{{0}} {{1}} ({_a}): {_f(_c)}"] = f"{{0}} {{1}} ({_b}): {_f(_d)}"
 for _k, _v in {
-    '{0} Global fon hesabından Deneme masasına geçti': '{0} moved from the Global funding account to the trial desk',
+    '{0} Global fon hesabından Atılım masasına geçti': '{0} moved from the Global funding account to the Atılım desk',
     '{0} Global fon hesabına döndü': '{0} went back to the Global funding account', 'bu çalışmanın sonucu {0} {1}': 'result of this run {0} {1}',
     'gerekçe bozuldu (kırılım)': 'reason no longer holds (breakout)', 'gerekçe bozuldu ({0})': 'reason no longer holds ({0})', 'gerekçe bozuldu (fonlama dönüşü)': 'reason no longer holds (funding flip)',
     '{0} saat doldu': '{0} hours passed', 'masa kapatıldı': 'desk closed', 'zarar sınırı': 'loss limit', 'Kapatma': 'Close', 'emri {0}': 'order {0}',

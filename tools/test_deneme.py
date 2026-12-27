@@ -433,7 +433,7 @@ run(st, S, D, bar=bar(BTC=(1, 9)))
 F = G._new(FCFG)
 G._sync(D, F, FCFG)
 G._open(D, F, FCFG, ("open", "BTC", -1, 90000, 2700, 9000, "x"))
-chk("BTC" not in F["pos"] and "Deneme masasında açık" in F["log"][-1][2] and "BTC" in T._W["R"]["pos"], f"Futures Deneme'nin coinine girmez {F['log'][-1:]}")
+chk("BTC" not in F["pos"] and "Atılım masasında açık" in F["log"][-1][2] and "BTC" in T._W["R"]["pos"], f"Futures Deneme'nin coinine girmez {F['log'][-1:]}")
 chk(gspot._fut_short({"denr": {"pos": {"SOL": {"side": -1}, "ETH": {"side": 1}}}}) == {"SOL-USDT"}, "Global spot, Deneme'nin kısasına ters düşmez")
 # kaldıraç kaydı ortak: Futures 3x'e çevirdikten sonra Deneme kendi kaldıracını yeniden yazar
 chk(G._Desk().lev_set is D.lev_set, "kaldıraç kaydı ortak")

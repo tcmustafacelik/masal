@@ -1,4 +1,4 @@
-"""Deneme masası (GERÇEK): bir videoda anlatılan giriş fikirlerinin bizim yorumumuz, OKX Global vadelide, ayrı ve sınırlı parayla.
+"""Atılım masası (eski adı Deneme; kodda anahtarlar deneme/denr) (GERÇEK): bir videoda anlatılan giriş fikirlerinin bizim yorumumuz, OKX Global vadelide, ayrı ve sınırlı parayla.
 
 Videonun kesin kuralları bilinmiyor; buradaki tanımlar geçmiş fiyatlarda sınandı ve ZARAR ETTİ:
 1 Nisan – 24 Aralık 2026, 7 kripto + petrol, ücret + kayma + fonlama dahil: kırılım −%16, fonlama −%21, VWAP −%32, 40 ayarın
@@ -41,7 +41,7 @@ FAR_ATR = 40.0         # iz süren stopta borsaya yazılan uzak hedef (emir hede
 FRESH = 90             # sn: mum kapanışından sonra giriş için en geç süre (bayat sinyale girilmez)
 SYNC = 10
 CL = "msld"            # açma emirlerinin kimlik öneki (Futures: mslf)
-TITLE = "Deneme"
+TITLE = "Atılım"
 RULE = {"B": "kırılım", "A": "VWAP", "C": "fonlama dönüşü"}
 FREE = {"v": 0.0}      # işlem hesabında bu masanın boş USDT'si: aktarımlar (transfer.g_buyable / g_trade_free) dokunmaz
 _W = {"t": None, "R": None, "cfg": None, "pub": "", "sync": 0.0, "try": 0.0, "orph": 0.0, "held": False}
@@ -222,7 +222,7 @@ def _moved(R):
     m, R["mv"] = R["mv"], None
     if m["way"] == "in":
         R["funded"], R["filled"] = round(R["funded"] + m["amt"], 4), True
-        _note(R, "info", f"{config.usdt(m['amt'])} Global fon hesabından Deneme masasına geçti")
+        _note(R, "info", f"{config.usdt(m['amt'])} Global fon hesabından Atılım masasına geçti")
     else:
         pnl = R["realized"]
         R.update(funded=0.0, realized=0.0, filled=False)

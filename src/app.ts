@@ -1,4 +1,4 @@
-const APP_VERSION='1.197.0';
+const APP_VERSION='1.198.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -1682,7 +1682,7 @@ function xGlobalIc(X: any): string {
   // sayılar ayrı öğede: dil değişince yazılar çevrilir, sayılar olduğu gibi kalır
   const part=(lb: string,v: number)=>`<span class="xgi-p"><span>${lb}</span> <b>${U(v,2)}</b></span>`;
   const fOther=fAll-fFree-fRes,fParts=[part('boşta',fFree)];if(fRes>0.005)fParts.push(part('Global spot\'a ayrılmış',fRes));if(fOther>0.5)fParts.push(part('diğer',fOther));
-  const tParts: string[]=[];if(tr!=null&&fe!=null){tParts.push(part('Futures + Hisse',fe));if(gp!=null&&gp>0.005)tParts.push(part('Global spot',gp));const dn=+(S as any)?.denr?.equity||0;if(dn>0.005)tParts.push(part('Deneme masası',dn));const o=tr-fe-(gp||0)-dn;if(o>0.5)tParts.push(part('diğer',o))}
+  const tParts: string[]=[];if(tr!=null&&fe!=null){tParts.push(part('Futures + Hisse',fe));if(gp!=null&&gp>0.005)tParts.push(part('Global spot',gp));const dn=+(S as any)?.denr?.equity||0;if(dn>0.005)tParts.push(part('Atılım masası',dn));const o=tr-fe-(gp||0)-dn;if(o>0.5)tParts.push(part('diğer',o))}
   const coin=X.g_val!=null&&tr!=null?+X.g_val-fAll-tr:null;
   return `<div class="xgi"><div class="xgi-h">${ic('i-globe')}<b>OKX Global'in içinde iki cüzdan</b></div>
     <div class="xgi-r"><span class="xgi-t f">Fon<small>Funding</small></span><div><b>${U(fAll,2)}</b><small>${fParts.join('<i>·</i>')}</small></div></div>
@@ -2163,7 +2163,7 @@ function renderOverview(){
   // Global hesap = futures masası + Global spot masası + hiçbir masaya ayrılmamış boş para (ör. yeni gelen aktarım)
   // boştaki para botun kendi rakamlarından (aynı ana ait) hesaplanır; masaların tutarı canlı fiyatla yazılır
   const fE=R?.funded?Math.max(0,+R.equity||0):0,dE=Math.max(0,+(S as any).denr?.equity||0),gFree=Math.max(0,(+X.g_val||0)-dE-(GS0?gReal(GS0):0)-(R0?.funded?Math.max(0,+R0.equity||0):0));
-  const parts: [string,string,string,number][]=[['tr','Spot · OKX TR','i-bank',+X.tr_total||0],...(gE?[['gs','Global','i-globe',gE]] as [string,string,string,number][]:[]),...(R?.funded&&gFree>=0.5?[['gb','Global boşta','i-globe',gFree]] as [string,string,string,number][]:[]),['g','Futures · Global','i-layers',R?.funded?fE:Math.max(0,(+X.g_val||0)-gE-dE)],...(dE>=0.01?[['dn','Deneme masası','i-flag',dE]] as [string,string,string,number][]:[])];
+  const parts: [string,string,string,number][]=[['tr','Spot · OKX TR','i-bank',+X.tr_total||0],...(gE?[['gs','Global','i-globe',gE]] as [string,string,string,number][]:[]),...(R?.funded&&gFree>=0.5?[['gb','Global boşta','i-globe',gFree]] as [string,string,string,number][]:[]),['g','Futures · Global','i-layers',R?.funded?fE:Math.max(0,(+X.g_val||0)-gE-dE)],...(dE>=0.01?[['dn','Atılım masası','i-flag',dE]] as [string,string,string,number][]:[])];
   // Hisse payı açıkken Futures'ın o kısmı ayrı görünür (iki kese; toplam değişmez)
   {const hp=typeof hsPct==='function'?hsPct():0,gi=parts.findIndex(p=>p[0]==='g');if(hp>0&&gi>=0&&parts[gi][3]>0){const fs=futSplit(),h=fs[0]+fs[1]>0?parts[gi][3]*fs[1]/(fs[0]+fs[1]):parts[gi][3]*hp;parts[gi]=[...parts[gi].slice(0,3),parts[gi][3]-h] as any;parts.splice(gi+1,0,['hs','Hisse','i-trend',h])}}
   // Simya cüzdanı (Simya masası) borsaların dışında ayrı kese: toplama ve kâr/zarara katılır

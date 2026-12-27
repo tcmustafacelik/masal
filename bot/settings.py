@@ -52,7 +52,7 @@ DEFAULTS = {
     "xfer_req": [],  # uygulamadan aktarım istekleri [{id, ts, dir, amt, src}]; her biri bir kez işlenir
     "convert": {"ts": 0},
     "target": {"on": False, "amount": 20000, "mode": "profit"},  # açıksa hedefe ulaşınca her şey satılır ve bot durur
-    # Deneme masası (bot.deneme): videodaki giriş fikirlerinin yorumu, kendi bütçesiyle. Kapalı ve bütçesiz gelir; açmak ve
+    # Atılım masası (bot.deneme): videodaki giriş fikirlerinin yorumu, kendi bütçesiyle. Kapalı ve bütçesiz gelir; açmak ve
     # bütçeyi yazmak kullanıcınındır. start: "Aç" anı (yeni çalışma). Bozuk değer: masa kapalı sayılır
     "deneme": {"on": False, "budget": 0.0, "lev": 3, "brk": True, "vwap": False, "fund": False, "stop_pct": 50, "start": 0},
     "lev": {"loss_fix": 0, "hand_sync": True, "on": True, "preset": 0, "bank": 100.0, "lev": 3, "risk_pct": 1.0, "max_pos": 3, "sl_atr": 6.0, "tp_atr": 24.0, "auto": True, "daily_loss_pct": 5, "fee_pct": 0.05, "slip_pct": 0.05, "coins": ["BTC", "ETH", "SOL", "XRP", "DOGE", "HYPE", "ZEC", "PEPE"], "brk_h": 20, "trend_h": 200, "trend_on": True, "real": False, "real_budget": 30.0, "real_lev": 3, "max_loss": 10.0, "real_reset": 0, "cross_ok": False, "ret": 0,
@@ -270,7 +270,7 @@ def load():
     if any(p.split(".")[0] == "avci" for p in bad) or s["avci"].get("on") not in ("auto", "on", "off"):
         s["avci"]["on"] = "off"  # bozuk / tanınmayan değer: alım başlatan özellik kapalı sayılır
     if any(p.split(".")[0] == "deneme" for p in bad):
-        s["deneme"] = copy.deepcopy(DEFAULTS["deneme"])  # bozuk değer: Deneme masası kapalı sayılır
+        s["deneme"] = copy.deepcopy(DEFAULTS["deneme"])  # bozuk değer: Atılım masası kapalı sayılır
     if s["strategy"] not in config.STRATEGIES:
         s["strategy"] = "grid"
     # Kendi kuralım seçiliyken kural şeması bozuk / eksikse (ya da türü yanlış gelip atlandıysa) bot çökmez,

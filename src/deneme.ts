@@ -1,4 +1,4 @@
-/* ---------- Deneme masası (Futures sekmesindeki karttan açılır) ----------
+/* ---------- Atılım masası (Futures sekmesindeki karttan açılır) ----------
  * Ayrı dosya (docs/deneme.js): app.js'teki ortak yardımcıları yalnız çalışırken kullanır (üst düzeyde app.js işlevi çağrılmaz).
  * Bir videoda anlatılan giriş fikirlerinin yorumu (bot/deneme.py): kendi bütçesi, kendi kaldıracı, kendi aç / kapa düğmesi.
  * Ayar: buluttaki şifreli ayarlarda "deneme"; kayıt: şifreli kutudaki "denr". Kapalı ve bütçesiz gelir; yalnız "Kaydet ve aç" ile başlar. */
@@ -31,7 +31,7 @@ function dnEntry(home?: boolean): string {
   if (!pw || !(S as any)?.live_z) return '';
   const r = dnR(), [t, c] = dnSt(), b = dnBusy(r);
   if (home && !b) return '';
-  return `${home ? '' : `<h2 class="mh">${ic('i-flag')}Ayrı deneme<span class="hsum">kendi bütçesiyle</span></h2>`}<button type="button" class="card dnin" data-dn="open"><span class="kmi k-v">${ic('i-flag')}</span><span class="dnt"><b>Deneme masası</b><small>${b ? `<span>${U(+r.equity || 0, 2)}</span> · <span class="${cls(+r.pnl || 0)}">${sgnU(+r.pnl || 0)}</span>` : '<span>ayrı bütçe · videodaki giriş fikirleri</span>'}</small></span><em class="kst s-${c}"><i></i>${t}</em></button>`;
+  return `${home ? '' : `<h2 class="mh">${ic('i-flag')}Ayrı masa<span class="hsum">kendi bütçesiyle</span></h2>`}<button type="button" class="card dnin" data-dn="open"><span class="kmi k-v">${ic('i-flag')}</span><span class="dnt"><b>Atılım masası</b><small>${b ? `<span>${U(+r.equity || 0, 2)}</span> · <span class="${cls(+r.pnl || 0)}">${sgnU(+r.pnl || 0)}</span>` : '<span>ayrı bütçe · videodaki giriş fikirleri</span>'}</small></span><em class="kst s-${c}"><i></i>${t}</em></button>`;
 }
 function showDen(on: boolean) {
   DN_ON = on; overlayView(on); document.getElementById('mainv').hidden = on; document.getElementById('denv').hidden = !on;
@@ -46,7 +46,7 @@ const dnAmt = (): number => Math.max(0, Math.round((parseFloat(String(DN_B).repl
 function dnDraw() {
   const box = document.getElementById('denBody'), form = document.getElementById('denForm'), more = document.getElementById('denMore'); if (!box) return;
   if (!pw || (S?.strategies?.live as any)?.locked) {
-    setH(box, `<div class="card"><div class="empty">${ic('i-lock')}<div>Deneme masasını görmek için önce gerçek hesabın kilidini aç.</div></div></div>`); setH(form, ''); setH(more, ''); return}
+    setH(box, `<div class="card"><div class="empty">${ic('i-lock')}<div>Atılım masasını görmek için önce gerçek hesabın kilidini aç.</div></div></div>`); setH(form, ''); setH(more, ''); return}
   const ed = dnEdit();
   if (!DN_D) {const s = dnSet(); DN_D = {lev: s.lev, stop_pct: s.stop_pct, brk: s.brk, vwap: s.vwap, fund: s.fund}; DN_B = +s.budget > 0 ? String(s.budget).replace('.', ',') : ''}
   setH(box, dnTopH(ed));
@@ -109,7 +109,7 @@ async function dnCandles() {
 function dnTopH(ed: boolean): string {
   const s = dnSet(), r = dnR(), [t, c] = dnSt(), b = dnBusy(r), hold = typeof stopAll === 'function' && stopAll() ? 'Hepsini durdurdun: bu masa da yeni işlem açmaz.' : (S as any)?.port?.hold ? 'Portföy freni devrede: bu masa da yeni işlem açmaz. Açık işlemler kurallarıyla sürer.' : '';
   const lim = (+r?.funded || 0) * s.stop_pct / 100, left = Math.max(0, lim + Math.min(0, +r?.pnl || 0));
-  let h = `<div class="card kmc k-v"><div class="kmh"><span class="kmi">${ic('i-flag')}</span><div class="kmt"><b>Deneme masası</b><small>OKX Global vadeli · ayrı bütçe, ayrı kaldıraç</small></div><em class="kst s-${c}"><i></i>${t}</em></div>`;
+  let h = `<div class="card kmc k-v"><div class="kmh"><span class="kmi">${ic('i-flag')}</span><div class="kmt"><b>Atılım masası</b><small>OKX Global vadeli · ayrı bütçe, ayrı kaldıraç</small></div><em class="kst s-${c}"><i></i>${t}</em></div>`;
   h += dnGaugeH(b ? +r.equity || 0 : 0, b ? +r.funded || 0 : 0, lim, b ? +r.pnl || 0 : 0) + dnTilesH(r);
   if (b && lim > 0) h += `<p class="kmn">${ic('i-shield')}<span>Masanın durmasına kalan: <b>${U(left, 2)}</b> · ${s.lev}× izole</span></p>`;
   if (!b && ed) h += `<p class="kmn">${ic('i-info')}<span>Videodaki kesin kurallar bilinmiyor. Buradakiler, anlatılan üç giriş fikrinin bizim yorumumuz.</span></p>`;
@@ -174,16 +174,16 @@ async function dnSave(open: boolean) {
   if (b > 100000) {toast('Bütçe çok yüksek'); return}
   const v = {budget: b, lev: d.lev, stop_pct: d.stop_pct, brk: !!d.brk, vwap: !!d.vwap, fund: !!d.fund, ...(open ? {on: true, start: Date.now()} : {on: false})};
   DN_BUSY = true; dnDraw();
-  const ok = await cloudPatch(o => {(o as any).deneme = {...DN_DEF, ...((o as any).deneme || {}), ...v}}, 'Deneme masası');
+  const ok = await cloudPatch(o => {(o as any).deneme = {...DN_DEF, ...((o as any).deneme || {}), ...v}}, 'Atılım masası');
   DN_BUSY = false; if (ok) DN_D = null;
-  toast(ok ? open ? 'Deneme masası açıldı; bot birkaç saniyede başlar' : 'Kaydedildi. Masa kapalı' : 'Kaydedilemedi, tekrar dene', ok ? '' : patchWhy());
+  toast(ok ? open ? 'Atılım masası açıldı; bot birkaç saniyede başlar' : 'Kaydedildi. Masa kapalı' : 'Kaydedilemedi, tekrar dene', ok ? '' : patchWhy());
   dnDraw(); if (S) render();
 }
 async function dnClose() {
   if (DN_BUSY) return;
   if ((dnR()?.positions || []).length && !DN_ARM) {DN_ARM = 1; setTimeout(() => {DN_ARM = 0; if (DN_ON) dnDraw()}, 5000); dnDraw(); return} // açık işlem piyasa fiyatından kapanır: ikinci dokunuş
   DN_ARM = 0; DN_BUSY = true; dnDraw();
-  const ok = await cloudPatch(o => {(o as any).deneme = {...DN_DEF, ...((o as any).deneme || {}), on: false}}, 'Deneme masası');
+  const ok = await cloudPatch(o => {(o as any).deneme = {...DN_DEF, ...((o as any).deneme || {}), on: false}}, 'Atılım masası');
   DN_BUSY = false; if (ok) DN_D = null;
   toast(ok ? 'Masa kapanıyor; kalan para Global Fon hesabına dönecek' : 'Kapatılamadı, tekrar dene', ok ? '' : patchWhy());
   dnDraw(); if (S) render();

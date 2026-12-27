@@ -301,7 +301,7 @@ def g_buyable(g, avail=None):
 
 
 def g_trade_free(g, avail=None):
-    """OKX Global işlem hesabındaki gerçekten boş USDT (Global spot'un ve Deneme masasının nakdi, açık pozisyondaki para hariç).
+    """OKX Global işlem hesabındaki gerçekten boş USDT (Global spot'un ve Atılım masasının nakdi, açık pozisyondaki para hariç).
     1.194.1: bot kendi hesaplamaz, OKX'e sorar: bakiye, alınabilir (max-avail-size) ve hesaptan çıkarılabilir
     (max-withdrawal) tutarların EN KÜÇÜĞÜ. Ekrandaki "boşta" da budur. avail: az önce okunan availBal (yeniden sorulmaz).
     Global spot emri sürerken 0: o an okunan bakiye ara durumdadır."""

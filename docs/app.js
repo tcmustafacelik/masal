@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.197.0';
+const APP_VERSION = '1.198.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -2633,7 +2633,7 @@ function xGlobalIc(X) {
             tParts.push(part('Global spot', gp));
         const dn = +S?.denr?.equity || 0;
         if (dn > 0.005)
-            tParts.push(part('Deneme masası', dn));
+            tParts.push(part('Atılım masası', dn));
         const o = tr - fe - (gp || 0) - dn;
         if (o > 0.5)
             tParts.push(part('diğer', o));
@@ -3523,7 +3523,7 @@ function renderOverview() {
     const cv = (usd, d) => OV_HIDE ? '••••' : cur === 'try' ? tl(usd * r, d ?? 0) : cur === 'btc' ? '₿' + nf(usd / btcUsd, d ?? (Math.abs(usd / btcUsd) < 0.01 ? 6 : 4)) : U(usd, d ?? 2);
     const GS0 = S.gspotr, GS = liveG(GS0), gE = GS ? gReal(GS) : 0;
     const fE = R?.funded ? Math.max(0, +R.equity || 0) : 0, dE = Math.max(0, +S.denr?.equity || 0), gFree = Math.max(0, (+X.g_val || 0) - dE - (GS0 ? gReal(GS0) : 0) - (R0?.funded ? Math.max(0, +R0.equity || 0) : 0));
-    const parts = [['tr', 'Spot · OKX TR', 'i-bank', +X.tr_total || 0], ...(gE ? [['gs', 'Global', 'i-globe', gE]] : []), ...(R?.funded && gFree >= 0.5 ? [['gb', 'Global boşta', 'i-globe', gFree]] : []), ['g', 'Futures · Global', 'i-layers', R?.funded ? fE : Math.max(0, (+X.g_val || 0) - gE - dE)], ...(dE >= 0.01 ? [['dn', 'Deneme masası', 'i-flag', dE]] : [])];
+    const parts = [['tr', 'Spot · OKX TR', 'i-bank', +X.tr_total || 0], ...(gE ? [['gs', 'Global', 'i-globe', gE]] : []), ...(R?.funded && gFree >= 0.5 ? [['gb', 'Global boşta', 'i-globe', gFree]] : []), ['g', 'Futures · Global', 'i-layers', R?.funded ? fE : Math.max(0, (+X.g_val || 0) - gE - dE)], ...(dE >= 0.01 ? [['dn', 'Atılım masası', 'i-flag', dE]] : [])];
     {
         const hp = typeof hsPct === 'function' ? hsPct() : 0, gi = parts.findIndex(p => p[0] === 'g');
         if (hp > 0 && gi >= 0 && parts[gi][3] > 0) {

@@ -1091,7 +1091,7 @@ def main():
     t_start = time.time()
     state = load_state()
     from . import deneme
-    deneme.prime(state)  # Deneme masasının parası, bakiyeye bakan her şeyden (aktarım, Futures) önce bilinsin
+    deneme.prime(state)  # Atılım masasının parası, bakiyeye bakan her şeyden (aktarım, Futures) önce bilinsin
     try:  # kural yenileyicinin seçtiği çekirdek, ayarlar okunmadan önce motora (settings.apply Futures'a yazar)
         from . import kural_yen
         kural_yen.apply(state)
@@ -1418,9 +1418,9 @@ def _turn(state, S, N, t_start):
         print("Gerçek kaldıraç masası hatası:", e)
     try:
         from . import deneme
-        deneme.step(state, S, N)  # Deneme masası: kendi bütçesi, kendi iş parçacığı (kapalıysa hiçbir şey yapmaz)
+        deneme.step(state, S, N)  # Atılım masası: kendi bütçesi, kendi iş parçacığı (kapalıysa hiçbir şey yapmaz)
     except Exception as e:
-        print("Deneme masası hatası:", e)
+        print("Atılım masası hatası:", e)
     try:
         from . import meme
         meme.step(state, S)  # Simya ajanları: Gözcü, Bekçi, Ölçücü, Çıkışçı, Pump avcısı (ağ işi arka planda)

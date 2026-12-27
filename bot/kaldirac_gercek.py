@@ -49,7 +49,7 @@ ADD_MAX_LEV = 20  # elle eklemede en yüksek kaldıraç (5x üstü uygulamada uy
 _Q = queue.Queue()
 _LOCK = threading.Lock()
 _W = {"t": None, "R": None, "cfg": {}}
-_LEV_SET = {}  # (sözleşme, yön) -> borsada en son ayarlanan kaldıraç; Deneme masasıyla ortak (OKX'te kaldıraç coin başına tek ayardır)
+_LEV_SET = {}  # (sözleşme, yön) -> borsada en son ayarlanan kaldıraç; Atılım masasıyla ortak (OKX'te kaldıraç coin başına tek ayardır)
 # Gerçek masanın açmadığı (engel / borsa reddi) girişler: sinyal motorundaki karşılıksız kayıt bir sonraki turda silinir,
 # yoksa motor o coini açık sayar, pozisyon hakkı tutar ve gerçekte olmayan pozisyonu "kapatır".
 _REJ = queue.Queue()
@@ -440,12 +440,12 @@ def _align_in(R, eq, pl):
 def _sync(D, R, cfg):
     R["err"] = ""  # bu eşitlemede yeniden oluşmayan eski uyarı kalmasın
     from . import deneme, gspot
-    pre = D.positions() if deneme.active(deneme._W["R"]) else None  # Deneme masası boşken buradaki yol eskisiyle birebir aynıdır
+    pre = D.positions() if deneme.active(deneme._W["R"]) else None  # Atılım masası boşken buradaki yol eskisiyle birebir aynıdır
     g_n, g_busy, g_adj = gspot.PHYS.get("n", 0), gspot.PHYS.get("busy"), gspot.PHYS.get("adj", 0.0)
     eq, avail = D.balance()
     live = D.positions()
     oth = deneme.share(live, pre)
-    if oth:  # aynı işlem hesabındaki Deneme masası: parası ve pozisyonları bu masanın değildir
+    if oth:  # aynı işlem hesabındaki Atılım masası: parası ve pozisyonları bu masanın değildir
         eq, avail, live = max(0.0, eq - oth[0]), max(0.0, avail - oth[1]), oth[3]
     # İşlem hesabındaki USDT Global spot masasıyla ortak. Onun emri sürerken (ya da sonucu henüz kayda geçmemişken)
     # okunan bakiye ara durumdadır: alımda USDT çıkmış ama masanın payı henüz düşmemiştir, futures'ın parası alım tutarı
@@ -960,7 +960,7 @@ def entry_block(c, side):
 
 
 def _other(c):
-    """Aynı coinde Deneme masasının pozisyonu var mı? OKX aynı coindeki pozisyonları birleştirir: ikisi birden tutamaz."""
+    """Aynı coinde Atılım masasının pozisyonu var mı? OKX aynı coindeki pozisyonları birleştirir: ikisi birden tutamaz."""
     from . import deneme
     return deneme.holds(c)
 
@@ -973,7 +973,7 @@ def _open(D, R, cfg, ev):
            "kural yenileyici hisse girişini kapattı" if cfg.get("hisse_hold") and c in HISSE and why != "elle açıldı" else
            (cfg.get("port_why") or "portföy düşüş freni") if cfg.get("port_hold") else
            "zaten açık" if c in R["pos"] else "önceki emrin sonucu doğrulanıyor" if c in (R.get("opening") or {})
-           else "Deneme masasında açık" if _other(c)
+           else "Atılım masasında açık" if _other(c)
            else "bütçe henüz aktarılmadı" if R["funded"] <= 0 else None)
     if bad:
         _note(R, "risk", f"GERÇEK ENGEL {c} {name}: {bad}")
@@ -1260,7 +1260,7 @@ def _orphans(D, R, cfg, live):
             continue
         if not o:
             if _hand_ok(R, cfg) and _trial(D, c, ct - 10_000):
-                continue  # Deneme masasının emriyle açılmış: elle açılmış sayılmaz, kendi masası kapatır
+                continue  # Atılım masasının emriyle açılmış: elle açılmış sayılmaz, kendi masası kapatır
             if _hand_ok(R, cfg) and f"{c}-USDT-SWAP" in D.specs():
                 _hand(R, c, x, float(D.specs()[f"{c}-USDT-SWAP"].get("ctVal") or 1))
                 del chk[c]

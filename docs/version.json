@@ -1,10 +1,17 @@
 {
-  "version": "1.197.0",
+  "version": "1.198.0",
   "date": "2026-12-27",
   "notes": [
-    "Deneme masasına canlı görünüm: bakiye göstergesi, Tara › Giriş › Bekle › Çıkış adımlı canlı grafik ve son işlemlerde kâr / zarar çubukları. Alım satım kuralları değişmedi; masa yine kapalı ve bütçesiz gelir."
+    "Deneme masasının yeni adı Atılım. Ekranda, bildirimlerde ve bot notlarında ad değişti; kurallar ve ayarlar aynı."
   ],
   "history": [
+    {
+      "version": "1.198.0",
+      "date": "2026-12-27",
+      "notes": [
+        "Deneme masasının yeni adı Atılım. Ekranda, bildirimlerde ve bot notlarında ad değişti; kurallar ve ayarlar aynı."
+      ]
+    },
     {
       "version": "1.197.0",
       "date": "2026-12-27",
@@ -105,13 +112,6 @@
       "date": "2026-12-23",
       "notes": [
         "Simya: elle çektiğin para zarar sayılmaz, fren satmadan önce zinciri kontrol eder; masa durursa Yeniden başlat düğmesi; kazanma oranı bütün geçmişten"
-      ]
-    },
-    {
-      "version": "1.192.2",
-      "date": "2026-12-23",
-      "notes": [
-        "Simya zarar kes %25 ve toplam zarar freni açık; kazanma oranı kademeleri tek işlem sayar; masaların durumunda Simya; pencereler ve Ajan masası hizalandı"
       ]
     }
   ]
