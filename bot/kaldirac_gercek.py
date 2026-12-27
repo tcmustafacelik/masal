@@ -444,7 +444,8 @@ def _eski(p, st):
     if not p.get("ca") or not p.get("stop") or not st:
         return False
     r = st / p["stop"]
-    return not bolunme.near(r, 1, 1.4) or bolunme.level(r, 1 / (p.get("ca_k") or 1))
+    # oran denetimi yalnız ayarlamadan sonraki ilk dakikalarda: motor saniyeler içinde ayarlanır, sonraki büyük taşıma gerçektir
+    return not bolunme.near(r, 1, 1.4) or time.time() - (p.get("ca_t") or 0) < 600 and bolunme.level(r, 1 / (p.get("ca_k") or 1))
 
 
 def _split(D, R, c, p, x):
@@ -462,20 +463,28 @@ def _split(D, R, c, p, x):
         now = time.time() * 1000
         ev = bolunme.cached(c)
         e = bolunme.pending(ev, p["ts"], p.get("ca"), now)
-        if moved and not e:
+        last = float(p.get("now") or 0)
+        mark = float(x.get("markPx") or x.get("last") or avg or 0) if x else 0.0
+        # olay listesi henüz okunmadıysa (bot yeni açıldı) belirgin fiyat değişimi de sorulur
+        jump = ev is None and bool(last and mark) and (abs(mark / last - 1) > 0.1 or bool(avg) and abs(avg / p["entry"] - 1) > 0.1)
+        if (moved or jump) and not e:
             ev = bolunme.get(c, force=True)
             e = bolunme.pending(ev, p["ts"], p.get("ca"), now)
         lot = float((D.specs().get(f"{c}-USDT-SWAP") or {}).get("lotSz") or 0)
-        last = float(p.get("now") or 0)
-        mark = float(x.get("markPx") or x.get("last") or avg or 0) if x else 0.0
         lv = bool(e and last and mark) and bolunme.level(mark / last, e["k"])  # piyasa fiyatı yeni düzeyde mi
-        if lv and avg and bolunme.level(avg / last, e["k"]) and (moved or abs(avg / p["entry"] - 1) > 0.001):
+        new = bool(e and last and avg) and bolunme.level(avg / last, e["k"])  # borsadaki giriş yeni düzeyde mi
+        chg = bool(avg) and abs(avg / p["entry"] - 1) > 0.001
+        # bot bölünme sırasında kapalıydı ve fiyat o arada yürüdü: miktar tam beklenen kadar ve giriş yeni düzeydeyse yeter
+        late = new and chg and moved and now >= e["at"] and bolunme.fits(n_live, p["contracts"], e["k"], lot)
+        if lv and new and (moved or chg) or late:
             # OKX yeni pozisyonu açtı. 1.202.0: miktar beklenenle tutmasa da (arada kısmi tasfiye, elle işlem) koruma hemen kurulur
             if not bolunme.fits(n_live, p["contracts"], e["k"], lot):
                 _note(R, "risk", f"GERÇEK {c}: bölünmeden sonra {n_live:g} sözleşme var, beklenen {p['contracts'] / e['k']:g}; "
                                  f"koruma borsadaki miktara göre kuruluyor, OKX geçmişinden kontrol et")
             _split_apply(D, R, c, p, x, e["k"], e["id"])
             return "done"
+        if lv and now - p.setdefault("lv_ts", now) < bolunme.SOON * 1000:
+            return "hold"  # fiyat yeni düzeye geçti, pozisyon henüz geçmedi: eski stop yeni fiyatla karşılaştırılıp kapatılmaz
         if e and x and not lv and e["st"] == "COMPLETED" and now >= e["at"] + bolunme.SOON * 1000:
             return ""  # olay bitti, fiyat ve pozisyon eski düzeyde: olağan yönetim (stop kontrolü) sürsün
         if e and bolunme.waiting(e, now, moved):
@@ -517,10 +526,10 @@ def _split_apply(D, R, c, p, x, k, eid):
              margin=float(x.get("margin") or x.get("imr") or p["margin"]), booked=0.0)
     if p.get("c0"):
         p["c0"] = float(p["c0"]) / k
-    for f in ("red_try", "red_sz", "add_chk", "past_told", "keep_prot", "keep_told", "ca_told", "prot"):
+    for f in ("red_try", "red_sz", "add_chk", "past_told", "keep_prot", "keep_told", "ca_told", "prot", "lv_ts"):
         p.pop(f, None)
     p.setdefault("ca", []).append(eid)
-    p["ca_k"] = k
+    p["ca_k"], p["ca_t"] = k, time.time()
     s = p["side"]
     p["stop_chk"] = 0  # eşitlemenin stop kontrolü hemen bakar (elle katılan pozisyonda kullanıcının yeni emri korunur)
     if not p.get("hand") and s * (mark - p["stop"]) > 0:

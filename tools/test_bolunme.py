@@ -298,6 +298,31 @@ for side_, st0, mst in ((1, 92.0, 92.0), (-1, 108.0, 108.0)):
     d.stop, p["stop_chk"] = False, 0
     G._sync(d, R, {**CF, "_stops": {"SNXX": mst}})
     chk(not d.closed and abs(p["stop"] - st0 * .8) < 1e-9 and d.placed and abs(d.placed[-1] - st0 * .8) < 1e-9, f"5:4 motorun eski stopu kullanılmaz {d.placed} {d.closed}")
+# 10 dk sonra gelen büyük ama gerçek stop taşıması reddedilmez
+G._trail(d, R, ["trail", "SNXX", 96.0])
+chk(not d.moved, "hemen sonra gelen eski düzey taşınmaz")
+R, d, p = sahne(.8, 100.0, 100.0, 12.5, 80.0, 80.0, 92.0)
+p["ca_t"] -= 700
+G._trail(d, R, ["trail", "SNXX", 84.0])
+chk(d.moved == [84.0], "sonraki gerçek taşıma uygulanır")
+# fiyat pozisyondan önce geçti (olay penceresi dışında): kapatılmaz, pozisyon gelince ayarlanır
+for st_, yas_ in (("PROGRESSING", 7), ("SCHEDULED", -.08)):
+    R, d, p = sahne(.8, 100.0, 105.0, 10.0, 100.0, 84.0, 92.0, st=st_, yas=yas_)
+    chk(not d.closed and not d.placed and not p.get("ca"), f"fiyat önce geçince beklenir {st_} {d.closed} {d.placed}")
+    d.n, d.avg = 12.5, 84.0
+    G._sync(d, R, {**CF, "_stops": {"SNXX": 92.0}})
+    chk(p.get("ca") and not d.closed and abs(p["stop"] - 73.6) < 1e-9, "pozisyon gelince ayarlanır")
+# olay listesi okunmamış, miktar değişmemiş: yine sorulur
+R, d = masa(1), D(10.0, 84.0)
+R["pos"]["SNXX"]["ts"] = now() - 20 * H
+kur_olay(olay("4", "5", "STOCK_SPLIT", at=now() - H))
+B._C.clear()
+G._sync(d, R, {**CF, "_stops": {"SNXX": 92.0}})
+chk(R["pos"]["SNXX"].get("ca") and not d.closed, f"yeni açılan bot olayı sorar {d.closed}")
+# bot kapalıyken 5:4 + %12 yükseliş: miktar tam, giriş yeni düzeyde
+R, d, p = sahne(.8, 100.0, 105.0, 12.5, 84.0, 94.0, 92.0, yas=8)
+chk(p.get("ca") and not d.closed and abs(p["stop"] - 73.6) < 1e-9, f"kapalıyken geçen bölünme tanınır {d.closed}")
+
 # beklerken fiyat sürüklenir, sonra 5:4 bölünür
 kur_olay(olay("4", "5", "STOCK_SPLIT", st="PROGRESSING", at=now() - 60_000))
 R, d = masa(1), D(10.0, 100.0, 105.0)
