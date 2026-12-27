@@ -387,7 +387,7 @@ def _trail(D, R, ev):
     if p.get("hand") and p.get("keep_prot"):
         return  # kullanıcının kendi stopu borsada: bot taşımaz (1.183.2)
     ns = ev[2] if p.get("lad_n") or len(ev) < 4 or ev[3] is None else ev[3]
-    if p.get("ca") and not bolunme.near(ns, p["stop"], 1.4):
+    if _eski(p, ns):
         return  # 1.201.0: bölünmeden önce (eski fiyat düzeyinde) verilmiş taşıma: uygulanmaz
     if p["side"] * (ns - p["stop"]) > abs(p["stop"]) * 0.002:  # anlamlı ilerleme varsa
         if D.move_stop(ev[1], ns):
@@ -439,6 +439,15 @@ def _align_in(R, eq, pl):
         _note(R, "info", f"Hesaba {told:.2f} USDT girmiş (yatırma/aktarım); kâr sayılmadı")
 
 
+def _eski(p, st):
+    """Motorun verdiği stop bölünmeden önceki fiyat düzeyinde mi (motor henüz ayarlanmadı): kullanılmaz."""
+    if not p.get("ca") or not p.get("stop") or not st:
+        return False
+    r = st / p["stop"]
+    # oran denetimi yalnız ayarlamadan sonraki ilk dakikalarda: motor saniyeler içinde ayarlanır, sonraki büyük taşıma gerçektir
+    return not bolunme.near(r, 1, 1.4) or time.time() - (p.get("ca_t") or 0) < 600 and bolunme.level(r, 1 / (p.get("ca_k") or 1))
+
+
 def _split(D, R, c, p, x):
     """1.201.0: hisse bölünmesi / ters bölünme. OKX eski pozisyonu ayarlanmamış işaret fiyatıyla kapatır, yenisini
     ayarlanmış fiyatla açar (miktar ÷k, fiyat ×k), bekleyen TP/SL'yi siler. Masa bunu elle ekleme / kısmi satış sanıp
@@ -454,13 +463,30 @@ def _split(D, R, c, p, x):
         now = time.time() * 1000
         ev = bolunme.cached(c)
         e = bolunme.pending(ev, p["ts"], p.get("ca"), now)
-        if moved and not e:
+        last = float(p.get("now") or 0)
+        mark = float(x.get("markPx") or x.get("last") or avg or 0) if x else 0.0
+        # olay listesi henüz okunmadıysa (bot yeni açıldı) belirgin fiyat değişimi de sorulur
+        jump = ev is None and bool(last and mark) and (abs(mark / last - 1) > 0.1 or bool(avg) and abs(avg / p["entry"] - 1) > 0.1)
+        if (moved or jump) and not e:
             ev = bolunme.get(c, force=True)
             e = bolunme.pending(ev, p["ts"], p.get("ca"), now)
         lot = float((D.specs().get(f"{c}-USDT-SWAP") or {}).get("lotSz") or 0)
-        if e and moved and bolunme.fits(n_live, p["contracts"], e["k"], lot):
+        lv = bool(e and last and mark) and bolunme.level(mark / last, e["k"])  # piyasa fiyatı yeni düzeyde mi
+        new = bool(e and last and avg) and bolunme.level(avg / last, e["k"])  # borsadaki giriş yeni düzeyde mi
+        chg = bool(avg) and abs(avg / p["entry"] - 1) > 0.001
+        # bot bölünme sırasında kapalıydı ve fiyat o arada yürüdü: miktar tam beklenen kadar ve giriş yeni düzeydeyse yeter
+        late = new and chg and moved and now >= e["at"] and bolunme.fits(n_live, p["contracts"], e["k"], lot)
+        if lv and new and (moved or chg) or late:
+            # OKX yeni pozisyonu açtı. 1.202.0: miktar beklenenle tutmasa da (arada kısmi tasfiye, elle işlem) koruma hemen kurulur
+            if not bolunme.fits(n_live, p["contracts"], e["k"], lot):
+                _note(R, "risk", f"GERÇEK {c}: bölünmeden sonra {n_live:g} sözleşme var, beklenen {p['contracts'] / e['k']:g}; "
+                                 f"koruma borsadaki miktara göre kuruluyor, OKX geçmişinden kontrol et")
             _split_apply(D, R, c, p, x, e["k"], e["id"])
             return "done"
+        if lv and now - p.setdefault("lv_ts", now) < bolunme.SOON * 1000:
+            return "hold"  # fiyat yeni düzeye geçti, pozisyon henüz geçmedi: eski stop yeni fiyatla karşılaştırılıp kapatılmaz
+        if e and x and not lv and e["st"] == "COMPLETED" and now >= e["at"] + bolunme.SOON * 1000:
+            return ""  # olay bitti, fiyat ve pozisyon eski düzeyde: olağan yönetim (stop kontrolü) sürsün
         if e and bolunme.waiting(e, now, moved):
             if p.get("ca_told") != e["id"]:
                 p["ca_told"] = e["id"]
@@ -468,6 +494,8 @@ def _split(D, R, c, p, x):
                                  f"kâr al yeni fiyat düzeyiyle kurulacak")
             if not moved:
                 bolunme.watch([c], force=True)
+            if mark and not lv:
+                p["now"] = mark  # beklerken son fiyat tazelenir (bolunme.level)
             return "hold"
         r = avg / p["now"] if avg and p.get("now") else 1.0
         if moved and ev is None and n_live and bolunme.double(r, p["contracts"] / n_live):
@@ -498,9 +526,10 @@ def _split_apply(D, R, c, p, x, k, eid):
              margin=float(x.get("margin") or x.get("imr") or p["margin"]), booked=0.0)
     if p.get("c0"):
         p["c0"] = float(p["c0"]) / k
-    for f in ("red_try", "red_sz", "add_chk", "past_told", "keep_prot", "keep_told", "ca_told", "prot"):
+    for f in ("red_try", "red_sz", "add_chk", "past_told", "keep_prot", "keep_told", "ca_told", "prot", "lv_ts"):
         p.pop(f, None)
     p.setdefault("ca", []).append(eid)
+    p["ca_k"], p["ca_t"] = k, time.time()
     s = p["side"]
     p["stop_chk"] = 0  # eşitlemenin stop kontrolü hemen bakar (elle katılan pozisyonda kullanıcının yeni emri korunur)
     if not p.get("hand") and s * (mark - p["stop"]) > 0:
@@ -596,7 +625,7 @@ def _sync(D, R, cfg):
                         p.pop("keep_prot", None)  # kullanıcı kendi stopunu kaldırdı: bot koruması kurulabilir
                         avg = float(x.get("avgPx") or p["entry"])
                         st = cfg.get("_stops", {}).get(c) or (p["stop"] if p.get("stop") and p["stop"] != avg else avg * (1 - p["side"] * 0.03))
-                        if p.get("ca") and p.get("stop") and not bolunme.near(st, p["stop"], 1.4):
+                        if p.get("stop") and _eski(p, st):
                             st = p["stop"]  # bölünmeden sonra motorun stopu henüz eski fiyat düzeyinde: masanın ayarlanmış stopu
                         mark = float(x.get("markPx") or avg)
                         if p["side"] * (mark - st) <= 0:  # fiyat stopu zaten geçmiş
