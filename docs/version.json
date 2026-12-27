@@ -1,10 +1,17 @@
 {
-  "version": "1.194.3",
-  "date": "2026-12-25",
+  "version": "1.194.4",
+  "date": "2026-12-27",
   "notes": [
-    "Kesik yazılar düzeldi: bot notlarındaki AKTARIM etiketi tam görünür, Kurallar'daki sırada açıklaması düğmenin altına indi; pozisyon satırları, bölüm başlıkları ve dar telefonlardaki sığmayan yazılar da düzeltildi."
+    "Simya özeti portföy freni devredeyken artık \"para bekliyor\" demez: Fren satırı devrede yazar, sebebini ve ne zaman yeniden sayılacağını gösterir. Ajan masasındaki Simya kartı da sebebi yazar. Alım satım kuralları değişmedi."
   ],
   "history": [
+    {
+      "version": "1.194.4",
+      "date": "2026-12-27",
+      "notes": [
+        "Simya özeti portföy freni devredeyken artık \"para bekliyor\" demez: Fren satırı devrede yazar, sebebini ve ne zaman yeniden sayılacağını gösterir. Ajan masasındaki Simya kartı da sebebi yazar. Alım satım kuralları değişmedi."
+      ]
+    },
     {
       "version": "1.194.3",
       "date": "2026-12-25",
@@ -103,13 +110,6 @@
       "date": "2026-12-23",
       "notes": [
         "Simya daha çok token tarar (trend listesi eklendi, güvenlik kuralları aynı); gerçekte alınmamış tokenler artık yer kaplayıp yeni alımı kesmez"
-      ]
-    },
-    {
-      "version": "1.191.0",
-      "date": "2026-12-23",
-      "notes": [
-        "Masal'ın Android uygulaması: kendi penceresinde açılır, parmak izi kilidi; Ayarlar › Uygulama › Görünüm'den açılıp kapanır"
       ]
     }
   ]

@@ -89,6 +89,12 @@ function mmWait(): string {
   if (!g?.last || (p?.last && +p.last > +g.last)) return p?.last ? `Alıma hazır · son sinyal ${ago(+p.last)}` : 'Alıma hazır · uygun sinyal bekleniyor';
   return `Alıma hazır · son sinyal ${ago(+g.last)} elendi: ${mmNote(String(g.why || '')).slice(0, 60)}`;
 }
+/** Portföy freni (bütün masalar): devredeyse sebebi ve ne zaman yeniden sayılacağı (bot/port.py: gün 00:00, hafta Pazartesi 00:00); değilse '' */
+function portWhy(): string {
+  const P: any = (S as any)?.port || {}, w = String(P.why || 'portföy düşüş freni');
+  if (P.hold !== true || P.stop === true) return '';
+  return w + (/^haftalık/.test(w) ? ' · Pazartesi 00:00\'da yeniden sayılır' : /^günlük/.test(w) ? ' · gece 00:00\'da yeniden sayılır' : '');
+}
 /** Masanın durumu: [kısa durum, açıklama, açık mı] */
 function mmState(): [string, string, boolean] {
   const v = mmSet(), R = mmR();
@@ -108,7 +114,7 @@ function mmState(): [string, string, boolean] {
   if (freeUsd < 1) return ['Giriş küçük', `Cüzdanda ${U(val, 2)} var; boş SOL 1 USDT'nin altında (0,02 SOL ücret payı kalır). Biraz daha gönder`, false];
   const P: any = (S as any)?.port || {}, held = (R.positions || []).length, mx = +v.max_pos || 10;
   if (P.stop === true || (S?.settings as any)?.stop_all === true) return ['Yeni alım durdu', `${held} token elde · Hepsini durdur açık`, false];
-  if (P.hold === true) return ['Yeni alım durdu', `${held} token elde · ${String(P.why || 'portföy düşüş freni')}`, false];
+  if (P.hold === true) return ['Yeni alım durdu', `${held} token elde · ${portWhy()}`, false];
   if (held >= mx) return [`${held} token elde`, `En fazla ${mx} token sınırı dolu; biri satılınca yeni alım yapılır`, true];
   return [`${held} token elde`, mmWait(), true];
 }
@@ -162,11 +168,11 @@ function mmOutCard(): string {
 /** Simya nöbetçileri (komuta özeti): cüzdan, fren, veri */
 function mmNobet(): [string, string, string, string, string][] {
   const v = mmSet(), R = mmR(), M = mmP() || {}, [s, d, ok] = mmState();
-  const lim = +v.max_loss || 0, pnl = R && !mmLocked() ? +R.pnl || 0 : 0;
+  const lim = +v.max_loss || 0, pnl = R && !mmLocked() ? +R.pnl || 0 : 0, pf = portWhy(), dur = s === 'Yeni alım durdu';
   return [
     ...(mmOuts().length ? [['mo', 'i-stop', 'Cüzdandan para çıktı', 'kontrol et', 'Simya sekmesine bak; sen yapmadıysan parayı geri çek'] as [string, string, string, string, string]] : []),
-    ['mw', 'i-wallet', 'Simya cüzdanı', ok ? 'sakin' : v.on ? (R?.dead ? 'masa durdu' : R?.gate ? 'yeni alım kapalı' : 'para bekliyor') : 'sakin', ok ? `Simya cüzdanı bağlı · ${U(mmVal(), 2)}` : `${s}: ${d}`],
-    ['mf', 'i-power', 'Fren', R?.dead ? 'devrede' : 'sakin', R?.dead ? `Simya masası durdu: ${escH(String(R.dead))}` : lim > 0 ? `Toplam zarar ${U(lim, 0)} olunca durur · şu an ${sgn(pnl)}` : 'Toplam zarar sınırı kapalı'],
+    ['mw', 'i-wallet', 'Simya cüzdanı', ok || (dur && pf) ? 'sakin' : v.on ? (R?.dead ? 'masa durdu' : R?.gate ? 'yeni alım kapalı' : dur ? 'yeni alım durdu' : 'para bekliyor') : 'sakin', ok || (dur && pf) ? `Simya cüzdanı bağlı · ${U(mmVal(), 2)}` : `${s}: ${d}`],
+    ['mf', 'i-power', 'Fren', R?.dead || pf ? 'devrede' : 'sakin', R?.dead ? `Simya masası durdu: ${escH(String(R.dead))}` : pf ? `Portföy freni: ${escH(pf)}. Bütün masalarda yeni alım durdu, satışlar sürer` : lim > 0 ? `Toplam zarar ${U(lim, 0)} olunca durur · şu an ${sgn(pnl)}` : 'Toplam zarar sınırı kapalı'],
     ['md', 'i-eye', 'Veri', M.err ? 'uyarı var' : 'sakin', M.err ? 'DexScreener / RugCheck verisi gecikmeli; yeni giriş beklenir' : 'Token verisi güncel'],
   ];
 }

@@ -2182,6 +2182,11 @@ EN.update({  # 1.183.13: Ajan masası, durum penceresi ve kazanç kapıları
     "En genç havuz": "Youngest pool", "Havuzu bu yaştan genç tokene girmez; yaşı dolunca yeniden bakar": "Does not enter tokens with a younger pool; looks again when old enough",
     "Rakamlar: {0}–{1} dk, {2}–{3} dk ve {4} dk üstü havuzların deneme sonucu, son {5} gün; ham ve botla, En az likidite ile aynı anlamda":
         "Figures: trial results of pools aged {0}–{1} min, {2}–{3} min and above {4} min, last {5} days; raw and bot mean the same as in Min liquidity",
+    "yeni alım durdu": "new buys stopped",
+    "{0} token elde · haftalık portföy düşüşü {1} (sınır {2}) · Pazartesi {3}'da yeniden sayılır": "{0} tokens held · weekly portfolio drop {1} (limit {2}) · recounted Monday {3}",
+    "{0} token elde · günlük portföy düşüşü {1} (sınır {2}) · gece {3}'da yeniden sayılır": "{0} tokens held · daily portfolio drop {1} (limit {2}) · recounted at {3}",
+    "Portföy freni: haftalık portföy düşüşü {0} (sınır {1}) · Pazartesi {2}'da yeniden sayılır. Bütün masalarda yeni alım durdu, satışlar sürer": "Portfolio brake: weekly portfolio drop {0} (limit {1}) · recounted Monday {2}. New buys stopped on all desks, sells continue",
+    "Portföy freni: günlük portföy düşüşü {0} (sınır {1}) · gece {2}'da yeniden sayılır. Bütün masalarda yeni alım durdu, satışlar sürer": "Portfolio brake: daily portfolio drop {0} (limit {1}) · recounted at {2}. New buys stopped on all desks, sells continue",
     "Yeni alım durdu": "New buys stopped", "{0} token elde · Hepsini durdur açık": "{0} tokens held · Stop all is on",
     "En fazla {0} token sınırı dolu; biri satılınca yeni alım yapılır": "Limit of {0} tokens is full; a new buy follows when one is sold",
     "Token verisi gecikmeli; yeni alım bekliyor": "Token data is delayed; new buys wait",
