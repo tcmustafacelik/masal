@@ -303,7 +303,23 @@ function kmRulesH() {
     const nq = KM_WHO.filter(w => k.q?.[w]).length, allStop = nq > 1 && KM_WHO.every(w => !k.q?.[w] || KM_STOP[w]);
     if (nq > 1)
         h = `<div class="kmall"><span>${ic('i-clock')}${nq} elle test sırada / sürüyor</span><button type="button" class="btn sm kstop" data-km="stopall"${allStop ? ' disabled' : ''}>${ic('i-minus')}${allStop ? 'Durduruluyor…' : 'Hepsini durdur'}</button></div>` + h;
-    return h + kmSmyH() + `<p class="hint kmhint">Haftalık otomatik test şartları sağlayan kuralı kendisi uygular. Elle testte bot uygulamaz: sonucu gösterir, kararı sen verirsin. Şartlar: iki yarı artı · komşular artı · 1,5 kat ücretle artı.</p>`;
+    return h + kmSmyH() + kmEglH() + `<p class="hint kmhint">Haftalık otomatik test şartları sağlayan kuralı kendisi uygular. Elle testte bot uygulamaz: sonucu gösterir, kararı sen verirsin. Şartlar: iki yarı artı · komşular artı · 1,5 kat ücretle artı.</p>`;
+}
+const KM_EGL_DAYS = 90;
+function kmEglH() {
+    const e = S?.egl, d = +e?.days || 0, r = +e?.ret || 0, pc = (v) => `<span class="${v < 0 ? 'dn' : v > 0 ? 'up' : ''}">${v < 0 ? '−' : '+'}%${nf(Math.abs(v), 1)}</span>`;
+    const l = (a) => Array.isArray(a) && a.length ? a.map((x) => escH(x)).join(' · ') : 'yok';
+    const hs = (Array.isArray(e?.h) ? e.h : []).map(Number).filter(isFinite);
+    let g = '';
+    if (hs.length > 2) {
+        const lo = Math.min(100, ...hs), hi = Math.max(100, ...hs), sp = hi - lo || 1, Y = (v) => (4 + (hi - v) / sp * 48).toFixed(1);
+        g = `<svg class="egl ${r < 0 ? 'dn' : 'up'}" viewBox="0 0 320 56" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="320" y1="${Y(100)}" y2="${Y(100)}"/><path d="${hs.map((v, i) => `${i ? 'L' : 'M'}${(i / (hs.length - 1) * 320).toFixed(1)} ${Y(v)}`).join('')}"/></svg>`;
+    }
+    return `<div class="card kmc k-b"><div class="kmh"><span class="kmi">${ic('i-eye')}</span><div class="kmt"><b>Eğilim izleme</b><small>parasız kayıt · gerçek emir vermez</small></div><em class="kgs s-${e ? 'ok' : 'run'}"><i></i>${e ? 'İZLENİYOR' : 'BAŞLIYOR'}</em></div>
+      ${e ? `<div class="kmng dng"><span class="kmtl"><small>Sonuç</small>${pc(r)}</span><span class="kmtl"><small>En büyük düşüş</small><span>%${nf(+e.dd || 0, 1)}</span></span><span class="kmtl"><small>Gün</small><span>${d} / ${KM_EGL_DAYS}</span></span></div>${g}
+      <div class="kmd"><span>Yükseliş yönünde</span><b>${l(e.up)}</b></div><div class="kmd"><span>Düşüş yönünde</span><b>${l(e.dn)}</b></div>
+      <div class="kmd"><span>Başlangıç</span><b>${kmDT(+e.since / 1000 + 86400)}</b></div>` : `<p class="kmn">${ic('i-clock')}<span>Bot ilk günlük veriyi okuyor.</span></p>`}
+      <p class="kmy">${d >= KM_EGL_DAYS ? 'İzleme süresi doldu: sonucu değerlendirme zamanı.' : '18 kripto · 40, 60 ve 90 günlük yön · günde bir güncellenir. Ücret ve fonlama dahil, kaldıraçsız.'}</p></div>`;
 }
 function kmSmyH() {
     const g = kmK().smy, m = kmSt().meme || {}, on = m.on !== false, set = +m.size_pct || 15, cut = +g?.cut || 0.5;

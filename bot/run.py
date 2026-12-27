@@ -1239,6 +1239,11 @@ def _turn(state, S, N, t_start):
     except Exception as e:
         print("Spot yenileyici çalışmadı:", e)
     hisse_state(state)
+    try:  # 1.203.0: eğilim kuralının parasız kaydı (emir yok, hiçbir masa okumaz)
+        from . import egilim
+        egilim.tick(state)
+    except Exception as e:
+        print("Eğilim izleme çalışmadı:", e)
     try:  # Kurallar menüsü: elle test / öneri / yedek istekleri ve kalıcı geçmiş (yenileyicilerin tick'lerinden sonra)
         from . import kurallar
         kurallar.step(state, S, N)

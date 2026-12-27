@@ -1,10 +1,17 @@
 {
-  "version": "1.202.0",
+  "version": "1.203.0",
   "date": "2026-12-27",
   "notes": [
-    "Hisse bölünmesinde stop boşluğu kapandı: miktar beklenenden farklı çıksa da zarar durdur yeni fiyatla hemen kurulur, bekleme süresiz uzamaz."
+    "Kurallar ekranında yeni kart: Eğilim izleme. Araştırmada son 6 ayı artıda geçen tek kural, 90 gün boyunca parasız izlenir. Gerçek emir vermez, masaları etkilemez."
   ],
   "history": [
+    {
+      "version": "1.203.0",
+      "date": "2026-12-27",
+      "notes": [
+        "Kurallar ekranında yeni kart: Eğilim izleme. Araştırmada son 6 ayı artıda geçen tek kural, 90 gün boyunca parasız izlenir. Gerçek emir vermez, masaları etkilemez."
+      ]
+    },
     {
       "version": "1.202.0",
       "date": "2026-12-27",
@@ -107,13 +114,6 @@
       "date": "2026-12-23",
       "notes": [
         "Uyarı varken bölüm kapanmaz. Kasalar kaydı, Son hareketler ve Kurallar sayfalarına son 5 / 10 / 20 seçimi; Son hareketler artık Simya'yı da gösterir. Uzun notlarda aç oku."
-      ]
-    },
-    {
-      "version": "1.193.0",
-      "date": "2026-12-23",
-      "notes": [
-        "Bütün ekranlarda aç / kapa: uzun bölümler başlığa dokununca açılır ve kapanır, uygulama hatırlar. İşlem listelerinde son 5 / 10 / 20 / Tümü ve Kâr / Zarar seçimi."
       ]
     }
   ]
