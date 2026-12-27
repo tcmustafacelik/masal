@@ -77,7 +77,7 @@ def build(state, spot_eq_tl=None, spot_pos=0, now_ms=None, S=None):
         n, s = _closed(M.get("trades"), since, pnl_key="pnl", side_ok=lambda t: t.get("side") == "SAT")
         try:
             from . import meme_gercek
-            mg = " · yeni alım kapalı" if not M.get("dead") and meme_gercek._edge_bad(M) else ""
+            mg = " · yeni alım kapalı" if not M.get("dead") and meme_gercek.gate_text(state) else ""
         except Exception:
             mg = ""
         lines.append(f"Simya {_u(float(M.get('value') or 0))} USDT" + (f" · {n} satış {_sg(s)}" if n else "") + mg)

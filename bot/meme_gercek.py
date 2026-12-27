@@ -978,7 +978,7 @@ def _buy(key, R, ev, cfg):
     if not bad and (amt <= 0 or amt * (R.get("solpx") or 0) < MIN_TRADE - 1e-6):
         bad = f"boş SOL 1 USDT'nin altında ({max(0, free):.4f} SOL, ücret payı {RESERVE:g} SOL kalır)"
     if not bad and not man:
-        eb = _edge_bad(R)
+        eb = _edge_bad(R) or cfg.get("_paper")
         if eb:
             bad = eb
     if not bad and not add and len(R["pos"]) >= cfg["max_pos"]:
@@ -986,7 +986,7 @@ def _buy(key, R, ev, cfg):
     if bad:
         if not man:
             akis.real(R, m, True, bad, FLOW)  # yalnız sayım (bot/akis.py)
-        if bad.startswith(f"son {EDGE_DAYS} günde") and not man:
+        if bad.startswith("son ") and not man:  # kazanç kapısı ya da deneme kapısı
             now = time.time()
             if now - float(R.get("edgew_ts") or 0) < 6 * 3600:
                 return  # kazanç kapısı her sinyalde yazılmaz: 6 saatte bir
@@ -1469,13 +1469,23 @@ def step(state, S, paper_cfg, N=None):
             R.pop("taken", None)
             R.pop("flow_sig", None)
             R.pop("brk_t", None)
-            R["guard"] = {"on": False, "since": int(time.time() * 1000)}  # bekçi de temiz başlar (eski satışlar sayılmaz)
+            # 1.196.0: bekçi (R["guard"]) sıfırlanmaz; küçülen pay yeniden başlatınca da küçük kalır, satışlar düzelince geri gelir
             _note(R, "info", "Masa yeniden başlatıldı")
         finally:
             _LOCK.release()
     _W["xfer"] = state.get("xfer")  # elle para çıkışı aranırken Masal'ın kendi aktarımları atlanır
     _base_once(state, R)
     cfg["_held"] = list(M.get("positions") or {})
+    cfg["_paper"] = None
+    try:
+        from . import meme
+        if meme.paper_gate(M, {**paper_cfg, "min_liq": meme.liq_now(M, paper_cfg, time.time() * 1000)}, time.time() * 1000) and N:
+            why = meme.paper_text(M)
+            N.add("rules", "Simya yeni alımı durdu" if why else "Simya yeni alımı açıldı",
+                  (why or "Denemelerin ortalaması artıya döndü.") + " Eldeki tokenler kurallarıyla yönetilir.", 4 if why else 3, ["shield"])
+        cfg["_paper"] = meme.paper_text(M)
+    except Exception as e:
+        print("Simya deneme kapısı hatası:", e)
     _W["cfg"] = cfg
     if _W["t"] is None or not _W["t"].is_alive():
         _W["t"] = threading.Thread(target=_loop, daemon=True)
@@ -1657,7 +1667,7 @@ def public(state):
         return None
     sells = [t for t in R["trades"] if t["side"] == "SAT"]
     ppl = config.by_position([{**t, "open": t.get("bts"), "sym": t.get("mint") or t.get("sym")} for t in sells])  # kademeler tek işlem
-    return {"on": R.get("on"), "gate": _edge_bad(R), "addr": R.get("addr"), "addrs": R.get("addrs") or [], "sol": round(R["sol"], 4), "solpx": R["solpx"], "value": R["value"],
+    return {"on": R.get("on"), "gate": gate_text(state), "addr": R.get("addr"), "addrs": R.get("addrs") or [], "sol": round(R["sol"], 4), "solpx": R["solpx"], "value": R["value"],
             "start": R["start"], "pnl": round(R["value"] - R["start"], 2) if R["start"] else 0, "dead": R["dead"], "err": R["err"],
             "sync": R.get("sync"), "positions": [{"mint": m, "sym": p["sym"], "ts": p["ts"], "cost": round(p["cost"], 2),
                                                   "val": p.get("val", 0), "why": p["why"], "part": bool(p.get("part")),
@@ -1668,6 +1678,12 @@ def public(state):
             "outs": (R.get("outs") or [])[-3:], "guard": guard_public(state), "base_usd": R.get("base_usd") or 0,
             "dust": sorted(({"ccy": m, "sym": d.get("sym"), "amt": d.get("amt"), "usd": round(float(d.get("usd") or 0), 2)}
                             for m, d in (R.get("dust") or {}).items()), key=lambda x: -x["usd"])[:30]}
+
+
+def gate_text(state):
+    """Yeni otomatik alımı kapatan kapı (gerçek işlemler ya da denemeler); açıksa None."""
+    from . import meme
+    return _edge_bad(state.get("memer") or {}) or meme.paper_text(state.get("meme"))
 
 
 def guard_public(state):

@@ -10,7 +10,7 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "summary.jso
 
 # Herkese açık özette gösterilmeyen ayarlar (para tutarları, cüzdan, kara liste, istekler): uygulama kilidi açınca
 # şifreli kutudaki tam ayarları kullanır
-BOT_VER = "1.195.0"
+BOT_VER = "1.196.0"
 _PRIVATE = {"deneme", "budget", "kasa", "real_total", "target", "xfer", "ban", "fav", "notify", "sell", "buy", "convert", "liquidate",
             "xfer_req", "xfer_cancel", "dust", "desk_cmd", "kural_req", "test_req", "clear", "clear_all", "topup"}
 _PRIVATE_SUB = {"lev": ("real_budget", "max_loss", "real", "real_reset", "cross_ok", "ret", "add_fold"),
@@ -138,7 +138,7 @@ def _hsec(state):
     if not isinstance(h, dict):
         return None
     from . import hisse_sec
-    return {**{k: h.get(k) for k in ("ts", "days", "r", "pick", "hwhy", "hres")}, "hbrk": hisse_sec.hbrk(state)}
+    return {**{k: h.get(k) for k in ("ts", "days", "r", "pick", "hwhy", "hres", "fwd")}, "hbrk": hisse_sec.hbrk(state), "closed": not hisse_sec.fwd_ok(h)}
 
 
 def _kyen(state, S=None):

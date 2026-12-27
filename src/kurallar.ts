@@ -89,7 +89,7 @@ function kmLast(who: string): [any, string] {
       if (r) o[k] = {tot: r[0], h1: r[1], h2: r[2], dd: r[3], fee: r[4]}; else if (Array.isArray(b)) {o[k] = {tot: b[0], h1: b[1], h2: b[2], dd: b[3]}; none++}}
     return [o.tl || o.usdt ? o : null, none ? (none === 2 ? 'en iyi ayarlar; şartları sağlayan yok' : 'kapalı türde en iyi ayar; şartları sağlayan yok') : '']}
   const H = s.hsec; if (!H?.ts) return [null, ''];
-  return [null, `${(H.pick || []).length} / ${Object.keys(H.r || {}).length} hisse şartları sağladı`];
+  return [null, `${(H.pick || []).length} / ${Object.keys(H.r || {}).length} hisse şartları sağladı · ${(S as any)?.hsec?.fwd ? 'ileriye dönük test ' + hsFwd() : 'ileriye dönük ilk test sürüyor'}`];
 }
 /** Durum rozeti: [yazı, sınıf] — izliyor / değiştirdi / kapalı tutuyor / test sürüyor / kapalı */
 function kmStatus(who: string): [string, string] {
@@ -103,6 +103,7 @@ function kmStatus(who: string): [string, string] {
     : rec.changed === rec.ts ? ['DEĞİŞTİRDİ', 'chg'] : ['İZLİYOR', 'ok'];
   if (who === 'syen') {const d = rec[typeof syKind === 'function' ? syKind() : ''] || {}; // rozet seçili paritenin türüne göre
     return d.open ? (d.changed === rec.ts ? ['DEĞİŞTİRDİ', 'chg'] : ['İZLİYOR', 'ok']) : ['KAPALI TUTUYOR', 'hold']}
+  if (rec.closed === true) return ['KAPALI TUTUYOR', 'hold']; // 1.196.0: ileriye dönük test artıda değil
   const last = KM_HIST.filter(h => h.d === 'hsec' && h.a === 'change').pop();
   return last && Math.abs(last.t - rec.ts) < 3600 ? ['DEĞİŞTİRDİ', 'chg'] : ['İZLİYOR', 'ok'];
 }

@@ -1,11 +1,19 @@
 {
-  "version": "1.195.0",
+  "version": "1.196.0",
   "date": "2026-12-27",
   "notes": [
-    "Futures sekmesinde yeni Deneme masası: videodaki üç giriş fikrinin bizim yorumumuz, kendi bütçesi, kaldıracı, zarar sınırı ve aç / kapa düğmesiyle. Kapalı ve bütçesiz gelir; geçmiş test sonucu ekranda yazar.",
-    "Deneme masası öteki masaların parasını kullanmaz, aynı coinde Futures ile birlikte işlem açmaz; zararı portföy frenini devreye sokmaz."
+    "Simya: son 7 günün denemeleri ortalamada eksiyse yeni otomatik alım durur, artıya dönünce kendiliğinden açılır. Elle alım ve eldeki tokenlerin satış kuralları sürer. Yeniden başlat artık küçülen işlem payını sıfırlamaz.",
+    "Hisse: bot artık seçtiği listeyi, seçimde görmediği haftalarda da sınar (26 hafta). Sonuç artıda değilse yeni otomatik giriş kapanır, açık pozisyonlar yönetilir. Geçmiş test hafta sonu girişlerini saymaz."
   ],
   "history": [
+    {
+      "version": "1.196.0",
+      "date": "2026-12-27",
+      "notes": [
+        "Simya: son 7 günün denemeleri ortalamada eksiyse yeni otomatik alım durur, artıya dönünce kendiliğinden açılır. Elle alım ve eldeki tokenlerin satış kuralları sürer. Yeniden başlat artık küçülen işlem payını sıfırlamaz.",
+        "Hisse: bot artık seçtiği listeyi, seçimde görmediği haftalarda da sınar (26 hafta). Sonuç artıda değilse yeni otomatik giriş kapanır, açık pozisyonlar yönetilir. Geçmiş test hafta sonu girişlerini saymaz."
+      ]
+    },
     {
       "version": "1.195.0",
       "date": "2026-12-27",
@@ -105,13 +113,6 @@
       "date": "2026-12-23",
       "notes": [
         "Futures zarar sınırı masadaki paraya göre düzeltildi; Simya cüzdan farkı bugünden sayılıyor; kalan soluk yazılar okunur oldu"
-      ]
-    },
-    {
-      "version": "1.192.0",
-      "date": "2026-12-23",
-      "notes": [
-        "Simya otomatik alımı yeniden açıldı; hisse/kripto karışması, çelişen durum yazıları, soluk ve hizasız yerler düzeltildi"
       ]
     }
   ]

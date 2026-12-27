@@ -1253,6 +1253,13 @@ def _turn(state, S, N, t_start):
             lv["hold"] = kural_yen.allow(lv) is not True
     except Exception as e:
         print("Futures kapısı yenilenemedi:", e)
+    try:  # 1.196.0: hisse kapısı (ileriye dönük test); otomatik seçim kapalıysa karışmaz, okunamazsa kapalı
+        if isinstance(S.get("lev"), dict):
+            S["lev"]["hisse_hold"] = True
+            from . import hisse_sec
+            S["lev"]["hisse_hold"] = not hisse_sec.allow(state, S)
+    except Exception as e:
+        print("Hisse kapısı okunamadı; yeni hisse girişi kapalı sayıldı:", e)
     lev_view(S)  # hisse kümesi / payı / hakları masa komutlarından (elle ekleme) önce güncel olsun
     desk_commands(state, S)
     clear_old(state, S)

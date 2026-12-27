@@ -2383,6 +2383,25 @@ for _k, _v in {
     '{0}: emrin sonucu öğrenilemedi (bağlantı); borsadan doğrulanacak, emir iki kez verilmez': '{0}: order result unknown (connection); it will be verified on the exchange, the order is not sent twice',
     ': pozisyon borsada masa dışında değişti ({0} → {1} sözleşme); kayıt borsadan alındı': ': the position changed outside the desk ({0} → {1} contracts); the record was taken from the exchange',
     ': bu masanın açtığı pozisyon kayıtta yoktu; kapatılıyor': ": a position opened by this desk was missing from the record; closing it",
+    # 1.196.0: Simya deneme kapısı, Hisse ileriye dönük test kapısı
+    "son {0} günde {1} denemenin ortalaması {2}; yeni otomatik alım durdu, ortalama artıya dönünce kendiliğinden açılır":
+        "the average of {1} trials in the last {0} days is {2}; new automatic buys stopped, they reopen by themselves when the average turns positive",
+    "{0} token elde · son {1} günde {2} denemenin ortalaması {3}; yeni otomatik alım durdu, ortalama artıya dönünce kendiliğinden açılır":
+        "{0} tokens held · the average of {2} trials in the last {1} days is {3}; new automatic buys stopped, they reopen by themselves when the average turns positive",
+    "son {0} günde {1} denemenin ortalaması {2}; yeni ayar ölçülüyor ({3}/{4}); yeni otomatik alım durdu, ortalama artıya dönünce kendiliğinden açılır":
+        "the average of {1} trials in the last {0} days is {2}; measuring the new setting ({3}/{4}); new automatic buys stopped, they reopen by themselves when the average turns positive",
+    "{0} token elde · son {1} günde {2} denemenin ortalaması {3}; yeni ayar ölçülüyor ({4}/{5}); yeni otomatik alım durdu, ortalama artıya dönünce kendiliğinden açılır":
+        "{0} tokens held · the average of {2} trials in the last {1} days is {3}; measuring the new setting ({4}/{5}); new automatic buys stopped, they reopen by themselves when the average turns positive",
+    "denemeler eksi; yeni otomatik alım yok": "trials negative; no new automatic buys",
+    "Yeni giriş kapalı": "New entries closed", "İleriye dönük test": "Forward test", "ilk test sürüyor": "first test running",
+    "yapılamadı; yeniden denenecek": "failed; will retry", "ileriye dönük test artıda değil; yeni otomatik giriş yok": "forward test not positive; no new automatic entries",
+    "{0} · {1} hafta · {2} işlem": "{0} · {1} weeks · {2} trades",
+    "{0} / {1} hisse şartları sağladı · ileriye dönük test {2} · {3} hafta · {4} işlem": "{0} / {1} stocks met the conditions · forward test {2} · {3} weeks · {4} trades",
+    "{0} / {1} hisse şartları sağladı · ileriye dönük ilk test sürüyor": "{0} / {1} stocks met the conditions · first forward test running",
+    "kural son {0} günlük testte eksi; açık pozisyonlar kurallarıyla yönetilir, test artıya dönünce kendiliğinden açılır. Yeni hisse girişi de kapalı.":
+        "the rule is negative in the last {0}-day test; open positions are managed by their rules, entries reopen by themselves when the test turns positive. New stock entries are closed too.",
+    "uygulanan kural henüz sınanmadı, bot şimdi sınıyor (birkaç saat); açık pozisyonlar kurallarıyla yönetilir, test artıya dönünce kendiliğinden açılır. Yeni hisse girişi de kapalı.":
+        "the applied rule is not tested yet, the bot is testing it now (a few hours); open positions are managed by their rules, entries reopen by themselves when the test turns positive. New stock entries are closed too.",
 }.items():
     EN.setdefault(_k, _v)
 

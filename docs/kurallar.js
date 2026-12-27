@@ -117,7 +117,7 @@ function kmLast(who) {
     const H = s.hsec;
     if (!H?.ts)
         return [null, ''];
-    return [null, `${(H.pick || []).length} / ${Object.keys(H.r || {}).length} hisse şartları sağladı`];
+    return [null, `${(H.pick || []).length} / ${Object.keys(H.r || {}).length} hisse şartları sağladı · ${S?.hsec?.fwd ? 'ileriye dönük test ' + hsFwd() : 'ileriye dönük ilk test sürüyor'}`];
 }
 function kmStatus(who) {
     const k = kmK(), s = S || {}, rec = s[who];
@@ -138,6 +138,8 @@ function kmStatus(who) {
         const d = rec[typeof syKind === 'function' ? syKind() : ''] || {};
         return d.open ? (d.changed === rec.ts ? ['DEĞİŞTİRDİ', 'chg'] : ['İZLİYOR', 'ok']) : ['KAPALI TUTUYOR', 'hold'];
     }
+    if (rec.closed === true)
+        return ['KAPALI TUTUYOR', 'hold'];
     const last = KM_HIST.filter(h => h.d === 'hsec' && h.a === 'change').pop();
     return last && Math.abs(last.t - rec.ts) < 3600 ? ['DEĞİŞTİRDİ', 'chg'] : ['İZLİYOR', 'ok'];
 }

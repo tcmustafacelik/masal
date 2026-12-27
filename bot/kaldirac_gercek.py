@@ -970,6 +970,7 @@ def _open(D, R, cfg, ev):
     name = "UZUN" if side > 0 else "KISA"
     bad = ("masa durdu" if R["dead"] else "günlük zarar sınırı dolu" if R["halt"] else
            "kural yenileyici yeni girişi kapattı" if cfg.get("hold") and c not in HISSE else
+           "kural yenileyici hisse girişini kapattı" if cfg.get("hisse_hold") and c in HISSE and why != "elle açıldı" else
            (cfg.get("port_why") or "portföy düşüş freni") if cfg.get("port_hold") else
            "zaten açık" if c in R["pos"] else "önceki emrin sonucu doğrulanıyor" if c in (R.get("opening") or {})
            else "Deneme masasında açık" if _other(c)

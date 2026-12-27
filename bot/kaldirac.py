@@ -564,6 +564,8 @@ def _decide(L, state, c, rows, px, ts, cfg, lev, win, coins, mod, rule):
     bad = None
     if cfg.get("hold") and c not in HISSE:  # 1.183.5: kapı yalnız kripto kuralı için; hisse kendi haftalık testiyle seçilir (hisse_sec)
         bad = "kural yenileyici yeni girişi kapattı (sağlam artı ayar yok)"
+    elif cfg.get("hisse_hold") and c in HISSE:  # 1.196.0: ileriye dönük hisse testi artıda değil (hisse_sec.allow)
+        bad = "kural yenileyici hisse girişini kapattı (ileriye dönük test artıda değil)"
     elif cfg.get("port_hold"):
         bad = cfg.get("port_why") or "portföy düşüş freni"
     elif L["halt"]:
@@ -573,8 +575,8 @@ def _decide(L, state, c, rows, px, ts, cfg, lev, win, coins, mod, rule):
     elif c not in HISSE and sum(1 for k2, q in L["positions"].items()
                                 if k2 not in HISSE and q.get("side") == side) >= SIDE_MAX:
         bad = f"aynı yönde zaten {SIDE_MAX} kripto pozisyon (birlikte hareket eder, tek bahis sayılır)"
-    elif _seans(c):
-        bad = _seans(c)
+    elif _seans(c, ts if L.get("replay") else None):
+        bad = _seans(c, ts if L.get("replay") else None)
     elif not px.get(c):
         bad = "fiyat yok"
     elif side < 0 and not config.CROSS_OK and f"{c}-USDT" in ((state.get("gspotr") or {}).get("positions") or {}):
@@ -635,14 +637,15 @@ def full(L, c, cfg):
     return n >= lim, lim, "hisse " if stock else "kripto "
 
 
-def _seans(c):
+def _seans(c, ts=None):
     """Hisse ve ABD hafta sonu arası: sinyal motoru da pozisyon açmaz (gerçek masanın seans bekçisiyle aynı kural).
     Yoksa gerçek masanın reddettiği giriş sinyal kaydında karşılıksız pozisyon olarak kalıyor, hafta sonu biriken bu
-    kayıtlar hisse pozisyon haklarını doldurup pazartesi gerçek girişleri engelliyordu. Kripto ve geçmiş test etkilenmez."""
+    kayıtlar hisse pozisyon haklarını doldurup pazartesi gerçek girişleri engelliyordu. Kripto etkilenmez.
+    ts (ms): geçmiş testte mumun kapanış anı (1.196.0); canlıda yasak olan hafta sonu girişleri testte de sayılmaz."""
     if c not in HISSE:
         return None
     from . import kaldirac_gercek
-    return "seans: ABD borsası kapalı (hafta sonu / tatil)" if kaldirac_gercek.stock_closed() else None
+    return "seans: ABD borsası kapalı (hafta sonu / tatil)" if kaldirac_gercek.stock_closed(ts / 1000 if ts else None) else None
 
 
 def history(c, bars):
@@ -660,10 +663,11 @@ def history(c, bars):
     return [out[t] for t in sorted(out)][-bars:]
 
 
-def replay(series, cfg, days):
+def replay(series, cfg, days, sched=None):
     """Sinyal motorunu geçmiş saatlik mumlarda yürütür; canlı turla aynı karar kodu (_manage, _daily, _decide, _enter,
     _close), aynı ücret ve kayma. İleriye bakmaz: karar, kapanmış mumun kapanışıyla verilir; pozisyon bir sonraki
     mumdan itibaren yönetilir. Mum içinde önce aleyhe olan uç denenir (zarar durdur, kâr aldan önce: temkinli sıra).
+    sched: [(ts, [coin])] izlenen liste zamanla değişir (hisse_sec.forward); ilk andan önceki mumlar işlenmez.
     series: {coin: [(ts, yüksek, düşük, kapanış, hacim)]}. Dönen: getiri, işlem, kazanma oranı, en büyük düşüş."""
     cfg = {**DEFAULT, **cfg}
     L = new_state(cfg)
@@ -676,9 +680,15 @@ def replay(series, cfg, days):
     idx = {c: {r[0]: i for i, r in enumerate(series[c])} for c in coins}
     times = sorted({t for c in coins for t in idx[c]})[-int(days) * 24:]
     peak, mdd, eqs = L["bank"], 0.0, []
+    known, sched = coins, list(sched or [])
+    if sched:
+        times = [t for t in times if t >= sched[0][0]]
     for t in times:
+        while sched and t >= sched[0][0]:
+            coins = known & set(sched.pop(0)[1])
         ts = t + BAR_SEC * 1000  # mumun kapanış anı
-        bars = {c: series[c][idx[c][t]] for c in coins if t in idx[c]}
+        bars = {c: series[c][idx[c][t]] for c in known if t in idx[c]}
+        # known: listeden çıkan coinin açık pozisyonu da yönetilir
         day = time.strftime("%Y-%m-%d", time.gmtime(ts / 1000 + 3 * 3600))
         if day != L["day"]:
             eq = L["bank"] + sum(_upnl(p, p["now"]) for p in L["positions"].values())
