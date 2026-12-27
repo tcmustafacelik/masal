@@ -2383,6 +2383,12 @@ for _k, _v in {
     '{0}: emrin sonucu öğrenilemedi (bağlantı); borsadan doğrulanacak, emir iki kez verilmez': '{0}: order result unknown (connection); it will be verified on the exchange, the order is not sent twice',
     ': pozisyon borsada masa dışında değişti ({0} → {1} sözleşme); kayıt borsadan alındı': ': the position changed outside the desk ({0} → {1} contracts); the record was taken from the exchange',
     ': bu masanın açtığı pozisyon kayıtta yoktu; kapatılıyor': ": a position opened by this desk was missing from the record; closing it",
+    # 1.197.0: Deneme masası canlı görünüm
+    "Canlı": "Live", "OKX Global vadeli · {0} dk": "OKX Global futures · {0} min", "yalnız piyasa fiyatı": "market price only", "masada para yok": "no money at the desk", "Durma sınırı": "Stop limit", "Ölçek sonu": "End of scale",
+    "En iyi": "Best", "Tara": "Scan", "Giriş": "Entry", "Bekle": "Hold", "Çıkış": "Exit", "Sinyal aranıyor": "Looking for a signal", "Yeni işlem durduruldu": "New trades stopped",
+    "Masa kapalı; işlem açmaz": "Desk is off; it opens no trades", "Masa durdu; işlem açmaz": "Desk stopped; it opens no trades", "Masa hazırlanıyor": "Desk is getting ready",
+    "Grafik yükleniyor…": "Chart loading…", "Grafik verisi alınamadı": "Chart data unavailable", "şu anki kâr/zarar": "current profit/loss", "Masanın durmasına kalan:": "Left until the desk stops:",
+    "· {0}× izole": "· {0}× isolated",
     # 1.196.0: Simya deneme kapısı, Hisse ileriye dönük test kapısı
     "son {0} günde {1} denemenin ortalaması {2}; yeni otomatik alım durdu, ortalama artıya dönünce kendiliğinden açılır":
         "the average of {1} trials in the last {0} days is {2}; new automatic buys stopped, they reopen by themselves when the average turns positive",

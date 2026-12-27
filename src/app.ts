@@ -1,4 +1,4 @@
-const APP_VERSION='1.196.0';
+const APP_VERSION='1.197.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -744,13 +744,13 @@ function deskCoins(id: string,coins: any[],open: Record<string,number>,kind: 'gs
   return `<h2 class="mh">${ic('i-pnl')}Coin bazında kâr/zarar<span class="hsum ${cls(T)}">${sgnU(T)}</span></h2><div class="card list">${dCut(id,rows)}</div>`;
 }
 /** Son işlemler: coin simgeli satırlar (alındı / satıldı / kapandı), tutar ve kâr/zarar USDT + TL */
-function deskTrades(id: string,trades: any[],kind: 'gspot'|'lev',empty=''): string{
+function deskTrades(id: string,trades: any[],kind: 'gspot'|'lev',empty='',bars=false): string{
   if(!(trades||[]).length)return empty?`<h2 class="mh">${ic('i-list')}Son işlemler<span class="hsum">0 işlem</span></h2><div class="card"><div class="empty">${ic('i-eye')}<div>${empty}</div></div></div>`:'';
-  const pnlT=(t: any)=>t.side==='AL'?null:+t.pnl||0,rows=nCut(id,trades.slice(0,40),pnlT).map((t: any)=>{const inst=t.inst||`${t.sym}-USDT`,pnl=+t.pnl||0,buy=t.side==='AL';
+  const pnlT=(t: any)=>t.side==='AL'?null:+t.pnl||0,bmx=Math.max(1e-9,...trades.slice(0,40).map((t: any)=>Math.abs(+t.pnl||0))),rows=nCut(id,trades.slice(0,40),pnlT).map((t: any)=>{const inst=t.inst||`${t.sym}-USDT`,pnl=+t.pnl||0,buy=t.side==='AL';
     const what=kind==='lev'?`${t.side} kapandı`:buy?'alındı':'satıldı',why=escH(String(t.reason||''));
     const end=buy?`<b>${U(+t.usd||0,2)}</b><small class="etl">${usdTL(+t.usd||0)}</small>`
       :`<span class="pill ${cls(pnl)||'z'}"><i>${pnl>=0?'▲':'▼'}</i>${U(Math.abs(pnl),2)}</span><span class="est ${cls(pnl)}">${t.pct!=null?spc(+t.pct,1)+pTL(pnl):pTL(pnl).replace(/^ · /,'')}</span>`;
-    return `<div class="row">${cico(inst,kind==='lev'?undefined:(buy?'AL':'SAT'),!buy&&pnl<0)}<div class="mid"><b>${escH(sym(inst))} ${what}</b><span>${ago(t.ts)}${why?' · '+why:''}</span></div><div class="end">${end}</div></div>`});
+    return `<div class="row">${cico(inst,kind==='lev'?undefined:(buy?'AL':'SAT'),!buy&&pnl<0)}<div class="mid"><b>${escH(sym(inst))} ${what}</b><span>${ago(t.ts)}${why?' · '+why:''}</span>${bars?`<i class="dnb ${cls(pnl)}"><u style="width:${Math.max(3,Math.abs(pnl)/bmx*100).toFixed(0)}%"></u></i>`:''}</div><div class="end">${end}</div></div>`});
   return `<h2 class="mh">${ic('i-list')}Son işlemler<span class="hsum">${trades.length} işlem</span></h2><div class="card list">${nBar(id,trades.length,true)}${rows.join('')||nNone(id)}</div>`;
 }
 /** Piyasa: OKX Global'in en yüksek hacimli USDT pariteleri (Global spot) / USDT vadeli sözleşmeleri (Futures); dokun: grafik */
@@ -1975,7 +1975,7 @@ function coinSvg(rows: number[][],mk: [number,string,string][]=[]): string {
   const rh=Math.max(...rows.map(r=>r[2])),rl=Math.min(...rows.map(r=>r[3])),rs=(rh-rl)||rh*.01||1;
   const mv=(mk||[]).map(m=>m[0]).filter(v=>v>0&&isFinite(v)&&v<=rh+rs*1.5&&v>=rl-rs*1.5);
   const W=340,H=170,VH=26,PW=W-44,n=rows.length,hi=Math.max(rh,...mv),lo=Math.min(rl,...mv),sp=(hi-lo)||1,vmax=Math.max(...rows.map(r=>r[5]))||1;
-  const cw=PW/n,y=(v: number)=>4+(hi-v)/sp*(H-VH-12),dec=hi>=100?2:hi>=1?4:Math.min(8,3-Math.floor(Math.log10(hi||1)));
+  const cw=PW/n,y=(v: number)=>4+(hi-v)/sp*(H-VH-12),dec=hi>=10000?1:hi>=100?2:hi>=1?4:Math.min(8,3-Math.floor(Math.log10(hi||1)));
   let g='';const ly0=y(rows[n-1][4]);
   for(let k=0;k<=3;k++){const v=lo+sp*k/3,yy=y(v);if(Math.abs(yy-ly0)<11){g+=`<line x1="0" x2="${PW}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}" class="gl"/>`;continue}g+=`<line x1="0" x2="${PW}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}" class="gl"/><text x="${PW+4}" y="${(yy+3).toFixed(1)}" class="gt">${nf(v,dec)}</text>`}
   const c=rows.map((r,i)=>{const [,o,h,l,cl,v]=r,up=cl>=o,x=i*cw+cw/2,bw=Math.max(1.2,cw*.62),t=y(Math.max(o,cl)),bh=Math.max(1,Math.abs(y(o)-y(cl))),col=up?'#178A5B':'#C9473F',vh=v/vmax*VH;

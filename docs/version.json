@@ -1,11 +1,17 @@
 {
-  "version": "1.196.0",
+  "version": "1.197.0",
   "date": "2026-12-27",
   "notes": [
-    "Simya: son 7 günün denemeleri ortalamada eksiyse yeni otomatik alım durur, artıya dönünce kendiliğinden açılır. Elle alım ve eldeki tokenlerin satış kuralları sürer. Yeniden başlat artık küçülen işlem payını sıfırlamaz.",
-    "Hisse: bot artık seçtiği listeyi, seçimde görmediği haftalarda da sınar (26 hafta). Sonuç artıda değilse yeni otomatik giriş kapanır, açık pozisyonlar yönetilir. Geçmiş test hafta sonu girişlerini saymaz."
+    "Deneme masasına canlı görünüm: bakiye göstergesi, Tara › Giriş › Bekle › Çıkış adımlı canlı grafik ve son işlemlerde kâr / zarar çubukları. Alım satım kuralları değişmedi; masa yine kapalı ve bütçesiz gelir."
   ],
   "history": [
+    {
+      "version": "1.197.0",
+      "date": "2026-12-27",
+      "notes": [
+        "Deneme masasına canlı görünüm: bakiye göstergesi, Tara › Giriş › Bekle › Çıkış adımlı canlı grafik ve son işlemlerde kâr / zarar çubukları. Alım satım kuralları değişmedi; masa yine kapalı ve bütçesiz gelir."
+      ]
+    },
     {
       "version": "1.196.0",
       "date": "2026-12-27",
@@ -106,13 +112,6 @@
       "date": "2026-12-23",
       "notes": [
         "Simya zarar kes %25 ve toplam zarar freni açık; kazanma oranı kademeleri tek işlem sayar; masaların durumunda Simya; pencereler ve Ajan masası hizalandı"
-      ]
-    },
-    {
-      "version": "1.192.1",
-      "date": "2026-12-23",
-      "notes": [
-        "Futures zarar sınırı masadaki paraya göre düzeltildi; Simya cüzdan farkı bugünden sayılıyor; kalan soluk yazılar okunur oldu"
       ]
     }
   ]
