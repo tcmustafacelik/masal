@@ -1,11 +1,19 @@
 {
-  "version": "1.200.0",
+  "version": "1.201.0",
   "date": "2026-12-27",
   "notes": [
-    "Test kapısı anahtarı: Simya ve Hisse'de kapıyı kendin açıp kapatabilirsin (açık önerilir). Hisse kapısı artık elle seçilen listede de geçerli.",
-    "Hisse kapısı açılınca ve kapanınca telefona bildirim gelir; ileriye dönük test çok daha kısa sürer. Bağımsız denetimde bulunan kusurlar giderildi."
+    "Hisse bölünmesi ve ters bölünmede Masal artık pozisyonu kapatmaz ve korumasız bırakmaz: OKX ayarlamayı bitirince zarar durdur ve kâr al yeni fiyat ve miktarla yeniden kurulur.",
+    "Canlı fiyat akışı OKX'in 11 Ocak 2027'de kapatacağı 8443 portundan standart bağlantıya geçti."
   ],
   "history": [
+    {
+      "version": "1.201.0",
+      "date": "2026-12-27",
+      "notes": [
+        "Hisse bölünmesi ve ters bölünmede Masal artık pozisyonu kapatmaz ve korumasız bırakmaz: OKX ayarlamayı bitirince zarar durdur ve kâr al yeni fiyat ve miktarla yeniden kurulur.",
+        "Canlı fiyat akışı OKX'in 11 Ocak 2027'de kapatacağı 8443 portundan standart bağlantıya geçti."
+      ]
+    },
     {
       "version": "1.200.0",
       "date": "2026-12-27",
@@ -107,13 +115,6 @@
       "date": "2026-12-23",
       "notes": [
         "OKX hesaplarından ya da KASA'dan Masal'ın yapmadığı bir para çıkışı olursa telefona uyarı gelir"
-      ]
-    },
-    {
-      "version": "1.192.5",
-      "date": "2026-12-23",
-      "notes": [
-        "Simya cüzdanından elle para çıkarsa telefona uyarı gelir; zarar freni daha hızlı ve zincirle doğrulanır"
       ]
     }
   ]

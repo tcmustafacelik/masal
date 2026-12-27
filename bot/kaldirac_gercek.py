@@ -22,7 +22,7 @@ import re
 import threading
 import time
 
-from . import akis, config, transfer, haber
+from . import akis, bolunme, config, transfer, haber
 
 DEFAULT = {"real": False, "real_budget": 30.0, "real_lev": 3, "max_loss": 10.0, "real_reset": 0, "ret": 0, "hand_sync": True}
 LEVS = (1, 2, 3, 5, 10, 20)  # 5: uygulamadaki kaldıraç seçenekleri (varsayılan 3x)
@@ -387,6 +387,8 @@ def _trail(D, R, ev):
     if p.get("hand") and p.get("keep_prot"):
         return  # kullanıcının kendi stopu borsada: bot taşımaz (1.183.2)
     ns = ev[2] if p.get("lad_n") or len(ev) < 4 or ev[3] is None else ev[3]
+    if p.get("ca") and not bolunme.near(ns, p["stop"], 1.4):
+        return  # 1.201.0: bölünmeden önce (eski fiyat düzeyinde) verilmiş taşıma: uygulanmaz
     if p["side"] * (ns - p["stop"]) > abs(p["stop"]) * 0.002:  # anlamlı ilerleme varsa
         if D.move_stop(ev[1], ns):
             p["stop"], p["trailed"] = ns, True
@@ -435,6 +437,83 @@ def _align_in(R, eq, pl):
             told = extra
     if told:
         _note(R, "info", f"Hesaba {told:.2f} USDT girmiş (yatırma/aktarım); kâr sayılmadı")
+
+
+def _split(D, R, c, p, x):
+    """1.201.0: hisse bölünmesi / ters bölünme. OKX eski pozisyonu ayarlanmamış işaret fiyatıyla kapatır, yenisini
+    ayarlanmış fiyatla açar (miktar ÷k, fiyat ×k), bekleyen TP/SL'yi siler. Masa bunu elle ekleme / kısmi satış sanıp
+    stopu eski fiyattan kurmasın: OKX'in şirket olaylarında doğrulanan (ya da OKX'e sorulamazsa fiyat ve miktarı aynı
+    oranla değişen) pozisyon ayarlanır. x: borsadaki pozisyon (yoksa None). Dönen: "hold" (ayarlama sürüyor, bu
+    eşitlemede bu pozisyona dokunulmaz), "done" (ayarlandı) ya da "" (bölünme yok)."""
+    if c not in HISSE:
+        return ""
+    try:
+        n_live = abs(float(x.get("pos") or 0)) if x else 0.0
+        avg = float(x.get("avgPx") or 0) if x else 0.0
+        moved = bool(x) and abs(n_live - p["contracts"]) > 1e-9
+        now = time.time() * 1000
+        ev = bolunme.cached(c)
+        e = bolunme.pending(ev, p["ts"], p.get("ca"), now)
+        if moved and not e:
+            ev = bolunme.get(c, force=True)
+            e = bolunme.pending(ev, p["ts"], p.get("ca"), now)
+        lot = float((D.specs().get(f"{c}-USDT-SWAP") or {}).get("lotSz") or 0)
+        if e and moved and bolunme.fits(n_live, p["contracts"], e["k"], lot):
+            _split_apply(D, R, c, p, x, e["k"], e["id"])
+            return "done"
+        if e and bolunme.waiting(e, now, moved):
+            if p.get("ca_told") != e["id"]:
+                p["ca_told"] = e["id"]
+                _note(R, "risk", f"GERÇEK {c}: hisse bölünmesi için OKX ayarlaması bekleniyor; bitince zarar durdur ve "
+                                 f"kâr al yeni fiyat düzeyiyle kurulacak")
+            if not moved:
+                bolunme.watch([c], force=True)
+            return "hold"
+        r = avg / p["now"] if avg and p.get("now") else 1.0
+        if moved and ev is None and n_live and bolunme.double(r, p["contracts"] / n_live):
+            _split_apply(D, R, c, p, x, bolunme.snap(r), f"gozlem:{int(now)}")  # OKX'e sorulamadı: fiyat ve miktar aynı oranla değişti
+            return "done"
+    except Exception as e:
+        R["err"] = f"{c} bölünme kontrolü: {e}"[:200]
+    return ""
+
+
+def _split_apply(D, R, c, p, x, k, eid):
+    n_live = abs(float(x.get("pos") or 0))
+    avg = float(x.get("avgPx") or 0) or p["entry"] * k
+    mark = float(x.get("markPx") or x.get("last") or avg)
+    ct = p["qty"] / p["contracts"] if p["contracts"] else 1.0
+    # OKX eski pozisyonu ayarlanmamış işaret fiyatıyla (yeni giriş ÷ k) kapattı: kalan miktarın sonucu o anda gerçekleşti.
+    # Yeni pozisyonun kapanış kaydı yalnız kendi sonucunu taşır: kademelerde yazılan (booked) sıfırlanır.
+    pnl = p["side"] * (avg / k - p["entry"]) * p["qty"]
+    R["realized"] = round(R.get("realized", 0.0) + pnl, 4)
+    kind = "bölünmesi" if k < 1 else "ters bölünmesi"
+    R["trades"].append({"ts": int(time.time() * 1000), "sym": c, "side": "UZUN" if p["side"] > 0 else "KISA",
+                        "pnl": round(pnl, 2), "pct": round(pnl / p["margin"] * 100, 1) if p.get("margin") else 0,
+                        "reason": f"hisse {kind}: OKX eski pozisyonu kapatıp yenisini açtı (tahmini)",
+                        "open": p["ts"], "real": True, "part": True})
+    R["trades"] = R["trades"][-300:]
+    p.update(entry=avg, now=mark, contracts=n_live, qty=n_live * ct, stop=p["stop"] * k, tp=p["tp"] * k,
+             liq=float(x.get("liqPx") or 0) or float(p.get("liq") or 0) * k, upl=float(x.get("upl") or 0),
+             margin=float(x.get("margin") or x.get("imr") or p["margin"]), booked=0.0)
+    if p.get("c0"):
+        p["c0"] = float(p["c0"]) / k
+    for f in ("red_try", "red_sz", "add_chk", "past_told", "keep_prot", "keep_told", "ca_told", "prot"):
+        p.pop(f, None)
+    p.setdefault("ca", []).append(eid)
+    s = p["side"]
+    p["stop_chk"] = 0  # eşitlemenin stop kontrolü hemen bakar (elle katılan pozisyonda kullanıcının yeni emri korunur)
+    if not p.get("hand") and s * (mark - p["stop"]) > 0:
+        if s * (mark - p["tp"]) >= 0:
+            D.place_stop(c, s, p["stop"])  # hedef ayarlamada geçildi: yalnız stop (motor kâr alı uygular)
+            p["stop_chk"] = time.time()
+        else:
+            _protect(D, R, c, p)
+            if not p.get("prot"):
+                p["stop_chk"] = time.time()
+    _note(R, "risk", f"GERÇEK {c}: hisse {kind} (fiyat ×{k:.4g}) · {n_live:g} sözleşme · yeni giriş {avg:.6g} · zarar durdur "
+                     f"{p['stop']:.6g} / kâr al {p['tp']:.6g} yeni fiyatla kuruldu · eski kısmın sonucu "
+                     f"{config.usdt(pnl, True)} (tahmini, OKX geçmişinden kontrol et)")
 
 
 def _sync(D, R, cfg):
@@ -506,6 +585,8 @@ def _sync(D, R, cfg):
         if c in live:
             p.pop("gone_ts", None)  # liste bir tur eksik gelmişti: bekleme süresi gerçek kapanışta baştan başlar
             x = live[c]
+            if _split(D, R, c, p, x) == "hold":
+                continue  # 1.201.0: hisse bölünmesi sürüyor: eski fiyattan stop kurulmaz, miktar değişimi satış sayılmaz
             if time.time() - p.get("stop_chk", 0) > 60 and not p.get("closing") and (not p.get("hand") or p.get("core")):
                 p["stop_chk"] = time.time()
                 try:
@@ -515,6 +596,8 @@ def _sync(D, R, cfg):
                         p.pop("keep_prot", None)  # kullanıcı kendi stopunu kaldırdı: bot koruması kurulabilir
                         avg = float(x.get("avgPx") or p["entry"])
                         st = cfg.get("_stops", {}).get(c) or (p["stop"] if p.get("stop") and p["stop"] != avg else avg * (1 - p["side"] * 0.03))
+                        if p.get("ca") and p.get("stop") and not bolunme.near(st, p["stop"], 1.4):
+                            st = p["stop"]  # bölünmeden sonra motorun stopu henüz eski fiyat düzeyinde: masanın ayarlanmış stopu
                         mark = float(x.get("markPx") or avg)
                         if p["side"] * (mark - st) <= 0:  # fiyat stopu zaten geçmiş
                             if p.get("hand"):
@@ -594,6 +677,8 @@ def _sync(D, R, cfg):
             continue
         if not p.get("closing") and time.time() * 1000 - p["ts"] < 15000:
             continue  # yeni açıldı, borsa listesi henüz güncellenmedi
+        if _split(D, R, c, p, None) == "hold":
+            continue  # 1.201.0: bölünmede OKX pozisyonu kapatıp yeniden açarken liste bir süre boş gelebilir
         h, herr = None, False
         try:
             h = D.last_closed(c)

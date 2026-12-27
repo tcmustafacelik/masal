@@ -22,7 +22,7 @@ başına %2–3 riskte en yüksek, üstünde azalıyor (%5: düşüş %80+): "da
 import threading
 import time
 
-from . import akis, config, httpcache
+from . import akis, bolunme, config, httpcache
 
 BASE = "https://www.okx.com"
 DEFAULT = {
@@ -139,6 +139,8 @@ def _fetch(coins, candles, bar="1H"):
                     rows = _get(f"/api/v5/market/candles?instId={c}-USDT-SWAP&bar={bar}&limit=300")
                     rows = [r for r in rows if r[8] == "1"]  # yalnız kapanmış mumlar
                     out[c] = [(int(r[0]), float(r[2]), float(r[3]), float(r[4]), float(r[5] or 0)) for r in reversed(rows)]  # son alan: mum hacmi
+                    if c in HISSE:
+                        out[c] = bolunme.fix_rows(c, out[c])  # 1.201.0: bölünmeden önceki mumlar ayarlanmamışsa yeni fiyat düzeyine
                 except Exception as e:
                     errs.append(f"{c}: {e}")
             with ThreadPoolExecutor(6) as pool:
@@ -300,11 +302,16 @@ def step(state, S):
 
     if L.get("lad_ver") != LAD_VER:
         _lad_migrate(L, cfg, px)  # ilk canlı fiyatla: bot kapalıyken geçilen kademe de satışsız sayılır
+    hs = [c for c in dict.fromkeys(list(cfg.get("coins") or []) + list(L["positions"])) if c in HISSE]
+    if hs:
+        bolunme.watch(hs)  # 1.201.0: hisselerin bölünme olayları arka planda okunur
     # Çıkışçı: zarar durdur / kâr al / iz süren stop (her fiyat kontrolünde)
     for c, p in list(L["positions"].items()):
         x = px.get(c)
         if not x:
             continue
+        if c in HISSE and _split(L, c, p, x, ts):
+            continue  # hisse bölünmesi: OKX'in ayarlaması bitene kadar fiyat sıçraması stop / hedef sayılmaz
         _manage(L, c, p, x, ts, cfg)
 
     _hand_take(L, snap, px, ts, cfg)  # borsada elle açılan pozisyon: bot kurallarıyla yönetime alınır
@@ -481,6 +488,37 @@ def _manage(L, c, p, x, ts, cfg):
             # gerçek masa borsadaki stopu da taşır; kademe borsada satılamadıysa (en küçük miktar) tam pozisyon
             # sıkı kademe stopuyla değil, olağan stop mesafesiyle izlenir (4. öğe)
             L.setdefault("ev", []).append(["trail", c, ns, x - s * cfg["sl_atr"] * p["atr"]])
+
+
+def _split(L, c, p, x, ts):
+    """1.201.0: hisse bölünmesi / ters bölünme. OKX fiyatı oranla değiştirir (miktarı ters oranla): sıçrama zarar
+    durdur ya da kâr al sayılsaydı pozisyon (gerçek masada da) boşuna kapanırdı. Olay OKX'ten doğrulanınca giriş, stop,
+    hedef ve ATR aynı oranla ayarlanır; ayarlama sürerken pozisyon beklenir. True: bu fiyatla yönetilmez."""
+    r = x / p["now"] if p.get("now") else 1.0
+    jump = r > bolunme.JUMP or r < 1 / bolunme.JUMP
+    ev = bolunme.cached(c)  # ana tur ağa çıkmaz; yalnız fiyat sıçradıysa OKX'e hemen sorulur
+    e = bolunme.pending(ev, p["ts"], p.get("ca"), ts)
+    if jump and not e:
+        ev = bolunme.get(c, force=True)
+        e = bolunme.pending(ev, p["ts"], p.get("ca"), ts)
+    if e and jump and bolunme.near(r, e["k"]):
+        bolunme.scale_engine(p, e["k"])
+        p.setdefault("ca", []).append(e["id"])
+        p.pop("ca_wait", None)
+        _note(L, ts, "risk", f"BÖLÜNME {c}: OKX fiyatı ×{e['k']:.4g} ayarladı; giriş {p['entry']:.6g}, zarar durdur "
+                             f"{p['stop']:.6g}, kâr al {p['tp']:.6g} aynı oranla ayarlandı")
+        return False
+    if e and bolunme.waiting(e, ts, jump):
+        if not jump:
+            bolunme.watch([c], force=True)  # olay saati / durumu değişmiş olabilir: kayıt arka planda tazelenir
+        return True
+    if jump and ev is None:
+        # OKX'e sorulamadı: 30 dk beklenir (bölünme olabilir), sonra olağan yönetim
+        w = p.setdefault("ca_wait", ts)
+        if ts - w < 1_800_000:
+            return True
+    p.pop("ca_wait", None)
+    return False
 
 
 def _daily(L, ts, cfg, day):

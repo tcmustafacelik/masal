@@ -1,4 +1,4 @@
-const APP_VERSION='1.200.0';
+const APP_VERSION='1.201.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -2483,7 +2483,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollMarket
  * (borsanın kâr/zararı hesapladığı gösterge fiyat) kanallarına abone olunur; anahtar ya da özel kanal yoktur.
  * Bot rakamları 5 sn'de bir gelir; arada kâr/zarar ve tutar bu fiyatlarla botun kendi formülüyle yeniden hesaplanır.
  * Bağlantı kurulamazsa (VPN, ağ, engel) hiçbir şey değişmez: ekranda botun gönderdiği rakamlar kalır. */
-const LV_URL='wss://ws.okx.com:8443/ws/v5/public',LV_BACK=[1000,2000,5000,10000,30000];
+const LV_URL='wss://ws.okx.com/ws/v5/public',LV_BACK=[1000,2000,5000,10000,30000];
 const LV: Record<string,{last:number,bid:number,mark:number}>={};
 let lvWs: WebSocket|null=null,lvSubs=new Set<string>(),lvTry=0,lvRe: ReturnType<typeof setTimeout>=null,lvPing: ReturnType<typeof setInterval>=null,lvConn: ReturnType<typeof setTimeout>=null;
 let lvMsg=0,lvTick=0,lvVer=0,lvDrawT: ReturnType<typeof setTimeout>=null,lvDrawAt=0,lvSlowAt=0,lvDownAt=0;

@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.200.0';
+const APP_VERSION = '1.201.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -4054,7 +4054,7 @@ function renderMarket() {
 let mkAll = false;
 document.addEventListener('visibilitychange', () => { if (!document.hidden)
     pollMarket(); });
-const LV_URL = 'wss://ws.okx.com:8443/ws/v5/public', LV_BACK = [1000, 2000, 5000, 10000, 30000];
+const LV_URL = 'wss://ws.okx.com/ws/v5/public', LV_BACK = [1000, 2000, 5000, 10000, 30000];
 const LV = {};
 let lvWs = null, lvSubs = new Set(), lvTry = 0, lvRe = null, lvPing = null, lvConn = null;
 let lvMsg = 0, lvTick = 0, lvVer = 0, lvDrawT = null, lvDrawAt = 0, lvSlowAt = 0, lvDownAt = 0;
