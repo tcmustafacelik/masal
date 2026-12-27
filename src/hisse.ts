@@ -3,7 +3,7 @@
  * Masa ayrı bir motor değildir: açıkken seçili semboller Futures masasının izlediği coinlere eklenir (bot/run.py lev_view).
  * Aynı sinyal kuralı, aynı bütçe, kaldıraç (sözleşmenin sınırı düşükse o), zarar durdur ve günlük/toplam zarar sınırı.
  * Ayar: buluttaki şifreli ayarlarda {hisse: {on, list}}; kapalı gelir. */
-const HS_DEF: any = {on: false, auto: true, list: [], pct: 50, max_pos: 5, kripto_max: 5};
+const HS_DEF: any = {on: false, auto: true, gate: true, list: [], pct: 50, max_pos: 5, kripto_max: 5};
 /** Hisse payı (0–0.9): masa açıkken Futures kasasının hisseye ayrılan oranı (bot: settings.hisse_pct) */
 const hsPct = (): number => {const v = hsSet(); if (!v.on || !v.list.length) return 0; const p = +v.pct; return !isFinite(p) ? 0.5 : p <= 0 ? 0 : Math.min(90, Math.max(10, p)) / 100};
 // (liste dizi değilse / içinde metin olmayan öğe varsa ekran çökmesin: bozuk ayar boş liste gibi görünür)
@@ -47,8 +47,8 @@ const hsBrk = (): string => {const h: any = (S as any)?.hsec, b = h && 'hbrk' in
 /** Hisse mi: seçili liste, OKX hisse listesi ya da botun haftalık testindeki semboller (OKX listesi inmeden de, listeden çıkan hisse kripto sayılmaz) */
 const hsIsStock = (s: string): boolean => {const r = (S as any)?.hsec?.r; return hsSet().list.includes(s) || HS_INS.some(i => i.s === s) || !!(r && Object.prototype.hasOwnProperty.call(r, s))};
 
-/** 1.196.0: ileriye dönük test artıda değilse bot yeni hisse girişini kapatır (bot: hisse_sec.allow); elle liste kullanılıyorsa karışmaz */
-const hsHold = (): boolean => {const v = hsSet(); return !!v.on && v.auto !== false && (S as any)?.hsec?.closed === true};
+/** 1.196.0: ileriye dönük test artıda değilse bot yeni hisse girişini kapatır (bot: hisse_sec.allow); elle listede de geçerli, hisse.gate ile kapatılır */
+const hsHold = (): boolean => {const v = hsSet(); return !!v.on && v.gate !== false && (S as any)?.hsec?.closed === true};
 const hsFwd = (): string => {const f: any = (S as any)?.hsec?.fwd; return !f ? 'ilk test sürüyor' : f.err ? 'yapılamadı; yeniden denenecek' : `${f.pnl >= 0 ? '+' : '−'}%${nf(Math.abs(+f.pnl || 0), 1)} · ${+f.weeks || 0} hafta · ${+f.n || 0} işlem`};
 
 function renderHisse(): string {
@@ -65,7 +65,8 @@ function renderHisse(): string {
       <div class="hspct" id="hsPct" role="button">${ic('i-wallet')}<span>Hisse payı</span><b>${(() => {const p = hsPct(); return !v.on ? 'masa kapalı' : p ? `%${Math.round(p * 100)} · şu an ${U(futSplit()[1], 2)}` : 'Futures ile ortak'})()} ›</b></div>
       <div class="hspct" id="hsMax" role="button">${ic('i-coins')}<span>Pozisyon hakkı</span><b>${hsPct() ? `${hsMx(v.max_pos)} hisse · ${hsMx(v.kripto_max)} kripto` : `ortak · toplam ${escH(lvs.max_pos ?? 8)}`} ›</b></div>
       <div>${ic('i-trend')}<span>Kırılım</span><b>${hsBrk()}</b></div>
-      <div>${ic('i-shield')}<span>İleriye dönük test</span><b>${hsFwd()}</b></div>
+      <div class="hspct" id="hsGate" role="button">${ic('i-shield')}<span>Test kapısı</span><b>${v.gate !== false ? 'açık' : 'kapalı'} ›</b></div>
+      <div>${ic('i-trend')}<span>İleriye dönük test</span><b>${hsFwd()}</b></div>
       <div>${ic('i-layers')}<span>Kaldıraç</span><b>${escH(lvs.real_lev ?? 3)}x izole</b></div>
       <div>${ic('i-stop')}<span>Toplam zarar sınırı</span><b>${U(levLoss(lvs), 2)} · ortak</b></div>
       <div>${ic('i-clock')}<span>İşlem saati</span><b>7/24 · hafta sonu yeni giriş yok</b></div></div></div>`;
@@ -178,6 +179,19 @@ function hsOpenPct() {
   });
 }
 
+/** Test kapısı: ileriye dönük test artıda değilken yeni otomatik giriş durur; kapatmak kullanıcının açık seçimi */
+function hsOpenGate() {
+  const cur = hsSet().gate !== false;
+  hsSheet('i-shield', 'Test kapısı', `<div class="xfs"><p class="hint" style="margin-top:0">Açıkken bot yalnız ileriye dönük test artıdaysa yeni hisse alır. Son sonuç: ${hsFwd()}. Kapatırsan bot test zarardayken de gerçek parayla yeni hisse alır.</p>
+    <div class="hsf hspc hsmx">${[[true, 'Açık', 'önerilen'], [false, 'Kapalı', 'teste bakmaz']].map(([g, n, d]) => `<button type="button" data-g="${g ? 1 : 0}" class="${g === cur ? 'on' : ''}"><b>${n}</b><small>${d}</small></button>`).join('')}</div></div>`);
+  document.querySelectorAll<HTMLElement>('.hspc [data-g]').forEach(e => e.onclick = async () => {
+    if (!token) {toast('Önce Ayarlar\'dan GitHub bağlantısını kur'); return}
+    const gate = e.dataset.g === '1';
+    const ok = await cloudPatch(o => {(o as any).hisse = {...HS_DEF, ...((o as any).hisse || {}), gate}}, gate ? 'Hisse test kapısı açıldı' : 'Hisse test kapısı kapatıldı');
+    if (ok) {hsClose(); toast(gate ? 'Test kapısı açık' : 'Test kapısı kapalı: bot teste bakmadan alır'); hsDraw()} else toast('Kaydedilemedi, tekrar dene', patchWhy());
+  });
+}
+
 const hsMx = (x: any) => Math.min(10, Math.max(1, +x || 5));
 /** Pozisyon hakları: hisseler ve kripto ayrı sayılır; biri ötekinin yerini doldurmaz */
 function hsOpenMax() {
@@ -196,7 +210,7 @@ function hsOpenMax() {
 
 function hsBind() {
   const b = (id: string, f: () => void) => {const e = document.getElementById(id); if (e) e.onclick = f};
-  b('hsPct', hsOpenPct); b('hsMax', hsOpenMax);
+  b('hsGate', hsOpenGate); b('hsPct', hsOpenPct); b('hsMax', hsOpenMax);
   b('hsPick', hsOpenPick); b('hsOn', hsToggle);
   // Seçili hisse kutusu: elle pozisyon aç (Futures'taki "Aç" ile aynı pencere: yön, tutar, onay); izlenmiyorsa seçim açılır
   const m = document.querySelector('.hsmine') as HTMLElement; if (m) m.onclick = e => {const t = (e.target as HTMLElement).closest<HTMLElement>('[data-s]'); const s = t?.dataset.s;

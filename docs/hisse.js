@@ -1,5 +1,5 @@
 "use strict";
-const HS_DEF = { on: false, auto: true, list: [], pct: 50, max_pos: 5, kripto_max: 5 };
+const HS_DEF = { on: false, auto: true, gate: true, list: [], pct: 50, max_pos: 5, kripto_max: 5 };
 const hsPct = () => { const v = hsSet(); if (!v.on || !v.list.length)
     return 0; const p = +v.pct; return !isFinite(p) ? 0.5 : p <= 0 ? 0 : Math.min(90, Math.max(10, p)) / 100; };
 const hsSet = () => {
@@ -68,7 +68,7 @@ const hsBrk = () => {
     return b ? `${b} sa · hisseye özel` : `${S?.kyen?.core?.brk_h || 36} sa · ortak`;
 };
 const hsIsStock = (s) => { const r = S?.hsec?.r; return hsSet().list.includes(s) || HS_INS.some(i => i.s === s) || !!(r && Object.prototype.hasOwnProperty.call(r, s)); };
-const hsHold = () => { const v = hsSet(); return !!v.on && v.auto !== false && S?.hsec?.closed === true; };
+const hsHold = () => { const v = hsSet(); return !!v.on && v.gate !== false && S?.hsec?.closed === true; };
 const hsFwd = () => { const f = S?.hsec?.fwd; return !f ? 'ilk test sürüyor' : f.err ? 'yapılamadı; yeniden denenecek' : `${f.pnl >= 0 ? '+' : '−'}%${nf(Math.abs(+f.pnl || 0), 1)} · ${+f.weeks || 0} hafta · ${+f.n || 0} işlem`; };
 function renderHisse() {
     const v = hsSet(), set = (orig || S?.settings), lvs = set?.lev || {}, R = liveF(S?.levr);
@@ -83,7 +83,8 @@ function renderHisse() {
       <div class="hspct" id="hsPct" role="button">${ic('i-wallet')}<span>Hisse payı</span><b>${(() => { const p = hsPct(); return !v.on ? 'masa kapalı' : p ? `%${Math.round(p * 100)} · şu an ${U(futSplit()[1], 2)}` : 'Futures ile ortak'; })()} ›</b></div>
       <div class="hspct" id="hsMax" role="button">${ic('i-coins')}<span>Pozisyon hakkı</span><b>${hsPct() ? `${hsMx(v.max_pos)} hisse · ${hsMx(v.kripto_max)} kripto` : `ortak · toplam ${escH(lvs.max_pos ?? 8)}`} ›</b></div>
       <div>${ic('i-trend')}<span>Kırılım</span><b>${hsBrk()}</b></div>
-      <div>${ic('i-shield')}<span>İleriye dönük test</span><b>${hsFwd()}</b></div>
+      <div class="hspct" id="hsGate" role="button">${ic('i-shield')}<span>Test kapısı</span><b>${v.gate !== false ? 'açık' : 'kapalı'} ›</b></div>
+      <div>${ic('i-trend')}<span>İleriye dönük test</span><b>${hsFwd()}</b></div>
       <div>${ic('i-layers')}<span>Kaldıraç</span><b>${escH(lvs.real_lev ?? 3)}x izole</b></div>
       <div>${ic('i-stop')}<span>Toplam zarar sınırı</span><b>${U(levLoss(lvs), 2)} · ortak</b></div>
       <div>${ic('i-clock')}<span>İşlem saati</span><b>7/24 · hafta sonu yeni giriş yok</b></div></div></div>`;
@@ -267,6 +268,26 @@ function hsOpenPct() {
             toast('Kaydedilemedi, tekrar dene', patchWhy());
     });
 }
+function hsOpenGate() {
+    const cur = hsSet().gate !== false;
+    hsSheet('i-shield', 'Test kapısı', `<div class="xfs"><p class="hint" style="margin-top:0">Açıkken bot yalnız ileriye dönük test artıdaysa yeni hisse alır. Son sonuç: ${hsFwd()}. Kapatırsan bot test zarardayken de gerçek parayla yeni hisse alır.</p>
+    <div class="hsf hspc hsmx">${[[true, 'Açık', 'önerilen'], [false, 'Kapalı', 'teste bakmaz']].map(([g, n, d]) => `<button type="button" data-g="${g ? 1 : 0}" class="${g === cur ? 'on' : ''}"><b>${n}</b><small>${d}</small></button>`).join('')}</div></div>`);
+    document.querySelectorAll('.hspc [data-g]').forEach(e => e.onclick = async () => {
+        if (!token) {
+            toast('Önce Ayarlar\'dan GitHub bağlantısını kur');
+            return;
+        }
+        const gate = e.dataset.g === '1';
+        const ok = await cloudPatch(o => { o.hisse = { ...HS_DEF, ...(o.hisse || {}), gate }; }, gate ? 'Hisse test kapısı açıldı' : 'Hisse test kapısı kapatıldı');
+        if (ok) {
+            hsClose();
+            toast(gate ? 'Test kapısı açık' : 'Test kapısı kapalı: bot teste bakmadan alır');
+            hsDraw();
+        }
+        else
+            toast('Kaydedilemedi, tekrar dene', patchWhy());
+    });
+}
 const hsMx = (x) => Math.min(10, Math.max(1, +x || 5));
 function hsOpenMax() {
     if (!hsPct()) {
@@ -297,6 +318,7 @@ function hsOpenMax() {
 function hsBind() {
     const b = (id, f) => { const e = document.getElementById(id); if (e)
         e.onclick = f; };
+    b('hsGate', hsOpenGate);
     b('hsPct', hsOpenPct);
     b('hsMax', hsOpenMax);
     b('hsPick', hsOpenPick);

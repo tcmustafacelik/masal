@@ -608,21 +608,28 @@ def _golge_mark(M, pairs, ts, cfg=None, asked=()):
             print("Deneme kaydı yürütülemedi:", e)
 
 
-PAPER_N, PAPER_BACK = 30, 7 * 86400_000
+PAPER_N, PAPER_BACK, PAPER_UP = 30, 7 * 86400_000, 2.0
 
 
 def paper_gate(M, cfg, ts):
     """Deneme kapısı (1.196.0): son 7 günde likidite sınırının üstündeki deneme kayıtlarının, ŞİMDİKİ çıkış kurallarıyla işlem
-    başına net ortalaması eksiyse yeni otomatik alım durur; artıya dönünce açılır. Kapalıyken de deneme kaydı sürer (para yok).
+    başına net ortalaması eksiyse yeni otomatik alım durur; +%2'yi (PAPER_UP) geçince açılır. Kapalıyken de deneme kaydı sürer (para yok).
     PAPER_N kayıttan azsa (ör. çıkış ayarı yeni değişti) son karar geçerli kalır. Kayıt M["pgate"]. Dönen: karar değişti mi."""
+    if cfg.get("gate", True) is False:  # kullanıcı kapıyı ayarlardan kapattı
+        was = (M.get("pgate") or {}).get("on") is True
+        if was:
+            M["pgate"] = {**M["pgate"], "on": False, "ts": ts}
+        return was
     sig, G = _exit_sig(cfg), M.get("pgate") if isinstance(M.get("pgate"), dict) else {}
     v = [r["sn"] for r in ((M.get("golge") or {}).get("rows") or {}).values()
          if isinstance(r, dict) and r.get("sg") == sig and isinstance(r.get("sn"), (int, float))
-         and ts - (r.get("ts") or 0) <= PAPER_BACK and (r.get("liq") or 0) >= (cfg.get("min_liq") or 0)]
+         and ts - (r.get("ts") or 0) <= PAPER_BACK and (r.get("liq") or 0) >= (cfg.get("min_liq") or 0)
+         and (r.get("age") is None or r["age"] >= (cfg.get("min_age_min") or 0))]  # yalnız botun ayarıyla alınabilecekler
     was = G.get("on") is True
     avg = round(sum(v) / len(v), 1) if v else None
     if len(v) >= PAPER_N:
-        M["pgate"] = {"on": avg <= 0, "avg": avg, "n": len(v), "ts": G.get("ts") if G and was == (avg <= 0) else ts}
+        on = avg <= (PAPER_UP if was else 0)  # açılmak için küçük bir pay: sıfır çevresinde aç / kapa ve bildirim yağmasın
+        M["pgate"] = {"on": on, "avg": avg, "n": len(v), "ts": G.get("ts") if G and was == on else ts}
     elif G:
         G["wait"] = len(v)
     return (M.get("pgate") or {}).get("on", False) is not was
@@ -630,12 +637,14 @@ def paper_gate(M, cfg, ts):
 
 def paper_text(M):
     """Kapı kapalıysa sebebi, açıksa None."""
+    if (M or {}).get("pgerr"):
+        return "son denemeler okunamadı; yeni otomatik alım durdu"
     G = (M or {}).get("pgate")
     if not isinstance(G, dict) or G.get("on") is not True:
         return None
     w = f"; yeni ayar ölçülüyor ({G['wait']}/{PAPER_N})" if isinstance(G.get("wait"), int) else ""
     return (f"son 7 günde {G.get('n')} denemenin ortalaması {config.pct_s(G.get('avg') or 0, 1)}{w}; "
-            "yeni otomatik alım durdu, ortalama artıya dönünce kendiliğinden açılır")
+            "yeni otomatik alım durdu, ortalama %2'yi geçince kendiliğinden açılır")
 
 
 def golge_public(M):

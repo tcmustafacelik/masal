@@ -1482,10 +1482,14 @@ def step(state, S, paper_cfg, N=None):
         if meme.paper_gate(M, {**paper_cfg, "min_liq": meme.liq_now(M, paper_cfg, time.time() * 1000)}, time.time() * 1000) and N:
             why = meme.paper_text(M)
             N.add("rules", "Simya yeni alımı durdu" if why else "Simya yeni alımı açıldı",
-                  (why or "Denemelerin ortalaması artıya döndü.") + " Eldeki tokenler kurallarıyla yönetilir.", 4 if why else 3, ["shield"])
+                  (why or ("Test kapısını sen kapattın." if paper_cfg.get("gate") is False else "Denemelerin ortalaması artıya döndü.")) + " Eldeki tokenler kurallarıyla yönetilir.", 4 if why else 3, ["shield"])
+        M.pop("pgerr", None)
         cfg["_paper"] = meme.paper_text(M)
     except Exception as e:
         print("Simya deneme kapısı hatası:", e)
+        if paper_cfg.get("gate") is not False:
+            M["pgerr"] = 1
+            cfg["_paper"] = "son denemeler okunamadı; yeni otomatik alım durdu"  # ölçüm okunamazsa kapalı (Hisse kapısı gibi)
     _W["cfg"] = cfg
     if _W["t"] is None or not _W["t"].is_alive():
         _W["t"] = threading.Thread(target=_loop, daemon=True)

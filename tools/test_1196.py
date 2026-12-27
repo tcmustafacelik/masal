@@ -35,6 +35,19 @@ M["golge"]["rows"] = rows(30, 5, c2)
 chk(meme.paper_gate(M, c2, ts) and meme.paper_text(M) is None, "yeni ayar artıda ölçülünce açılır")
 chk(not meme.paper_gate({"golge": {"rows": rows(40, -20, age=8)}}, cfg, ts), "7 günden eski deneme sayılmaz")
 chk(not meme.paper_gate({"golge": {"rows": rows(40, -20, liq=9000)}}, cfg, ts), "likidite sınırının altı sayılmaz")
+chk(not meme.paper_gate({"golge": {"rows": {k: {**r, "age": 6} for k, r in rows(40, -20).items()}}}, {**cfg, "min_age_min": 30}, ts), "yaş sınırının altı sayılmaz")
+G1 = {"golge": {"rows": rows(40, -20)}}
+meme.paper_gate(G1, cfg, ts)
+chk(meme.paper_gate(G1, {**cfg, "gate": False}, ts) and meme.paper_text(G1) is None and not meme.paper_gate(G1, {**cfg, "gate": False}, ts), "anahtar kapalı: kapı karışmaz")
+chk(meme.paper_gate(G1, cfg, ts) and meme.paper_text(G1), "anahtar yeniden açılınca kapı döner")
+G2 = {"golge": {"rows": rows(40, 1)}, "pgate": {"on": True, "avg": -5, "n": 40, "ts": 1}}
+chk(not meme.paper_gate(G2, cfg, ts) and meme.paper_text(G2), "+%1 kapıyı açmaya yetmez")
+for z in (0, "0", None, "false"):
+    q = settings._merge(settings.DEFAULTS, {"meme": {"gate": z}, "hisse": {"gate": z}})
+    chk(q["meme"]["gate"] is True and q["hisse"]["gate"] is True, f"bozuk değer kapıyı kapatmaz: {z!r}")
+chk(settings._merge(settings.DEFAULTS, {"hisse": {"gate": False}})["hisse"]["gate"] is False, "açık false kapatır")
+q = settings._merge(settings.DEFAULTS, {})
+chk(q["meme"]["gate"] is True and q["hisse"]["gate"] is True, "kapılar varsayılan açık")
 notes, swaps = [], []
 R = {**MG._new({}), "sol": 5.0, "solpx": 100.0, "value": 500.0, "addr": "a"}
 MG._swap = lambda *a: swaps.append(a) or (_ for _ in ()).throw(RuntimeError("takas istendi"))
@@ -61,14 +74,58 @@ for fix, sl, ml, want in ((0, 90, 0, (25, 10)), (1, 90, 0, (25, 0)), (1, 12, 7, 
 
 # ---- Hisse kapısı
 S = {"hisse": {"on": True, "auto": True}}
-F = {"ts": time.time(), "n": 100, "pnl": 5.0, "weeks": 26}
+F = {"ts": time.time(), "n": 100, "pnl": 5.0, "weeks": 26, "core": H._core_sig(), "brk": H.HB_DEF}
 chk(not H.allow({}, S) and not H.allow({"hsec": {"ts": 1}}, S), "ölçüm yoksa kapalı")
 chk(H.allow({"hsec": {"fwd": F}}, S), "artıda: açık")
 chk(not H.allow({"hsec": {"fwd": {**F, "pnl": -1}}}, S) and not H.allow({"hsec": {"fwd": {**F, "n": 5}}}, S), "eksi ya da az işlem: kapalı")
-chk(H.allow({}, {"hisse": {"auto": False}}), "elle listeye karışmaz")
+chk(not H.allow({}, {"hisse": {"auto": False}}) and H.allow({}, {"hisse": {"gate": False}}), "elle listede de geçerli; yalnız kendi anahtarı kapatır")
+
+
+class Not:
+    def __init__(self):
+        self.a = []
+
+    def add(self, *a):
+        self.a.append(a)
+
+
+NN, st = Not(), {"hsec": {"fwd": {**F, "pnl": -1, "why": "test −%1"}}}
+H.tell(st, S, NN); H.tell(st, S, NN)
+chk(not NN.a and st["hgate"] is False, "ilk kayıt sessiz")
+st["hsec"]["fwd"] = F
+H.tell(st, S, NN); H.tell(st, S, NN)
+chk(len(NN.a) == 1 and "açıldı" in NN.a[0][1], "kapı değişince bir bildirim")
 h = {"ts": time.time(), "core": H._core_sig()}
+chk(not H.fwd_ok({"fwd": {**F, "ts": time.time() - 22 * 86400}}), "üç haftadan eski ölçüm kapıyı açık tutmaz")
+chk(not H.fwd_ok({"fwd": F, "hbrk": 60}) and not H.fwd_ok({"fwd": {**F, "core": "eski"}}), "başka kırılımın / kuralın ölçümü sayılmaz")
+chk(H.due({"hsec": {**h, "ts": time.time() - 7 * 3600, "hbrk": 60, "fwd": {**F, "ts": time.time() - 7 * 3600}}}), "kural değişince yeniden ölçülür")
+sm = {"hsec": {**h, "pick": ["NVDA"], "r": {}, "fwd": F}}
+H._TH.update(man="q1", res={"r": {}, "pick": ["NVDA"], "ts": 1, "fwd": {**F, "pnl": -5.0}})
+H.tick(sm)
+chk(sm["hsec"]["fwd"]["pnl"] == -5.0 and not H.allow(sm, S), "elle testin yeni eksi sonucu kapıya işler")
+seen_t, _hist = [], K.history
+
+
+def fake(path):
+    seen_t.append(time.monotonic())
+    if len(seen_t) in (2, 5):
+        raise OSError("429")
+    return []
+
+
+_g, K._get, _sl = K._get, fake, time.sleep
+H.time = type("T", (), {"sleep": staticmethod(lambda x: _sl(min(x, .02))), "monotonic": staticmethod(time.monotonic), "time": staticmethod(time.time)})
+chk(all(v is not None for v in H.download([f"A{i}-USDT-SWAP" for i in range(6)], gap=.01).values()), "başarısız sayfa yeniden denenir")
+chk(min(b - a for a, b in zip(sorted(seen_t), sorted(seen_t)[1:])) >= .009, "iki kol ortak hız sınırına uyar")
+K._get = lambda p: (_ for _ in ()).throw(OSError("yok"))
+try:
+    H.download(["A-USDT-SWAP", "B-USDT-SWAP"], gap=0)
+    chk(False, "veri alınamazsa tarama sayılmaz")
+except RuntimeError:
+    chk(True, "")
+H.time, K._get = time, _g
 chk(H.due({"hsec": h}) and not H.due({"hsec": {**h, "fwd": F}}), "ileriye dönük test yoksa hemen yapılır")
-chk(not H.due({"hsec": {**h, "fwd": {"err": "x", "ts": time.time()}}}) and H.due({"hsec": {**h, "fwd": {"err": "x", "ts": time.time() - 7 * 3600}}}), "hata: 6 saat sonra yeniden")
+chk(not H.due({"hsec": {**h, "fwd": {"err": "x", "ts": time.time()}}}) and H.due({"hsec": {**h, "ts": time.time() - 7 * 3600, "fwd": {"err": "x", "ts": time.time() - 7 * 3600}}}), "hata: 6 saat sonra yeniden")
 
 sat, wed = (calendar.timegm((2026, 12, d, 17, 0, 0)) * 1000 for d in (12, 9))
 K.HISSE = G.HISSE = {"AAA"}
@@ -117,14 +174,40 @@ chk(abs(f[0][3] - 9.5) < 1e-9 and f[-1] == sp[-1], "bölünme düzeltilir")
 
 # ileriye dönük test: gelecekteki mumlar geçmiş haftanın seçimini değiştirmez
 L = {f"S{i}": walk(100 + i, 24 * 175) for i in range(16)}
-H._FW.update(d=L, cfg=base)
-H.one_test = lambda c, s, cf: [round((s[-1][3] / s[0][3] - 1) * 100, 1), 1, 5, 5, 1]  # hızlı vekil (tam test ~10 dk sürer)
+real_test = H.one_test
 t0 = wed - 28 * 86400_000
-a = H._fw_week(t0)
-H._FW["d"] = {c: [r if r[0] < t0 else (r[0], r[1] * 9, r[2] * 9, r[3] * 9, r[4] * 9) for r in s] for c, s in L.items()}
-chk(a[1] and a == H._fw_week(t0) and a[2] == 16, "seçim geleceğe bakmaz")
+fut = {c: [r if r[0] < t0 else (r[0], r[1] * 9, r[2] * 9, r[3] * 9, r[4] * 9) for r in s] for c, s in L.items()}
+t9 = [t0 - 7 * 86400_000, t0]
+chk(H._fw_tops(L, t9) == H._fw_tops(fut, t9) and len(H._fw_tops(L, t9)[t0]) == 16, "aday listesi geleceğe bakmaz")
+H._FW.update(d=L, cfg=base)
+a1 = H._fw_coin(("S1", t9))
+H._FW.update(d=fut)
+chk(a1 == H._fw_coin(("S1", t9)), "haftalık test geleceğe bakmaz")
+chk(a1[1] == {t: real_test("S1", H._fw_cut(L["S1"], t), base) for t in t9} and a1[1][t0][2] > 0, "gösterge belleği sonucu değiştirmez")
+H.one_test = lambda c, s, cf: [round((s[-1][3] / s[0][3] - 1) * 100, 1), 1, 5, 5, 1]  # uçtan uca için hızlı vekil
 w = H.forward(L, base, weeks=8)
 chk(w["weeks"] == 8 and isinstance(w["pnl"], float) and w["why"], "ileriye dönük test uçtan uca çalışır")
+
+chk(w["brk"] == base["brk_h"] and ("açık." in w["why"].split("). ")[1][:24]) == H.fwd_ok({"hbrk": w["brk"], "fwd": w}), "sonuç yazısı kapıyla aynı şeyi söyler")
+_ft, _par = H._fw_coin, os.getpid()
+
+
+def olen(job):
+    os._exit(9)
+
+
+H._fw_coin = olen
+t_ = time.time()
+try:
+    H.forward(L, base, weeks=8)
+    chk(False, "alt süreç ölünce hata verilir")
+except Exception:
+    chk(time.time() - t_ < 30, "alt süreç ölünce tarama takılmaz")
+H._fw_coin = _ft
+NN, st = Not(), {"hgate": True, "hsec": {"hbrk": 60, "fwd": {**F, "why": "Yeni hisse girişi açık."}}}
+H.tell(st, S, NN)
+chk(len(NN.a) == 1 and "Kural değişti" in NN.a[0][2], "bildirim doğru sebebi yazar")
+chk(meme.paper_text({"pgerr": 1}) and meme.paper_text({}) is None, "okunamayan ölçüm ekranda da kapalı görünür")
 
 print(f"{ok} geçti" + (f" · KALDI: {bad}" if bad else ""))
 sys.exit(1 if bad else 0)

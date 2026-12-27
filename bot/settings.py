@@ -40,7 +40,7 @@ DEFAULTS = {
     "kural_req": [],  # Kurallar menüsü istekleri (bot.kurallar): elle test, öneriyi uygula / reddet, yedek al / geri dön / sil
     # Simya masası (Solana, Simya cüzdanı): otomatik bölüştürmeden pay almaz; bütçe cüzdandaki tutardır, kâr masada kalır.
     # on: sinyal motoru (ajanlar) · real: gerçek alım-satım (uygulamadaki masa anahtarı) · max_loss 0 = toplam zarar freni kapalı (1.183.0 varsayılan 15 USDT)
-    "meme": {"hand_sync": True, "dust_auto": True, "on": True, "real": False, "wallet": "", "size_pct": 15, "max_pos": 10, "min_liq": 10000, "liq_auto": True, "max_fdv": 20000000,
+    "meme": {"hand_sync": True, "dust_auto": True, "gate": True, "on": True, "real": False, "wallet": "", "size_pct": 15, "max_pos": 10, "min_liq": 10000, "liq_auto": True, "max_fdv": 20000000,
              "min_age_min": 5, "max_age_h": 168, "tp_pct": 100, "tp_part": 50, "trail_from": 30, "trail_pct": 18, "sl_pct": 15,
              "max_hold_h": 6, "max_m5": 20, "min_ratio": 1.2, "min_buys": 6, "max_h1": 0, "max_slip": 3.0, "max_loss": 15.0, "safe_fix": 0,
              "real_reset": 0,
@@ -77,7 +77,7 @@ DEFAULTS = {
     "avci": {"on": "auto"},
     # Hisse masası (OKX Global hisse/fon vadelisi, ör. NVDA-USDT-SWAP): açıkken "list"teki semboller Futures masasının
     # izlediği coinlere eklenir; aynı sinyal motoru, aynı bütçe, kaldıraç ve zarar sınırları (bkz. hisse_coins). Kapalı gelir.
-    "hisse": {"on": False, "auto": True, "list": [], "pct": 50, "max_pos": 5, "kripto_max": 5},  # pct: Futures parasının hisseye ayrılan yüzdesi (10–90; 0 = ortak)
+    "hisse": {"on": False, "auto": True, "gate": True, "list": [], "pct": 50, "max_pos": 5, "kripto_max": 5},  # pct: Futures parasının hisseye ayrılan yüzdesi (10–90; 0 = ortak)
     # Spot yenileyici (bot.spot_yen): yen açıkken (varsayılan) Spot'un yeni alım kapısını ve dört kademe kuralını haftalık
     # test yönetir (yalnız Kademeli stratejide, TL ya da USDT paritesinde); kapalıysa masa kullanıcının kendi ayarıyla çalışır
     "spot": {"yen": True, "hand_sync": True},
@@ -120,6 +120,8 @@ def _merge(base, extra, bad=None, path="", _own=False):
             out[k] = _merge(out[k], v, bad, path + k + ".", True)
             continue
         c = _coerce(out[k], v)
+        if k == "gate" and not isinstance(v, bool):
+            c = _BAD  # koruma kapısı yalnız açık bir false ile kapanır (0 / "0" bozuk sayılır)
         if c is _BAD:
             if bad is not None:
                 bad.append(path + k)
@@ -130,7 +132,7 @@ def _merge(base, extra, bad=None, path="", _own=False):
 
 _GOOD = {}
 _FILE = {"key": None, "data": None}  # açılmış ayar dosyası: mtime/boyut değişmediyse yeniden okunup çözülmez
-MEME_GUARD_SW = ("ladder_on", "need_lp_lock", "no_authority")
+MEME_GUARD_SW = ("gate", "ladder_on", "need_lp_lock", "no_authority")
 MEME_GUARD_NUM = {"be_pct": (1, 1000), "tp1_pct": (1, 1000), "tp1_part": (1, 100), "tp2_pct": (1, 1000), "tp2_part": (1, 100), "tp3_pct": (1, 1000), "tp3_part": (1, 100), "max_top10": (0, 100), "min_age_min": (5, 1440)}
 # Bozuk gelirse varsayılanı zararsız olan alanlar (görünüm, bildirim, tek seferlik istek listeleri)
 _SOFT = {"deneme", "spot", "hisse", "meme", "avci", "clear_all", "ban", "haber_mode", "lang", "theme", "accent", "notify", "dust", "buy", "desk_cmd", "kural_req", "xfer_cancel", "xfer_req", "sell", "convert", "clear", "liquidate", "kural"}
@@ -263,6 +265,8 @@ def load():
         v = mm.get(k)
         if "meme." + k in bad or isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or not lo <= v <= hi:
             mm[k] = DEFAULTS["meme"][k]
+    if not isinstance(s["hisse"].get("gate"), bool) or any(p.split(".")[0] == "hisse" for p in bad):
+        s["hisse"]["gate"] = True  # bozuk değer: temkinli olan geçerli (test kapısı açık kalır)
     if "gspot.yen" in bad:
         s["gspot"]["yen"] = True  # bozuk değer: temkinli olan geçerli (kapıyı Global yenileyici yönetir; testi geçmeyen masa açılmaz)
     if any(p.split(".")[0] == "spot" for p in bad) or not isinstance(s["spot"].get("yen"), bool):

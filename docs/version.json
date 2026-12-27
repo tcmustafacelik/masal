@@ -1,10 +1,19 @@
 {
-  "version": "1.199.0",
+  "version": "1.200.0",
   "date": "2026-12-27",
   "notes": [
-    "Simya zarar kes ayarı bir kez %25'e indirildi. Sonra Ayarlar'dan değiştirirsen senin değerin geçerli kalır."
+    "Test kapısı anahtarı: Simya ve Hisse'de kapıyı kendin açıp kapatabilirsin (açık önerilir). Hisse kapısı artık elle seçilen listede de geçerli.",
+    "Hisse kapısı açılınca ve kapanınca telefona bildirim gelir; ileriye dönük test çok daha kısa sürer. Bağımsız denetimde bulunan kusurlar giderildi."
   ],
   "history": [
+    {
+      "version": "1.200.0",
+      "date": "2026-12-27",
+      "notes": [
+        "Test kapısı anahtarı: Simya ve Hisse'de kapıyı kendin açıp kapatabilirsin (açık önerilir). Hisse kapısı artık elle seçilen listede de geçerli.",
+        "Hisse kapısı açılınca ve kapanınca telefona bildirim gelir; ileriye dönük test çok daha kısa sürer. Bağımsız denetimde bulunan kusurlar giderildi."
+      ]
+    },
     {
       "version": "1.199.0",
       "date": "2026-12-27",
@@ -105,13 +114,6 @@
       "date": "2026-12-23",
       "notes": [
         "Simya cüzdanından elle para çıkarsa telefona uyarı gelir; zarar freni daha hızlı ve zincirle doğrulanır"
-      ]
-    },
-    {
-      "version": "1.192.4",
-      "date": "2026-12-23",
-      "notes": [
-        "Simya zincir kontrolü Solana'nın yeni işlem türünü de okur"
       ]
     }
   ]

@@ -2382,21 +2382,29 @@ for _k, _v in {
     '{0}: emrin sonucu öğrenilemedi (bağlantı); borsadan doğrulanacak, emir iki kez verilmez': '{0}: order result unknown (connection); it will be verified on the exchange, the order is not sent twice',
     ': pozisyon borsada masa dışında değişti ({0} → {1} sözleşme); kayıt borsadan alındı': ': the position changed outside the desk ({0} → {1} contracts); the record was taken from the exchange',
     ': bu masanın açtığı pozisyon kayıtta yoktu; kapatılıyor': ": a position opened by this desk was missing from the record; closing it",
-    # 1.197.0: Deneme masası canlı görünüm
+    # 1.200.0: test kapısı anahtarları
+    "İleriye dönük test artıda değil: yeni giriş kapalı; açık pozisyonlar yönetilir": "Forward test not positive: new entries closed; open positions are managed",
+    "Test kapısı yeni otomatik alımı kapalı tutuyor; eldekiler kurallarıyla satılır": "The test gate keeps new automatic buys closed; holdings are sold by their rules",
+    "son denemeler okunamadı; yeni otomatik alım durdu": "recent trials could not be read; new automatic buys stopped",
+    "Test kapısı": "Test gate", "Açık (önerilen): son {0} günün denemeleri zarardaysa yeni otomatik alım durur · kapalı: bot denemelere bakmadan gerçek parayla alır":
+        "On (recommended): new automatic buys stop when the last {0} days of trials lose money · off: the bot buys with real money without checking the trials",
+    "önerilen": "recommended", "teste bakmaz": "ignores the test", "açık ›": "on ›", "kapalı ›": "off ›",
+    "Test kapısı açık": "Test gate on", "Test kapısı kapalı: bot teste bakmadan alır": "Test gate off: the bot buys without checking the test",
+    # 1.197.0: canlı görünüm
     "Canlı": "Live", "OKX Global vadeli · {0} dk": "OKX Global futures · {0} min", "yalnız piyasa fiyatı": "market price only", "masada para yok": "no money at the desk", "Durma sınırı": "Stop limit", "Ölçek sonu": "End of scale",
     "En iyi": "Best", "Tara": "Scan", "Giriş": "Entry", "Bekle": "Hold", "Çıkış": "Exit", "Sinyal aranıyor": "Looking for a signal", "Yeni işlem durduruldu": "New trades stopped",
     "Masa kapalı; işlem açmaz": "Desk is off; it opens no trades", "Masa durdu; işlem açmaz": "Desk stopped; it opens no trades", "Masa hazırlanıyor": "Desk is getting ready",
     "Grafik yükleniyor…": "Chart loading…", "Grafik verisi alınamadı": "Chart data unavailable", "şu anki kâr/zarar": "current profit/loss", "Masanın durmasına kalan:": "Left until the desk stops:",
     "· {0}× izole": "· {0}× isolated",
     # 1.196.0: Simya deneme kapısı, Hisse ileriye dönük test kapısı
-    "son {0} günde {1} denemenin ortalaması {2}; yeni otomatik alım durdu, ortalama artıya dönünce kendiliğinden açılır":
-        "the average of {1} trials in the last {0} days is {2}; new automatic buys stopped, they reopen by themselves when the average turns positive",
-    "{0} token elde · son {1} günde {2} denemenin ortalaması {3}; yeni otomatik alım durdu, ortalama artıya dönünce kendiliğinden açılır":
-        "{0} tokens held · the average of {2} trials in the last {1} days is {3}; new automatic buys stopped, they reopen by themselves when the average turns positive",
-    "son {0} günde {1} denemenin ortalaması {2}; yeni ayar ölçülüyor ({3}/{4}); yeni otomatik alım durdu, ortalama artıya dönünce kendiliğinden açılır":
-        "the average of {1} trials in the last {0} days is {2}; measuring the new setting ({3}/{4}); new automatic buys stopped, they reopen by themselves when the average turns positive",
-    "{0} token elde · son {1} günde {2} denemenin ortalaması {3}; yeni ayar ölçülüyor ({4}/{5}); yeni otomatik alım durdu, ortalama artıya dönünce kendiliğinden açılır":
-        "{0} tokens held · the average of {2} trials in the last {1} days is {3}; measuring the new setting ({4}/{5}); new automatic buys stopped, they reopen by themselves when the average turns positive",
+    "son {0} günde {1} denemenin ortalaması {2}; yeni otomatik alım durdu, ortalama {3}'yi geçince kendiliğinden açılır":
+        "the average of {1} trials in the last {0} days is {2}; new automatic buys stopped, they reopen by themselves when the average passes {3}",
+    "{0} token elde · son {1} günde {2} denemenin ortalaması {3}; yeni otomatik alım durdu, ortalama {4}'yi geçince kendiliğinden açılır":
+        "{0} tokens held · the average of {2} trials in the last {1} days is {3}; new automatic buys stopped, they reopen by themselves when the average passes {4}",
+    "son {0} günde {1} denemenin ortalaması {2}; yeni ayar ölçülüyor ({3}/{4}); yeni otomatik alım durdu, ortalama {5}'yi geçince kendiliğinden açılır":
+        "the average of {1} trials in the last {0} days is {2}; measuring the new setting ({3}/{4}); new automatic buys stopped, they reopen by themselves when the average passes {5}",
+    "{0} token elde · son {1} günde {2} denemenin ortalaması {3}; yeni ayar ölçülüyor ({4}/{5}); yeni otomatik alım durdu, ortalama {6}'yi geçince kendiliğinden açılır":
+        "{0} tokens held · the average of {2} trials in the last {1} days is {3}; measuring the new setting ({4}/{5}); new automatic buys stopped, they reopen by themselves when the average passes {6}",
     "denemeler eksi; yeni otomatik alım yok": "trials negative; no new automatic buys",
     "Yeni giriş kapalı": "New entries closed", "İleriye dönük test": "Forward test", "ilk test sürüyor": "first test running",
     "yapılamadı; yeniden denenecek": "failed; will retry", "ileriye dönük test artıda değil; yeni otomatik giriş yok": "forward test not positive; no new automatic entries",

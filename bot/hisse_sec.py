@@ -39,25 +39,61 @@ def due(state, now=None):
     if h.get("ts") and h.get("core") != _core_sig():
         return True
     now, f = now or time.time(), h.get("fwd")
-    if not isinstance(f, dict) or (f.get("err") and now - float(f.get("ts") or 0) >= RETRY):
-        return True  # ileriye dönük test hiç yapılmadı ya da yarım kaldı: kapı ölçümsüz kapalı beklemesin
+    if not isinstance(f, dict):
+        return True  # ileriye dönük test hiç yapılmadı: kapı ölçümsüz kapalı beklemesin
+    if (f.get("err") or not _fwd_same(h)) and now - max(float(f.get("ts") or 0), float(h.get("ts") or 0)) >= RETRY:
+        return True  # yarım kaldı ya da şimdiki kuralı ölçmüyor
     return now - float(h.get("ts") or 0) >= EVERY
 
 
-def fwd_ok(h):
-    """İleriye dönük test artıda mı (yeni hisse girişi yalnız o zaman açık). Ölçüm yok / hatalı / az işlem: hayır."""
+def _brk(h):
+    """Kayıttaki hisse kırılımının etkin saati (ortaksa çekirdeğinki)."""
+    from . import kaldirac
+    return hbrk({"hsec": h}) or int(kaldirac.CORE["brk_h"])
+
+
+def _fwd_same(h):
+    """İleriye dönük ölçüm şimdi işlem yapılan kurala mı ait (çekirdek, kademe düzeni ve kırılım)."""
+    f = h.get("fwd") or {}
+    return f.get("core") == _core_sig() and f.get("brk") == _brk(h)
+
+
+def fwd_ok(h, now=None):
+    """İleriye dönük test artıda mı (yeni hisse girişi yalnız o zaman açık). Ölçüm yok / hatalı / az işlem / üç haftadan
+    eski / başka kurala ait: hayır."""
     f = h.get("fwd") if isinstance(h, dict) else None
     try:
-        return isinstance(f, dict) and not f.get("err") and int(f["n"]) >= FWD_MIN and float(f["pnl"]) > 0
+        return (isinstance(f, dict) and not f.get("err") and int(f["n"]) >= FWD_MIN and float(f["pnl"]) > 0
+                and (now or time.time()) - float(f["ts"]) < 3 * EVERY and _fwd_same(h))
     except (KeyError, TypeError, ValueError):
         return False
 
 
 def allow(state, S):
-    """Yeni otomatik hisse girişi açık mı. Otomatik seçim kapalıysa (liste kullanıcının) kapı karışmaz."""
-    if ((S or {}).get("hisse") or {}).get("auto", True) is False:
+    """Yeni otomatik hisse girişi açık mı. Kapı elle seçilen listede de geçerlidir; yalnız hisse.gate ile kapatılır."""
+    if ((S or {}).get("hisse") or {}).get("gate", True) is False:
         return True
     return fwd_ok(state.get("hsec"))
+
+
+def tell(state, S, N):
+    """Kapı açılınca / kapanınca telefona bir kez bildirir (ilk kayıt sessiz; masa kapalıyken yazılmaz)."""
+    if ((S or {}).get("hisse") or {}).get("on") is not True:
+        return
+    now, was = allow(state, S), state.get("hgate")
+    if was is now:
+        return
+    state["hgate"] = now
+    if was is None or not N:
+        return
+    h = state.get("hsec") or {}
+    f = h.get("fwd") or {}
+    why = f.get("why") or "İleriye dönük test sonucu yok."
+    if not now and not f.get("err") and (not _fwd_same(h) or time.time() - float(f.get("ts") or 0) >= 3 * EVERY):
+        why = "Kural değişti ya da son ölçüm eskidi; bot yeniden ölçene kadar yeni hisse alınmaz."
+    if ((S or {}).get("hisse") or {}).get("gate", True) is False:
+        why = "Test kapısını sen kapattın; bot test sonucuna bakmadan alır."
+    N.add("rules", "Hisse yeni girişi açıldı" if now else "Hisse yeni girişi kapandı", why, 3 if now else 4, ["white_check_mark" if now else "shield"])
 
 
 def tick(state):
@@ -65,6 +101,9 @@ def tick(state):
     if _TH["res"] is not None and _TH.get("man"):   # elle test: bot kendisi uygulamaz, öneri olarak bekler
         from . import kurallar
         res, _TH["res"], man, _TH["man"] = _TH["res"], None, _TH["man"], None
+        h, f = state.get("hsec"), (res or {}).get("fwd")
+        if isinstance(h, dict) and isinstance(f, dict) and not f.get("err") and _fwd_same({**h, "fwd": f}):
+            h["fwd"] = f  # ölçüm öneri değildir: şimdiki kuralın yeni sonucu, seçim uygulanmasa da kapıda geçerlidir
         kurallar.proposal(state, "hsec", man, res)
     if _TH["res"] is not None:
         from . import kurallar
@@ -206,12 +245,13 @@ def scan(hb=HB_DEF):
     if isinstance(hb, int):
         cfg["brk_h"] = hb   # hisseler canlıda kendi kırılımıyla işlem görür; seçim de onunla yapılır
     r, SS, LONG = {}, {}, {}
-    for n, iid in enumerate(sorted(tk, key=lambda k: -tk[k])[:FWD_CANDS]):
+    order = sorted(tk, key=lambda k: -tk[k])[:FWD_CANDS]
+    got = download(order)
+    for n, iid in enumerate(order):
         c = iid.split("-")[0]
-        try:
-            LONG[c] = splitfix(kaldirac.history(c, (FWD_W * 7 + DAYS) * 24 + 300))
-        except Exception:
+        if not got[iid]:
             continue
+        LONG[c] = got[iid]
         s = LONG[c][-(DAYS * 24 + 300):]
         if n >= CANDS or len(s) < 600:
             continue
@@ -227,10 +267,45 @@ def scan(hb=HB_DEF):
     except Exception as e:  # kırılım testi yapılamazsa eski seçim sürer
         out.update(hbrk=hb, hwhy=f"kırılım testi yapılamadı ({str(e)[:80]}); {hb or 'ortak'} sa sürüyor")
     try:
-        out["fwd"] = forward(LONG, cfg)
+        # ölçülen kural = bundan sonra işlem yapacak kural: kırılım testinin az önce seçtiği saat
+        out["fwd"] = forward(LONG, {**cfg, "brk_h": _brk(out)})
     except Exception as e:
         out["fwd"] = {"err": str(e)[:80] or "hata", "ts": int(time.time()), "why": f"ileriye dönük test yapılamadı ({str(e)[:80]})"}
     return out
+
+
+def download(order, gap=0.15, tries=4):
+    """Mumlar iki koldan indirilir; istekler ortak saatle en az `gap` sn arayla çıkar (~6,7 / sn; borsanın sınırı 10) ve
+    başarısız sayfa birkaç kez yeniden denenir. Hisselerin onda birinden çoğu alınamazsa tarama sayılmaz (sonra yeniden)."""
+    from concurrent.futures import ThreadPoolExecutor
+    from . import kaldirac
+    lock, last, get = threading.Lock(), [0.0], kaldirac._get
+
+    def slow(path):
+        for i in range(tries):
+            with lock:
+                w = last[0] + gap - time.monotonic()
+                if w > 0:
+                    time.sleep(w)
+                last[0] = time.monotonic()
+            try:
+                return get(path)
+            except Exception:
+                if i == tries - 1:
+                    raise
+                time.sleep(2 * (i + 1))
+
+    def load(iid):
+        try:
+            return splitfix(kaldirac.history(iid.split("-")[0], (FWD_W * 7 + DAYS) * 24 + 300, slow))
+        except Exception:
+            return None
+    with ThreadPoolExecutor(2) as ex:
+        got = dict(zip(order, ex.map(load, order)))
+    lost = sum(1 for v in got.values() if v is None)
+    if lost > max(1, len(order) // 10):
+        raise RuntimeError(f"{lost} hissenin fiyat geçmişi alınamadı")
+    return got
 
 
 def splitfix(rows, k=1.6):
@@ -270,41 +345,65 @@ def _fw_init():
         pass
 
 
-def _fw_week(t0):
-    """t0 anında bilinen veriyle haftalık seçim: (t0, seçilenler, aday sayısı)."""
-    LONG, cfg = _FW["d"], _FW["cfg"]
-    cut = {}
-    for c, s in LONG.items():
-        x = [r for r in s if r[0] < t0][-(DAYS * 24 + 300):]
-        if len(x) >= 600 and x[-1][0] >= t0 - 2 * 86400_000:
-            cut[c] = x
-    top = sorted(cut, key=lambda c: -sum(r[3] * r[4] for r in cut[c][-24:]))[:CANDS]
-    r = {}
-    for c in top:
-        v = one_test(c, cut[c], cfg)
-        r[c] = [*v[:4], 0, v[4]]
-    return t0, pick(r), len(top)
+def _fw_cut(s, t0):
+    """t0 anında bilinen mumlar; geçmişi kısa ya da işlemi durmuşsa None."""
+    x = [r for r in s if r[0] < t0][-(DAYS * 24 + 300):]
+    return x if len(x) >= 600 and x[-1][0] >= t0 - 2 * 86400_000 else None
+
+
+def _fw_coin(job):
+    """Bir hissenin aday olduğu haftalardaki testleri: (sembol, {t0: sonuç}). Haftalar ve dört test aynı mumları paylaşır:
+    göstergeler bir kez hesaplanır (girdi pencere birebir aynıysa; sonuç değişmez, süre ~10 kat kısalır)."""
+    from . import kaldirac
+    c, ts = job
+    calc, memo = kaldirac._ind, {}
+
+    def ind(rows, brk=20, trend=200):
+        k = (rows[0][0], rows[-1][0], len(rows), brk, trend)
+        if k not in memo:
+            memo[k] = calc(rows, brk, trend)
+        return memo[k]
+    kaldirac._ind = ind
+    try:
+        return c, {t: one_test(c, _fw_cut(_FW["d"][c], t), _FW["cfg"]) for t in ts}
+    finally:
+        kaldirac._ind = calc
+
+
+def _fw_tops(LONG, weeks):
+    """Her hafta o anda bilinen en hacimli CANDS aday: {t0: [sembol]}."""
+    out = {}
+    for t in weeks:
+        cut = {c: x for c, x in ((c, _fw_cut(s, t)) for c, s in LONG.items()) if x}
+        out[t] = sorted(cut, key=lambda c: -sum(r[3] * r[4] for r in cut[c][-24:]))[:CANDS]
+    return out
 
 
 def forward(LONG, cfg, weeks=FWD_W):
     """İleriye dönük test (1.196.0): son `weeks` haftanın her birinde liste yalnız o güne kadarki veriyle seçilir ve sonraki
     hafta işletilir (en çok 5 pozisyon, seans yasağı açık). Seçimin baktığı dönem değil, görmediği dönem ölçülür.
-    Aday havuzu bugünün en hacimlileridir: sonuç gerçeğe göre biraz iyimserdir."""
+    Aday havuzu bugünün en hacimlileridir ve kırılım saati son 90 güne bakılarak seçilir: sonuç gerçeğe göre biraz iyimserdir."""
     import multiprocessing as mp
+    from concurrent.futures import ProcessPoolExecutor
     from . import kaldirac
     end = max(s[-1][0] for s in LONG.values() if s)
     wk = 7 * 86400_000
     _FW.update(d=LONG, cfg=cfg)
-    with mp.get_context("fork").Pool(max(1, min(3, (os.cpu_count() or 2) - 1)), _fw_init) as p:
-        res = p.map(_fw_week, [end - wk * i for i in range(weeks, 0, -1)], chunksize=1)
-    sched = [(t, pk) for t, pk, n in res if n >= 15]  # erken haftalarda yeterli aday yoksa ölçülmez
+    tops = _fw_tops(LONG, [end - wk * i for i in range(weeks, 0, -1)])
+    jobs = [(c, [t for t, top in tops.items() if c in top]) for c in LONG if any(c in top for top in tops.values())]
+    ex = ProcessPoolExecutor(max(1, min(3, (os.cpu_count() or 2) - 1)), mp.get_context("fork"), _fw_init)
+    try:  # alt süreç ölürse BrokenProcessPool: beklemede kalınmaz, seçim yine kaydedilir
+        got = dict(ex.map(_fw_coin, jobs))
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
+    sched = [(t, pick({c: [*got[c][t][:4], 0, got[c][t][4]] for c in top})) for t, top in tops.items() if len(top) >= 15]  # erken haftalarda yeterli aday yoksa ölçülmez
     if len(sched) < 8:
         raise RuntimeError(f"yeterli hafta yok ({len(sched)})")
     o = kaldirac.replay(LONG, {**cfg, "max_pos": 5, "coins": list(LONG)}, len(sched) * 7 + 1, sched)
     n, w = int(o["trades"]), len(sched)
-    f = {"ts": int(time.time()), "weeks": w, "pnl": round(o["pnl_pct"], 1), "dd": round(o["max_drawdown"], 1), "n": n, "win": round(o["win_rate"])}
+    f = {"ts": int(time.time()), "core": _core_sig(), "brk": int(cfg["brk_h"]), "weeks": w, "pnl": round(o["pnl_pct"], 1), "dd": round(o["max_drawdown"], 1), "n": n, "win": round(o["win_rate"])}
     f["why"] = (f"{w} haftalık ileriye dönük test {_pp(f['pnl'])} (düşüş %{f['dd']:.0f}, {n} işlem). "
-                + ("Yeni hisse girişi açık." if fwd_ok({"fwd": f}) else "Yeni hisse girişi kapalı, açık pozisyonlar yönetilir."))
+                + ("Yeni hisse girişi açık." if fwd_ok({"hbrk": f["brk"], "fwd": f}) else "Yeni hisse girişi kapalı, açık pozisyonlar yönetilir."))
     return f
 
 

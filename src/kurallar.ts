@@ -27,7 +27,7 @@ const KM_FAIL: Record<string, string> = {half: 'iki yarının ikisi de artıda d
  *  yeniden satış / sıfırlama / aktarım başlatmasın), görünüm, bildirim kanalı, cüzdan, bölüştürme sayaçları. */
 const KM_KEEP = ['sell', 'convert', 'liquidate', 'clear', 'clear_all', 'buy', 'desk_cmd', 'kural_req', 'xfer_req', 'xfer_cancel', 'dust', 'test_req',
   'live_reset', 'stop_all', 'deneme', 'lang', 'theme', 'accent'];
-const KM_KEEP_SUB: Record<string, string[]> = {lev: ['real_reset', 'ret', 'add_fold', 'preset'], gspot: ['add_fold', 'preset'], meme: ['real_reset', 'wallet'],
+const KM_KEEP_SUB: Record<string, string[]> = {lev: ['real_reset', 'ret', 'add_fold', 'preset'], gspot: ['add_fold', 'preset'], meme: ['real_reset', 'wallet', 'safe_fix'],
   notify: ['cleared', 'topic', 'token']};
 let KM_TAB = 'kur', KM_ON = false, KM_V = -1, KM_AT = 0, KM_BUSY = false, KM_HIST: any[] = [], KM_BAK: any[] | null = null, KM_LOCK = false;
 let KM_RT: any = 0, KM_HF = '', KM_ARM = '', KM_ARMT: any = 0, KM_SET = false, KM_NAME = '', KM_UP: any = null, KM_DRAFT: any = null;
@@ -103,7 +103,7 @@ function kmStatus(who: string): [string, string] {
     : rec.changed === rec.ts ? ['DEĞİŞTİRDİ', 'chg'] : ['İZLİYOR', 'ok'];
   if (who === 'syen') {const d = rec[typeof syKind === 'function' ? syKind() : ''] || {}; // rozet seçili paritenin türüne göre
     return d.open ? (d.changed === rec.ts ? ['DEĞİŞTİRDİ', 'chg'] : ['İZLİYOR', 'ok']) : ['KAPALI TUTUYOR', 'hold']}
-  if (rec.closed === true) return ['KAPALI TUTUYOR', 'hold']; // 1.196.0: ileriye dönük test artıda değil
+  if (typeof hsHold === 'function' ? hsHold() : rec.closed === true) return ['KAPALI TUTUYOR', 'hold']; // 1.196.0: ileriye dönük test artıda değil
   const last = KM_HIST.filter(h => h.d === 'hsec' && h.a === 'change').pop();
   return last && Math.abs(last.t - rec.ts) < 3600 ? ['DEĞİŞTİRDİ', 'chg'] : ['İZLİYOR', 'ok'];
 }

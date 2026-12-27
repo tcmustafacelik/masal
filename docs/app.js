@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.199.0';
+const APP_VERSION = '1.200.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -612,8 +612,8 @@ function renderGuest() {
                 : spHold ? 'Yenileyici yeni alımı kapalı tutuyor; eldekiler kurallarıyla satılır' : `<span>${strat[st.strategy] || 'Kademeli'}</span><span> · OKX TR</span>`],
         ['gspot', 'i-globe', 'Global', !gsOn ? 'off' : gsHold ? 'wait' : 'on', !gsOn ? 'Masa kapalı' : gsHold ? 'Yenileyici yeni alımı kapalı tutuyor; eldekiler kurallarıyla satılır' : '<span>Kademeli alım</span><span> · OKX Global</span>'],
         ['fut', 'i-layers', 'Futures', !ftOn ? 'off' : ky.closed === true ? 'wait' : 'on', ftOn && ky.closed === true ? 'Kural testte eksi ya da sınanıyor: yeni kripto girişi kapalı; açık pozisyonlar kurallarıyla yönetilir' : ftOn ? (core.brk_h ? `Kırılım ${num(core.brk_h)} sa · stop ${num(core.sl_atr)} ATR · hedef ${num(core.tp_atr)} ATR` : '<span>Kırılım kuralı</span><span> · OKX Global</span>') : 'Masa kapalı'],
-        ['viop', 'i-trend', 'Hisse', hOn && picks.length ? 'on' : 'off', hOn && picks.length ? picks.map(escH).join(', ') : 'Masa kapalı'],
-        ['meme', 'i-bolt', 'Simya', !mmOn ? 'off' : lp.simya === 'bağlı' ? 'on' : 'wait', !mmOn ? 'Masa kapalı' : lp.simya === 'bağlı' ? '<span>Solana</span><span> · cüzdan bağlı</span>' : 'Cüzdan bağlı değil'],
+        ['viop', 'i-trend', 'Hisse', !(hOn && picks.length) ? 'off' : st.lev?.hisse_hold === true ? 'wait' : 'on', !(hOn && picks.length) ? 'Masa kapalı' : st.lev?.hisse_hold === true ? 'İleriye dönük test artıda değil: yeni giriş kapalı; açık pozisyonlar yönetilir' : picks.map(escH).join(', ')],
+        ['meme', 'i-bolt', 'Simya', !mmOn ? 'off' : lp.simya === 'bağlı' && lp.simya_kapi !== 'kapalı' ? 'on' : 'wait', !mmOn ? 'Masa kapalı' : lp.simya === 'bağlı' && lp.simya_kapi === 'kapalı' ? 'Test kapısı yeni otomatik alımı kapalı tutuyor; eldekiler kurallarıyla satılır' : lp.simya === 'bağlı' ? '<span>Solana</span><span> · cüzdan bağlı</span>' : 'Cüzdan bağlı değil'],
     ];
     const lbl = { on: 'AÇIK', wait: 'BEKLİYOR', off: 'KAPALI' }, dk = { on: 'açık', wait: 'bekler', off: 'kapalı' };
     const set = (id, t) => { t = dkTxt(t); const e = document.getElementById(id); if (e && e._t !== t) {
@@ -4716,7 +4716,7 @@ const SECTIONS = [
             ['lev.sl_atr', 'Zarar durdur mesafesi', 'Saatlik oynaklığın (ATR) katı', 'kat', .5, 1, 12, 1],
             ['lev.tp_atr', 'Kâr al mesafesi', 'Saatlik oynaklığın (ATR) katı', 'kat', .5, 1, 40, 1]
         ] },
-    { t: 'Simya', i: 'i-bolt', sw: [['meme.on', 'Ajanlar', 'Açık: Gözcü, Bekçi, Pump avcısı ve Çıkışçı tokenleri izler, karar verir · gerçek alım-satım Simya sekmesindeki masa anahtarıyla'], ['meme.real', 'Gerçek masa', 'Açık: kararlar Simya cüzdanında gerçek parayla uygulanır (cüzdan bağlı olmalı) · kapalıyken eldeki tokenler satılır'], ['meme.hand_sync', 'Cüzdandaki elle işlemler', 'Açık: Simya cüzdanında elle alınan ya da gelen token masaya katılır ("cüzdandan alındı" yazar), bot kendi kuralıyla yönetir'], ['meme.dust_auto', 'Küçük artıkları SOL\'a çevir', 'Açık: Simya cüzdanında 1 USDT\'nin altında kalan, masanın tutmadığı token artıkları 6 saatte bir kendiliğinden SOL\'a çevrilir, boşalan hesapların kirası geri alınır']], f: [
+    { t: 'Simya', i: 'i-bolt', sw: [['meme.on', 'Ajanlar', 'Açık: Gözcü, Bekçi, Pump avcısı ve Çıkışçı tokenleri izler, karar verir · gerçek alım-satım Simya sekmesindeki masa anahtarıyla'], ['meme.real', 'Gerçek masa', 'Açık: kararlar Simya cüzdanında gerçek parayla uygulanır (cüzdan bağlı olmalı) · kapalıyken eldeki tokenler satılır'], ['meme.gate', 'Test kapısı', 'Açık (önerilen): son 7 günün denemeleri zarardaysa yeni otomatik alım durur · kapalı: bot denemelere bakmadan gerçek parayla alır'], ['meme.hand_sync', 'Cüzdandaki elle işlemler', 'Açık: Simya cüzdanında elle alınan ya da gelen token masaya katılır ("cüzdandan alındı" yazar), bot kendi kuralıyla yönetir'], ['meme.dust_auto', 'Küçük artıkları SOL\'a çevir', 'Açık: Simya cüzdanında 1 USDT\'nin altında kalan, masanın tutmadığı token artıkları 6 saatte bir kendiliğinden SOL\'a çevrilir, boşalan hesapların kirası geri alınır']], f: [
             ['meme.size_pct', 'Giriş payı', 'Her girişte cüzdandaki boş paranın. Pay 1 USDT altındaysa ve boş SOL yetiyorsa 1 USDT alınır. 0,02 SOL ücret payı kalır; 10 USDT sınırı yok', '%', 1, 1, 100, 0],
             ['meme.max_pos', 'En fazla token', 'Aynı anda elde', 'adet', 1, 1, 20, 0],
             ['meme.tp_pct', 'Kâr al', 'Pump bu kadar yükselince ilk satış', '%', 5, 5, 1000, 0],
@@ -5886,6 +5886,7 @@ async function loadSettings() {
     if (orig && typeof MM_DEF === 'object') {
         const m = orig.meme;
         orig.meme = { ...MM_DEF, ...(m && typeof m === 'object' && !Array.isArray(m) ? m : {}) };
+        memeSafe(orig);
     }
     if (orig)
         orig.xfer = { daily_max: 10000, sweep_on: true, sweep_pct: 50, sweep_days: 7, sweep_min: 10, auto_split: 'split', meme_on: true, meme_pct: 10, ...(orig.xfer || {}) };
@@ -6996,8 +6997,8 @@ function deskData(sc) {
             return null;
         return { k: sc, n: hs ? 'Hisse' : 'Futures', i: hs ? 'i-trend' : 'i-layers', val: hs ? fs[1] : hsOn ? fs[0] : +F.equity || 0, cur: 'usd', today: tr.filter(t => t[0] >= d0).reduce((a, t) => a + t[1], 0),
             total: hs ? fp[1] : fp[0], inPos: P.reduce((a, p) => a + (+p.margin || 0) + (+p.pnl || 0), 0), pos: P.map((p) => +p.pnl || 0), tr, cnt: cn, win: cn ? cw / cn * 100 : null,
-            st: F.dead ? 'durdu' : !F.on ? 'kapalı' : !hs && S?.kyen?.closed === true ? 'yeni giriş kapalı' : 'çalışıyor',
-            on: !!F.on && !F.dead && (hs || S?.kyen?.closed !== true) };
+            st: F.dead ? 'durdu' : !F.on ? 'kapalı' : (hs ? hsHold() : S?.kyen?.closed === true) ? 'yeni giriş kapalı' : 'çalışıyor',
+            on: !!F.on && !F.dead && (hs ? !hsHold() : S?.kyen?.closed !== true) };
     }
     if (sc === 'mm') {
         if (typeof mmR !== 'function' || (typeof mmLocked === 'function' && mmLocked()))

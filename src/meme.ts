@@ -7,7 +7,7 @@
  * Simya payı (Ayarlar, birikim 1 USDT) ve "Simya öncelikli" bölüştürme de para getirir; KASA'ya aktarımı kullanıcı yapar.
  * Ayar: buluttaki şifreli ayarlarda {meme: {...}}; gizli alt anahtarlar (wallet, real, max_loss) özete düz yazılmaz. */
 let MM_ULK = false, MM_ULK_T: any = 0; // Simya adresi kilidi
-const MM_DEF: any = {on: true, real: false, wallet: '', size_pct: 15, max_pos: 10, min_liq: 10000, max_fdv: 20000000, min_age_min: 5, max_age_h: 168,
+const MM_DEF: any = {gate: true, on: true, real: false, wallet: '', size_pct: 15, max_pos: 10, min_liq: 10000, max_fdv: 20000000, min_age_min: 5, max_age_h: 168,
   tp_pct: 100, tp_part: 50, trail_from: 30, trail_pct: 18, sl_pct: 15, max_hold_h: 6, max_m5: 20, min_ratio: 1.2, min_buys: 6, max_h1: 0, max_slip: 3, max_loss: 15,
   ladder_on: true, be_pct: 15, tp1_pct: 25, tp1_part: 25, tp2_pct: 50, tp2_part: 25, tp3_pct: 35, tp3_part: 15, need_lp_lock: true, no_authority: true, max_top10: 30};
 const mmSet = (): any => {const m = ((orig || S?.settings) as any)?.meme; return {...MM_DEF, ...(m && typeof m === 'object' && !Array.isArray(m) ? m : {})}};

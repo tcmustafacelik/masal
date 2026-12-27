@@ -1,4 +1,4 @@
-const APP_VERSION='1.199.0';
+const APP_VERSION='1.200.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -289,8 +289,8 @@ function renderGuest() {
       : spHold ? 'Yenileyici yeni alımı kapalı tutuyor; eldekiler kurallarıyla satılır' : `<span>${strat[st.strategy] || 'Kademeli'}</span><span> · OKX TR</span>`],
     ['gspot', 'i-globe', 'Global', !gsOn ? 'off' : gsHold ? 'wait' : 'on', !gsOn ? 'Masa kapalı' : gsHold ? 'Yenileyici yeni alımı kapalı tutuyor; eldekiler kurallarıyla satılır' : '<span>Kademeli alım</span><span> · OKX Global</span>'],
     ['fut', 'i-layers', 'Futures', !ftOn ? 'off' : ky.closed === true ? 'wait' : 'on', ftOn && ky.closed === true ? 'Kural testte eksi ya da sınanıyor: yeni kripto girişi kapalı; açık pozisyonlar kurallarıyla yönetilir' : ftOn ? (core.brk_h ? `Kırılım ${num(core.brk_h)} sa · stop ${num(core.sl_atr)} ATR · hedef ${num(core.tp_atr)} ATR` : '<span>Kırılım kuralı</span><span> · OKX Global</span>') : 'Masa kapalı'],
-    ['viop', 'i-trend', 'Hisse', hOn && picks.length ? 'on' : 'off', hOn && picks.length ? picks.map(escH).join(', ') : 'Masa kapalı'],
-    ['meme', 'i-bolt', 'Simya', !mmOn ? 'off' : lp.simya === 'bağlı' ? 'on' : 'wait', !mmOn ? 'Masa kapalı' : lp.simya === 'bağlı' ? '<span>Solana</span><span> · cüzdan bağlı</span>' : 'Cüzdan bağlı değil'],
+    ['viop', 'i-trend', 'Hisse', !(hOn && picks.length) ? 'off' : st.lev?.hisse_hold === true ? 'wait' : 'on', !(hOn && picks.length) ? 'Masa kapalı' : st.lev?.hisse_hold === true ? 'İleriye dönük test artıda değil: yeni giriş kapalı; açık pozisyonlar yönetilir' : picks.map(escH).join(', ')],
+    ['meme', 'i-bolt', 'Simya', !mmOn ? 'off' : lp.simya === 'bağlı' && lp.simya_kapi !== 'kapalı' ? 'on' : 'wait', !mmOn ? 'Masa kapalı' : lp.simya === 'bağlı' && lp.simya_kapi === 'kapalı' ? 'Test kapısı yeni otomatik alımı kapalı tutuyor; eldekiler kurallarıyla satılır' : lp.simya === 'bağlı' ? '<span>Solana</span><span> · cüzdan bağlı</span>' : 'Cüzdan bağlı değil'],
   ];
   const lbl: Record<string, string> = {on: 'AÇIK', wait: 'BEKLİYOR', off: 'KAPALI'}, dk: Record<string, string> = {on: 'açık', wait: 'bekler', off: 'kapalı'};
   const set = (id: string, t: string) => { t = dkTxt(t); const e = document.getElementById(id) as any; if (e && e._t !== t) { e.textContent = t; e._t = t } };
@@ -2817,7 +2817,7 @@ const SECTIONS=[
   ['lev.daily_loss_pct','Günlük zarar sınırı','Aşılırsa pozisyonlar kapanır, o gün işlem yok','%',1,1,20,0],
   ['lev.sl_atr','Zarar durdur mesafesi','Saatlik oynaklığın (ATR) katı','kat',.5,1,12,1],
   ['lev.tp_atr','Kâr al mesafesi','Saatlik oynaklığın (ATR) katı','kat',.5,1,40,1]]},
- {t:'Simya',i:'i-bolt',sw:[['meme.on','Ajanlar','Açık: Gözcü, Bekçi, Pump avcısı ve Çıkışçı tokenleri izler, karar verir · gerçek alım-satım Simya sekmesindeki masa anahtarıyla'],['meme.real','Gerçek masa','Açık: kararlar Simya cüzdanında gerçek parayla uygulanır (cüzdan bağlı olmalı) · kapalıyken eldeki tokenler satılır'],['meme.hand_sync','Cüzdandaki elle işlemler','Açık: Simya cüzdanında elle alınan ya da gelen token masaya katılır ("cüzdandan alındı" yazar), bot kendi kuralıyla yönetir'],['meme.dust_auto','Küçük artıkları SOL\'a çevir','Açık: Simya cüzdanında 1 USDT\'nin altında kalan, masanın tutmadığı token artıkları 6 saatte bir kendiliğinden SOL\'a çevrilir, boşalan hesapların kirası geri alınır']],f:[
+ {t:'Simya',i:'i-bolt',sw:[['meme.on','Ajanlar','Açık: Gözcü, Bekçi, Pump avcısı ve Çıkışçı tokenleri izler, karar verir · gerçek alım-satım Simya sekmesindeki masa anahtarıyla'],['meme.real','Gerçek masa','Açık: kararlar Simya cüzdanında gerçek parayla uygulanır (cüzdan bağlı olmalı) · kapalıyken eldeki tokenler satılır'],['meme.gate','Test kapısı','Açık (önerilen): son 7 günün denemeleri zarardaysa yeni otomatik alım durur · kapalı: bot denemelere bakmadan gerçek parayla alır'],['meme.hand_sync','Cüzdandaki elle işlemler','Açık: Simya cüzdanında elle alınan ya da gelen token masaya katılır ("cüzdandan alındı" yazar), bot kendi kuralıyla yönetir'],['meme.dust_auto','Küçük artıkları SOL\'a çevir','Açık: Simya cüzdanında 1 USDT\'nin altında kalan, masanın tutmadığı token artıkları 6 saatte bir kendiliğinden SOL\'a çevrilir, boşalan hesapların kirası geri alınır']],f:[
   ['meme.size_pct','Giriş payı','Her girişte cüzdandaki boş paranın. Pay 1 USDT altındaysa ve boş SOL yetiyorsa 1 USDT alınır. 0,02 SOL ücret payı kalır; 10 USDT sınırı yok','%',1,1,100,0],
   ['meme.max_pos','En fazla token','Aynı anda elde','adet',1,1,20,0],
   ['meme.tp_pct','Kâr al','Pump bu kadar yükselince ilk satış','%',5,5,1000,0],
@@ -3465,7 +3465,7 @@ async function loadSettings(){
   if(orig){const l=(orig as any).lev,k=l.kural;l.kural={dir:'both',long_in:[],long_out:[],short_in:[],short_out:[],...(k&&typeof k==='object'&&!Array.isArray(k)?k:{})}; // Futures kendi kuralım: eksik alanlar boş listeyle tamamlanır
     const sk=(orig as any).kural;(orig as any).kural={long_in:[],long_out:[],...(sk&&typeof sk==='object'&&!Array.isArray(sk)?sk:{})}}
   if(orig)delete (orig as any).lev.fast; // al-kaç modu kaldırıldı: eski anahtar bir sonraki kayıtta silinir
-  if(orig&&typeof MM_DEF==='object'){const m=(orig as any).meme;(orig as any).meme={...MM_DEF,...(m&&typeof m==='object'&&!Array.isArray(m)?m:{})}} // Simya masası (src/meme.ts): eksik alanlar botun varsayılanıyla
+  if(orig&&typeof MM_DEF==='object'){const m=(orig as any).meme;(orig as any).meme={...MM_DEF,...(m&&typeof m==='object'&&!Array.isArray(m)?m:{})};memeSafe(orig)} // Simya masası (src/meme.ts): eksik alanlar botun varsayılanıyla
   if(orig)(orig as any).xfer={daily_max:10000,sweep_on:true,sweep_pct:50,sweep_days:7,sweep_min:10,auto_split:'split',meme_on:true,meme_pct:10,...((orig as any).xfer||{})}; // meme_on / meme_pct: Simya payı (botun varsayılanı açık, %10)
   if(orig&&orig.grid&&orig.grid.trend_filter_pct==null)orig.grid.trend_filter_pct=1;
   if(orig&&orig.grid&&(orig.grid as any).instant==null)(orig.grid as any).instant=true; // botun varsayılanı açık: kayıtta yoksa anahtar kapalı görünmesin
@@ -4060,8 +4060,8 @@ function deskData(sc: string): DB | null {
     if (hs && !hsOn && !P.length && !(typeof hsSet === 'function' && hsSet().on)) return null;
     return {k: sc, n: hs ? 'Hisse' : 'Futures', i: hs ? 'i-trend' : 'i-layers', val: hs ? fs[1] : hsOn ? fs[0] : +F.equity || 0, cur: 'usd', today: tr.filter(t => t[0] >= d0).reduce((a, t) => a + t[1], 0),
       total: hs ? fp[1] : fp[0], inPos: P.reduce((a: number, p: any) => a + (+p.margin || 0) + (+p.pnl || 0), 0), pos: P.map((p: any) => +p.pnl || 0), tr, cnt: cn, win: cn ? cw / cn * 100 : null,
-      st: F.dead ? 'durdu' : !F.on ? 'kapalı' : !hs && (S as any)?.kyen?.closed === true ? 'yeni giriş kapalı' : 'çalışıyor',
-      on: !!F.on && !F.dead && (hs || (S as any)?.kyen?.closed !== true)};
+      st: F.dead ? 'durdu' : !F.on ? 'kapalı' : (hs ? hsHold() : (S as any)?.kyen?.closed === true) ? 'yeni giriş kapalı' : 'çalışıyor',
+      on: !!F.on && !F.dead && (hs ? !hsHold() : (S as any)?.kyen?.closed !== true)};
   }
   if (sc === 'mm') {
     if (typeof mmR !== 'function' || (typeof mmLocked === 'function' && mmLocked())) return null; const R: any = mmR(), v: any = mmSet(); if (!R) return null;

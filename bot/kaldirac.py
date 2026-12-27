@@ -648,18 +648,19 @@ def _seans(c, ts=None):
     return "seans: ABD borsası kapalı (hafta sonu / tatil)" if kaldirac_gercek.stock_closed(ts / 1000 if ts else None) else None
 
 
-def history(c, bars):
+def history(c, bars, get=None):
     """Kapanmış saatlik mumlar (sayfalı, herkese açık veri), eskiden yeniye: (ts, yüksek, düşük, kapanış, hacim)."""
     out, after = {}, None
     while len(out) < bars:
-        rows = _get(f"/api/v5/market/history-candles?instId={c}-USDT-SWAP&bar={BAR}&limit=100" + (f"&after={after}" if after else ""))
+        rows = (get or _get)(f"/api/v5/market/history-candles?instId={c}-USDT-SWAP&bar={BAR}&limit=100" + (f"&after={after}" if after else ""))
         if not rows:
             break
         for r in rows:
             if r[8] == "1":
                 out[int(r[0])] = (int(r[0]), float(r[2]), float(r[3]), float(r[4]), float(r[5] or 0))
         after = rows[-1][0]
-        time.sleep(0.12)
+        if not get:  # verilen indirici kendi hızını ayarlar (hisse_sec.download)
+            time.sleep(0.12)
     return [out[t] for t in sorted(out)][-bars:]
 
 
