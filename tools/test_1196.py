@@ -54,6 +54,11 @@ src = open(os.path.join(os.path.dirname(__file__), "../bot/meme_gercek.py")).rea
 i = src.index('_note(R, "info", "Masa yeniden başlatıldı")')
 chk('R["guard"] =' not in src[i - 900:i], "Yeniden başlat bekçiyi sıfırlamaz")
 
+for fix, sl, ml, want in ((0, 90, 0, (25, 10)), (1, 90, 0, (25, 0)), (1, 12, 7, (12, 7)), (2, 90, 0, (90, 0))):
+    q = settings._merge(settings.DEFAULTS, {"meme": {"sl_pct": sl, "max_loss": ml, "safe_fix": fix}})
+    settings.scale(q)
+    chk((q["meme"]["sl_pct"], q["meme"]["max_loss"]) == want, f"zarar kes bir kez %25'e iner, sonraki elle değer kalır ({fix}, {sl})")
+
 # ---- Hisse kapısı
 S = {"hisse": {"on": True, "auto": True}}
 F = {"ts": time.time(), "n": 100, "pnl": 5.0, "weeks": 26}

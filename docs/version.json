@@ -1,10 +1,17 @@
 {
-  "version": "1.198.0",
+  "version": "1.199.0",
   "date": "2026-12-27",
   "notes": [
-    "Deneme masasının yeni adı Atılım. Ekranda, bildirimlerde ve bot notlarında ad değişti; kurallar ve ayarlar aynı."
+    "Simya zarar kes ayarı bir kez %25'e indirildi. Sonra Ayarlar'dan değiştirirsen senin değerin geçerli kalır."
   ],
   "history": [
+    {
+      "version": "1.199.0",
+      "date": "2026-12-27",
+      "notes": [
+        "Simya zarar kes ayarı bir kez %25'e indirildi. Sonra Ayarlar'dan değiştirirsen senin değerin geçerli kalır."
+      ]
+    },
     {
       "version": "1.198.0",
       "date": "2026-12-27",
@@ -105,13 +112,6 @@
       "date": "2026-12-23",
       "notes": [
         "Simya zincir kontrolü Solana'nın yeni işlem türünü de okur"
-      ]
-    },
-    {
-      "version": "1.192.3",
-      "date": "2026-12-23",
-      "notes": [
-        "Simya: elle çektiğin para zarar sayılmaz, fren satmadan önce zinciri kontrol eder; masa durursa Yeniden başlat düğmesi; kazanma oranı bütün geçmişten"
       ]
     }
   ]

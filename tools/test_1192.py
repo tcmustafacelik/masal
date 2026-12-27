@@ -69,7 +69,7 @@ m = {"meme": {"sl_pct": 55, "max_loss": 0}}; S.scale(m)
 chk(m["meme"]["sl_pct"] == 25 and m["meme"]["max_loss"] == 10, "zarar kes %25, fren 10")
 m = {"meme": {"sl_pct": 15, "max_loss": 5}}; S.scale(m)
 chk(m["meme"]["sl_pct"] == 15 and m["meme"]["max_loss"] == 5, "daha sıkı değerler korunur")
-m = {"meme": {"sl_pct": 40, "max_loss": 0, "safe_fix": 1}}; S.scale(m)
+m = {"meme": {"sl_pct": 40, "max_loss": 0, "safe_fix": 2}}; S.scale(m)
 chk(m["meme"]["sl_pct"] == 40 and m["meme"]["max_loss"] == 0, "sonradan yazılan değer kullanıcının")
 D3 = [{"sym": "NVDA", "side": "KISA", "open": 1, "pnl": .2}, {"sym": "NVDA", "side": "KISA", "open": 1, "pnl": .1}, {"sym": "NVDA", "side": "KISA", "open": 2, "pnl": -.4}]
 c3 = K._coins(D3)[0]

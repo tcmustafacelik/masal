@@ -1,4 +1,4 @@
-const APP_VERSION='1.198.0';
+const APP_VERSION='1.199.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -3493,14 +3493,14 @@ type PatchFn = (o: Settings, remote?: boolean) => void;
 /** 1.192.1 (Mustafa'nın isteği): Futures "En fazla kayıp" bütçeden büyük kalmışsa ayar bir kez bütçenin %70'ine çekilir
  *  (bot zaten bunu kullanır: kaldirac_gercek.loss_cap); ekrandaki sayı da doğru olur. "loss_fix" ile bir daha yapılmaz. */
 let LOSS_FX = false;
-/** 1.192.2 (Mustafa'nın isteği): Simya zarar kes en çok %25, kapalı toplam zarar freni 10 USDT; bir kez ("safe_fix"). Bot aynısını uygular: settings.scale */
-const memeSafe = (o: any): boolean => {const m = o?.meme; if (!m || typeof m !== 'object' || m.safe_fix) return false;
-  m.sl_pct = Math.min(+m.sl_pct || 25, 25); m.max_loss = +m.max_loss || 10; m.safe_fix = 1; return true};
+/** 1.192.2 (Mustafa'nın isteği): Simya zarar kes en çok %25, kapalı toplam zarar freni 10 USDT; bir kez ("safe_fix"; 1.199.0'da zarar kes için bir kez daha: 2). Bot aynısını uygular: settings.scale */
+const memeSafe = (o: any): boolean => {const m = o?.meme; if (!m || typeof m !== 'object' || +m.safe_fix >= 2) return false;
+  m.sl_pct = Math.min(+m.sl_pct || 25, 25); if (!m.safe_fix) m.max_loss = +m.max_loss || 10; m.safe_fix = 2; return true};
 const lossFixed = (o: any): number => {const l = o?.lev, b = +l?.real_budget || 0; return l && !l.loss_fix && b > 0 && +l.max_loss >= b ? Math.round(70 * b) / 100 : 0};
 async function lossFix(): Promise<void> {
   if (LOSS_FX || !pw || !token) return; LOSS_FX = true;
   try {
-    await ayarReady; const [o] = await cloudGet(), v = lossFixed(o), ms = !!(o as any).meme && !(o as any).meme.safe_fix; if (!v && !ms) return;
+    await ayarReady; const [o] = await cloudGet(), v = lossFixed(o), ms = !!(o as any).meme && !(+(o as any).meme.safe_fix >= 2); if (!v && !ms) return;
     const ok = await cloudPatch((x, remote) => {const l = (x as any).lev; if (v && l && (!remote || lossFixed(x))) {l.max_loss = v; l.loss_fix = 1} memeSafe(x)}, 'Zarar sınırları düzeltildi');
     if (ok) {toast(ms ? 'Zarar sınırları düzeltildi: Futures ve Simya' : `Futures en fazla kayıp ${U(v, 2)} yapıldı`); if (!document.getElementById('setv')?.hidden) renderForm(); render()} else LOSS_FX = false;
   } catch (e) {LOSS_FX = false}

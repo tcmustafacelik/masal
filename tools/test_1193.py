@@ -90,7 +90,7 @@ CH[90]["t"]["meta"].update(preBalances=[10**9], postBalances=[9 * 10**8 - 5000])
 M._ext_flow(r, {}); chk(near(r["start"], 16) and r["flow_sig"] == "son", "50'den çok işlemde eskiler de okunur")
 PX["v"] = 100.0; r = new(sol=.26, value=26.0); run(r, 4); c = len(CALL); run(r, 5); chk(len(CALL) == c, "bakiye değişmeyince zincire sorulmaz")
 
-s = S._merge(S.DEFAULTS, {"meme": {"sl_pct": 40, "max_loss": 0, "safe_fix": 1}, "lev": {"loss_fix": 1}}); S.scale(s)
+s = S._merge(S.DEFAULTS, {"meme": {"sl_pct": 40, "max_loss": 0, "safe_fix": 2}, "lev": {"loss_fix": 1}}); S.scale(s)
 chk(s["meme"]["sl_pct"] == 40 and s["meme"]["max_loss"] == 0 and s["lev"]["loss_fix"] == 1, "kullanıcının sonradan yazdığı değer geçerli (işaret bota ulaşır)")
 s = S._merge(S.DEFAULTS, {"meme": {"sl_pct": 55, "max_loss": 0}}); S.scale(s)
 chk(s["meme"]["sl_pct"] == 25 and s["meme"]["max_loss"] == 10, "işaret yoksa koruma")

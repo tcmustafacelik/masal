@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.198.0';
+const APP_VERSION = '1.199.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -5947,11 +5947,12 @@ function patchWhy() { const e = patchErr; return e === 'kilit' ? '(önce gerçek
 let LOSS_FX = false;
 const memeSafe = (o) => {
     const m = o?.meme;
-    if (!m || typeof m !== 'object' || m.safe_fix)
+    if (!m || typeof m !== 'object' || +m.safe_fix >= 2)
         return false;
     m.sl_pct = Math.min(+m.sl_pct || 25, 25);
-    m.max_loss = +m.max_loss || 10;
-    m.safe_fix = 1;
+    if (!m.safe_fix)
+        m.max_loss = +m.max_loss || 10;
+    m.safe_fix = 2;
     return true;
 };
 const lossFixed = (o) => { const l = o?.lev, b = +l?.real_budget || 0; return l && !l.loss_fix && b > 0 && +l.max_loss >= b ? Math.round(70 * b) / 100 : 0; };
@@ -5961,7 +5962,7 @@ async function lossFix() {
     LOSS_FX = true;
     try {
         await ayarReady;
-        const [o] = await cloudGet(), v = lossFixed(o), ms = !!o.meme && !o.meme.safe_fix;
+        const [o] = await cloudGet(), v = lossFixed(o), ms = !!o.meme && !(+o.meme.safe_fix >= 2);
         if (!v && !ms)
             return;
         const ok = await cloudPatch((x, remote) => { const l = x.lev; if (v && l && (!remote || lossFixed(x))) {
