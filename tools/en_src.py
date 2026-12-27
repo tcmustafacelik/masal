@@ -2382,6 +2382,11 @@ for _k, _v in {
     '{0}: emrin sonucu öğrenilemedi (bağlantı); borsadan doğrulanacak, emir iki kez verilmez': '{0}: order result unknown (connection); it will be verified on the exchange, the order is not sent twice',
     ': pozisyon borsada masa dışında değişti ({0} → {1} sözleşme); kayıt borsadan alındı': ': the position changed outside the desk ({0} → {1} contracts); the record was taken from the exchange',
     ': bu masanın açtığı pozisyon kayıtta yoktu; kapatılıyor': ": a position opened by this desk was missing from the record; closing it",
+    # 1.203.0: eğilim izleme (parasız kayıt)
+    "Eğilim izleme": "Trend watch", "parasız kayıt · gerçek emir vermez": "paper record · places no real orders", "İZLENİYOR": "WATCHING", "BAŞLIYOR": "STARTING",
+    "Sonuç": "Result", "En büyük düşüş": "Largest drop", "Gün": "Day", "Yükseliş yönünde": "Upward side", "Düşüş yönünde": "Downward side", "Başlangıç": "Start",
+    "Bot ilk günlük veriyi okuyor.": "The bot is reading the first daily data.", "İzleme süresi doldu: sonucu değerlendirme zamanı.": "Watch period complete: time to review the result.",
+    "{0} kripto · {1}, {2} ve {3} günlük yön · günde bir güncellenir. Ücret ve fonlama dahil, kaldıraçsız.": "{0} coins · {1}, {2} and {3}-day direction · updated once a day. Fees and funding included, no leverage.",
     # 1.200.0: test kapısı anahtarları
     "İleriye dönük test artıda değil: yeni giriş kapalı; açık pozisyonlar yönetilir": "Forward test not positive: new entries closed; open positions are managed",
     "Test kapısı yeni otomatik alımı kapalı tutuyor; eldekiler kurallarıyla satılır": "The test gate keeps new automatic buys closed; holdings are sold by their rules",
