@@ -49,6 +49,7 @@ ADD_MAX_LEV = 20  # elle eklemede en yüksek kaldıraç (5x üstü uygulamada uy
 _Q = queue.Queue()
 _LOCK = threading.Lock()
 _W = {"t": None, "R": None, "cfg": {}}
+_LEV_SET = {}  # (sözleşme, yön) -> borsada en son ayarlanan kaldıraç; Deneme masasıyla ortak (OKX'te kaldıraç coin başına tek ayardır)
 # Gerçek masanın açmadığı (engel / borsa reddi) girişler: sinyal motorundaki karşılıksız kayıt bir sonraki turda silinir,
 # yoksa motor o coini açık sayar, pozisyon hakkı tutar ve gerçekte olmayan pozisyonu "kapatır".
 _REJ = queue.Queue()
@@ -100,7 +101,7 @@ class _Desk:
     def __init__(self):
         self.ex = transfer.Ex("https://www.okx.com", "OKXG")
         self.spec = {}
-        self.lev_set = {}  # (sözleşme, yön) -> borsada en son ayarlanan kaldıraç
+        self.lev_set = _LEV_SET
         self.pos_mode = None
 
     def specs(self):
@@ -438,21 +439,25 @@ def _align_in(R, eq, pl):
 
 def _sync(D, R, cfg):
     R["err"] = ""  # bu eşitlemede yeniden oluşmayan eski uyarı kalmasın
-    from . import gspot
+    from . import deneme, gspot
+    pre = D.positions() if deneme.active(deneme._W["R"]) else None  # Deneme masası boşken buradaki yol eskisiyle birebir aynıdır
     g_n, g_busy, g_adj = gspot.PHYS.get("n", 0), gspot.PHYS.get("busy"), gspot.PHYS.get("adj", 0.0)
     eq, avail = D.balance()
+    live = D.positions()
+    oth = deneme.share(live, pre)
+    if oth:  # aynı işlem hesabındaki Deneme masası: parası ve pozisyonları bu masanın değildir
+        eq, avail, live = max(0.0, eq - oth[0]), max(0.0, avail - oth[1]), oth[3]
     # İşlem hesabındaki USDT Global spot masasıyla ortak. Onun emri sürerken (ya da sonucu henüz kayda geçmemişken)
     # okunan bakiye ara durumdadır: alımda USDT çıkmış ama masanın payı henüz düşmemiştir, futures'ın parası alım tutarı
     # kadar az görünür. Bu okuma kullanılmaz (en çok 60 sn; sonra eski davranış): yoksa 20 $'lık masada 5 $'lık bir
     # Global spot alımı "günlük zarar sınırı" sanılıp pozisyonlar kapatılıyor, pozisyon yokken "hesaptan para çıkmış"
     # sanılıp bütçe düşülüyor ve fon hesabından fazladan para çekiliyordu.
-    stale = bool((g_busy or gspot.PHYS.get("busy") or gspot.PHYS.get("n", 0) != g_n)
+    stale = bool((g_busy or gspot.PHYS.get("busy") or gspot.PHYS.get("n", 0) != g_n or (oth and oth[2]))
                  and R.get("sync") and time.time() - R.get("bal_ok", 0) < 60)
     if stale:
         eq, avail = R.get("eq") or 0.0, R.get("avail") or 0.0
     else:
         R["bal_ok"] = time.time()
-    live = D.positions()
     for c, p in R["pos"].items():
         # 1.183.2: kayıttaki pozisyon yalnız aynı teminat türündeki borsa pozisyonuyla eşlenir. Masanın izole pozisyonu
         # kapanınca aynı coindeki kullanıcının çapraz pozisyonu masanınki sanılıp kapatılmasın / yönetilmesin
@@ -954,6 +959,12 @@ def entry_block(c, side):
     return None
 
 
+def _other(c):
+    """Aynı coinde Deneme masasının pozisyonu var mı? OKX aynı coindeki pozisyonları birleştirir: ikisi birden tutamaz."""
+    from . import deneme
+    return deneme.holds(c)
+
+
 def _open(D, R, cfg, ev):
     _, c, side, px, dist, tpd, why = ev
     name = "UZUN" if side > 0 else "KISA"
@@ -961,6 +972,7 @@ def _open(D, R, cfg, ev):
            "kural yenileyici yeni girişi kapattı" if cfg.get("hold") and c not in HISSE else
            (cfg.get("port_why") or "portföy düşüş freni") if cfg.get("port_hold") else
            "zaten açık" if c in R["pos"] else "önceki emrin sonucu doğrulanıyor" if c in (R.get("opening") or {})
+           else "Deneme masasında açık" if _other(c)
            else "bütçe henüz aktarılmadı" if R["funded"] <= 0 else None)
     if bad:
         _note(R, "risk", f"GERÇEK ENGEL {c} {name}: {bad}")
@@ -1213,6 +1225,14 @@ def _shut(D, R, c, why, now=True):
         R["err"] = f"{c} kapatılamadı, yeniden denenecek: {e}"[:200]
 
 
+def _trial(D, c, since):
+    from . import deneme
+    try:
+        return deneme.mine(D, c, since)
+    except Exception:
+        return True  # sorulamadı: bir dakika sonra yeniden bakılır
+
+
 _ORPH = {}  # coin -> son sorgu zamanı (kayıtta olmayan pozisyon için emir geçmişi dakikada bir sorulur)
 
 
@@ -1238,6 +1258,8 @@ def _orphans(D, R, cfg, live):
             chk[c] = time.time() - 50  # sorulamadı: 10 sn sonra yeniden
             continue
         if not o:
+            if _hand_ok(R, cfg) and _trial(D, c, ct - 10_000):
+                continue  # Deneme masasının emriyle açılmış: elle açılmış sayılmaz, kendi masası kapatır
             if _hand_ok(R, cfg) and f"{c}-USDT-SWAP" in D.specs():
                 _hand(R, c, x, float(D.specs()[f"{c}-USDT-SWAP"].get("ctVal") or 1))
                 del chk[c]

@@ -1911,6 +1911,19 @@ h2.ach{white-space:nowrap}h2.ach .hsum{white-space:normal;overflow:visible;line-
  .nbar{gap:6px}.nseg button{padding:0;font-size:11px}.kmrl>small>span{white-space:normal}
  .kmq .btn{padding-left:2px;padding-right:2px;gap:4px;letter-spacing:-.3px}.kmtl{padding-left:0;padding-right:0}.kmtl small{letter-spacing:-.3px}.qtiles .tile{padding-left:0;padding-right:0}.qtiles .pc{letter-spacing:-.4px}
 }
+/* Deneme masası (src/deneme.ts) */
+#denv .card{margin-bottom:12px}#denv .mdesk{margin-top:4px}#denv .btn.dnoff{width:100%;margin-top:12px}
+.dnin{display:flex;align-items:center;gap:10px;width:100%;padding:11px 12px;font:inherit;color:var(--text);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
+.dnin .dnt{flex:1;min-width:0}.dnin .dnt b{display:block;font-size:14px;font-weight:700}.dnin .dnt small{display:block;font-size:11.5px;color:var(--muted);line-height:1.35}
+.dnin .up,.kmng .up,.dnr .up{color:var(--green)}.dnin .dn,.dnr .dn{color:var(--red)}
+.hdesk+.dnin{margin-top:8px}
+.card.dnte{border-top-color:color-mix(in srgb,var(--amber) 55%,var(--line))}.kmng.dng{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.dnf .dnl{margin:16px 0 7px}.dnf .dnl:first-child{margin-top:2px}.dnf .dnl b{display:block;font-size:13.5px;font-weight:700}.dnf .dnl span{display:block;font-size:11.5px;color:var(--muted);line-height:1.4}
+.dna{display:flex;align-items:center;gap:8px}.dna .inp{flex:1;min-width:0;margin:0;font-weight:650;font-variant-numeric:tabular-nums}.dna em{flex:none;font-style:normal;font-size:12.5px;font-weight:650;color:var(--muted)}
+.dnn{margin:7px 1px 0;font-size:11.5px;line-height:1.45;color:var(--muted)}.dnn b{color:var(--text);font-weight:650}
+.lvt.dnr button{min-height:66px;gap:2px}.lvt.dnr button i{color:var(--kc)}.lvt.dnr button i svg{width:17px;height:17px;display:block}.lvt.dnr button b{font-size:13px}
+.lvt.dnr button.on{background:var(--kb);border-color:color-mix(in srgb,var(--kc) 45%,transparent);color:var(--kc)}
+.lvt.dns{grid-template-columns:repeat(4,minmax(0,1fr))}.dnf .kmb{margin-top:16px}.dnlast{border-bottom:0}
 </style>
 </head>
 <body>
@@ -2081,6 +2094,16 @@ h2.ach{white-space:nowrap}h2.ach .hsum{white-space:normal;overflow:visible;line-
   <div id="kuralForm" hidden></div>
   <div id="kuralBody"></div>
 </main>
+<main class="wrap" id="denv" hidden>
+  <div class="sethead">
+    <button class="ibtn" id="closeDen" aria-label="Geri"><svg class="i"><use href="#i-back"/></svg></button>
+    <b>Deneme masası</b>
+    <span class="dirty" id="dnTag" hidden>Kaydedilmedi</span>
+  </div>
+  <div id="denBody"></div>
+  <div id="denForm"></div>
+  <div id="denMore"></div>
+</main>
 <main class="wrap" id="histv" hidden>
   <div class="sethead">
     <button class="ibtn" id="closeHist" aria-label="Geri"><svg class="i"><use href="#i-back"/></svg></button>
@@ -2128,9 +2151,10 @@ h2.ach{white-space:nowrap}h2.ach .hsum{white-space:normal;overflow:visible;line-
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script src="hisse.js?v=1.194.4"></script>
-<script src="meme.js?v=1.194.4"></script>
-<script src="kurallar.js?v=1.194.4"></script>
-<script src="app.js?v=1.194.4"></script>
+<script src="hisse.js?v=1.195.0"></script>
+<script src="meme.js?v=1.195.0"></script>
+<script src="kurallar.js?v=1.195.0"></script>
+<script src="deneme.js?v=1.195.0"></script>
+<script src="app.js?v=1.195.0"></script>
 </body>
 </html>

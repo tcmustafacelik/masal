@@ -17,7 +17,7 @@ from .report import tr
 STATE_FILE = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "state.json")
 
 
-SEALED = ("live", "okx", "xfer", "lev", "levr", "gspotr", "money", "memer", "krl", "meme", "gspot", "port", "pnl")  # 1.183.2: port (portföy toplamı) ve pnl (net defter) da  # herkese açık depoda bakiye ve cüzdan bilgisi şifreli durur
+SEALED = ("live", "okx", "xfer", "lev", "levr", "denr", "gspotr", "money", "memer", "krl", "meme", "gspot", "port", "pnl")  # 1.183.2: port (portföy toplamı) ve pnl (net defter) da  # herkese açık depoda bakiye ve cüzdan bilgisi şifreli durur
 # lev: sinyal çekirdeği (kasa, pozisyon, işlem). levr gibi şifreli; açık özette yalnız tarama sayacı kalır (report.build)
 # meme (Simya sinyal kaydı: token adresi + saat → sıcak cüzdan bulunur) ve gspot (aday listesi: gerçek masanın lot sayısı,
 # son alım fiyatı) da şifreli: güvenlik taraması F4/F5/F6
@@ -363,7 +363,7 @@ def clear_old(state, S):
     X["jobs"] = [j for j in X.get("jobs", []) if j.get("stage") not in ("done", "failed")
                  or (j.get("dir") == "g2tr" and nowm - (j.get("sent_ts") or j.get("ts") or 0) < 48 * 3600_000)]
     X["log"] = []
-    for k in ("lev", "levr", "gspot", "gspotr", "meme", "memer"):
+    for k in ("lev", "levr", "denr", "gspot", "gspotr", "meme", "memer"):
         d = state.get(k) or {}
         if d:
             d["log"] = d.get("log", [])[-keep:] if keep else []
@@ -376,7 +376,7 @@ def clear_old(state, S):
         keep_ms = lambda k: (15 if k == "memer" else 2) * 86400_000
         recent = lambda rows, k: [t for t in rows or [] if (t.get("ts") or 0) >= nowm - keep_ms(k)]
         L["trades"], L["coin_arch"] = recent(L.get("trades"), "live"), {}
-        for k in ("lev", "levr", "gspot", "gspotr", "meme", "memer"):
+        for k in ("lev", "levr", "denr", "gspot", "gspotr", "meme", "memer"):
             if state.get(k):
                 rows = state[k].get("trades") or []
                 kept = recent(rows, k)
@@ -398,6 +398,8 @@ def clear_old(state, S):
         kaldirac_gercek.trim_log(bool(full))
         from . import meme_gercek
         meme_gercek.trim_log(bool(full))
+        from . import deneme
+        deneme.trim_log(bool(full))
     except Exception:
         pass
     print("Eski kayıtlar temizlendi" + (" (işlem geçmişi dahil)" if full else ""))
@@ -1055,7 +1057,7 @@ def signature(state, S):
     """Kaydedilmesi gereken bir değişiklik olup olmadığını anlamak için özet."""
     parts = []
     tail = lambda d: ((d.get("log") or [None])[-1], (d.get("trades") or [{}])[-1].get("ts"))  # listeler sınıra ulaşınca uzunluk değişmez
-    for k in ("lev", "levr", "gspot", "gspotr", "meme", "memer"):
+    for k in ("lev", "levr", "denr", "gspot", "gspotr", "meme", "memer"):
         parts.append(tail(state.get(k) or {}))
     s = state.get("live") or {}
     parts.append(tail(s))
@@ -1073,6 +1075,9 @@ def signature(state, S):
     lr = state.get("levr") or {}
     parts.append([len(lr.get("trades", [])), sorted(lr.get("pos", {})), len(lr.get("log", [])), lr.get("err"),
                   round(lr.get("eq", 0) * 2) / 2, lr.get("halt"), lr.get("dead"), lr.get("on")])
+    dn = state.get("denr") or {}
+    parts.append([len(dn.get("trades", [])), sorted(dn.get("pos", {})), len(dn.get("log", [])), dn.get("err"), round(dn.get("eq", 0) * 2) / 2,
+                  dn.get("dead"), dn.get("on"), dn.get("funded"), (dn.get("mv") or {}).get("cid"), (dn.get("mv") or {}).get("st")])
     mm = state.get("meme") or {}
     parts.append([len(mm.get("trades", [])), sorted(mm.get("positions", {})), len(mm.get("log", []))])
     mr = state.get("memer") or {}
@@ -1085,6 +1090,8 @@ def signature(state, S):
 def main():
     t_start = time.time()
     state = load_state()
+    from . import deneme
+    deneme.prime(state)  # Deneme masasının parası, bakiyeye bakan her şeyden (aktarım, Futures) önce bilinsin
     try:  # kural yenileyicinin seçtiği çekirdek, ayarlar okunmadan önce motora (settings.apply Futures'a yazar)
         from . import kural_yen
         kural_yen.apply(state)
@@ -1402,6 +1409,11 @@ def _turn(state, S, N, t_start):
         kaldirac_gercek.step(state, SL, lv, N)  # aynı kararlar gerçek parayla (OKX Global)
     except Exception as e:
         print("Gerçek kaldıraç masası hatası:", e)
+    try:
+        from . import deneme
+        deneme.step(state, S, N)  # Deneme masası: kendi bütçesi, kendi iş parçacığı (kapalıysa hiçbir şey yapmaz)
+    except Exception as e:
+        print("Deneme masası hatası:", e)
     try:
         from . import meme
         meme.step(state, S)  # Simya ajanları: Gözcü, Bekçi, Ölçücü, Çıkışçı, Pump avcısı (ağ işi arka planda)

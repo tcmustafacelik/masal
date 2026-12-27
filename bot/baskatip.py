@@ -64,6 +64,14 @@ def build(state, spot_eq_tl=None, spot_pos=0, now_ms=None, S=None):
             warn.append("Futures bugün durdu (günlük zarar sınırı)")
         elif R.get("err"):
             warn.append(f"Futures hata: {str(R['err'])[:60]}")
+    E = state.get("denr") or {}
+    if E and (E.get("funded") or E.get("pos")):
+        n, s = _closed(E.get("trades"), since)
+        lines.append(f"Deneme {_u(float(E.get('eq') or 0))} USDT" + (f" · {n} kapanış {_sg(s)}" if n else ""))
+        n_tr += n
+        n_pos += len(E.get("pos") or {})
+        if E.get("dead"):
+            warn.append(f"Deneme durdu: {E['dead']}")
     M = state.get("memer") or {}
     if M and float(M.get("value") or 0) >= 0.01:
         n, s = _closed(M.get("trades"), since, pnl_key="pnl", side_ok=lambda t: t.get("side") == "SAT")

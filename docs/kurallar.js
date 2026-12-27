@@ -18,7 +18,7 @@ const KM_FAIL = { half: 'iki yarının ikisi de artıda değil', nb: 'komşu aya
     fee: '1,5 kat ücretle artıda değil', better: 'şimdiki kuraldan açıkça iyi değil', dd: 'en büyük düşüş sınırın üstünde',
     sells: 'satış sayısı az (şans payı yüksek)', none: 'şartları sağlayan aday yok' };
 const KM_KEEP = ['sell', 'convert', 'liquidate', 'clear', 'clear_all', 'buy', 'desk_cmd', 'kural_req', 'xfer_req', 'xfer_cancel', 'dust', 'test_req',
-    'live_reset', 'stop_all', 'lang', 'theme', 'accent'];
+    'live_reset', 'stop_all', 'deneme', 'lang', 'theme', 'accent'];
 const KM_KEEP_SUB = { lev: ['real_reset', 'ret', 'add_fold', 'preset'], gspot: ['add_fold', 'preset'], meme: ['real_reset', 'wallet'],
     notify: ['cleared', 'topic', 'token'] };
 let KM_TAB = 'kur', KM_ON = false, KM_V = -1, KM_AT = 0, KM_BUSY = false, KM_HIST = [], KM_BAK = null, KM_LOCK = false;

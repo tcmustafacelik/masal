@@ -2302,6 +2302,90 @@ EN.update({  # 1.183.13: Ajan masası, durum penceresi ve kazanç kapıları
     'PARA KULLANMIYOR': 'NOT USING MONEY',
 })
 
+# Deneme masası (src/deneme.ts, bot/deneme.py)
+EN.update({
+    'Deneme masası': 'Trial desk',
+    'Ayrı deneme': 'Separate trial',
+    'kendi bütçesiyle': 'with its own budget',
+    'ayrı bütçe · videodaki giriş fikirleri': 'own budget · entry ideas from the video',
+    'KAPANIYOR': 'CLOSING', 'ÇALIŞIYOR': 'RUNNING', 'PARA BEKLİYOR': 'WAITING FOR FUNDS', 'BAŞLIYOR': 'STARTING',
+    'Deneme masasını görmek için önce gerçek hesabın kilidini aç.': 'Unlock the real account first to see the trial desk.',
+    '{0} Global vadeli · ayrı bütçe, ayrı kaldıraç': '{0} Global futures · own budget, own leverage',
+    'Videodaki kesin kurallar bilinmiyor. Buradakiler, anlatılan üç giriş fikrinin bizim yorumumuz.': "The video's exact rules are not known. These are our own reading of the three entry ideas it describes.",
+    'Global Fon hesabında yeterli boş {0} yok. Para gelince kendiliğinden başlar.': 'Not enough free {0} in the Global funding account. It starts by itself when money arrives.',
+    'Bot bütçeyi alıyor; birkaç saniye sürer.': 'The bot is moving the budget; this takes a few seconds.',
+    'İşlemler kapanıyor, kalan para Global Fon hesabına dönüyor.': 'Trades are closing; the remaining money is going back to the Global funding account.',
+    'Hepsini durdurdun: bu masa da yeni işlem açmaz.': 'You stopped everything: this desk opens no new trades either.',
+    'Portföy freni devrede: bu masa da yeni işlem açmaz. Açık işlemler kurallarıyla sürer.': 'The portfolio brake is on: this desk opens no new trades either. Open trades continue under their rules.',
+    'Kapat ve parayı geri al': 'Close and take the money back',
+    'Emin misin? Tekrar dokun': 'Sure? Tap again',
+    'Geçmiş testte kazandırmadı': 'Lost money in the back-test',
+    '{0} Nisan – {1} Aralık {2} · {3} kripto ve petrol': '{0} April – {1} December {2} · {3} crypto and oil',
+    'Fonlama': 'Funding', 'Kırılım': 'Breakout', 'Giriş kuralları': 'Entry rules', 'Zarar sınırı': 'Loss limit', 'Bütçe': 'Budget', 'Varsayılan': 'Default',
+    'Ücret, kayma ve fonlama dahil, kaldıraçsız. Denenen {0} ayarın hepsi bu dönemde zarar etti. Yalnız kaybetmeyi göze aldığın parayla aç.': 'Fees, slippage and funding included, no leverage. All {0} settings tried lost money in this period. Open it only with money you can afford to lose.',
+    'Global Fon hesabından geçer; en fazla bunu kaybedersin': 'Moves from the Global funding account; this is the most you can lose',
+    'en az {0}': 'at least {0}',
+    'Fon hesabında boşta:': 'Free in the funding account:',
+    'Birini ya da birkaçını seç; yüzde, geçmiş testin sonucu': 'Pick one or more; the percentage is the back-test result',
+    'Kırılım:': 'Breakout:', 'Fonlama:': 'Funding:',
+    'Fiyat son {0} saatin en yükseğini ya da en düşüğünü {1} kat hacimle aşınca girer.': 'Enters when price passes the high or low of the last {0} hours on {1}x volume.',
+    'Fonlama oranı üst üste {0} kez aynı işarette kalıp dönünce, yeni işaretin tersine girer.': 'Enters against the new sign when the funding rate flips after {0} readings with the same sign.',
+    'Fiyat günün hacimli ortalamasını {0} kat hacimle öbür yana geçince girer; stop fiyatı izler.': "Enters when price crosses the day's volume-weighted average on {0}x volume; the stop trails the price.",
+    'Altındaki yüzde, yalnız kırılım açıkken testin sonucu': 'The percentage below is the test result with only the breakout rule on',
+    'Testte {0}× ile masa {1} oldu; {2} günde paranın yarısını kaybetme olasılığı {3} çıktı.': 'In the test the desk ended at {1} with {0}×; the chance of losing half the money in {2} days was {3}.',
+    'Bütçenin bu kadarı gidince masa durur, kalan para geri döner': 'When this much of the budget is gone the desk stops and the rest goes back',
+    'temkinli': 'cautious', 'gevşek': 'loose', 'tamamı': 'all of it', 'varsayılan': 'default',
+    'Kaydet ve aç': 'Save and open', 'Yeniden aç': 'Open again',
+    'Kaydet masayı açmaz. Kaydet ve aç, bütçeyi hemen gerçek işleme ayırır.': 'Save does not open the desk. Save and open puts the budget into real trading right away.',
+    'Kaydet masayı açmaz. Yeniden aç, bütçeyi hemen gerçek işleme ayırır.': 'Save does not open the desk. Open again puts the budget into real trading right away.',
+    'iz süren stop': 'trailing stop',
+    'Açık işlem yok; sinyal gelince açılır': 'No open trade; one opens when a signal comes',
+    'değiştirmek için önce kapat': 'close the desk first to change',
+    'Kırılım · Fonlama': 'Breakout · Funding', 'Kırılım · {0}': 'Breakout · {0}', 'Fonlama · {0}': 'Funding · {0}', 'Kırılım · Fonlama · {0}': 'Breakout · Funding · {0}',
+    'Bütçe en az {0} {1} olmalı': 'The budget must be at least {0} {1}', 'En az bir giriş kuralı seç': 'Pick at least one entry rule', 'Bütçe çok yüksek': 'The budget is too high',
+    "Global Fon hesabında boşta {0} {1} var; bütçeyi düşür ya da Kasalar'dan para gönder": 'The Global funding account has {0} {1} free; lower the budget or send money from Vaults',
+    'Deneme masası açıldı; bot birkaç saniyede başlar': 'Trial desk opened; the bot starts in a few seconds',
+    'Kaydedildi. Masa kapalı': 'Saved. The desk is closed', 'Kapatılamadı, tekrar dene': 'Could not close, try again',
+    'Masa kapanıyor; kalan para Global Fon hesabına dönecek': 'The desk is closing; the remaining money will go back to the Global funding account',
+    'Durdu: zarar sınırı doldu ({0} {1}). Kalan para Global Fon hesabına döner. Yeniden açmak senin elinde.': 'Stopped: loss limit reached ({0} {1}). The remaining money goes back to the Global funding account. Opening it again is up to you.',
+    'Durdu: bütçe aktarımının sonucu öğrenilemedi; {0}\'te Fon ve İşlem bakiyene bak. Kalan para Global Fon hesabına döner. Yeniden açmak senin elinde.': 'Stopped: the result of the budget transfer is unknown; check your funding and trading balances on {0}. The remaining money goes back to the Global funding account. Opening it again is up to you.',
+})
+for _a, _b in (('az önce', 'just now'), ('{0} dk önce', '{0} min ago'), ('{0} sa önce', '{0} h ago'), ('{0} gün önce', '{0} days ago')):
+    for _c, _d in (('kırılım', 'breakout'), ('fonlama dönüşü', 'funding flip'), ('{V}', '{V}')):
+        _n = _a.count('{'); _v = '{%d}' % _n
+        EN[f"{_a} açıldı · {_c.replace('{V}', _v)}"] = f"opened {_b} · {_d.replace('{V}', _v)}"
+    for _c, _d in (('gerekçe bozuldu (kırılım)', 'reason no longer holds (breakout)'), ('gerekçe bozuldu ({V})', 'reason no longer holds ({V})'), ('gerekçe bozuldu (fonlama dönüşü)', 'reason no longer holds (funding flip)'),
+                   ('borsadaki zarar durdur / hedef', 'stop / target on the exchange'), ('{V} saat doldu', '{V} hours passed'), ('zarar sınırı', 'loss limit'), ('masa kapatıldı', 'desk closed'), ('tasfiye', 'liquidation')):
+        _v = '{%d}' % _a.count('{')
+        EN[f"{_a} · {_c.replace('{V}', _v)}"] = f"{_b} · {_d.replace('{V}', _v)}"
+
+_BLK = (('Futures masasında açık', 'open on the Futures desk'), ('borsada bu coinde başka pozisyon var', 'the exchange already holds another position in this coin'),
+        ('en fazla {V} pozisyon', 'at most {V} positions'), ('kara listede', 'on the blacklist'), ("Global spot'ta elde (ters pozisyon)", 'held on Global spot (opposite position)'),
+        ('sözleşme bilgisi yok', 'no contract data'), ('borsanın en küçük işlemi için pay yetmiyor', "the share is too small for the exchange's minimum trade"),
+        ('günlük portföy düşüşü {V} (sınır {W})', 'daily portfolio drop {V} (limit {W})'), ('haftalık portföy düşüşü {V} (sınır {W})', 'weekly portfolio drop {V} (limit {W})'),
+        ('hepsini durdurdun', 'you stopped everything'), ('zaten açık', 'already open'),
+        ('stop {V} uzakta, {W}x kaldıraçta tasfiyeye çok yakın', 'stop is {V} away, too close to liquidation at {W}x'))
+for _a, _b, _n in (('kırılım', 'breakout', 2), ('{2}', '{2}', 3), ('fonlama dönüşü', 'funding flip', 2)):
+    for _c, _d in _BLK:
+        _f = lambda t: t.replace('{V}', '{%d}' % _n).replace('{W}', '{%d}' % (_n + 1))
+        EN[f"{{0}} {{1}} ({_a}): {_f(_c)}"] = f"{{0}} {{1}} ({_b}): {_f(_d)}"
+for _k, _v in {
+    '{0} Global fon hesabından Deneme masasına geçti': '{0} moved from the Global funding account to the trial desk',
+    '{0} Global fon hesabına döndü': '{0} went back to the Global funding account', 'bu çalışmanın sonucu {0} {1}': 'result of this run {0} {1}',
+    'gerekçe bozuldu (kırılım)': 'reason no longer holds (breakout)', 'gerekçe bozuldu ({0})': 'reason no longer holds ({0})', 'gerekçe bozuldu (fonlama dönüşü)': 'reason no longer holds (funding flip)',
+    '{0} saat doldu': '{0} hours passed', 'masa kapatıldı': 'desk closed', 'zarar sınırı': 'loss limit', 'Kapatma': 'Close', 'emri {0}': 'order {0}',
+    ': sinyal gecikti, girilmedi': ': signal came late, not entered',
+    ': açma emri borsaya ulaşmamış (doğrulandı)': ': the open order never reached the exchange (verified)',
+    ': açma emri dolmadan iptal olmuş (doğrulandı)': ': the open order was cancelled unfilled (verified)',
+    ': borsada zarar durdur yoktu; {0} seviyesine eklendi': ': no stop on the exchange; added at {0}',
+    '{0}: zarar sınırı doldu ({1} {2}). İşlemler kapanıyor, kalan para Global fon hesabına dönüyor': '{0}: loss limit reached ({1} {2}). Trades are closing, the remaining money goes back to the Global funding account',
+    'fon hesabında boş {0} yetersiz: en az {1} {2} gerekli. Para gelince kendiliğinden başlar': 'funding account: not enough free {0}, at least {1} {2} needed. It starts by itself when money arrives',
+    '{0}: emrin sonucu öğrenilemedi (bağlantı); borsadan doğrulanacak, emir iki kez verilmez': '{0}: order result unknown (connection); it will be verified on the exchange, the order is not sent twice',
+    ': pozisyon borsada masa dışında değişti ({0} → {1} sözleşme); kayıt borsadan alındı': ': the position changed outside the desk ({0} → {1} contracts); the record was taken from the exchange',
+    ': bu masanın açtığı pozisyon kayıtta yoktu; kapatılıyor': ": a position opened by this desk was missing from the record; closing it",
+}.items():
+    EN.setdefault(_k, _v)
+
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     bad = [k for k in EN if _re.fullmatch(r"[\s{}0-9·/:()\-]*", k)]  # yalnız yer tutucudan oluşan anahtar her şeyi çevirir

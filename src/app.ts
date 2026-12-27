@@ -1,4 +1,4 @@
-const APP_VERSION='1.194.4';
+const APP_VERSION='1.195.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -158,7 +158,7 @@ async function unsealLive(s: Summary, p: string): Promise<any> {
   return unseal(s.live_z,p)}
 /** Kutudaki gerçek hesap alanları. lev (sinyal çekirdeği) levr gibi şifrelidir; eski özette lev kutuda yoksa açık özet kalır. */
 function applyBox(s: Summary, o: any){
-  s.strategies.live=o.strategy;s.okx=o.okx;(s as any).xfer=o.xfer;(s as any).levr=o.levr;(s as any).gspotr=o.gspotr;(s as any).memer=o.memer;
+  s.strategies.live=o.strategy;s.okx=o.okx;(s as any).xfer=o.xfer;(s as any).levr=o.levr;(s as any).gspotr=o.gspotr;(s as any).memer=o.memer;(s as any).denr=o.denr;
   if(o.lev)(s as any).lev=o.lev;if(o.pnl)(s as any).pnl=o.pnl;if(o.port)(s as any).port=o.port;if(o.meme)(s as any).meme=o.meme;if(o.gspot)(s as any).gspot=o.gspot;(s as any).etkin=o.etkin;if(o.settings)s.settings=o.settings}
 
 // Bot kayıtları ayrı "data" dalında tutulur (site her turda yeniden yayınlanmasın diye)
@@ -341,6 +341,7 @@ function render(){
   if(guestOn()){updLine();renderGuest();return} // misafir: yalnız herkese açık özet, işlem düğmesi yok
   updLine();homeChecks();renderMasa();renderDeck();xfRefresh();
   try{kmTick()}catch(e){}
+  try{dnTick()}catch(e){}
   try{homeCmd()}catch(e){}
   fitGuard();
   const L=S.strategies.live;
@@ -874,7 +875,7 @@ function renderLevR(part?: boolean): string {
   const hsNote = (t: string) => { const m = /^GERÇEK (?:(?:AÇ|KAPAT|ENGEL) )?([A-Z0-9]+)/.exec(t || '') || /^([A-Z0-9]+) borsadaki stop /.exec(t || ''); return !!m && typeof hsIsStock === 'function' && hsIsStock(m[1]); };
   const feed = noteFeed((R.log || []).filter((l: any) => l[1] !== 'buy' && l[1] !== 'exit' && !hsNote(l[2])), /^GERÇEK (?:(?:AÇ|KAPAT|ENGEL) )?/, 'ftn');
   return `${cmdScoped('ft')}<h2 class="mh">${ic('i-layers')}Futures<span class="hsum"><em class="rbadge">GERÇEK</em>OKX Global</span><button class="mset" type="button" data-sett="fut">${ic('i-gear')}Ayarlar</button></h2>
-    <div class="card mdesk lvh">${hero}</div>${jobCard('lev', false)}
+    <div class="card mdesk lvh">${hero}</div>${jobCard('lev', false)}${dnEntry()}
     ${pos ? `<h2 class="mh lvs">${sum}</h2><div class="card list gpos lvp">${pos}</div><p class="hint" style="margin:6px 2px 0">Kapatmak için satırı sola kaydır; grafiği görmek için dokun. Çubuk: soldaki uç stop, sağdaki uç hedef.</p>` : ''}
     ${levFlow(false)}${eqCard(R.equity_series, R.funded, split ? ' · hisse dahil' : '')}
     ${deskTrades('ltr', (R.trades || []).filter((t: any) => !isS(t)), 'lev', 'Henüz kapanan gerçek işlem yok; sinyal gelince açılır')}${deskCoins('lco', (R.coins || []).filter((c: any) => !isStk(String(c.inst || '').split('-')[0])), Object.fromEntries(pc.map((p: any) => [p.sym + '-USDT', +p.pnl || 0])), 'lev', (R.fav && R.fav.length ? R.fav : (S as any)?.lev?.fav) || [])}
@@ -1681,7 +1682,7 @@ function xGlobalIc(X: any): string {
   // sayılar ayrı öğede: dil değişince yazılar çevrilir, sayılar olduğu gibi kalır
   const part=(lb: string,v: number)=>`<span class="xgi-p"><span>${lb}</span> <b>${U(v,2)}</b></span>`;
   const fOther=fAll-fFree-fRes,fParts=[part('boşta',fFree)];if(fRes>0.005)fParts.push(part('Global spot\'a ayrılmış',fRes));if(fOther>0.5)fParts.push(part('diğer',fOther));
-  const tParts: string[]=[];if(tr!=null&&fe!=null){tParts.push(part('Futures + Hisse',fe));if(gp!=null&&gp>0.005)tParts.push(part('Global spot',gp));const o=tr-fe-(gp||0);if(o>0.5)tParts.push(part('diğer',o))}
+  const tParts: string[]=[];if(tr!=null&&fe!=null){tParts.push(part('Futures + Hisse',fe));if(gp!=null&&gp>0.005)tParts.push(part('Global spot',gp));const dn=+(S as any)?.denr?.equity||0;if(dn>0.005)tParts.push(part('Deneme masası',dn));const o=tr-fe-(gp||0)-dn;if(o>0.5)tParts.push(part('diğer',o))}
   const coin=X.g_val!=null&&tr!=null?+X.g_val-fAll-tr:null;
   return `<div class="xgi"><div class="xgi-h">${ic('i-globe')}<b>OKX Global'in içinde iki cüzdan</b></div>
     <div class="xgi-r"><span class="xgi-t f">Fon<small>Funding</small></span><div><b>${U(fAll,2)}</b><small>${fParts.join('<i>·</i>')}</small></div></div>
@@ -2020,7 +2021,7 @@ function renderDeck(){
   if(!S||isGuest())return;jobWatch();deckTabs();
   renderOverview();
   if(VIEW==='home')renderHome();
-  if(VIEW==='fut'&&!swDrag){const b=document.getElementById('futBody');setH(b,renderLevR()||`<div class="empty">${ic('i-layers')}<div>Kaldıraç masası verisi bekleniyor</div></div>`)}
+  if(VIEW==='fut'&&!swDrag){const b=document.getElementById('futBody');setH(b,renderLevR()||`<div class="empty">${ic('i-layers')}<div>Kaldıraç masası verisi bekleniyor</div></div>`+dnEntry())}
   if(VIEW==='gspot'&&!swDrag){const b=document.getElementById('gspotBody');setH(b,renderGspot())}
   if(typeof hsDraw==='function')hsDraw(); // Hisse sekmesi (src/hisse.ts): sekme yazısı ve açıksa ekranı
   if(typeof mmDraw==='function')mmDraw(); // Simya sekmesi (src/meme.ts)
@@ -2105,7 +2106,7 @@ function renderHome(){
         !v.on?['','kapalı']:!v.wallet?['pp','cüzdanı bağla']:v.real&&ok&&R2.gate?['',`yeni alım kapalı · ${(R2.positions||[]).length} token`]:v.real&&ok?['on',`${(R2.positions||[]).length} token · ajanlar avda`]:['','gerçek masa kapalı']]})(),
     ['kasa','h4','i-vault','Kasalar',kAll!=null?uh(kAll):X?.kasa?.usd!=null?uh(+X.kasa.usd):'—','',['on',kAll!=null?`dört kasa birlikte · KASA ${usd(+X.kasa.usd)}`:X?.kasa?.usd!=null?'yalnız KASA':'aktarım']]];
   let h=`<h2 class="mh">${ic('i-layers')}Masalar<span class="hsum">dokun, aç</span></h2><div class="hdesk">${desks.map(([v,c,i,n,val,p,[d,st]])=>
-    `<button type="button" data-goto="${v}"><span class="hi ${c}">${ic(i as string)}</span>${p}<span class="hn">${n}</span><span class="hv">${val}</span><span class="hs"><i class="${d}"></i>${st}</span></button>`).join('')}</div>`;
+    `<button type="button" data-goto="${v}"><span class="hi ${c}">${ic(i as string)}</span>${p}<span class="hn">${n}</span><span class="hv">${val}</span><span class="hs"><i class="${d}"></i>${st}</span></button>`).join('')}</div>${dnEntry(true)}`;
   // son hareketler: spot işlemleri + futures kayıtları, zamana göre
   type F=[number,string,string,string,string,string];const fd: F[]=[];
   for(const t of (sp.recent||[]).slice(0,40)){const sell=t.side==='SAT';fd.push([t.ts,'h1','i-coins',`${sym(t.inst)} ${sell?'satıldı':'alındı'}`,`Spot · ${t.reason||''}`,sell?`<span class="hx ${cls(t.pnl)||'z'}">${sgn(t.pnl)} TL</span>`:`<span class="hx b">${tl(t.amount,0)}</span>`])}
@@ -2161,8 +2162,8 @@ function renderOverview(){
   const GS0: any=(S as any).gspotr,GS: any=liveG(GS0),gE=GS?gReal(GS):0;
   // Global hesap = futures masası + Global spot masası + hiçbir masaya ayrılmamış boş para (ör. yeni gelen aktarım)
   // boştaki para botun kendi rakamlarından (aynı ana ait) hesaplanır; masaların tutarı canlı fiyatla yazılır
-  const fE=R?.funded?Math.max(0,+R.equity||0):0,gFree=Math.max(0,(+X.g_val||0)-(GS0?gReal(GS0):0)-(R0?.funded?Math.max(0,+R0.equity||0):0));
-  const parts: [string,string,string,number][]=[['tr','Spot · OKX TR','i-bank',+X.tr_total||0],...(gE?[['gs','Global','i-globe',gE]] as [string,string,string,number][]:[]),...(R?.funded&&gFree>=0.5?[['gb','Global boşta','i-globe',gFree]] as [string,string,string,number][]:[]),['g','Futures · Global','i-layers',R?.funded?fE:Math.max(0,(+X.g_val||0)-gE)]];
+  const fE=R?.funded?Math.max(0,+R.equity||0):0,dE=Math.max(0,+(S as any).denr?.equity||0),gFree=Math.max(0,(+X.g_val||0)-dE-(GS0?gReal(GS0):0)-(R0?.funded?Math.max(0,+R0.equity||0):0));
+  const parts: [string,string,string,number][]=[['tr','Spot · OKX TR','i-bank',+X.tr_total||0],...(gE?[['gs','Global','i-globe',gE]] as [string,string,string,number][]:[]),...(R?.funded&&gFree>=0.5?[['gb','Global boşta','i-globe',gFree]] as [string,string,string,number][]:[]),['g','Futures · Global','i-layers',R?.funded?fE:Math.max(0,(+X.g_val||0)-gE-dE)],...(dE>=0.01?[['dn','Deneme masası','i-flag',dE]] as [string,string,string,number][]:[])];
   // Hisse payı açıkken Futures'ın o kısmı ayrı görünür (iki kese; toplam değişmez)
   {const hp=typeof hsPct==='function'?hsPct():0,gi=parts.findIndex(p=>p[0]==='g');if(hp>0&&gi>=0&&parts[gi][3]>0){const fs=futSplit(),h=fs[0]+fs[1]>0?parts[gi][3]*fs[1]/(fs[0]+fs[1]):parts[gi][3]*hp;parts[gi]=[...parts[gi].slice(0,3),parts[gi][3]-h] as any;parts.splice(gi+1,0,['hs','Hisse','i-trend',h])}}
   // Simya cüzdanı (Simya masası) borsaların dışında ayrı kese: toplama ve kâr/zarara katılır
@@ -2170,7 +2171,7 @@ function renderOverview(){
   if(mV>=0.01)parts.push(['mm','Simya','i-bolt',mV]);
   parts.push(['k','KASA','i-vault',+X.kasa?.usd||0]);
   const tot=[X.tr_total,X.g_val,X.kasa?.usd].every((v: any)=>v!=null)?parts.reduce((a,p)=>a+p[3],0):null;
-  const sP=(liveEquity(sp)-spotBase(sp))/r,fP=R?.funded?+R.pnl||0:0,gP=GS?.funded?+GS.pnl||0:0,mP=MR?.start?+MR.pnl||0:0,all=sP+fP+gP+mP;
+  const sP=(liveEquity(sp)-spotBase(sp))/r,fP=R?.funded?+R.pnl||0:0,gP=GS?.funded?+GS.pnl||0:0,mP=MR?.start?+MR.pnl||0:0,dP=+(S as any).denr?.total||0,all=sP+fP+gP+mP+dP+(+(S as any).denr?.upl||0);
   OV_ALL=all; // Özet sekmesinin kutusu: toplam kâr/zarar (bkz. deckTabs)
   
   const sum=Math.max(1,tot||0);
@@ -2178,7 +2179,7 @@ function renderOverview(){
   // bugün: Spot (gün başından), Futures (gün başından, bot), Global spot ve Simya (bugün kapanan işlemler)
   const d0=new Date();d0.setHours(0,0,0,0);const t0=d0.getTime();
   const todayClosed=(L: any[])=>(L||[]).reduce((a: number,t: any)=>a+((+t?.ts||0)>=t0&&isFinite(+t?.pnl)&&t.side!=='AL'?+t.pnl:0),0);
-  const today=(+(sp as any).today_pnl||0)/r+(+R0?.today||0)+todayClosed(GS0?.trades)+todayClosed(MR?.trades);
+  const today=(+(sp as any).today_pnl||0)/r+(+R0?.today||0)+todayClosed(GS0?.trades)+todayClosed(MR?.trades)+todayClosed((S as any).denr?.trades);
   // risk halkası: paranın ne kadarı açık pozisyonda (Spot coinleri, Futures teminatı, Global spot coinleri, Simya tokenleri)
   const inPos=((sp.positions||[]) as any[]).reduce((a,p)=>a+(+p.value||0),0)/r+((R?.positions||[]) as any[]).reduce((a,p)=>a+(+p.margin||0)+(+p.pnl||0),0)
     +((GS?.positions||[]) as any[]).reduce((a,p)=>a+(+p.val||0),0)+((MR?.positions||[]) as any[]).reduce((a,p)=>a+(+p.val||0),0);
@@ -3582,7 +3583,7 @@ async function save_(obj?: Settings, msg?: string, keepDraft?: boolean, retry = 
     const [fr,sha0]=await cloudGet();
     // Başka cihazdan/ekrandan gelmiş bekleyen istekler (satış, alım, aktarım, masa komutu, çevirme, hepsini sat, bildirim temizleme) bu kayıtla silinmesin
     {const d:any=data;
-      d.stop_all=fr.stop_all===true; // yalnız "Hepsini durdur" düğmesi değiştirir; ayar kaydı eski değerle geri açmasın
+      d.deneme=fr.deneme;d.stop_all=fr.stop_all===true; // yalnız "Hepsini durdur" düğmesi değiştirir; ayar kaydı eski değerle geri açmasın
       for(const k of ['sell','convert'])if((fr[k]?.ts||0)>(d[k]?.ts||0))d[k]=fr[k];
       if((+fr.liquidate||0)>(+d.liquidate||0))d.liquidate=fr.liquidate;
       if(fr.notify&&d.notify&&(fr.notify.cleared||0)>(d.notify.cleared||0))d.notify.cleared=fr.notify.cleared;
@@ -3646,7 +3647,7 @@ document.getElementById('closeHist').onclick=()=>showHist(false);
 function showSettings(on){overlayView(on);document.getElementById('mainv').hidden=on;document.getElementById('setv').hidden=!on;
   document.querySelector('header').hidden=on;scrollTo(0,0);if(on)loadSettings();else pollMarket();navSave()}
 document.getElementById('openSet').onclick=()=>showSettings(true);
-document.getElementById('kuralBtn').onclick=()=>showKural(true);document.getElementById('closeKural').onclick=()=>showKural(false);kmBind();
+document.getElementById('kuralBtn').onclick=()=>showKural(true);document.getElementById('closeKural').onclick=()=>showKural(false);kmBind();dnBind();
 document.getElementById('closeSet').onclick=()=>{if(draft&&JSON.stringify(orig)!==JSON.stringify(clean(draft))&&!confirmLeave())return;showSettings(false)};
 let leaveArm=0;function confirmLeave(){if(leaveArm)return true;leaveArm=1;toast('Kaydedilmemiş değişiklik var. Çıkmak için geri tuşuna tekrar dokun.');setTimeout(()=>leaveArm=0,3500);return false}
 
@@ -3824,6 +3825,7 @@ function backLayer(): boolean {
   if (!document.getElementById('setv').hidden) { document.getElementById('closeSet').click(); return true; }
   if (!document.getElementById('histv').hidden) { showHist(false); return true; }
   if (!document.getElementById('kuralv').hidden) { showKural(false); return true; }
+  if (!document.getElementById('denv').hidden) { showDen(false); return true; }
   if (!document.getElementById('masav').hidden) { showMasa(false); return true; }
   if (VIEW !== 'home') { showView('home'); return true; }
   return false;

@@ -26,7 +26,7 @@ const KM_FAIL: Record<string, string> = {half: 'iki yarının ikisi de artıda d
 /** Yedekten ayar geri yüklenirken DOKUNULMAYAN alanlar: tek seferlik istekler ve zaman damgalı tetikler (eski bir değer
  *  yeniden satış / sıfırlama / aktarım başlatmasın), görünüm, bildirim kanalı, cüzdan, bölüştürme sayaçları. */
 const KM_KEEP = ['sell', 'convert', 'liquidate', 'clear', 'clear_all', 'buy', 'desk_cmd', 'kural_req', 'xfer_req', 'xfer_cancel', 'dust', 'test_req',
-  'live_reset', 'stop_all', 'lang', 'theme', 'accent'];
+  'live_reset', 'stop_all', 'deneme', 'lang', 'theme', 'accent'];
 const KM_KEEP_SUB: Record<string, string[]> = {lev: ['real_reset', 'ret', 'add_fold', 'preset'], gspot: ['add_fold', 'preset'], meme: ['real_reset', 'wallet'],
   notify: ['cleared', 'topic', 'token']};
 let KM_TAB = 'kur', KM_ON = false, KM_V = -1, KM_AT = 0, KM_BUSY = false, KM_HIST: any[] = [], KM_BAK: any[] | null = null, KM_LOCK = false;

@@ -1,9 +1,9 @@
 // Masal: sürüm numaralı dosyalar önbellekten anında, sayfa önce ağdan (yavaşsa önbellekten) gelir; çevrimdışıyken son kopya açılır.
-const CACHE = 'masal-1.194.4';
+const CACHE = 'masal-1.195.0';
 const VER = CACHE.slice(6);
 // Kabuk, sayfanın istediği adreslerle (app.js?v=sürüm) saklanır: yeni sürüm kurulur kurulmaz çevrimdışı da açılır,
 // güncellemede kod yeniden indirilmez. Tarayıcının kendi ara belleği atlanır (eski kopya yeni sürüm diye saklanmasın).
-const SHELL = ['./', 'index.html', 'hisse.js?v=' + VER, 'meme.js?v=' + VER, 'kurallar.js?v=' + VER, 'app.js?v=' + VER, 'en.json?v=' + VER, 'manifest.webmanifest', 'favicon.svg?v=4', 'logo-192.png', 'logo-512.png'];
+const SHELL = ['./', 'index.html', 'hisse.js?v=' + VER, 'meme.js?v=' + VER, 'kurallar.js?v=' + VER, 'deneme.js?v=' + VER, 'app.js?v=' + VER, 'en.json?v=' + VER, 'manifest.webmanifest', 'favicon.svg?v=4', 'logo-192.png', 'logo-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting()));

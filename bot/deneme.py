@@ -1,0 +1,676 @@
+"""Deneme masası (GERÇEK): bir videoda anlatılan giriş fikirlerinin bizim yorumumuz, OKX Global vadelide, ayrı ve sınırlı parayla.
+
+Videonun kesin kuralları bilinmiyor; buradaki tanımlar geçmiş fiyatlarda sınandı ve ZARAR ETTİ:
+1 Nisan – 24 Aralık 2026, 7 kripto + petrol, ücret + kayma + fonlama dahil: kırılım −%16, fonlama −%21, VWAP −%32, 40 ayarın
+40'ı ekside. Masa, kaybetmesi göze alınan ayrı bir tutarla denemek içindir. Kapalı ve bütçesiz gelir.
+
+  Kırılım  15 dk kapanışı son 24 saatin zirvesini / dibini aşar, hacim önceki 24 saat ortalamasının en az 6 katı
+  VWAP     fiyat 12 mum günlük VWAP'ın bir yanında kaldıktan sonra öbür yanına kapanır, hacim en az 2 kat
+  Fonlama  art arda 3 aynı işaretli fonlamadan sonra işaret döner; yeni işaretin tersine girilir
+Çıkış: zarar durdur 4 ATR (15 dk) borsada; hedef 8 ATR (VWAP'ta iz süren stop); gerekçe bozulursa ya da 24 saat dolunca kapanır.
+
+Para ayrımı:
+  - Açılınca bütçe kadar USDT Global fon hesabından işlem hesabına geçer (o çalışmada bir kez); zarar edince yeniden doldurulmaz.
+    Kapatılınca (ya da zarar sınırında) işlemler kapanır, kalan paranın tamamı fon hesabına döner.
+  - Yalıtılmış (izole) teminat: bir işlem kendi teminatından fazlasını kaybedemez; teminat kasanın 1/5'i.
+  - Aynı işlem hesabını kullanan Futures bu parayı ve pozisyonları görmez (share); aktarımlar boş parasını almaz (FREE).
+  - Portföy freninin hesabına girmez (port.equity bu kaydı okumaz): zararı öteki masaları durdurmaz. Fren ya da "Hepsini durdur"
+    devredeyken bu masa da yeni işlem açmaz.
+  - Aynı coinde Futures ile birlikte pozisyon tutulmaz: OKX o pozisyonları tek pozisyonda birleştirir, kaldıraç da coin başınadır.
+Borsaya dokunan bütün işler Futures masasıyla aynı kilit (kaldirac_gercek._LOCK) altında yürür: iki masa birbirinin ara durumunu görmez."""
+import copy
+import json
+import math
+import os
+import threading
+import time
+
+from . import config, haber, httpcache, transfer
+from . import kaldirac_gercek as K
+
+DEFAULT = {"on": False, "budget": 0.0, "lev": 3, "brk": True, "vwap": False, "fund": False, "stop_pct": 50, "start": 0}
+LEVS = (1, 2, 3, 5, 10, 20)
+COINS = ("BTC", "ETH", "SOL", "HYPE", "XRP", "ZEC", "DOGE", "CL", "BZ")  # sınanan evren (CL, BZ: petrol)
+OIL = ("CL", "BZ")     # petrolde fonlama kuralı sınanmadı
+MIN_BUDGET = 20.0      # USDT: altında teminat payı borsanın en küçük işlemine yetmez
+SLOT = 5               # en çok pozisyon; teminat kasanın 1/SLOT'u
+Q = 900_000            # ms: 15 dk
+HOLD = 96              # mum: en çok 24 saat
+S_ATR = 4.0            # zarar durdur mesafesi (ATR)
+FAR_ATR = 40.0         # iz süren stopta borsaya yazılan uzak hedef (emir hedefsiz bağlanamıyor)
+FRESH = 90             # sn: mum kapanışından sonra giriş için en geç süre (bayat sinyale girilmez)
+SYNC = 10
+CL = "msld"            # açma emirlerinin kimlik öneki (Futures: mslf)
+TITLE = "Deneme"
+RULE = {"B": "kırılım", "A": "VWAP", "C": "fonlama dönüşü"}
+FREE = {"v": 0.0}      # işlem hesabında bu masanın boş USDT'si: aktarımlar (transfer.g_buyable / g_trade_free) dokunmaz
+_W = {"t": None, "R": None, "cfg": None, "pub": "", "sync": 0.0, "try": 0.0, "orph": 0.0, "held": False}
+
+
+# ---------- kurallar (saf işlevler; sınamadaki kodla aynı sonucu verir: tools/test_deneme.py) ----------
+def calc(rows):
+    """Kapanmış mumlardan (ts, yüksek, düşük, kapanış, USDT hacmi) son mumun göstergeleri; veri yetmezse None."""
+    if len(rows) < 110:
+        return None
+    atr, pc = 0.0, rows[0][3]
+    for i, r in enumerate(rows):
+        tr = max(r[1] - r[2], abs(r[1] - pc), abs(r[2] - pc))
+        atr = tr if i == 0 else atr + 2 / 15 * (tr - atr)
+        pc = r[3]
+    day = rows[-1][0] // 86_400_000
+    pv = v = 0.0
+    side = []  # günün mumlarında kapanış VWAP'ın üstünde mi
+    vw = rows[-1][3]
+    for r in rows:
+        if r[0] // 86_400_000 != day:
+            continue
+        pv, v = pv + (r[1] + r[2] + r[3]) / 3 * r[4], v + r[4]
+        vw = pv / v if v > 0 else r[3]
+        side.append(r[3] > vw)
+    prev = rows[-97:-1]
+    m = sum(r[4] for r in prev) / 96
+    return {"t": rows[-1][0], "c": rows[-1][3], "atr": atr, "vw": vw, "n": len(side) - 1, "side": side,
+            "vr": rows[-1][4] / m if m > 0 else 0.0, "hh": max(r[1] for r in prev), "ll": min(r[2] for r in prev)}
+
+
+def fund_flip(rates, t):
+    """rates: [(an ms, oran)] eskiden yeniye. t anında ödenen fonlama, önceki 3 aynı işaretliden sonra işaret değiştirdiyse yeni işaret."""
+    r = [x for x in rates if x[0] <= t]
+    if len(r) < 4 or r[-1][0] != t or r[-1][0] - r[-4][0] >= 30 * 3_600_000:
+        return 0
+    s = [(x[1] > 0) - (x[1] < 0) for x in r[-4:]]
+    return s[3] if s[3] and s[0] == s[1] == s[2] == -s[3] else 0
+
+
+def signals(k, cfg, flip=0):
+    """Son kapanmış mumun giriş sinyalleri: [(kural, yön, gerekçe seviyesi)]."""
+    out = []
+    if cfg.get("brk") and k["vr"] >= 6:
+        if k["c"] > k["hh"]:
+            out.append(("B", 1, k["hh"]))
+        elif k["c"] < k["ll"]:
+            out.append(("B", -1, k["ll"]))
+    if cfg.get("vwap") and k["vr"] >= 2 and k["n"] >= 12:
+        up, old = k["side"][-1], k["side"][-13:-1]
+        if up and not any(old):
+            out.append(("A", 1, None))
+        elif not up and all(old):
+            out.append(("A", -1, None))
+    if cfg.get("fund") and flip:
+        out.append(("C", -flip, flip))
+    return out
+
+
+def broken(p, k, sign=0):
+    """Girişin gerekçesi son mumda bozuldu mu? sign: bu mumun başında ödenen fonlamanın işareti (yoksa 0)."""
+    s = p["side"]
+    if p["rule"] == "A":
+        return k["n"] >= 8 and s * (k["c"] - k["vw"]) < 0
+    if p["rule"] == "B":
+        return s * (k["c"] - p["lvl"]) < 0
+    return bool(sign) and sign == -p["lvl"]
+
+
+# ---------- ayar ve kayıt ----------
+def cfg_of(S):
+    d = (S or {}).get("deneme") if isinstance((S or {}).get("deneme"), dict) else {}
+
+    def num(k, lo, hi):
+        try:
+            v = float(d.get(k, DEFAULT[k]))
+        except (TypeError, ValueError):
+            return float(DEFAULT[k])
+        return min(hi, max(lo, v)) if math.isfinite(v) else float(DEFAULT[k])
+    c = {k: d.get(k, DEFAULT[k]) is True for k in ("brk", "vwap", "fund")}
+    c.update(budget=round(num("budget", 0, 100_000), 2), stop_pct=num("stop_pct", 10, 100), start=int(num("start", 0, 1e15)),
+             lev=max(x for x in LEVS if x <= num("lev", 1, 20)))
+    c["on"] = d.get("on") is True and c["budget"] >= MIN_BUDGET and any(c[k] for k in ("brk", "vwap", "fund"))
+    return c
+
+
+def blank():
+    return {"v": 1, "on": False, "funded": 0.0, "realized": 0.0, "pos": {}, "opening": {}, "mv": None, "filled": False, "start": 0, "dead": "",
+            "trades": [], "log": [], "equity": [], "err": "", "sync": 0, "bar": 0, "eq": 0.0}
+
+
+def active(R):
+    """Masanın borsada parası, pozisyonu ya da sonuçlanmamış işi var mı?"""
+    return bool(R and (R["funded"] > 0 or R["pos"] or R["opening"] or R["mv"]))
+
+
+def money(R):
+    """(anlık değer, boş USDT). Nakit = yatırılan + kapanan sonuçlar + açık pozisyonların şimdiye kadar ödediği ücret / fonlama."""
+    cash = R["funded"] + R["realized"] + sum(p.get("rpl", 0.0) for p in R["pos"].values())
+    return (cash + sum(p.get("upl", 0.0) for p in R["pos"].values()),
+            max(0.0, cash - sum(p.get("margin", 0.0) for p in R["pos"].values())))
+
+
+def _refresh(R):
+    eq, free = money(R)
+    m = R["mv"] or {}
+    R["eq"] = round(eq, 4)
+    FREE["v"] = round(free + (m["amt"] if m.get("way") == "in" and m.get("st") == "ask" else 0.0), 4)  # yoldaki bütçe de korunur
+
+
+def holds(c):
+    """Bu coinde masanın pozisyonu ya da sonucu bekleyen emri var mı? (Futures aynı coinde işlem açmaz)"""
+    R = _W["R"]
+    return bool(R) and (c in R["pos"] or c in R["opening"])
+
+
+def share(live, pre=None):
+    """Futures eşitlemesi için (aynı kilit altında): (bu masanın değeri, boş parası, ara durumda mı, masanın coinleri çıkmış liste).
+    Masanın hiçbir şeyi yoksa None: Futures eskisi gibi çalışır. pre / live: bakiyeden hemen önce ve sonra okunan pozisyonlar;
+    bakiye o ikisinin arasındaki fiyatla ölçülmüştür, ortalaması alınır. Arada fiyat sıçradıysa okuma kullanılmaz."""
+    R = _W["R"]
+    if not active(R):
+        return None
+    out = {c: x for c, x in live.items() if not (holds(c) and (x.get("mgnMode") or "isolated") == "isolated")}
+    miss, jump = False, 0.0
+    for c, p in R["pos"].items():
+        x, y = live.get(c), (pre or {}).get(c)
+        if x and (x.get("mgnMode") or "isolated") == "isolated":
+            _mark(p, x)
+            jump += float((y or x).get("upl") or 0) - p["upl"]
+        else:
+            miss = True  # borsada kapanmış, sonucu henüz okunmadı
+    _refresh(R)
+    return R["eq"] + jump / 2, FREE["v"], bool(miss or abs(jump) > 0.4 or R["opening"] or (R["mv"] or {}).get("st") == "ask"), out
+
+
+def mine(D, c, since):
+    """Bu coindeki pozisyonu bu masanın emri mi açtı (emir geçmişinden)? Futures onu "elle açılmış" sanıp almasın."""
+    if not (_W["R"] or {}).get("start"):
+        return False  # masa hiç açılmadı: Futures'ın yolu eskisiyle aynıdır, borsaya sorulmaz
+    return c in COINS and any(
+        str(o.get("clOrdId") or "").startswith(CL) and float(o.get("accFillSz") or 0) > 0 and str(o.get("reduceOnly")) != "true"
+        and int(o.get("fillTime") or o.get("uTime") or 0) >= since
+        for o in D.ex.req("GET", f"/api/v5/trade/orders-history?instType=SWAP&instId={c}-USDT-SWAP&ordType=market&state=filled&limit=20"))
+
+
+def _note(R, kind, text):
+    print("[deneme]", text)
+    R["log"] = (R["log"] + [[int(time.time() * 1000), kind, text]])[-80:]
+    if kind in ("buy", "exit") or text.startswith("MASA DURDU"):
+        R.setdefault("out", []).append([kind, text])
+
+
+def _once(R, key, kind, text):
+    """Aynı durum sürdükçe not bir kez yazılır."""
+    if R.get("told") != key:
+        R["told"] = key
+        _note(R, kind, text)
+
+
+def _mark(p, x):
+    p.update(now=float(x.get("markPx") or x.get("last") or p["entry"]), upl=float(x.get("upl") or 0), rpl=float(x.get("realizedPnl") or 0),
+             liq=float(x.get("liqPx") or 0) or p.get("liq"), margin=float(x.get("margin") or x.get("imr") or p["margin"]))
+
+
+# ---------- para: Fon ↔ İşlem ----------
+def _fund_free(D):
+    from . import gspot
+    return max(0.0, D.ex.funding("USDT") - gspot.FUNDRES["v"] - transfer.MRES["v"] - transfer.HOLD["v"])
+
+
+def _plan(R, way, amt):
+    """Aktarım önce kayda geçer, kayıt yazıldıktan sonra yapılır: bot o an kapanırsa sonucu kimliğiyle sorulur."""
+    R["mv"] = {"way": way, "amt": round(amt, 2), "cid": "dn" + os.urandom(8).hex(), "ts": time.time(), "st": "new"}
+
+
+def _moved(R):
+    m, R["mv"] = R["mv"], None
+    if m["way"] == "in":
+        R["funded"], R["filled"] = round(R["funded"] + m["amt"], 4), True
+        _note(R, "info", f"{config.usdt(m['amt'])} Global fon hesabından Deneme masasına geçti")
+    else:
+        pnl = R["realized"]
+        R.update(funded=0.0, realized=0.0, filled=False)
+        _note(R, "info", f"{config.usdt(m['amt'])} Global fon hesabına döndü · bu çalışmanın sonucu {config.usdt(pnl, True)}")
+    _refresh(R)
+
+
+def _transfer(D, R):
+    m = R["mv"]
+    if m["st"] == "new":
+        if _W["pub"] != m["cid"] or time.time() - m["ts"] < 6:
+            return  # kayıt henüz diske / buluta yazılmadı
+        m["st"], m["ts"] = "ask", time.time()
+        _refresh(R)  # gelen para, gelir gelmez korunur
+        a, b = (transfer.FUNDING, transfer.TRADING) if m["way"] == "in" else (transfer.TRADING, transfer.FUNDING)
+        try:
+            D.ex.move("USDT", m["amt"], a, b, m["cid"])
+        except Exception as e:
+            if not K._rejected(e):
+                return  # yanıt kayboldu: sonuç aktarımın kimliğiyle sorulur
+            R["mv"], R["mv_wait"] = None, time.time() + 300
+            _refresh(R)
+            _note(R, "risk", f"Para aktarımı borsada reddedildi: {str(e)[:100]}; 5 dk sonra yeniden denenecek")
+            return
+        _moved(R)
+        return
+    if time.time() - m.get("ask", 0) < 5:
+        return
+    m["ask"] = time.time()
+    st = D.ex.move_state(m["cid"])
+    if st == "success":
+        _moved(R)
+    elif st in ("failed", "none") and time.time() - m["ts"] > 20:
+        R["mv"] = None  # yapılmamış: koşul sürüyorsa yeni kimlikle yeniden planlanır
+        _refresh(R)
+    elif time.time() - m["ts"] > 600:
+        if m["way"] == "in":
+            R["mv"], R["dead"] = None, "bütçe aktarımının sonucu öğrenilemedi; OKX'te Fon ve İşlem bakiyene bak"
+            _refresh(R)
+            _note(R, "risk", "MASA DURDU: " + R["dead"])
+        else:
+            _moved(R)
+            _note(R, "risk", "Fon hesabına dönüşün sonucu öğrenilemedi; OKX'te Fon ve İşlem bakiyene bak")
+
+
+# ---------- borsa ----------
+def _fut_busy(c):
+    F = K._W["R"] or {}
+    return c in (F.get("pos") or {}) or c in (F.get("opening") or {})
+
+
+def _shut(D, R, c, why):
+    p = R["pos"][c]
+    p["closing"], p["close_try"] = p.get("closing") or why, time.time()
+    try:
+        D.close(c, p["side"])
+        _note(R, "info", f"Kapatma emri {c} · {p['closing']}")
+    except Exception as e:
+        R["err"] = f"{c} kapatılamadı, yeniden denenecek: {e}"[:200]  # eşitleme 30 sn'de bir yeniden dener
+
+
+def _open(D, R, cfg, c, k, sg, live):
+    rule, side, lvl = sg
+    if holds(c):
+        return False  # bu coinde zaten işlem var: sınamada da ikinci kez girilmez, not yazılmaz
+    name = "UZUN" if side > 0 else "KISA"
+    hb, hw = haber.banned(f"{c}-USDT")
+    bad = (cfg["hold"] if cfg.get("hold") else "Futures masasında açık" if _fut_busy(c)
+           else "borsada bu coinde başka pozisyon var" if c in live else f"en fazla {SLOT} pozisyon" if len(R["pos"]) + len(R["opening"]) >= SLOT
+           else "kara listede" if config.banned("lev", c) else f"haber: {hw}" if hb
+           else "Global spot'ta elde (ters pozisyon)" if side < 0 and c in cfg.get("spot", ()) else None)
+    sp = None if bad else D.specs().get(f"{c}-USDT-SWAP")
+    if not bad and not sp:
+        bad = "sözleşme bilgisi yok"
+    if bad:
+        _note(R, "risk", f"ENGEL {c} {name} ({RULE[rule]}): {bad}")
+        return False
+    lev = min(cfg["lev"], max(1, int(sp.get("lever") or cfg["lev"])))
+    px, d = k["c"], S_ATR * k["atr"]
+    if not d > 0 or d / px >= 0.8 / lev:
+        _note(R, "risk", f"ENGEL {c} {name} ({RULE[rule]}): stop %{d / px * 100:.1f} uzakta, {lev}x kaldıraçta tasfiyeye çok yakın")
+        return False
+    eq, free = money(R)
+    n = math.floor(min(eq / SLOT, free) * 0.97 * lev / px / sp["ctVal"] / sp["lotSz"] + 1e-9) * sp["lotSz"]
+    if n < sp["minSz"]:
+        _note(R, "risk", f"ENGEL {c} {name} ({RULE[rule]}): borsanın en küçük işlemi için pay yetmiyor")
+        return False
+    stop = px - side * d
+    tp = max(px + side * (FAR_ATR * k["atr"] if rule == "A" else 2 * d), sp["tickSz"])
+    D.lever(c, side, lev)
+    cl = CL + os.urandom(12).hex()
+    w = {"cl": cl, "side": side, "ts": int(time.time() * 1000), "stop": stop, "tp": tp, "lev": lev, "ct": sp["ctVal"], "rule": rule, "lvl": lvl,
+         "d": d, "bar": k["t"] + Q}
+    R["opening"][c] = w  # kimlik gönderimden önce kayda geçer: yanıt kaybolsa da emir bununla bulunur
+    try:
+        avg, filled = D.open(c, side, n, stop, tp, lev, cl)
+    except Exception as e:
+        if K._rejected(e):
+            del R["opening"][c]
+            _note(R, "risk", f"{c} {name}: borsa emri almadı · {str(e)[:100]}")
+        else:
+            _note(R, "risk", f"{c} {name}: emrin sonucu öğrenilemedi (bağlantı); borsadan doğrulanacak, emir iki kez verilmez")
+        return False
+    _book(R, c, w, avg, filled)
+    return True
+
+
+def _book(R, c, w, avg, filled):
+    R["opening"].pop(c, None)
+    p = K.R_pos(w["side"], avg, filled, w["ct"], w["lev"], w["stop"], w["tp"], RULE[w["rule"]], ts=w["ts"])
+    p.update(rule=w["rule"], lvl=w["lvl"], d=w["d"], bar=w["bar"], rpl=-p["qty"] * avg * 0.0005)
+    R["pos"][c] = p
+    _note(R, "buy", f"AÇ {c} {'UZUN' if p['side'] > 0 else 'KISA'} {p['lev']}x · {p['why']} · teminat {config.usdt(p['margin'])} · "
+                    f"zarar durdur {p['stop']:.6g}" + (f" / hedef {p['tp']:.6g}" if w["rule"] != "A" else " (iz sürer)"))
+
+
+def _closed(D, R, c):
+    """Borsada kapanmış pozisyonun kesin sonucu (ücret, fonlama, varsa tasfiye dahil) kayda geçer."""
+    p, h, herr = R["pos"][c], None, False
+    if not p.get("closing") and time.time() * 1000 - p["ts"] < 15_000:
+        return  # yeni açıldı: borsa listesi gecikmiş olabilir
+    try:
+        h = D.last_closed(c)
+    except Exception:
+        herr = True
+    if h and int(h.get("uTime") or 0) < p["ts"]:
+        h = None
+    part = bool(h) and str(h.get("type") or "") in ("1", "4", "5")
+    if (h is None or part) and time.time() - p.setdefault("gone_ts", time.time()) < (600 if herr or part else 30):
+        return
+    pnl = float(h.get("realizedPnl") or h.get("pnl") or 0) if h else p.get("rpl", 0.0) + p.get("upl", 0.0)
+    why = ("tasfiye" if h and str(h.get("type")) == "3" else p.get("closing") or ("borsadaki zarar durdur / hedef" if h else "borsada kapanmış (sonuç tahmini)"))
+    del R["pos"][c]
+    R["realized"] = round(R["realized"] + pnl, 6)
+    pct = pnl / p["margin"] * 100 if p.get("margin") else 0
+    side = "UZUN" if p["side"] > 0 else "KISA"
+    R["trades"] = (R["trades"] + [{"ts": int(time.time() * 1000), "sym": c, "side": side, "pnl": round(pnl, 4), "pct": round(pct, 1), "reason": why,
+                                   "open": p["ts"], "real": True, "rule": RULE[p["rule"]], "lev": p["lev"]}])[-300:]
+    _note(R, "exit", f"KAPAT {c} {side} · {config.usdt(pnl, True)} (teminata göre {config.pct_s(pct)}) · {why}")
+
+
+def _guard(D, R, c, p, x):
+    """Borsada zarar durdur dakikada bir doğrulanır; yoksa yeniden konur, fiyat geçmişse pozisyon kapanır."""
+    if p.get("closing") or time.time() - p.get("stop_chk", 0) < 60:
+        return
+    p["stop_chk"] = time.time()
+    try:
+        if D.has_stop(c):
+            return
+        if p["side"] * (p["now"] - p["stop"]) <= 0:
+            _shut(D, R, c, "borsada stop yoktu ve fiyat stopu geçti")
+        else:
+            D.place_stop(c, p["side"], p["stop"])
+            _note(R, "risk", f"{c}: borsada zarar durdur yoktu; {p['stop']:.6g} seviyesine eklendi")
+    except Exception as e:
+        R["err"] = f"{c} stop kontrolü: {e}"[:200]
+
+
+def _pending(D, R, c, stop):
+    """Sonucu öğrenilemeyen açma emri kendi kimliğiyle sorulur."""
+    w = R["opening"][c]
+    o = D.find(c, w["cl"])
+    if o is None:
+        if time.time() * 1000 - w["ts"] > K.OPEN_WAIT:
+            del R["opening"][c]
+            _note(R, "info", f"{c}: açma emri borsaya ulaşmamış (doğrulandı)")
+        return
+    if o.get("state") not in ("filled", "canceled", "mmp_canceled"):
+        return
+    if float(o.get("accFillSz") or 0) <= 0:
+        del R["opening"][c]
+        _note(R, "info", f"{c}: açma emri dolmadan iptal olmuş (doğrulandı)")
+        return
+    _book(R, c, w, float(o.get("avgPx") or 0), float(o["accFillSz"]))
+    if stop:
+        _shut(D, R, c, stop)
+
+
+def _orphans(D, R, live):
+    """Kayıtta olmayan ama bu masanın emriyle açılmış pozisyon (bot emirden hemen sonra kapandıysa / kayıt açılamadıysa): kapatılır."""
+    if time.time() - _W["orph"] < 60:
+        return
+    _W["orph"] = time.time()
+    for c, x in live.items():
+        if c in COINS and not holds(c) and not _fut_busy(c) and (x.get("mgnMode") or "isolated") == "isolated" and mine(D, c, int(float(x.get("cTime") or 0)) - 10_000):
+            pos = float(x.get("pos") or 0)
+            side = (1 if x["posSide"] == "long" else -1) if x.get("posSide") in ("long", "short") else (1 if pos > 0 else -1)
+            _note(R, "risk", f"{c}: bu masanın açtığı pozisyon kayıtta yoktu; kapatılıyor")
+            D.close(c, side)
+
+
+def sync(D, R, cfg):
+    """Borsayla eşitleme + para aktarımı. K._LOCK altında çağrılır. Dönen: borsadaki bütün pozisyonlar."""
+    R["err"] = ""
+    live = D.positions()
+    renew = cfg["on"] and cfg["start"] != R["start"]  # yeniden "Aç"a basıldı: eldekiler kapanınca yeni çalışma başlar
+    stop = "masa kapatıldı" if not cfg["on"] or renew else "zarar sınırı" if R["dead"] else ""
+    for c in list(R["opening"]):
+        try:
+            _pending(D, R, c, stop)
+        except Exception as e:
+            R["err"] = f"{c} emri sorulamadı: {e}"[:200]
+    for c, p in list(R["pos"].items()):
+        x = live.get(c)
+        if not x or (x.get("mgnMode") or "isolated") != "isolated":
+            _closed(D, R, c)
+            continue
+        p.pop("gone_ts", None)
+        _mark(p, x)
+        n = abs(float(x.get("pos") or 0))
+        if n > 0 and abs(n - p["contracts"]) > 1e-9 and not p.get("closing"):
+            _note(R, "risk", f"{c}: pozisyon borsada masa dışında değişti ({p['contracts']:g} → {n:g} sözleşme); kayıt borsadan alındı")
+            p.update(qty=p["qty"] * n / p["contracts"], contracts=n, entry=float(x.get("avgPx") or p["entry"]))
+            try:
+                D.protect(c, p["side"], p["stop"], p["tp"])
+            except Exception as e:
+                p["stop_chk"], R["err"] = 0, f"{c} koruması kurulamadı, yeniden denenecek: {e}"[:200]
+        if (stop or p.get("closing")) and time.time() - p.get("close_try", 0) > 30:
+            _shut(D, R, c, stop or p["closing"])
+        _guard(D, R, c, p, x)
+    _refresh(R)
+    if R["funded"] > 0 and not R["dead"]:
+        lost, lim = R["funded"] - R["eq"], min(R["funded"] * cfg["stop_pct"] / 100, R["funded"] * 0.95)
+        if lost >= lim:
+            R["dead"] = f"zarar sınırı doldu ({config.usdt(lim)})"
+            _note(R, "risk", f"MASA DURDU: {R['dead']}. İşlemler kapanıyor, kalan para Global fon hesabına dönüyor")
+            for c in list(R["pos"]):
+                _shut(D, R, c, "zarar sınırı")
+    flat = not R["pos"] and not R["opening"]
+    if R["mv"]:
+        _transfer(D, R)
+    elif flat and time.time() >= R.get("mv_wait", 0):
+        cash = R["funded"] + R["realized"]
+        if renew:  # yeni çalışma: eldeki para (varsa) taban olur, eksiği fondan tamamlanır
+            R.update(start=cfg["start"], dead="", funded=round(max(0.0, cash), 4), realized=0.0, filled=False, told="")
+            _refresh(R)
+        elif (not cfg["on"] or R["dead"]) and R["funded"] > 0:
+            amt = math.floor(min(cash, D.ex.trading("USDT")) * 100) / 100
+            if amt >= 0.01:
+                _plan(R, "out", amt)
+            elif cash < 0.01:
+                R.update(funded=0.0, realized=0.0, filled=False)
+                _refresh(R)
+            else:
+                _once(R, "noout", "risk", "Kalan para İşlem hesabında bulunamadı (elle çekilmiş olabilir); OKX'te Fon ve İşlem bakiyene bak")
+        elif cfg["on"] and not R["dead"] and not R["filled"]:
+            need = cfg["budget"] - R["funded"]
+            amt = math.floor(min(need, _fund_free(D)) * 100) / 100 if need >= 0.01 else 0.0
+            if R["funded"] + amt >= MIN_BUDGET and amt >= 0.01:
+                _plan(R, "in", amt)
+            elif R["funded"] >= MIN_BUDGET:
+                R["filled"] = True
+            else:
+                _once(R, "nofund", "risk", f"Global fon hesabında boş USDT yetersiz: en az {MIN_BUDGET:g} USDT gerekli. Para gelince kendiliğinden başlar")
+    _orphans(D, R, live)
+    now = int(time.time() * 1000)
+    if R["funded"] > 0 and (not R["equity"] or now - R["equity"][-1][0] >= Q):
+        R["equity"] = (R["equity"] + [[now, round(R["eq"], 2)]])[-700:]
+    R["sync"], _W["sync"] = now, time.time()
+    return live
+
+
+# ---------- 15 dakikalık karar ----------
+def _candles(c):
+    d = httpcache.get_json(f"https://www.okx.com/api/v5/market/candles?instId={c}-USDT-SWAP&bar=15m&limit=300", timeout=8, headers={"User-Agent": "masal/1.0"})
+    if d.get("code") != "0":
+        raise RuntimeError(d.get("msg"))
+    return [(int(r[0]), float(r[2]), float(r[3]), float(r[4]), float(r[7] or 0)) for r in reversed(d["data"]) if r[8] == "1"]
+
+
+def _rates(c):
+    d = httpcache.get_json(f"https://www.okx.com/api/v5/public/funding-rate-history?instId={c}-USDT-SWAP&limit=10", timeout=8, headers={"User-Agent": "masal/1.0"})
+    if d.get("code") != "0":
+        raise RuntimeError(d.get("msg"))
+    return sorted((round(int(x["fundingTime"]) / 60000) * 60000, float(x.get("realizedRate") or x.get("fundingRate") or 0)) for x in d["data"])
+
+
+def fetch(R, cfg):
+    """Yeni kapanmış 15 dk mumu varsa bütün coinlerin göstergeleri: (mum başlangıcı, {coin: gösterge}); yoksa None. Kilit dışında çağrılır."""
+    now = time.time()
+    t0 = int(now * 1000) // Q * Q - Q
+    age = now - (t0 + Q) / 1000
+    if R["bar"] >= t0 or age < 3 or now - _W["try"] < 5:
+        return None
+    _W["try"] = now
+    want = COINS if cfg["on"] and not R["dead"] else tuple(R["pos"])
+    out, miss = {}, 0
+    for c in want:
+        try:
+            rows = _candles(c)
+            k = calc(rows) if rows and rows[-1][0] == t0 else None
+            if k and c not in OIL and (cfg.get("fund") or (R["pos"].get(c) or {}).get("rule") == "C") and t0 % 3_600_000 == 0:
+                rr = _rates(c)
+                k["flip"] = fund_flip(rr, t0)
+                k["sign"] = next(((x[1] > 0) - (x[1] < 0) for x in rr if x[0] == t0), 0)
+            if k:
+                out[c] = k
+            else:
+                miss += 1
+        except Exception as e:
+            miss += 1
+            R["err"] = f"{c} mumu alınamadı: {e}"[:200]
+    if miss and age < 45:
+        return None  # borsa mumu henüz kapatmamış olabilir: birkaç saniye sonra yeniden
+    return t0, out
+
+
+def decide(D, R, cfg, bar, live):
+    """Kapanan mumla karar: önce çıkışlar, sonra (hacim oranı yüksek olandan başlayarak) girişler. K._LOCK altında."""
+    t0, ks = bar
+    R["bar"] = t0
+    for c, p in list(R["pos"].items()):
+        k = ks.get(c)
+        if not k or t0 < p["bar"] or p.get("closing"):
+            continue
+        if broken(p, k, k.get("sign", 0)):
+            _shut(D, R, c, "gerekçe bozuldu (" + RULE[p["rule"]] + ")")
+        elif (t0 + Q - p["bar"]) >= HOLD * Q:
+            _shut(D, R, c, "24 saat doldu")
+        elif p["rule"] == "A":
+            ns = k["c"] - p["side"] * p["d"]
+            if p["side"] * (ns - p["stop"]) > abs(p["stop"]) * 0.0005:
+                try:
+                    if D.move_stop(c, ns):
+                        p["stop"], p["trailed"] = ns, True
+                except Exception as e:
+                    R["err"] = f"{c} stop taşınamadı: {e}"[:200]
+    if not cfg["on"] or R["dead"] or not R["filled"] or R["mv"] or cfg["start"] != R["start"]:
+        return
+    sig = [(-k["vr"], c, s) for c, k in ks.items() for s in signals(k, cfg, k.get("flip", 0))]
+    for _, c, s in sorted(sig, key=lambda x: x[:2]):
+        if time.time() - (t0 + Q) / 1000 > FRESH:
+            _note(R, "info", f"{c}: sinyal gecikti, girilmedi")
+            continue
+        _open(D, R, cfg, c, ks[c], s, live)
+    _refresh(R)
+
+
+def turn(D, R, cfg):
+    """İşçinin bir turu."""
+    if not cfg["on"] and not active(R):
+        FREE["v"] = 0.0
+        return
+    bar = fetch(R, cfg) if cfg["on"] or R["pos"] else None
+    if not bar and time.time() - _W["sync"] < SYNC and not (R["mv"] or {}).get("st") == "new":
+        return
+    with K._LOCK:
+        live = sync(D, R, cfg)
+        if bar:
+            decide(D, R, cfg, bar, live)
+
+
+def _loop():
+    D = K._Desk()
+    while True:
+        time.sleep(1)
+        R = _W["R"]
+        try:
+            turn(D, R, _W["cfg"])
+        except Exception as e:
+            R["err"], _W["sync"] = str(e)[:200], time.time()  # hata sürse de borsa saniyede bir sorulmaz
+
+
+# ---------- ana tur ----------
+def prime(state):
+    """Kayıt, aktarımlar ve Futures eşitlemesi çalışmadan ÖNCE yüklenir (yeniden başlamada masanın parası sahipsiz görünmesin)."""
+    if _W["R"] is None:
+        R = state.get("denr")
+        _W["R"] = R = {**blank(), **copy.deepcopy(R)} if isinstance(R, dict) else blank()
+        if (R.get("mv") or {}).get("st"):
+            R["mv"].update(st="ask", ts=time.time())  # önceki süreç aktarımı yapmış olabilir: önce sorulur
+        if (state.get("locked") or {}).get("denr") and not state.get("denr"):
+            R["dead"] = "kayıt açılamadı (şifre değişmiş olabilir); OKX'te açık işlemine ve bakiyene bak"
+        _refresh(R)
+    return _W["R"]
+
+
+def step(state, S, N=None):
+    R, cfg = prime(state), cfg_of(S)
+    if not cfg["on"] and not active(R) and _W["t"] is None:
+        if state.get("denr") is not None and state["denr"].get("on"):
+            state["denr"]["on"] = R["on"] = False
+        return  # hiç açılmadı ya da kapalı ve boş: iş parçacığı bile başlamaz
+    if not transfer.Ex("https://www.okx.com", "OKXG").ok:
+        return
+    from . import port
+    G = state.get("gspotr") if isinstance(state.get("gspotr"), dict) else {}
+    cfg["hold"] = port.why(state) or "portföy düşüş freni" if port.hold(state) or port.stopped(state) or (S or {}).get("stop_all") is True else ""
+    cfg["spot"] = () if config.CROSS_OK else tuple(i.split("-")[0] for i in (G.get("positions") or {}))
+    _W["cfg"] = cfg
+    if _W["t"] is None or not _W["t"].is_alive():
+        _W["t"] = threading.Thread(target=_loop, daemon=True, name="deneme")
+        _W["t"].start()
+    if not K._LOCK.acquire(False):
+        return
+    try:
+        R["on"] = cfg["on"]
+        for kind, text in R.pop("out", []):
+            if N:
+                N.add("trades" if kind != "risk" else "alerts", f"{TITLE} · {text.split(' ')[0].capitalize()}", text, 4,
+                      ["chart_with_upwards_trend" if kind == "buy" else "moneybag" if "+" in text else "warning"])
+        state["denr"] = json.loads(json.dumps(R))
+        _W["pub"] = (R["mv"] or {}).get("cid", "")
+    finally:
+        K._LOCK.release()
+
+
+def trim_log(trades=False):
+    R = _W["R"]
+    if R and K._LOCK.acquire(timeout=1):
+        try:
+            R["log"] = [] if trades else R["log"][-5:]
+            if trades:
+                lim = (time.time() - 2 * 86400) * 1000
+                R["trades"] = [t for t in R["trades"] if t["ts"] >= lim]
+        finally:
+            K._LOCK.release()
+
+
+def quiesce(timeout=20):
+    """Yeniden başlamadan önce: kilit alınır (Futures zaten aldıysa ortaktır), işçi yeni iş başlatamaz; son kayıt döner."""
+    if _W["R"] is None or (_W["t"] is None and not active(_W["R"])):
+        return None
+    if not K._W.get("held"):
+        if not K._LOCK.acquire(timeout=timeout):
+            return None
+        _W["held"] = True
+    return json.loads(json.dumps(_W["R"]))
+
+
+def resume():
+    if _W["held"]:
+        _W["held"] = False
+        K._LOCK.release()
+
+
+def public(state):
+    R = state.get("denr")
+    if not isinstance(R, dict):
+        return None
+    done = R["trades"]
+    win = sum(1 for t in done if t["pnl"] > 0)
+    m = R.get("mv") or {}
+    return {"on": R.get("on"), "equity": round(R.get("eq") or 0, 2), "funded": R["funded"], "pnl": round((R.get("eq") or 0) - R["funded"], 2) if R["funded"] else 0,
+            "upl": round(sum(p.get("upl", 0) for p in R["pos"].values()), 2), "dead": R["dead"], "err": R["err"], "sync": R["sync"], "filled": R["filled"],
+            "mv": m.get("way") or "", "wait": R.get("told") if not R["funded"] and R.get("on") else "",
+            "positions": [{"sym": c, "side": "UZUN" if p["side"] > 0 else "KISA", "ts": p["ts"], "entry": p["entry"], "now": p["now"], "stop": p["stop"],
+                           "tp": p["tp"] if p["rule"] != "A" else None, "liq": p["liq"], "margin": round(p["margin"], 4), "pnl": round(p.get("upl", 0), 4),
+                           "why": p["why"], "lev": p["lev"], "closing": bool(p.get("closing"))} for c, p in R["pos"].items()],
+            "trades": done[-40:][::-1], "log": R["log"][-40:][::-1], "equity_series": R["equity"][-200:], "closed": len(done),
+            "total": round(sum(t["pnl"] for t in done), 2), "win_rate": round(win / len(done) * 100) if done else None}

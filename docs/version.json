@@ -1,10 +1,19 @@
 {
-  "version": "1.194.4",
+  "version": "1.195.0",
   "date": "2026-12-27",
   "notes": [
-    "Simya özeti portföy freni devredeyken artık \"para bekliyor\" demez: Fren satırı devrede yazar, sebebini ve ne zaman yeniden sayılacağını gösterir. Ajan masasındaki Simya kartı da sebebi yazar. Alım satım kuralları değişmedi."
+    "Futures sekmesinde yeni Deneme masası: videodaki üç giriş fikrinin bizim yorumumuz, kendi bütçesi, kaldıracı, zarar sınırı ve aç / kapa düğmesiyle. Kapalı ve bütçesiz gelir; geçmiş test sonucu ekranda yazar.",
+    "Deneme masası öteki masaların parasını kullanmaz, aynı coinde Futures ile birlikte işlem açmaz; zararı portföy frenini devreye sokmaz."
   ],
   "history": [
+    {
+      "version": "1.195.0",
+      "date": "2026-12-27",
+      "notes": [
+        "Futures sekmesinde yeni Deneme masası: videodaki üç giriş fikrinin bizim yorumumuz, kendi bütçesi, kaldıracı, zarar sınırı ve aç / kapa düğmesiyle. Kapalı ve bütçesiz gelir; geçmiş test sonucu ekranda yazar.",
+        "Deneme masası öteki masaların parasını kullanmaz, aynı coinde Futures ile birlikte işlem açmaz; zararı portföy frenini devreye sokmaz."
+      ]
+    },
     {
       "version": "1.194.4",
       "date": "2026-12-27",
@@ -103,13 +112,6 @@
       "date": "2026-12-23",
       "notes": [
         "Simya otomatik alımı yeniden açıldı; hisse/kripto karışması, çelişen durum yazıları, soluk ve hizasız yerler düzeltildi"
-      ]
-    },
-    {
-      "version": "1.191.1",
-      "date": "2026-12-23",
-      "notes": [
-        "Simya daha çok token tarar (trend listesi eklendi, güvenlik kuralları aynı); gerçekte alınmamış tokenler artık yer kaplayıp yeni alımı kesmez"
       ]
     }
   ]

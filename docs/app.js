@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.194.4';
+const APP_VERSION = '1.195.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -335,6 +335,7 @@ function applyBox(s, o) {
     s.levr = o.levr;
     s.gspotr = o.gspotr;
     s.memer = o.memer;
+    s.denr = o.denr;
     if (o.lev)
         s.lev = o.lev;
     if (o.pnl)
@@ -684,6 +685,10 @@ function render() {
     xfRefresh();
     try {
         kmTick();
+    }
+    catch (e) { }
+    try {
+        dnTick();
     }
     catch (e) { }
     try {
@@ -1368,7 +1373,7 @@ function renderLevR(part) {
     const hsNote = (t) => { const m = /^GERÇEK (?:(?:AÇ|KAPAT|ENGEL) )?([A-Z0-9]+)/.exec(t || '') || /^([A-Z0-9]+) borsadaki stop /.exec(t || ''); return !!m && typeof hsIsStock === 'function' && hsIsStock(m[1]); };
     const feed = noteFeed((R.log || []).filter((l) => l[1] !== 'buy' && l[1] !== 'exit' && !hsNote(l[2])), /^GERÇEK (?:(?:AÇ|KAPAT|ENGEL) )?/, 'ftn');
     return `${cmdScoped('ft')}<h2 class="mh">${ic('i-layers')}Futures<span class="hsum"><em class="rbadge">GERÇEK</em>OKX Global</span><button class="mset" type="button" data-sett="fut">${ic('i-gear')}Ayarlar</button></h2>
-    <div class="card mdesk lvh">${hero}</div>${jobCard('lev', false)}
+    <div class="card mdesk lvh">${hero}</div>${jobCard('lev', false)}${dnEntry()}
     ${pos ? `<h2 class="mh lvs">${sum}</h2><div class="card list gpos lvp">${pos}</div><p class="hint" style="margin:6px 2px 0">Kapatmak için satırı sola kaydır; grafiği görmek için dokun. Çubuk: soldaki uç stop, sağdaki uç hedef.</p>` : ''}
     ${levFlow(false)}${eqCard(R.equity_series, R.funded, split ? ' · hisse dahil' : '')}
     ${deskTrades('ltr', (R.trades || []).filter((t) => !isS(t)), 'lev', 'Henüz kapanan gerçek işlem yok; sinyal gelince açılır')}${deskCoins('lco', (R.coins || []).filter((c) => !isStk(String(c.inst || '').split('-')[0])), Object.fromEntries(pc.map((p) => [p.sym + '-USDT', +p.pnl || 0])), 'lev', (R.fav && R.fav.length ? R.fav : S?.lev?.fav) || [])}
@@ -2626,7 +2631,10 @@ function xGlobalIc(X) {
         tParts.push(part('Futures + Hisse', fe));
         if (gp != null && gp > 0.005)
             tParts.push(part('Global spot', gp));
-        const o = tr - fe - (gp || 0);
+        const dn = +S?.denr?.equity || 0;
+        if (dn > 0.005)
+            tParts.push(part('Deneme masası', dn));
+        const o = tr - fe - (gp || 0) - dn;
         if (o > 0.5)
             tParts.push(part('diğer', o));
     }
@@ -3281,7 +3289,7 @@ function renderDeck() {
         renderHome();
     if (VIEW === 'fut' && !swDrag) {
         const b = document.getElementById('futBody');
-        setH(b, renderLevR() || `<div class="empty">${ic('i-layers')}<div>Kaldıraç masası verisi bekleniyor</div></div>`);
+        setH(b, renderLevR() || `<div class="empty">${ic('i-layers')}<div>Kaldıraç masası verisi bekleniyor</div></div>` + dnEntry());
     }
     if (VIEW === 'gspot' && !swDrag) {
         const b = document.getElementById('gspotBody');
@@ -3404,7 +3412,7 @@ function renderHome() {
         })(),
         ['kasa', 'h4', 'i-vault', 'Kasalar', kAll != null ? uh(kAll) : X?.kasa?.usd != null ? uh(+X.kasa.usd) : '—', '', ['on', kAll != null ? `dört kasa birlikte · KASA ${usd(+X.kasa.usd)}` : X?.kasa?.usd != null ? 'yalnız KASA' : 'aktarım']]
     ];
-    let h = `<h2 class="mh">${ic('i-layers')}Masalar<span class="hsum">dokun, aç</span></h2><div class="hdesk">${desks.map(([v, c, i, n, val, p, [d, st]]) => `<button type="button" data-goto="${v}"><span class="hi ${c}">${ic(i)}</span>${p}<span class="hn">${n}</span><span class="hv">${val}</span><span class="hs"><i class="${d}"></i>${st}</span></button>`).join('')}</div>`;
+    let h = `<h2 class="mh">${ic('i-layers')}Masalar<span class="hsum">dokun, aç</span></h2><div class="hdesk">${desks.map(([v, c, i, n, val, p, [d, st]]) => `<button type="button" data-goto="${v}"><span class="hi ${c}">${ic(i)}</span>${p}<span class="hn">${n}</span><span class="hv">${val}</span><span class="hs"><i class="${d}"></i>${st}</span></button>`).join('')}</div>${dnEntry(true)}`;
     const fd = [];
     for (const t of (sp.recent || []).slice(0, 40)) {
         const sell = t.side === 'SAT';
@@ -3514,8 +3522,8 @@ function renderOverview() {
     const cur = OV_CUR === 'btc' && !btcUsd ? 'usd' : OV_CUR;
     const cv = (usd, d) => OV_HIDE ? '••••' : cur === 'try' ? tl(usd * r, d ?? 0) : cur === 'btc' ? '₿' + nf(usd / btcUsd, d ?? (Math.abs(usd / btcUsd) < 0.01 ? 6 : 4)) : U(usd, d ?? 2);
     const GS0 = S.gspotr, GS = liveG(GS0), gE = GS ? gReal(GS) : 0;
-    const fE = R?.funded ? Math.max(0, +R.equity || 0) : 0, gFree = Math.max(0, (+X.g_val || 0) - (GS0 ? gReal(GS0) : 0) - (R0?.funded ? Math.max(0, +R0.equity || 0) : 0));
-    const parts = [['tr', 'Spot · OKX TR', 'i-bank', +X.tr_total || 0], ...(gE ? [['gs', 'Global', 'i-globe', gE]] : []), ...(R?.funded && gFree >= 0.5 ? [['gb', 'Global boşta', 'i-globe', gFree]] : []), ['g', 'Futures · Global', 'i-layers', R?.funded ? fE : Math.max(0, (+X.g_val || 0) - gE)]];
+    const fE = R?.funded ? Math.max(0, +R.equity || 0) : 0, dE = Math.max(0, +S.denr?.equity || 0), gFree = Math.max(0, (+X.g_val || 0) - dE - (GS0 ? gReal(GS0) : 0) - (R0?.funded ? Math.max(0, +R0.equity || 0) : 0));
+    const parts = [['tr', 'Spot · OKX TR', 'i-bank', +X.tr_total || 0], ...(gE ? [['gs', 'Global', 'i-globe', gE]] : []), ...(R?.funded && gFree >= 0.5 ? [['gb', 'Global boşta', 'i-globe', gFree]] : []), ['g', 'Futures · Global', 'i-layers', R?.funded ? fE : Math.max(0, (+X.g_val || 0) - gE - dE)], ...(dE >= 0.01 ? [['dn', 'Deneme masası', 'i-flag', dE]] : [])];
     {
         const hp = typeof hsPct === 'function' ? hsPct() : 0, gi = parts.findIndex(p => p[0] === 'g');
         if (hp > 0 && gi >= 0 && parts[gi][3] > 0) {
@@ -3529,7 +3537,7 @@ function renderOverview() {
         parts.push(['mm', 'Simya', 'i-bolt', mV]);
     parts.push(['k', 'KASA', 'i-vault', +X.kasa?.usd || 0]);
     const tot = [X.tr_total, X.g_val, X.kasa?.usd].every((v) => v != null) ? parts.reduce((a, p) => a + p[3], 0) : null;
-    const sP = (liveEquity(sp) - spotBase(sp)) / r, fP = R?.funded ? +R.pnl || 0 : 0, gP = GS?.funded ? +GS.pnl || 0 : 0, mP = MR?.start ? +MR.pnl || 0 : 0, all = sP + fP + gP + mP;
+    const sP = (liveEquity(sp) - spotBase(sp)) / r, fP = R?.funded ? +R.pnl || 0 : 0, gP = GS?.funded ? +GS.pnl || 0 : 0, mP = MR?.start ? +MR.pnl || 0 : 0, dP = +S.denr?.total || 0, all = sP + fP + gP + mP + dP + (+S.denr?.upl || 0);
     OV_ALL = all;
     const sum = Math.max(1, tot || 0);
     const second = OV_HIDE || tot == null ? '' : cur === 'try' ? U(tot, 2) : tl(tot * r, 0);
@@ -3537,7 +3545,7 @@ function renderOverview() {
     d0.setHours(0, 0, 0, 0);
     const t0 = d0.getTime();
     const todayClosed = (L) => (L || []).reduce((a, t) => a + ((+t?.ts || 0) >= t0 && isFinite(+t?.pnl) && t.side !== 'AL' ? +t.pnl : 0), 0);
-    const today = (+sp.today_pnl || 0) / r + (+R0?.today || 0) + todayClosed(GS0?.trades) + todayClosed(MR?.trades);
+    const today = (+sp.today_pnl || 0) / r + (+R0?.today || 0) + todayClosed(GS0?.trades) + todayClosed(MR?.trades) + todayClosed(S.denr?.trades);
     const inPos = (sp.positions || []).reduce((a, p) => a + (+p.value || 0), 0) / r + (R?.positions || []).reduce((a, p) => a + (+p.margin || 0) + (+p.pnl || 0), 0)
         + (GS?.positions || []).reduce((a, p) => a + (+p.val || 0), 0) + (MR?.positions || []).reduce((a, p) => a + (+p.val || 0), 0);
     const rk = tot ? Math.max(0, Math.min(100, inPos / sum * 100)) : 0, C = 2 * Math.PI * 16, rc = rk < 40 ? 'lo' : rk < 70 ? 'md' : 'hi';
@@ -6108,6 +6116,7 @@ async function save_(obj, msg, keepDraft, retry = true) {
         const [fr, sha0] = await cloudGet();
         {
             const d = data;
+            d.deneme = fr.deneme;
             d.stop_all = fr.stop_all === true;
             for (const k of ['sell', 'convert'])
                 if ((fr[k]?.ts || 0) > (d[k]?.ts || 0))
@@ -6277,6 +6286,7 @@ document.getElementById('openSet').onclick = () => showSettings(true);
 document.getElementById('kuralBtn').onclick = () => showKural(true);
 document.getElementById('closeKural').onclick = () => showKural(false);
 kmBind();
+dnBind();
 document.getElementById('closeSet').onclick = () => { if (draft && JSON.stringify(orig) !== JSON.stringify(clean(draft)) && !confirmLeave())
     return; showSettings(false); };
 let leaveArm = 0;
@@ -6590,6 +6600,10 @@ function backLayer() {
     }
     if (!document.getElementById('kuralv').hidden) {
         showKural(false);
+        return true;
+    }
+    if (!document.getElementById('denv').hidden) {
+        showDen(false);
         return true;
     }
     if (!document.getElementById('masav').hidden) {

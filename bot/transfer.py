@@ -294,23 +294,23 @@ def _g_ask(g, path, key):
 def g_buyable(g, avail=None):
     """İşlem hesabında spot alıma OKX'in GERÇEKTEN izin verdiği USDT (Global spot'un nakdi hariç). availBal tek başına
     yetmez: açık pozisyonların zararı / çapraz teminatı ondan düşülmemiş olabilir ve emir "bakiye yetersiz" diye reddedilir."""
-    from . import gspot
+    from . import deneme, gspot
     a = g.trading("USDT") if avail is None else float(avail)
     b = _g_ask(g, "/api/v5/account/max-avail-size?instId=SOL-USDT&tdMode=cash", "availBuy")
-    return max(0.0, (a if b is None else min(a, b)) - max(0.0, gspot.PHYS.get("v", 0.0)))
+    return max(0.0, (a if b is None else min(a, b)) - max(0.0, gspot.PHYS.get("v", 0.0)) - deneme.FREE["v"])
 
 
 def g_trade_free(g, avail=None):
-    """OKX Global işlem hesabındaki gerçekten boş USDT (Global spot'un nakdi ve açık pozisyondaki para hariç).
+    """OKX Global işlem hesabındaki gerçekten boş USDT (Global spot'un ve Deneme masasının nakdi, açık pozisyondaki para hariç).
     1.194.1: bot kendi hesaplamaz, OKX'e sorar: bakiye, alınabilir (max-avail-size) ve hesaptan çıkarılabilir
     (max-withdrawal) tutarların EN KÜÇÜĞÜ. Ekrandaki "boşta" da budur. avail: az önce okunan availBal (yeniden sorulmaz).
     Global spot emri sürerken 0: o an okunan bakiye ara durumdadır."""
-    from . import gspot
+    from . import deneme, gspot
     if gspot.PHYS.get("busy"):
         return 0.0
     b = g_buyable(g, avail)
     w = _g_ask(g, "/api/v5/account/max-withdrawal?ccy=USDT", "maxWd")
-    return b if w is None else min(b, max(0.0, w - max(0.0, gspot.PHYS.get("v", 0.0))))
+    return b if w is None else min(b, max(0.0, w - max(0.0, gspot.PHYS.get("v", 0.0)) - deneme.FREE["v"]))
 
 
 def g_fund_free(g, pay=False, own=0.0):

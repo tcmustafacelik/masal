@@ -289,7 +289,8 @@ def _fut_short(state):
         return set()  # ayarlardan serbest bırakıldı: masalar birbirine bakmadan kendi kuralını uygular
     R = (state or {}).get("levr") or {}
     pos = R.get("pos") if R.get("pos") else ((state or {}).get("lev") or {}).get("positions") or {}
-    return {f"{c}-USDT" for c, p in pos.items() if (p.get("side") or 0) < 0}
+    den = ((state or {}).get("denr") or {}).get("pos") or {}  # Deneme masasının kısaları da
+    return {f"{c}-USDT" for q in (pos, den) for c, p in q.items() if (p.get("side") or 0) < 0}
 
 
 def decide(G, c, snap, base, can_buy, ts, avoid=()):
