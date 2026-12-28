@@ -513,6 +513,32 @@ chk(FR["eq"] == 10.0 and FR["funded"] == 10.0, f"geçen para Futures'a yazılmaz
 transfer.PASS["v"] = 0.0; B["x"].t = 10.0; G._sync(D, FR, FC)
 chk(FR["eq"] == 10.0 and FR["funded"] == 10.0 and not any("çıkmış" in l[2] or "girmiş" in l[2] for l in FR["log"]), "geçtikten sonra kayıt aynı")
 
+st, S, D = fresh(fund=0.0); T.prime(st, S); T._W["R"].update(mv={"way": "out", "amt": 30.0, "st": "new"}, funded=30.0, filled=True)
+T.prime(st, {"deneme": {**S["deneme"], "on": False}}); chk(T.WAIT["v"] == 30.0, "dönüş planlanır planlanmaz ayrılır (Futures araya giremez)")
+T._W["R"].update(mv=None, funded=0.0, back=30.0, back_ts=0.0); gspot.FUNDRES["v"] = 40.0; transfer.FON_SEEN["USDT"] = (time.time(), 40.0)
+T.prime(st, {"deneme": {**S["deneme"], "on": False}}); chk(T.WAIT["v"] == 30.0, "geciken Global kaydı dönen paranın ayrılmasını silemez"); gspot.FUNDRES["v"] = 0.0; transfer.FON_SEEN.clear()
+# 15) 1.208.7: Atılım kapanınca / durunca Fon'a dönen parayı Futures almaz; kullanıcı Futures bütçesini değiştirirse alır
+def don(degis=False, cek=False, yeniden=False):
+    st, S, D = fresh(fund=30.0, budget=30.0)
+    S["lev"] = {"real_budget": 65.0}
+    T.prime(st, S); run(st, S, D)
+    kapa = {**S, "deneme": {**S["deneme"], "on": False}}
+    for _ in range(3): T.prime(st, kapa); run(st, kapa, D, sec=60)
+    if yeniden: st = json.loads(json.dumps(st)); T._W.update(R=None, t=None); T.prime(st, kapa)
+    if degis: kapa = {**kapa, "lev": {"real_budget": 80.0}}
+    FC = {"real": True, "real_budget": 65.0, "max_loss": 45, "daily_loss_pct": 20, "coins": ["BTC"], "_held": [], "_harvest": False, "auto": True}
+    FR = G._new(FC); FR.update(funded=0.2, eq=0.2, sync=1, day=G._day(), day_eq=0.2, day_pl=0.0, trades=[{"ts": 1, "pnl": 0}])
+    B["x"].t = 0.2
+    if cek:
+        B["x"].f = 0.0; CLOCK["t"] += 5; D.ex.funding("USDT"); T.prime(st, kapa); B["x"].f = 12.0  # parayı başka yere gönderdi, sonra Futures için 12 geldi
+    for _ in range(3): T.prime(st, kapa); G._sync(D, FR, FC); CLOCK["t"] += 10
+    return FR["funded"], B["x"].f
+import json
+a = don(); chk(a[0] < 1 and abs(a[1] - 30) < 1e-6, f"dönen para Fon'da kalır {a}")
+a = don(yeniden=True); chk(a[0] < 1 and abs(a[1] - 30) < 1e-6, f"bot yeniden başlasa da kalır {a}")
+a = don(degis=True); chk(a[0] > 30, f"Futures bütçesi değişince Futures alabilir {a}")
+a = don(cek=True); chk(a[0] > 12 and a[1] < 1, f"kullanıcı parayı götürdüyse sonraki para engellenmez {a}")
+
 print(f"{ok} kontrol geçti" + (f", {len(bad)} KALDI:" if bad else ""))
 for b in bad:
     print("  -", b)

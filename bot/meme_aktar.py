@@ -504,7 +504,8 @@ def _m2g(g, job, X, N, note):
                         job["msg"] = "SOL satışı bekleniyor"
                         return
                     usd = job["usd"]
-                    transfer.PASS["v"] = time.time() + 30  # taşıma yinelenirse süre de yenilenir
+                    if time.time() - job.setdefault("pass_ts", time.time()) < 600:  # taşıma yinelenirse süre de yenilenir, en çok 10 dk
+                        transfer.PASS["v"] = time.time() + 30
                     _move_once(g, job, "u", "USDT", math.floor(usd * 100) / 100, transfer.TRADING, transfer.FUNDING)
                     transfer.PASS["v"] = time.time() + 3  # az önce okunmuş ara bakiye de kullanılmasın
                     job.update(stage="done", msg=f"Global'e ulaştı; {usd:.2f} USDT olarak fon hesabında")

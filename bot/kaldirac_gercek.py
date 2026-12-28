@@ -576,9 +576,10 @@ def _sync(D, R, cfg):
     # kadar az görünür. Bu okuma kullanılmaz (en çok 60 sn; sonra eski davranış): yoksa 20 $'lık masada 5 $'lık bir
     # Global spot alımı "günlük zarar sınırı" sanılıp pozisyonlar kapatılıyor, pozisyon yokken "hesaptan para çıkmış"
     # sanılıp bütçe düşülüyor ve fon hesabından fazladan para çekiliyordu.
-    stale = bool((g_busy or gspot.PHYS.get("busy") or gspot.PHYS.get("n", 0) != g_n or (oth and oth[2]) or time.time() < transfer.PASS["v"])
+    stale = bool((g_busy or gspot.PHYS.get("busy") or gspot.PHYS.get("n", 0) != g_n or (oth and oth[2]))
                  and R.get("sync") and time.time() - R.get("bal_ok", 0) < 60)
-    stale = stale or bos
+    # Simya'nın SOL satışı bu hesaptan geçiyor (PASS en çok 30 sn, taşıma yinelendikçe uzar): 60 sn sınırı burada işlemez
+    stale = stale or bos or bool(R.get("sync") and time.time() < transfer.PASS["v"])
     if stale:
         eq, avail = R.get("eq") or 0.0, 0.0 if bos else R.get("avail") or 0.0  # bakiye bilinmiyorken yeni teminat ayrılmaz
     else:
@@ -860,7 +861,7 @@ def _sync(D, R, cfg):
             elif cfg.get("real") and not R["dead"] and R["funded"] < want:
                 from . import gspot
                 # Global spot'a ayrılan para ve Simya payı birikimi (transfer.MRES) futures bütçesine alınmaz
-                free = max(0.0, D.ex.funding("USDT") - gspot.FUNDRES["v"] - transfer.MRES["v"] - transfer.HOLD["v"] - deneme.WAIT["v"])  # Atılım'ın beklediği para alınmaz
+                free = max(0.0, D.ex.funding("USDT") - gspot.FUNDRES["v"] - transfer.MRES["v"] - transfer.HOLD["v"] - deneme.WAIT["v"])  # Atılım'ın beklediği ve Atılım'dan dönen para alınmaz
                 base = eq if R["funded"] <= 0 else R["funded"]
                 amt = min(max(0.0, want - base), free)
                 if R["funded"] <= 0 and amt < 1 and base >= 1:

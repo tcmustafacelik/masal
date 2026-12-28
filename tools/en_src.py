@@ -2418,7 +2418,7 @@ for _a, _b, _n in (('kırılım', 'breakout', 2), ('{2}', '{2}', 3), ('fonlama d
         EN[f"{{0}} {{1}} ({_a}): {_f(_c)}"] = f"{{0}} {{1}} ({_b}): {_f(_d)}"
 for _k, _v in {
     '{0} Global fon hesabından Atılım masasına geçti': '{0} moved from the Global funding account to the Atılım desk',
-    '{0} Global fon hesabına döndü': '{0} went back to the Global funding account', 'bu çalışmanın sonucu {0} {1}': 'result of this run {0} {1}',
+    '{0} Global fon hesabına döndü': '{0} went back to the Global funding account', '{0} {1} Global fon hesabına döndü, orada bekler': '{0} {1} went back to the Global funding account and stays there', 'bu çalışmanın sonucu {0} {1}': 'result of this run {0} {1}',
     'gerekçe bozuldu (kırılım)': 'reason no longer holds (breakout)', 'gerekçe bozuldu ({0})': 'reason no longer holds ({0})', 'gerekçe bozuldu (fonlama dönüşü)': 'reason no longer holds (funding flip)',
     '{0} saat doldu': '{0} hours passed', 'masa kapatıldı': 'desk closed', 'zarar sınırı': 'loss limit', 'Kapatma': 'Close', 'emri {0}': 'order {0}',
     ': sinyal gecikti, girilmedi': ': signal came late, not entered',
