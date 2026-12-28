@@ -145,4 +145,4 @@ if __name__ == "__main__":
         o = []
         for L in (1, 2, 3, 5, 10, 20):
             a = sim(ku, L, i0, iE, cost=.001, curve=True); o.append([round(-a["r"] * 100), 100 if a["r"] <= -.99 else round(yari(a["E"], rng))])
-        print(ad, o, "· %0,06 maliyetle:", [round(sim(ku, L, i0, iE, cost=.0006)["r"] * 100) for L in (1, 2, 3)])
+        print(ad, o, "· %0,06 maliyetle:", [round(sim(ku, L, i0, iE, cost=.0006)["r"] * 100) for L in (1, 2, 3, 5, 10, 20)])

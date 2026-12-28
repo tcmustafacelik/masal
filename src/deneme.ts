@@ -4,14 +4,15 @@
  * Ayar: buluttaki şifreli ayarlarda "deneme"; kayıt: şifreli kutudaki "denr". Kapalı ve bütçesiz gelir; yalnız "Kaydet ve aç" ile başlar. */
 const DN_DEF = {on: false, budget: 0, lev: 3, brk: true, vwap: false, fund: false, stop_pct: 50, start: 0}, DN_MIN = 15;
 /** Geçmiş test (1.04–24.12.2026, 9 coin, gerçek fonlama, her alım ve satışta %0,1 ücret + kayma): seçili kurallar (b kırılım, v VWAP, f fonlama)
- *  → DN_LV sırasıyla kaldıraca göre [kayıp %, 90 günde paranın yarısını kaybetme olasılığı %] */
-const DN_LV = [1, 2, 3, 5, 10, 20], DN_TEST: Record<string, [number, number][]> = {
-  b: [[15, 0], [24, 1], [37, 10], [63, 41], [100, 100], [100, 100]], v: [[34, 0], [57, 0], [73, 15], [88, 67], [100, 100], [100, 100]],
-  f: [[21, 0], [38, 0], [52, 2], [72, 30], [92, 70], [100, 100]], bv: [[41, 0], [64, 12], [80, 46], [94, 80], [100, 100], [100, 100]],
-  bf: [[25, 0], [41, 4], [58, 23], [82, 59], [100, 100], [100, 100]], vf: [[45, 0], [71, 10], [85, 53], [96, 88], [100, 100], [100, 100]],
-  bvf: [[45, 0], [69, 19], [84, 55], [96, 84], [100, 100], [100, 100]]};
+ *  → DN_LV sırasıyla kaldıraca göre [kayıp %, 90 günde paranın yarısını kaybetme olasılığı %,
+ *  gerçeğe yakın maliyetle (%0,05 ücret + %0,01 kayma) sonuç %] */
+const DN_LV = [1, 2, 3, 5, 10, 20], DN_TEST: Record<string, [number, number, number][]> = {
+  b: [[15, 0, -2], [24, 1, 2], [37, 10, -3], [63, 41, -23], [100, 100, -94], [100, 100, -100]], v: [[34, 0, -24], [57, 0, -43], [73, 15, -57], [88, 67, -75], [100, 100, -94], [100, 100, -100]],
+  f: [[21, 0, -14], [38, 0, -26], [52, 2, -38], [72, 30, -58], [92, 70, -80], [100, 100, -96]], bv: [[41, 0, -23], [64, 12, -39], [80, 46, -56], [94, 80, -77], [100, 100, -100], [100, 100, -100]],
+  bf: [[25, 0, -7], [41, 4, -10], [58, 23, -20], [82, 59, -47], [100, 100, -100], [100, 100, -100]], vf: [[45, 0, -32], [71, 10, -55], [85, 53, -70], [96, 88, -87], [100, 100, -100], [100, 100, -100]],
+  bvf: [[45, 0, -24], [69, 19, -41], [84, 55, -58], [96, 84, -80], [100, 100, -100], [100, 100, -100]]};
 /** Listede olmayan kaldıraç, bottaki gibi alttaki değere iner; kural seçili değilse null */
-const dnTest = (d: any, lev: number): [number, number] | null => DN_TEST[(d.brk ? 'b' : '') + (d.vwap ? 'v' : '') + (d.fund ? 'f' : '')]?.[Math.max(0, DN_LV.filter(x => x <= lev).length - 1)] || null;
+const dnTest = (d: any, lev: number): [number, number, number] | null => DN_TEST[(d.brk ? 'b' : '') + (d.vwap ? 'v' : '') + (d.fund ? 'f' : '')]?.[Math.max(0, DN_LV.filter(x => x <= lev).length - 1)] || null;
 /** Kural: [ayar anahtarı, ad, simge, renk, test sonucu %, açıklama] */
 const DN_RULE: [string, string, string, string, number, string][] = [
   ['brk', 'Kırılım', 'i-bolt', 'v', -15, 'Fiyat son 24 saatin en yükseğini ya da en düşüğünü 6 kat hacimle aşınca girer.'],
@@ -218,7 +219,7 @@ function dnFormH(): string {
     ${on.map(x => `<p class="dnn"><b>${x[1]}:</b> <span>${x[5]}</span></p>`).join('')}
     <div class="dnl"><b>Kaldıraç</b><span>Altındaki yüzde, seçtiğin kurallarla testin sonucu</span></div>
     <div class="lvt">${lv.map(v => `<button type="button" data-dnl="${v}" class="${v === d.lev ? 'on' : ''}${v > 3 ? ' hi' : ''}"><b>${v}×</b><small>${tst ? dnPc(-dnTest(d, v)[0]) : '—'}</small></button>`).join('')}</div>
-    ${tst ? `<p class="kmn${d.lev > 3 ? ' bad' : ''}">${ic('i-info')}<span>Testte ${d.lev}× ile masa −%${tst[0]} oldu; 90 günde paranın yarısını kaybetme olasılığı %${tst[1]} çıktı.</span></p>` : ''}
+    ${tst ? `<p class="kmn${d.lev > 3 ? ' bad' : ''}">${ic('i-info')}<span>Testte ${d.lev}× ile masa −%${tst[0]} oldu; 90 günde paranın yarısını kaybetme olasılığı %${tst[1]} çıktı.</span></p><p class="dnn">Bu temkinli hesap. OKX ücreti %0,05 ve az kaymayla aynı test: <b>${dnPc(tst[2])}</b></p>` : ''}
     <div class="dnl"><b>Zarar sınırı</b><span>Bütçenin bu kadarı gidince masa durur, kalan para geri döner</span></div>
     <div class="lvt dns">${[30, 50, 70, 100].map(v => `<button type="button" data-dns="${v}" class="${v === d.stop_pct ? 'on' : ''}${v > 50 ? ' hi' : ''}"><b>%${v}</b><small>${v === 50 ? 'varsayılan' : v === 100 ? 'tamamı' : v < 50 ? 'temkinli' : 'gevşek'}</small></button>`).join('')}</div>
     <div class="kmb"><button type="button" class="btn" data-dn="save"${DN_BUSY ? ' disabled' : ''}>${ic('i-check')}Kaydet</button><button type="button" class="btn primary" data-dn="go"${DN_BUSY ? ' disabled' : ''}>${ic('i-power')}${st === 'DURDU' ? 'Yeniden aç' : 'Kaydet ve aç'}</button></div>
@@ -241,7 +242,7 @@ function dnLiveH(): string {
     <div class="card list gpos">${P.length ? P.map(dnPosH).join('') : `<div class="empty">${ic('i-eye')}<div>Açık işlem yok; sinyal gelince açılır</div></div>`}</div>
     ${eqCard(r.equity_series, +r.funded || 0)}${dnTradesH()}
     <h2 class="mh">${ic('i-gear')}Ayarlar<span class="hsum">değiştirmek için önce kapat</span></h2>
-    <div class="card"><div class="kmd"><span>Bütçe</span><b>${U(+s.budget || 0, 2)}</b></div><div class="kmd"><span>Kaldıraç</span><b>${s.lev}×</b></div><div class="kmd"><span>Giriş kuralları</span><b>${rl}</b></div><div class="kmd dnlast"><span>Zarar sınırı</span><b>%${s.stop_pct}</b></div></div>${dnTestH()}`;
+    <div class="card"><div class="kmd"><span>Bütçe</span><b>${U(+s.budget || 0, 2)}</b></div><div class="kmd"><span>Kaldıraç</span><b>${s.lev}×</b></div><div class="kmd"><span>Giriş kuralları</span><b>${rl}</b></div>${r.fee != null ? `<div class="kmd"><span>OKX'in senden aldığı ücret</span><b>%${nf(+r.fee, 3)}</b></div>` : ''}<div class="kmd dnlast"><span>Zarar sınırı</span><b>%${s.stop_pct}</b></div></div>${dnTestH()}`;
 }
 async function dnSave(open: boolean) {
   if (DN_BUSY) return; const b = dnAmt(), X: any = (S as any)?.xfer || {}, d = DN_D;

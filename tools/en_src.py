@@ -2608,6 +2608,7 @@ for _s, _v in (
     ("Altındaki yüzde, seçtiğin kurallarla testin sonucu", "The percentage below is the backtest result with your chosen rules"),
     ("Gerçek fonlama ve her alım satımda %0,1 maliyetle, kaldıraçsız. Denenen 40 ayarın hepsi bu dönemde zarar etti. Yalnız kaybetmeyi göze aldığın parayla aç.",
      "With real funding and %0,1 cost per buy and sell, no leverage. All 40 settings tried lost money in this period. Open it only with money you can afford to lose."),
+    ("Bu temkinli hesap. OKX ücreti %0,05 ve az kaymayla aynı test:", "This is the cautious figure. Same test with the %0,05 OKX fee and little slippage:"), ("OKX'in senden aldığı ücret", "Fee OKX charges you"),
     ("Global spot'ta elde, kısa açılmaz", "held in Global spot, no short"), ("stop, tasfiyeye çok yakın", "stop too close to liquidation"),
     ("tutar çok küçük", "amount too small"),
     ("Futures'ta açık", "open in Futures"), ("haber yasağı", "news ban"), ("yer yok: 5 işlem açık", "no room: 5 trades open"),
