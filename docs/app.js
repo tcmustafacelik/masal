@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.203.0';
+const APP_VERSION = '1.204.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -3262,11 +3262,14 @@ function showView(v) {
     for (const [k, id] of Object.entries(m))
         document.getElementById(id).hidden = k !== v;
     document.querySelectorAll('#deck button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+    viewIn();
     scrollTo(0, 0);
     if (S)
         render();
     navSave();
 }
+let vinT = 0;
+function viewIn() { const c = document.body.classList; c.remove('vin'); void document.body.offsetWidth; c.add('vin'); clearTimeout(vinT); vinT = setTimeout(() => c.remove('vin'), 700); }
 document.querySelectorAll('#deck button').forEach(b => b.onclick = () => {
     if (isGuest()) {
         const r = document.querySelector(`#guestBody [data-gd="${b.dataset.v}"]`);
@@ -6428,7 +6431,7 @@ const darkMQ = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme() {
     const m = themeMode(), d = m === 'dark' || (m === 'auto' && darkMQ.matches);
     document.documentElement.dataset.theme = d ? 'dark' : 'light';
-    document.querySelector('meta[name=theme-color]').content = d ? '#232842' : '#E8EBFC';
+    document.querySelector('meta[name=theme-color]').content = d ? '#0E1413' : '#EDEEEA';
     APK?.bar(d);
 }
 delete document.documentElement.dataset.accent;

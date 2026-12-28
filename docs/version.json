@@ -1,10 +1,17 @@
 {
-  "version": "1.203.0",
+  "version": "1.204.0",
   "date": "2026-12-27",
   "notes": [
-    "Kurallar ekranında yeni kart: Eğilim izleme. Araştırmada son 6 ayı artıda geçen tek kural, 90 gün boyunca parasız izlenir. Gerçek emir vermez, masaları etkilemez."
+    "Yeni görünüm: sakin gri zemin, düz beyaz kartlar, tek koyu ana renk, dolu simge kutuları, çentikli çubuklar ve büyük sade rakamlar. Koyu tema da yenilendi. Yalnız görünüm değişti; masalar ve kurallar aynı."
   ],
   "history": [
+    {
+      "version": "1.204.0",
+      "date": "2026-12-27",
+      "notes": [
+        "Yeni görünüm: sakin gri zemin, düz beyaz kartlar, tek koyu ana renk, dolu simge kutuları, çentikli çubuklar ve büyük sade rakamlar. Koyu tema da yenilendi. Yalnız görünüm değişti; masalar ve kurallar aynı."
+      ]
+    },
     {
       "version": "1.203.0",
       "date": "2026-12-27",
@@ -107,13 +114,6 @@
       "date": "2026-12-24",
       "notes": [
         "Hissede kademeli kâr alma kapandı: hisse pozisyonu tek hedef ve iz süren stopla yönetilir. Daha önce kademesi satılmış açık pozisyonun stop koruması aynen sürer. Kripto kademeleri aynı."
-      ]
-    },
-    {
-      "version": "1.193.1",
-      "date": "2026-12-23",
-      "notes": [
-        "Uyarı varken bölüm kapanmaz. Kasalar kaydı, Son hareketler ve Kurallar sayfalarına son 5 / 10 / 20 seçimi; Son hareketler artık Simya'yı da gösterir. Uzun notlarda aç oku."
       ]
     }
   ]

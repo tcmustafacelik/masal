@@ -1,4 +1,4 @@
-const APP_VERSION='1.203.0';
+const APP_VERSION='1.204.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -2010,8 +2010,11 @@ function showView(v: string){
   VIEW=v;const m: Record<string,string>={home:'homev',spot:'mainv',gspot:'gspotv',fut:'futv',kasa:'kasav',viop:'viopv',meme:'memev'};
   for(const [k,id] of Object.entries(m))document.getElementById(id).hidden=k!==v;
   document.querySelectorAll<HTMLElement>('#deck button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  scrollTo(0,0);if(S)render();navSave();
+  viewIn();scrollTo(0,0);if(S)render();navSave();
 }
+/** Ekran değişince kısa giriş hareketi (stil: body.vin); veri yenilenmesinde oynamaz */
+let vinT: any=0;
+function viewIn(){const c=document.body.classList;c.remove('vin');void document.body.offsetWidth;c.add('vin');clearTimeout(vinT);vinT=setTimeout(()=>c.remove('vin'),700)}
 document.querySelectorAll<HTMLElement>('#deck button').forEach(b=>b.onclick=()=>{
   if(isGuest()){const r=document.querySelector<HTMLElement>(`#guestBody [data-gd="${b.dataset.v}"]`);(r||document.getElementById('guestv')).scrollIntoView({block:r?'center':'start'});return} // misafir: sekmeler durum kutusudur
   showView(b.dataset.v)});
@@ -3737,7 +3740,7 @@ const standalone = () => matchMedia('(display-mode: standalone)').matches || (na
 function themeMode(){try{return localStorage.getItem('masal-tema')||'auto'}catch(e){return 'auto'}}
 const darkMQ=matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(){const m=themeMode(),d=m==='dark'||(m==='auto'&&darkMQ.matches);document.documentElement.dataset.theme=d?'dark':'light';
-  document.querySelector<HTMLMetaElement>('meta[name=theme-color]').content=d?'#232842':'#E8EBFC';APK?.bar(d)}
+  document.querySelector<HTMLMetaElement>('meta[name=theme-color]').content=d?'#0E1413':'#EDEEEA';APK?.bar(d)}
 delete document.documentElement.dataset.accent;
 function setTheme(m){try{localStorage.setItem('masal-tema',m)}catch(e){}applyTheme()}
 darkMQ.addEventListener?.('change',applyTheme);applyTheme();

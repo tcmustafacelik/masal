@@ -5,12 +5,13 @@
 <!-- Güvenlik: uygulama yalnız kendi dosyalarını ve bilinen adresleri (GitHub, OKX, ntfy) kullanır; araya kod sızsa da GitHub anahtarı başka yere gönderilemez -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-dKSfRZ9gJylb/p6gaO9KxBzTgR8+TZJNsGI8PW+cGOk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://static.okx.com; font-src 'self' data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.github.com https://raw.githubusercontent.com https://ntfy.sh https://www.okx.com https://tr.okx.com wss://ws.okx.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#E8EBFC">
+<meta name="theme-color" content="#EDEEEA">
 <script>(function(){var m;try{m=localStorage.getItem('masal-tema')}catch(e){}m=m||'auto';var d=m==='dark'||(m==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';})()</script>
 <title>Masal</title>
+<link rel="preload" href="geist-a.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="favicon.svg?v=4" type="image/svg+xml">
-<link rel="apple-touch-icon" href="logo-192.png">
+<link rel="icon" href="favicon.svg?v=5" type="image/svg+xml">
+<link rel="apple-touch-icon" href="logo-192.png?v=2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
 :root{--bg:#F1F0EA;--surface:#FBFAF6;--line:#DCDAD0;--line2:#E8E6DE;--text:#262B26;--muted:#666B62;--faint:#9A9E94;--blue:#2F6FDE;--blue-bg:#EAF1FD;--amber:#D9701F;--amber-bg:#FDEDE0;--amber-line:#F2B88E;--green:#178A5B;--green-bg:#E6F5EE;--red:#C9473F;--red-bg:#FCEBEA;--r:10px;--r-sm:8px;--pri-bg:#1F4A3A;--pri-fg:#FBFAF6;--amber-ink:#9A4710;--red-line:#F1C4C0;--header-bg:rgba(241,240,234,.92);--knob:#fff;--zero:#CDCBC2;--shadow:rgba(50,55,40,.10);color-scheme:light;--violet:#7A5AC8;--violet-bg:#F1ECFB;--teal:#11807E;--teal-bg:#E2F4F3;--acc:#4B5BD6;--acc-bg:#E3EEE7;--acc-line:#B3CFC0;--acc-ink:#2E3A9E;--gold:#B8914A;--strip:linear-gradient(90deg,#4B5BD6,#C9A55A 50%,#4B5BD6);--soft:0 1px 2px rgba(60,60,40,.04),0 4px 14px rgba(60,60,40,.05)}
@@ -1945,61 +1946,203 @@ h2.ach{white-space:nowrap}h2.ach .hsum{white-space:normal;overflow:visible;line-
 .dnb{display:block;height:5px;margin-top:6px;border-radius:3px;background:var(--line2);overflow:hidden}.dnb u{display:block;height:100%;border-radius:3px;background:var(--muted)}.dnb.up u{background:var(--green)}.dnb.dn u{background:var(--red)}
 .egl{display:block;width:100%;height:56px;margin:10px 0 4px}.egl path{fill:none;stroke:var(--green);stroke-width:1.8;vector-effect:non-scaling-stroke}.egl.dn path{stroke:var(--red)}.egl line{stroke:var(--line);stroke-width:1;stroke-dasharray:4 3;vector-effect:non-scaling-stroke}
 .lvt.dns{grid-template-columns:repeat(4,minmax(0,1fr))}.dnf .kmb{margin-top:16px}.dnlast{border-bottom:0}
+/* ══ 1.204.0 · Yeni görünüm: sakin gri zemin, düz beyaz kart, tek koyu ana renk (petrol), dolu simge kutuları, çentikli çubuklar.
+   Bütün ekranlar bu katmandan geçer; yeni bileşen yazarken buradaki değişkenleri kullan. Yeşil yalnız kâr, kırmızı yalnız zarar. ══ */
+@font-face{font-family:Geist;font-weight:100 900;font-display:swap;src:url(geist-b.woff2?v=1) format('woff2');unicode-range:U+100-113,U+116-12B,U+12E-130,U+132-137,U+139-13E,U+141-148,U+14A-14D,U+150-151,U+154-17E}
+@font-face{font-family:Geist;font-weight:100 900;font-display:swap;src:url(geist-a.woff2?v=1) format('woff2');unicode-range:U+20-7E,U+A0-AC,U+AE-FF,U+131,U+152-153,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2032-2033,U+2039-203A,U+20AC,U+2191,U+2193,U+2212}
+:root{--bg:#EDEEEA;--surface:#fff;--well:#F4F5F2;--line:#DFE2DC;--line2:#E9EBE6;--text:#14201D;--muted:#5B6763;--zero:#CBD1CB;
+ --acc:#17565C;--acc-bg:#E2EEED;--acc-line:#BAD6D4;--acc-ink:#12474C;--pri-bg:#17565C;--pri-fg:#fff;--gold:#E2B15C;
+ --blue:#2D69C0;--blue-bg:#E8F0FB;--violet:#6657CE;--violet-bg:#EFEDFC;--teal:#1A8798;--teal-bg:#E1F2F4;--coral:#DE6242;--coral-bg:#FCEDE8;
+ --amber:#A95F09;--amber-bg:#FBF0DD;--amber-line:#EBCB97;--amber-ink:#8D4F06;--green:#17805A;--green-bg:#E3F4EC;--red:#BC3930;--red-bg:#FBEBE9;--red-line:#F0C5C0;
+ --header-bg:rgba(237,238,234,.9);--shadow:rgba(20,32,29,.12);--soft:0 1px 2px rgba(20,32,29,.05);--r:12px;--r-sm:10px;--strip:none;
+ --band1:var(--bg);--band2:var(--bg);--band-fg:var(--text);--band-mut:var(--muted);--band-chip:var(--surface);--band-line:transparent;--glow1:transparent;--glow2:transparent}
+:root:not([data-theme=dark]){--faint:#66716D}
+[data-theme=dark]{--bg:#0E1413;--surface:#182020;--well:#202A29;--line:#2F3B39;--line2:#263130;--text:#E9EFEC;--muted:#A3AFAB;--faint:#8D9995;--zero:#3B4846;
+ --acc:#74C5C6;--acc-bg:#1B3334;--acc-line:#2F5759;--acc-ink:#BCE6E5;--pri-bg:#74C5C6;--pri-fg:#0B1B1C;--gold:#E2B96F;
+ --blue:#7DAEF2;--blue-bg:#1A2A40;--violet:#AFA3F5;--violet-bg:#29254A;--teal:#5DC3D1;--teal-bg:#143238;--coral:#F09276;--coral-bg:#3B211A;
+ --amber:#EBAA55;--amber-bg:#352614;--amber-line:#6B4B1F;--amber-ink:#F2C283;--green:#4CC592;--green-bg:#143026;--red:#F1857B;--red-bg:#381E1C;--red-line:#6A332F;
+ --header-bg:rgba(14,20,19,.9);--shadow:rgba(0,0,0,.5);--soft:0 1px 2px rgba(0,0,0,.3);--strip:none}
+body{background:var(--bg);font-family:Geist,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-feature-settings:"tnum"}
+button,input,textarea,select{font-family:inherit}
+.dnpk button,.pkeys button{font-family:inherit}
+
+/* üst çubuk: zeminle aynı, çizgisiz */
+header,.sethead{background:var(--header-bg);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:none;border:0}
+header::after,header::before,.sethead::after,.sethead::before{display:none!important}
+header .logo{box-shadow:none}.ttl b{font-size:18px;font-weight:600;letter-spacing:-.4px}.sethead b{font-weight:600;letter-spacing:-.4px}
+header .ibtn,header .mode,header .mode.real,.sethead .ibtn,[data-theme=dark] header .ibtn,[data-theme=dark] .sethead .ibtn{background:var(--surface);border:1px solid transparent;border-radius:12px;color:var(--text);box-shadow:var(--soft)}
+header .mode .mi,header .mode.real .mi,[data-theme=dark] header .mode .mi{background:none;color:var(--text)}
+header .ibtn.asst,[data-theme=dark] header .ibtn.asst{background:var(--pri-bg);color:var(--pri-fg)}
+header .upd .up,header .live.on{color:var(--muted)}
+
+/* kart: düz, çerçevesiz */
+.card,.agent,.ct,.mlast,.db,.ovw .ob.ov2,.kvhero,.hero,.kmc,.runc{background:var(--surface);border:1px solid transparent;border-radius:18px;box-shadow:var(--soft)}
+[data-theme=dark] :is(.card,.db,.ob.ov2,.kvhero,.hero,.dbm,.hdesk button){border-color:color-mix(in srgb,var(--line2) 60%,transparent)}
+.ob.ov2::before,.ob.ov2::after,.hero::before,.hero::after,.kvhero::before,.kvhero::after{display:none}
+.kmc,.card.dnte{border-top:1px solid transparent}
+.db,.ovw .ob.ov2,.kvhero{padding:16px}
+.dbm,.hdesk button{background:var(--surface);border:1px solid transparent;border-radius:16px;box-shadow:var(--soft)}
+.kvc{background:var(--well);border:1px solid transparent;border-radius:14px}
+.kvc.on{background:var(--surface);border-color:var(--kc);box-shadow:0 0 0 1px var(--kc)}
+.db .ov2p,.ov2 .ov2p,.dnt4 span,.areal,.kmtl{border-radius:11px}
+.db .ov2p,.ov2 .ov2p,.db .ov2p.up,.db .ov2p.dn,.ov2 .ov2p.up,.ov2 .ov2p.dn{background:var(--well);padding:8px 11px;font-size:14px;font-weight:600}
+.ov2p small,.db .ov2p small,.ov2 .ov2p small{color:var(--muted);opacity:1;font-size:11.5px;font-weight:450}
+.kmtl{background:var(--well)}
+
+/* rakamlar: büyük, sade */
+.ov2 .obig strong,.dbv strong{font-size:34px;font-weight:550;letter-spacing:-1.4px;line-height:1.1}
+.dbm>b{font-size:23px;font-weight:550;letter-spacing:-.7px}.hdesk .hv{font-size:20px;font-weight:550;letter-spacing:-.6px}.kvv{font-weight:600!important;letter-spacing:-.4px}
+.obig small,.dbv small{font-size:12.5px;color:var(--muted)}.dbt b,.oh b{font-size:15px;font-weight:600;letter-spacing:-.2px}
+.dbh,.kvn,.hdesk .hn{font-weight:500!important;color:var(--muted)}.hdesk .hn{font-size:13px}.dbm>small,.hdesk .hs,.kvs,.kvf,.dbl{font-size:11.5px!important}
+.cah>b{font-size:15px;font-weight:600;letter-spacing:-.2px}.cah>span{font-size:11.5px}.car b,.hm b{font-size:13.5px;font-weight:600}.car small,.hm small{font-size:11.5px}
+
+/* simge kutusu: dolu renk, beyaz çizgi */
+.hdesk .hi,.dbi,.kvi,.dbh i,.hk.hi,.kmi{color:#fff!important}
+[data-theme=dark] :is(.hdesk .hi,.dbi,.kvi,.dbh i,.hk.hi,.kmi){color:#0D1615!important}
+.hdesk .hi{background:var(--dk)!important;width:34px;height:34px;border-radius:11px;margin-bottom:8px}
+.dbi{background:var(--dc)!important;width:36px;height:36px;border-radius:12px}.kvi{background:var(--kc)!important;border-radius:9px!important}.dbh i{background:var(--mc)!important;width:24px;height:24px;border-radius:8px}
+.kmi{background:var(--kc,var(--acc))!important}.kmc .kmh .kmi{background:var(--kc,var(--acc))!important;width:34px;height:34px;border-radius:11px}.kmc .kmh .kmi svg{width:18px;height:18px}
+.hk.hi{border-radius:10px}.hk.h1{background:var(--blue)}.hk.h2{background:var(--violet)}.hk.h5{background:var(--teal)}.hk.h6{background:var(--green)}.hk.h4,.hk.h7{background:var(--coral)}
+.db-mm,.db-mm+.dbg .dbm-a{--dc:var(--coral);--mc:var(--coral)}.hdesk button:has(.h7),.deck button[data-v=meme]{--dk:var(--coral);--tc:var(--coral)}
+.dbm-b,.db-hs+.dbg .dbm-b{--mc:var(--green)}.dbm-c,.db-ft+.dbg .dbm-c{--mc:var(--acc)}.dbm-d{--mc:var(--gold)}
+.oh>svg.i{color:var(--acc);width:20px;height:20px}
+h2>svg.i,.mh>svg.i,h2.ach>svg.i{background:none;padding:0;width:21px;height:21px}
+
+/* menü: seçili sekme dolu koyu kutu */
+.deck,#deck{background:var(--surface);border:1px solid transparent;border-radius:18px;padding:5px;gap:2px;box-shadow:var(--soft)}
+.deck button{border-radius:13px;padding:8px 1px 7px}
+.deck .dic,.deck button:not(.on) .dic{background:none;color:var(--tc,var(--acc));width:26px;height:26px}.deck .dic svg{width:20px;height:20px}
+.deck button b{font-weight:500;letter-spacing:-.25px}
+.deck small{border:0;background:none!important;padding:0;min-height:26px!important;margin-top:1px!important}
+.deck small::first-line{font-weight:600}
+.deck button.on,.deck button.on:not(.x){background:var(--pri-bg);box-shadow:none}
+.deck button.on b{color:var(--pri-fg);font-weight:600}.deck button.on .dic{background:none;color:var(--pri-fg)}
+.deck button.on small,.deck button.on small::first-line{color:var(--pri-fg)!important}
+
+/* başlık: açıkken düz yazı, kapalıyken dokunulan satır */
+h2.ach{border:1px solid transparent;border-radius:14px;font-size:15px;font-weight:600;letter-spacing:-.2px;min-height:48px}
+h2.ach:not(.ack){background:none;border-color:transparent;box-shadow:none;padding-left:2px;padding-right:2px;margin-bottom:4px}
+.hac{background:none;color:var(--muted);border-radius:9px}h2.ach.ack .hac,.cah .hac,.kmh .hac{background:var(--well)}
+h2.ach .hsum{font-weight:500;font-size:12px;margin-left:auto!important}h2.ach:not(:has(.hsum)) .hac{margin-left:auto}
+@media (max-width:380px){h2.ach .mset[data-sett]{align-content:center;line-height:0}h2.ach{font-size:14px;gap:6px}h2.ach .hsum{font-size:11px;letter-spacing:-.2px}}
+
+/* çentikli çubuk */
+.ovw .kvbar,.kvhero .kvbar,.dbbar{height:18px;gap:0;border-radius:0;background:none;margin:14px 0 10px;overflow:hidden;
+ -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='18'%3E%3Crect width='5' height='18' rx='2'/%3E%3C/svg%3E") 0 0/7px 18px repeat-x;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='18'%3E%3Crect width='5' height='18' rx='2'/%3E%3C/svg%3E") 0 0/7px 18px repeat-x}
+.kvbar i{background:var(--kc)!important;border-radius:0}.dbbar i{border-radius:0}.dbbar .np,.dbl .np{background:var(--dc)!important}.dbbar .nc,.dbl .nc{background:var(--line)!important}
+.kvb{height:5px;background:var(--line)}.kvb i{background:var(--kc)}
+.drisk .rb{height:8px;border-radius:4px}.ring circle{stroke-width:5!important}.db .ring .bg,.ov2 .ring .bg{stroke:var(--line2)}.db .ring .fg.lo,.ov2 .ring .fg.lo{stroke:var(--acc)}.db .ring .fg.md,.ov2 .ring .fg.md{stroke:var(--gold)}
+.wk i{border-radius:4px!important}.wk i.z{background:var(--line)!important}.wk i.up{background:var(--green)}.wk i.dn{background:var(--red)}
+
+/* saat saat: noktalar sütun içinde */
+.cds{height:78px;gap:3px;padding-top:18px}.cds .ch{border:0;border-radius:5px;background:var(--well);gap:2px;padding:0 0 3px}.cds .ch.fut{opacity:1;background:color-mix(in srgb,var(--well) 45%,transparent)}
+.cds i{width:8px;height:8px;flex:none}.cdk i{width:8px;height:8px}.cdl,.cdk{font-size:11px}
+.cds i.al,.cdk i.al{background:var(--acc)}
+
+/* düğmeler */
+.btn{border-radius:12px;font-weight:550;letter-spacing:-.1px}
+.btn:not(.primary):not(.danger){background:var(--surface);border-color:var(--line);color:var(--text)}.btn:not(.primary):not(.danger) svg.i{color:var(--acc)}
+.btn.kwarn.kwarn svg.i{color:inherit!important}
+.btn.xsync.xsync:not(.sent):not(.ok){background:var(--surface)!important;border-color:var(--line)!important;color:var(--text)!important}
+[data-theme=dark] .btn.kwarn{color:#1E1405!important}
+.btn.primary,[data-theme=dark] .btn.primary,.sall,.sall.ok,.kvpb.all,[data-theme=dark] .kvpb.all{background:var(--pri-bg);color:var(--pri-fg);box-shadow:none;border-color:transparent}
+.btn.primary svg.i,.sall svg.i{color:inherit}.kvpb.all small,[data-theme=dark] .kvpb.all small{color:inherit;opacity:.8}.sall{border-radius:12px;padding:10px 14px}
+.masaGo{box-shadow:var(--soft);border-color:transparent!important;min-height:46px;border-radius:14px}
+.mset,.ni,.qm{background:var(--surface);border-color:var(--line);color:var(--text)}.mset svg.i{color:var(--acc)}.ni{color:var(--muted)}
+.nseg,.ocur,.seg{background:var(--well);border:0;border-radius:11px;padding:3px}.nseg button,.nseg button:not(.on){border:1px solid transparent;background:none}
+.nseg button.on,.ocur button.on{background:var(--surface);border-color:transparent;color:var(--text);font-weight:600;box-shadow:0 1px 3px var(--shadow)}
+.nseg button.nk.on{color:var(--green)}.nseg button.nz.on{color:var(--red)}
+.seg button{border-color:transparent;background:none}.seg button.on{background:var(--surface);border-color:transparent;color:var(--text);font-weight:600;box-shadow:0 1px 3px var(--shadow)}
+[data-theme=dark] :is(.nseg,.ocur,.seg) button.on{background:var(--line)}
+.oeye{background:var(--well);border-radius:10px}
+.sw.on .track{background:var(--acc)}
+.hero .atg .tb i{background:var(--acc)}
+
+#hero.hero,.hero{background:var(--surface);border-color:transparent}
+.gsb,.areal{background:var(--well);border-color:transparent;border-radius:14px}
+header .ibtn.cloud.cok{border-color:transparent}
+main>div>.ctg.dbx:first-child,main .ctg.dbx{margin-top:10px}
+/* koyu yazı: açık zemindeki etiketler okunur kalsın */
+:root:not([data-theme=dark]) .pq.pq.q-USDT{color:#14694A}:root:not([data-theme=dark]) .coin.mmc{color:#B0452A}
+/* küçük etiketler ve satırlar */
+.hp,.hx,.pill,.dbs,.kst,.kgs,.pq,.kd{border-radius:8px!important;font-weight:600!important}.dbs{background:var(--well)!important;border-color:transparent!important}
+.coin{border-radius:12px;background:var(--well)}.crk{border-radius:8px;font-weight:600}
+.row,.hr,.car,.kmd{border-color:var(--line2)}
+.rng{height:6px;background:linear-gradient(90deg,color-mix(in srgb,var(--red) 50%,var(--line2)),var(--line2) 42%,var(--line2) 58%,color-mix(in srgb,var(--green) 50%,var(--line2)))}
+.runc,.runc.pz,.corebox{background:var(--surface)}
+#setv h2:has(.hb) .hb,.fgh svg,.banc .bnh svg,#setv h2>svg.i.hb{background:none;color:var(--acc)!important}
+.stabs{background:var(--surface);border:1px solid transparent;border-radius:16px;padding:4px;box-shadow:var(--soft)}
+.stb,.stb:not(.on){border:0;background:none;border-radius:12px}.stb .ic,.stb:not(.on) .ic{background:none!important}
+.stb.on.on{background:var(--pri-bg);border:0;box-shadow:none}.stb.on.on .nm,.stb.on.on .ic,.stb.on.on .ic svg{color:var(--pri-fg)!important}
+
+/* hareket: yalnız ekran değişince (body.vin, 700 ms); veri yenilenince oynamaz */
+@media (prefers-reduced-motion:no-preference){
+ body.vin main:not([hidden]) :is(.card,.db,.dbm,.hdesk button,.kvhero),body.vin .ovw .ob{animation:vRise .42s cubic-bezier(.2,.8,.2,1) both}
+ body.vin .dbm:nth-child(2),body.vin .hdesk button:nth-child(2n){animation-delay:.05s!important}body.vin .dbm:nth-child(n+3){animation-delay:.1s!important}
+ body.vin :is(.kvbar,.dbbar){animation:vGrow .65s cubic-bezier(.2,.8,.2,1) both}
+ body.vin .kvb i,body.vin .rb i{transform-origin:0 50%;animation:vBar .6s cubic-bezier(.2,.8,.2,1) both}
+ body.vin .wk i{transform-origin:50% 100%;animation:vCol .5s cubic-bezier(.2,1.2,.3,1) both}
+ body.vin .cds .ch i{animation:vPop .4s cubic-bezier(.3,1.6,.5,1) both}
+ body.vin .deck button.on .dic svg{animation:vPop .4s cubic-bezier(.3,1.7,.5,1)}
+}
+@keyframes vRise{from{opacity:0;transform:translateY(10px)}}@keyframes vGrow{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes vBar{from{transform:scaleX(0)}}@keyframes vCol{from{transform:scaleY(0)}}@keyframes vPop{from{transform:scale(.3)}}
+@media (max-width:359px){.ov2 .obig strong,.dbv strong{font-size:27px;letter-spacing:-1px}.dbm>b{font-size:19px}.hdesk .hv{font-size:17px}}
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute">
   <symbol id="i-dip" viewBox="0 0 24 24"><path d="M3 7l6 6 4-4 8 8"/><path d="M21 11v6h-6"/></symbol>
   <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></symbol>
-  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
-  <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="13" rx="2.5"/><path d="M3.5 9.5h17M15.5 14h2"/><path d="M6 6 15.5 3.5l1 2.5"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z" fill="currentColor" fill-opacity=".2"/><path d="M3 13l9 5 9-5"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="13" rx="2.5" fill="currentColor" fill-opacity=".2"/><path d="M3.5 9.5h17M15.5 14h2"/><path d="M6 6 15.5 3.5l1 2.5"/></symbol>
   <symbol id="i-pnl" viewBox="0 0 24 24"><path d="m3.5 16.5 5.5-5.5 4 4 7.5-7.5"/><path d="M15.5 7.5h5v5"/></symbol>
-  <symbol id="i-day" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M16 3v4M8 3v4M4 11h16"/></symbol>
+  <symbol id="i-day" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2" fill="currentColor" fill-opacity=".2"/><path d="M16 3v4M8 3v4M4 11h16"/></symbol>
   <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.8"/><circle cx="12" cy="12" r="1.2"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 5v6h-6"/></symbol>
-  <symbol id="i-rules" viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16" rx="2.5"/><path d="M9 4.5V3.2h6v1.3"/><path d="M8.5 10l1.4 1.4 2.4-2.6M14.5 10.4h1.5M8.5 15.2l1.4 1.4 2.4-2.6M14.5 15.6h1.5"/></symbol>
+  <symbol id="i-rules" viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16" rx="2.5" fill="currentColor" fill-opacity=".2"/><path d="M9 4.5V3.2h6v1.3"/><path d="M8.5 10l1.4 1.4 2.4-2.6M14.5 10.4h1.5M8.5 15.2l1.4 1.4 2.4-2.6M14.5 15.6h1.5"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
   <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 4v15.5h16"/><path d="m7.5 14.5 3.5-4 3 2.5 5-6"/></symbol>
-  <symbol id="i-box" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" fill="currentColor" fill-opacity=".2"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="5" cy="6.5" r="1"/><circle cx="5" cy="12" r="1"/><circle cx="5" cy="17.5" r="1"/></symbol>
   <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4 2 4H5"/></symbol>
-  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.2 19 6v5.6c0 4.2-2.9 7.6-7 9.2-4.1-1.6-7-5-7-9.2V6z"/><path d="m9 12 2.1 2.1L15.2 10"/></symbol>
-  <symbol id="i-coins" viewBox="0 0 24 24"><circle cx="9" cy="9" r="5.5"/><path d="M14.3 7.6a5.5 5.5 0 1 1-6.7 6.7"/><path d="M9 6.8v4.4M7.4 8.2h2.4a.9.9 0 0 1 0 1.8H8.2"/></symbol>
-  <symbol id="i-stop" viewBox="0 0 24 24"><path d="M8.3 3.5h7.4l5.3 5.3v7.4l-5.3 5.3H8.3L3 16.2V8.8z"/><path d="M9 12h6"/></symbol>
-  <symbol id="i-calx" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M16 3v4M8 3v4M4 11h16M10 14l4 4M14 14l-4 4"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.2 19 6v5.6c0 4.2-2.9 7.6-7 9.2-4.1-1.6-7-5-7-9.2V6z" fill="currentColor" fill-opacity=".2"/><path d="m9 12 2.1 2.1L15.2 10"/></symbol>
+  <symbol id="i-coins" viewBox="0 0 24 24"><circle cx="9" cy="9" r="5.5" fill="currentColor" fill-opacity=".2"/><path d="M14.3 7.6a5.5 5.5 0 1 1-6.7 6.7"/><path d="M9 6.8v4.4M7.4 8.2h2.4a.9.9 0 0 1 0 1.8H8.2"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><path d="M8.3 3.5h7.4l5.3 5.3v7.4l-5.3 5.3H8.3L3 16.2V8.8z" fill="currentColor" fill-opacity=".2"/><path d="M9 12h6"/></symbol>
+  <symbol id="i-calx" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2" fill="currentColor" fill-opacity=".2"/><path d="M16 3v4M8 3v4M4 11h16M10 14l4 4M14 14l-4 4"/></symbol>
   <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3.5v8"/><path d="M7 6.5a7.5 7.5 0 1 0 10 0"/></symbol>
-  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3.5 8.5 4.5L12 12.5 3.5 8z"/><path d="m3.5 12 8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3.5 8.5 4.5L12 12.5 3.5 8z" fill="currentColor" fill-opacity=".2"/><path d="m3.5 12 8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.7v.1"/></symbol>
   <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/><circle cx="12" cy="12" r="6.6"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
   <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></symbol>
-  <symbol id="i-sell" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8.5 12.5 12 16l3.5-3.5"/></symbol>
-  <symbol id="i-buy" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 16V8M8.5 11.5 12 8l3.5 3.5"/></symbol>
+  <symbol id="i-sell" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity=".2"/><path d="M12 8v8M8.5 12.5 12 16l3.5-3.5"/></symbol>
+  <symbol id="i-buy" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity=".2"/><path d="M12 16V8M8.5 11.5 12 8l3.5 3.5"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
-  <symbol id="i-bank" viewBox="0 0 24 24"><path d="M3.5 9.5L12 4l8.5 5.5"/><path d="M6 10v7.5M10 10v7.5M14 10v7.5M18 10v7.5"/><path d="M3.5 20h17"/></symbol><symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.5 5.2 3.5 8.5s-1.1 6.2-3.5 8.5c-2.4-2.3-3.5-5.2-3.5-8.5S9.6 5.8 12 3.5z"/></symbol><symbol id="i-vault" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="12" cy="12" r="3.2"/><path d="M12 8.8V7.2M15.2 12h1.6M6.5 19.5v1.5M17.5 19.5v1.5"/></symbol><symbol id="i-out" viewBox="0 0 24 24"><path d="M7 17L17 7"/><path d="M9 7h8v8"/></symbol><symbol id="i-in" viewBox="0 0 24 24"><path d="M17 7L7 17"/><path d="M15 17H7V9"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></symbol><symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></symbol><symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14.5v2"/></symbol>
+  <symbol id="i-bank" viewBox="0 0 24 24"><path d="M3.5 9.5L12 4l8.5 5.5"/><path d="M6 10v7.5M10 10v7.5M14 10v7.5M18 10v7.5"/><path d="M3.5 20h17"/></symbol><symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity=".2"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.5 5.2 3.5 8.5s-1.1 6.2-3.5 8.5c-2.4-2.3-3.5-5.2-3.5-8.5S9.6 5.8 12 3.5z" fill="currentColor" fill-opacity=".2"/></symbol><symbol id="i-vault" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" fill="currentColor" fill-opacity=".2"/><circle cx="12" cy="12" r="3.2" fill="currentColor" fill-opacity=".2"/><path d="M12 8.8V7.2M15.2 12h1.6M6.5 19.5v1.5M17.5 19.5v1.5"/></symbol><symbol id="i-out" viewBox="0 0 24 24"><path d="M7 17L17 7"/><path d="M9 7h8v8"/></symbol><symbol id="i-in" viewBox="0 0 24 24"><path d="M17 7L7 17"/><path d="M15 17H7V9"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" fill="currentColor" fill-opacity=".2"/></symbol><symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z" fill="currentColor" fill-opacity=".2"/></symbol><symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity=".2"/><path d="M6 6l12 12"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor" fill-opacity=".2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14.5v2"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.8 12.2h9.4L17.5 7"/><path d="M10 10.5v5.5M14 10.5v5.5"/></symbol>
-  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.8 12S6.2 5.5 12 5.5 21.2 12 21.2 12 17.8 18.5 12 18.5 2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
-  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 10a4.3 4.3 0 0 1-.5 8.5z"/></symbol>
-  <symbol id="i-cloud-off" viewBox="0 0 24 24"><path d="M7 18.5h10.2a4 4 0 00.6-7.96A5.5 5.5 0 007.3 9.1 4.7 4.7 0 007 18.5z"/><path d="M10 11.5l4 4M14 11.5l-4 4"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.8 12S6.2 5.5 12 5.5 21.2 12 21.2 12 17.8 18.5 12 18.5 2.8 12 2.8 12z" fill="currentColor" fill-opacity=".2"/><circle cx="12" cy="12" r="2.8" fill="currentColor" fill-opacity=".2"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 10a4.3 4.3 0 0 1-.5 8.5z" fill="currentColor" fill-opacity=".2"/></symbol>
+  <symbol id="i-cloud-off" viewBox="0 0 24 24"><path d="M7 18.5h10.2a4 4 0 00.6-7.96A5.5 5.5 0 007.3 9.1 4.7 4.7 0 007 18.5z" fill="currentColor" fill-opacity=".2"/><path d="M10 11.5l4 4M14 11.5l-4 4"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
-  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2H4.5z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></symbol>
-  <symbol id="i-tablet" viewBox="0 0 24 24"><rect x="4.5" y="3" width="15" height="18" rx="2.5"/><path d="M11 18h2"/></symbol><symbol id="i-desktop" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></symbol>
-  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></symbol>
-  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2H4.5z" fill="currentColor" fill-opacity=".2"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></symbol>
+  <symbol id="i-tablet" viewBox="0 0 24 24"><rect x="4.5" y="3" width="15" height="18" rx="2.5" fill="currentColor" fill-opacity=".2"/><path d="M11 18h2"/></symbol><symbol id="i-desktop" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2" fill="currentColor" fill-opacity=".2"/><path d="M9 20h6M12 16v4"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2" fill="currentColor" fill-opacity=".2"/><path d="M11 18h2"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor" fill-opacity=".2"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z" fill="currentColor" fill-opacity=".2"/></symbol>
   <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 000-17z" fill="currentColor" stroke="none"/></symbol>
-  <symbol id="i-del" viewBox="0 0 24 24"><path d="M9 5h10a2 2 0 012 2v10a2 2 0 01-2 2H9l-6-7 6-7z"/><path d="M12.5 9.5l5 5M17.5 9.5l-5 5"/></symbol>
-  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5z"/><path d="M18.5 15.5c.3 1.6 1 2.3 2.5 2.5-1.5.2-2.2.9-2.5 2.5-.3-1.6-1-2.3-2.5-2.5 1.5-.2 2.2-.9 2.5-2.5z"/></symbol><symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/></symbol>
+  <symbol id="i-del" viewBox="0 0 24 24"><path d="M9 5h10a2 2 0 012 2v10a2 2 0 01-2 2H9l-6-7 6-7z" fill="currentColor" fill-opacity=".2"/><path d="M12.5 9.5l5 5M17.5 9.5l-5 5"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5z" fill="currentColor" fill-opacity=".2"/><path d="M18.5 15.5c.3 1.6 1 2.3 2.5 2.5-1.5.2-2.2.9-2.5 2.5-.3-1.6-1-2.3-2.5-2.5 1.5-.2 2.2-.9 2.5-2.5z" fill="currentColor" fill-opacity=".2"/></symbol><symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2" fill="currentColor" fill-opacity=".2"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/></symbol>
 </svg>
 
-<div id="splash"><div class="sp"><svg class="lg big" viewBox="0 0 48 48" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="sbg" x1="0" y1="0" x2="0" y2="48" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7D8AE8"/><stop offset="1" stop-color="#5664CE"/></linearGradient><linearGradient id="ssh" x1="0" y1="0" x2="12" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><clipPath id="scl"><rect width="48" height="48" rx="12"/></clipPath></defs><rect width="48" height="48" rx="12" fill="url(#sbg)"/><rect x=".5" y=".5" width="47" height="47" rx="11.5" fill="none" stroke="#fff" stroke-opacity=".08"/><polygon class="s1" points="11,35 11,13 17,13 17,35" fill="#F7F0DC" stroke="#F7F0DC" stroke-width=".6" stroke-linejoin="round"/><polygon class="s2" points="11,13 17,13 24,21.5 24,29.5" fill="#E3D2A6" stroke="#E3D2A6" stroke-width=".6" stroke-linejoin="round"/><polygon class="s3" points="37,13 31,13 24,21.5 24,29.5" fill="#D9BC78" stroke="#D9BC78" stroke-width=".6" stroke-linejoin="round"/><polygon class="s4" points="31,13 37,13 37,35 31,35" fill="#C49A4A" stroke="#C49A4A" stroke-width=".6" stroke-linejoin="round"/><g clip-path="url(#scl)"><rect class="shine" x="0" y="-6" width="12" height="60" fill="url(#ssh)"/></g><rect x="1" y="1" width="46" height="46" rx="11" fill="none" stroke="#C49A4A" stroke-opacity=".18" stroke-width="1.4"/><rect class="orb" x="1" y="1" width="46" height="46" rx="11" pathLength="100" fill="none" stroke="#F6C46E" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="20 80"/><rect class="orb o2" x="1" y="1" width="46" height="46" rx="11" pathLength="100" fill="none" stroke="#F6C46E" stroke-opacity=".35" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="20 80"/></svg><div class="nm">Masal</div><div class="sline"></div><div class="spt">Senin için çalışır</div><div class="ld"><i></i></div></div></div>
+<div id="splash"><div class="sp"><svg class="lg big" viewBox="0 0 48 48" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="sbg" x1="0" y1="0" x2="0" y2="48" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1F6D72"/><stop offset="1" stop-color="#0F3E43"/></linearGradient><linearGradient id="ssh" x1="0" y1="0" x2="12" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><clipPath id="scl"><rect width="48" height="48" rx="12"/></clipPath></defs><rect width="48" height="48" rx="12" fill="url(#sbg)"/><rect x=".5" y=".5" width="47" height="47" rx="11.5" fill="none" stroke="#fff" stroke-opacity=".08"/><polygon class="s1" points="11,35 11,13 17,13 17,35" fill="#F7F0DC" stroke="#F7F0DC" stroke-width=".6" stroke-linejoin="round"/><polygon class="s2" points="11,13 17,13 24,21.5 24,29.5" fill="#E3D2A6" stroke="#E3D2A6" stroke-width=".6" stroke-linejoin="round"/><polygon class="s3" points="37,13 31,13 24,21.5 24,29.5" fill="#D9BC78" stroke="#D9BC78" stroke-width=".6" stroke-linejoin="round"/><polygon class="s4" points="31,13 37,13 37,35 31,35" fill="#C49A4A" stroke="#C49A4A" stroke-width=".6" stroke-linejoin="round"/><g clip-path="url(#scl)"><rect class="shine" x="0" y="-6" width="12" height="60" fill="url(#ssh)"/></g><rect x="1" y="1" width="46" height="46" rx="11" fill="none" stroke="#C49A4A" stroke-opacity=".18" stroke-width="1.4"/><rect class="orb" x="1" y="1" width="46" height="46" rx="11" pathLength="100" fill="none" stroke="#F6C46E" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="20 80"/><rect class="orb o2" x="1" y="1" width="46" height="46" rx="11" pathLength="100" fill="none" stroke="#F6C46E" stroke-opacity=".35" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="20 80"/></svg><div class="nm">Masal</div><div class="sline"></div><div class="spt">Senin için çalışır</div><div class="ld"><i></i></div></div></div>
 
 <header>
   <div class="wrap">
     <div class="bar">
-      <div class="logo" id="logo"><svg class="lg" viewBox="0 0 48 48" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="hbg" x1="0" y1="0" x2="0" y2="48" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7D8AE8"/><stop offset="1" stop-color="#5664CE"/></linearGradient><linearGradient id="hsh" x1="0" y1="0" x2="12" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><clipPath id="hcl"><rect width="48" height="48" rx="12"/></clipPath></defs><rect width="48" height="48" rx="12" fill="url(#hbg)"/><rect x=".5" y=".5" width="47" height="47" rx="11.5" fill="none" stroke="#fff" stroke-opacity=".08"/><polygon class="s1" points="11,35 11,13 17,13 17,35" fill="#F7F0DC" stroke="#F7F0DC" stroke-width=".6" stroke-linejoin="round"/><polygon class="s2" points="11,13 17,13 24,21.5 24,29.5" fill="#E3D2A6" stroke="#E3D2A6" stroke-width=".6" stroke-linejoin="round"/><polygon class="s3" points="37,13 31,13 24,21.5 24,29.5" fill="#D9BC78" stroke="#D9BC78" stroke-width=".6" stroke-linejoin="round"/><polygon class="s4" points="31,13 37,13 37,35 31,35" fill="#C49A4A" stroke="#C49A4A" stroke-width=".6" stroke-linejoin="round"/><g clip-path="url(#hcl)"><rect class="shine" x="0" y="-6" width="12" height="60" fill="url(#hsh)"/></g><rect x="1" y="1" width="46" height="46" rx="11" fill="none" stroke="#C49A4A" stroke-opacity=".18" stroke-width="1.4"/><rect class="orb" x="1" y="1" width="46" height="46" rx="11" pathLength="100" fill="none" stroke="#F6C46E" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="20 80"/><rect class="orb o2" x="1" y="1" width="46" height="46" rx="11" pathLength="100" fill="none" stroke="#F6C46E" stroke-opacity=".35" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="20 80"/></svg></div>
+      <div class="logo" id="logo"><svg class="lg" viewBox="0 0 48 48" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="hbg" x1="0" y1="0" x2="0" y2="48" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1F6D72"/><stop offset="1" stop-color="#0F3E43"/></linearGradient><linearGradient id="hsh" x1="0" y1="0" x2="12" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><clipPath id="hcl"><rect width="48" height="48" rx="12"/></clipPath></defs><rect width="48" height="48" rx="12" fill="url(#hbg)"/><rect x=".5" y=".5" width="47" height="47" rx="11.5" fill="none" stroke="#fff" stroke-opacity=".08"/><polygon class="s1" points="11,35 11,13 17,13 17,35" fill="#F7F0DC" stroke="#F7F0DC" stroke-width=".6" stroke-linejoin="round"/><polygon class="s2" points="11,13 17,13 24,21.5 24,29.5" fill="#E3D2A6" stroke="#E3D2A6" stroke-width=".6" stroke-linejoin="round"/><polygon class="s3" points="37,13 31,13 24,21.5 24,29.5" fill="#D9BC78" stroke="#D9BC78" stroke-width=".6" stroke-linejoin="round"/><polygon class="s4" points="31,13 37,13 37,35 31,35" fill="#C49A4A" stroke="#C49A4A" stroke-width=".6" stroke-linejoin="round"/><g clip-path="url(#hcl)"><rect class="shine" x="0" y="-6" width="12" height="60" fill="url(#hsh)"/></g><rect x="1" y="1" width="46" height="46" rx="11" fill="none" stroke="#C49A4A" stroke-opacity=".18" stroke-width="1.4"/><rect class="orb" x="1" y="1" width="46" height="46" rx="11" pathLength="100" fill="none" stroke="#F6C46E" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="20 80"/><rect class="orb o2" x="1" y="1" width="46" height="46" rx="11" pathLength="100" fill="none" stroke="#F6C46E" stroke-opacity=".35" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="20 80"/></svg></div>
       <div class="ttl"><b>Masal</b><span>Senin için çalışır</span></div>
       <button class="mode" id="mode" aria-label="Çalışma modu"></button>
       <button class="ibtn asst" id="asstBtn" aria-label="Asistan"><svg class="i"><use href="#i-spark"/></svg><span class="asl">Sor</span></button>
@@ -2172,10 +2315,10 @@ h2.ach{white-space:nowrap}h2.ach .hsum{white-space:normal;overflow:visible;line-
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script src="hisse.js?v=1.203.0"></script>
-<script src="meme.js?v=1.203.0"></script>
-<script src="kurallar.js?v=1.203.0"></script>
-<script src="deneme.js?v=1.203.0"></script>
-<script src="app.js?v=1.203.0"></script>
+<script src="hisse.js?v=1.204.0"></script>
+<script src="meme.js?v=1.204.0"></script>
+<script src="kurallar.js?v=1.204.0"></script>
+<script src="deneme.js?v=1.204.0"></script>
+<script src="app.js?v=1.204.0"></script>
 </body>
 </html>

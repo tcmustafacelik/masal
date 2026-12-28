@@ -197,7 +197,7 @@ public class MainActivity extends Activity {
     private void hideRecents() { if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!lockOn()); }  // son uygulamalarda bakiye görünmesin
 
     private void paintBars(boolean dark) {
-        int c = dark ? 0xFF232842 : 0xFFE8EBFC;
+        int c = dark ? 0xFF0E1413 : 0xFFEDEEEA;
         root.setBackgroundColor(c);
         getWindow().setStatusBarColor(c);
         getWindow().setNavigationBarColor(c);
