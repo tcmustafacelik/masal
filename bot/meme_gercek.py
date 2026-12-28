@@ -593,6 +593,34 @@ def _tx_flow(tx, addr):
     return signed, d, {m: v for m, v in tok.items() if abs(v) > 1e-9}
 
 
+def _sol_ok(addr, prev):
+    """1.208.5: SOL bakiyesi. Dolu cüzdan birden 0 okunursa zincirdeki son işlemin sonrasındaki bakiyeye bakılır (her çıkış bir
+    işlemdir): o da 0 diyorsa gerçektir. Demiyorsa ya da okunamıyorsa önceki bakiye kullanılır: toplam zarar freni yanlış
+    okumayla satmaz, ama eşitleme de durmaz (elle alınan tokenlerin zarar kesi buradan çalışır)."""
+    v = _sol(addr)
+    if v > 1e-9 or (prev or 0) < 0.003:
+        return v
+    try:
+        s = _rpc("getSignaturesForAddress", [addr, {"limit": 1, "commitment": "confirmed"}])
+        tx = _rpc("getTransaction", [s[0]["signature"], {"encoding": "jsonParsed", "commitment": "confirmed", "maxSupportedTransactionVersion": 1}]) if s else None
+        keys = (((tx or {}).get("transaction") or {}).get("message") or {}).get("accountKeys") or []
+        for i, k in enumerate(keys):
+            if (k.get("pubkey") if isinstance(k, dict) else k) == addr and ((tx.get("meta") or {}).get("postBalances") or [])[i] == 0:
+                return v
+    except Exception:
+        pass
+    return prev
+
+
+def _still(addr, m):
+    """Token cüzdan listesinde yok: tek başına sorulunca duruyor mu? Sorulamazsa duruyor sayılır (kayıt silinmesin)."""
+    try:
+        r = _rpc("getTokenAccountsByOwner", [addr, {"mint": m}, {"encoding": "jsonParsed", "commitment": "confirmed"}])["value"]
+        return any(int(a["account"]["data"]["parsed"]["info"]["tokenAmount"]["amount"]) > 0 for a in r)
+    except Exception:
+        return True
+
+
 def _ext_flow(R, prices):
     """1.192.3: cüzdandan elle gönderilen (ya da dışarıdan gelen) para masanın zararı / kârı sayılmaz: başlangıç değeri o
     kadar düzeltilir. Yalnız zincirdeki işlem okunur, emir verilmez. Botun kendi satışları ve Masal'ın aktarımları
@@ -1209,7 +1237,7 @@ def _sync(R, cfg, prices, held_paper, key):
         if not R.get("solpx"):
             raise  # SOL fiyatı hiç okunamadıysa değer hesaplanamaz; okunmuşsa son fiyatla devam (satışlar beklemesin)
     sol_prev = R.get("sol")
-    R["sol"] = _sol(R["addr"])
+    R["sol"] = _sol_ok(R["addr"], sol_prev)
     h = _holdings(R["addr"])
     drop = max(0.0, ((sol_prev or 0) - R.get("sol", 0)) * (R.get("solpx") or 0))  # bu eşitlemede SOL'dan çıkan değer (elle ekleme)
     for m, p in list(R["pos"].items()):
@@ -1253,6 +1281,8 @@ def _sync(R, cfg, prices, held_paper, key):
             p["gone"] = p.get("gone", 0) + 1  # tek boş okuma (RPC aksaması) pozisyonu silmez; ikincisinde silinir
             if sol_prev is not None:
                 p["gone_sol"], p["gone_ts"] = sol_prev, int(time.time() * 1000)  # elle satışın ölçüsü: kaybolmadan önceki SOL
+        elif p.get("ui") and _still(R["addr"], m):
+            pass  # 1.208.5: liste iki kez eksik geldi ama token cüzdanda (tek tek sorulunca var): kayıt silinmez
         elif p.get("ui") or p.get("sell_try") or time.time() * 1000 - p["ts"] > 600000:
             if not _lost_sale(R, m, p) and not _hand_sale(R, m, p):
                 _note(R, "info", f"{p['sym']} artık cüzdanda yok; kayıttan çıkarıldı")

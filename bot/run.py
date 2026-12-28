@@ -92,6 +92,8 @@ def sync_cash(state, L):
     """Botun nakit kaydını borsadaki gerçek boş parayla eşitler (fazlasını asla kullanmaz).
     Ayarlara borsadakinden yüksek bir bütçe girilse bile bot olmayan parayla alım denemez; fark uygulamada gösterilir."""
     o = state.get("okx") or {}
+    if o.get("eksik"):
+        return
     if not L.get("armed") or not o.get("ok") or o.get("try") is None or time.time() * 1000 - (o.get("ts") or 0) > 300_000:
         return
     real = float(o.get("cash_tl") if o.get("cash_tl") is not None else (o.get("try") or 0) + (o.get("usdt_tl") or 0))
@@ -630,8 +632,15 @@ def check_okx():
         rows = api._req("GET", "/api/v5/account/balance")  # tek istekle bütün para birimleri (ayrıca borç kontrolü)
         det = {d["ccy"]: d for d in (rows[0].get("details", []) if rows else [])}
         av = lambda c: float((det.get(c) or {}).get("availBal") or 0)
+        try:
+            okx.acct_rows(rows)
+            eksik = False
+        except RuntimeError:
+            eksik = True  # 1.208.5: liste eksik: nakit kaydı buna göre düşürülmez (sync_cash)
         bal = av(config.CASH)
         out = {"ok": True, "status": "Bağlantı çalışıyor", "try": round(bal, 2), "ts": int(time.time() * 1000)}
+        if eksik:
+            out["eksik"] = True
         out["debt"] = round(sum(float(d.get("liab") or 0) for d in det.values()), 6)
         # botun nakdi TL dışında USDT/USDC/EUR olarak da durabilir: hepsi TL karşılığıyla
         out["cash_tl"] = round(bal + sum(av(c) * okx.rate(c) for c in ("USDT", "USDC", "EUR") if av(c) > 0), 2)
@@ -787,7 +796,7 @@ def _spot_sync(live, state):
         try:
             o = state.get("okx") or {}
             free = None
-            if L.get("hand_sync") is not False and o.get("ok") and o.get("try") is not None and time.time() * 1000 - (o.get("ts") or 0) <= 300_000:
+            if L.get("hand_sync") is not False and o.get("ok") and not o.get("eksik") and o.get("try") is not None and time.time() * 1000 - (o.get("ts") or 0) <= 300_000:
                 free = float(o.get("cash_tl") if o.get("cash_tl") is not None else (o.get("try") or 0) + (o.get("usdt_tl") or 0))
             live.check_holdings(have=snap["have"], base=snap.get("qty"), pending=snap.get("pending"), free=free)  # kayıttaki coin miktarı OKX'tekiyle aynı mı
             live.adopt_hand(snap["have"], free, config.QUOTE, snap.get("ts"))  # borsada elle alınan coin masaya katılır (bot kuralları geçerli)

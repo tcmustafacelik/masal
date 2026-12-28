@@ -303,3 +303,22 @@ def history(inst, bars=720, full_out=None):
         after = data[-1][0]
         time.sleep(0.12)
     return sorted(set(out))[-bars:]
+
+
+def acct_rows(data):
+    """1.208.5: /account/balance (para birimi süzülmeden) yanıtının coin satırları. Yanıt boşsa ya da satırların toplamı OKX'in
+    aynı yanıtta verdiği hesap toplamının (totalEq) yarısını bulmuyorsa liste eksiktir: hata yükselir, kayıt buna göre
+    düzeltilmez. (OKX sıfır bakiyeli coini listeye yazmaz; eksik satır "coin yok" sanılıp pozisyon kayıttan silinebiliyordu.)"""
+    if not data or not isinstance(data[0], dict) or data[0].get("details") is None:
+        raise RuntimeError("borsa bakiye yanıtı boş")
+    rows = data[0]["details"]
+    if not rows and "totalEq" in data[0] and str(data[0]["totalEq"] or "").strip() == "":
+        raise RuntimeError("borsa bakiye listesini eksik gönderdi")  # ne satır ne toplam
+    try:
+        tot = float(data[0].get("totalEq") or 0)
+        got = sum(abs(float(x.get("eqUsd") or 0)) for x in rows)
+    except (TypeError, ValueError):
+        return rows  # toplam okunamadı: eski davranış
+    if tot > 1 and got < tot * 0.5 and tot - got > 1 and (not rows or any(x.get("eqUsd") for x in rows)):
+        raise RuntimeError("borsa bakiye listesini eksik gönderdi")
+    return rows

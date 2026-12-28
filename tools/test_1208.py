@@ -109,8 +109,8 @@ r, d = masa(), Desk(0.0)
 K._sync(d, r, C); r["bal_ok"] = r["bal_ok"] if r.get("bal_ok") else 0; K._sync(d, r, C)
 chk(r["funded"] == 100.0 and r["eq"] == 90.0 and not r["dead"] and not d.kapat, "pozisyon açıkken gelen 0 bakiye çekim sayılmaz, pozisyon kapanmaz")
 chk(r["avail"] == 0.0, "bakiye bilinmiyorken yeni işlem açılmaz")
-r["zero_ts"] = 1; K._sync(d, r, C)
-chk(r["funded"] == 100.0 and not d.kapat, "uzun sürse de kabul edilmez")
+r["zero_pos"] = 1; K._sync(d, r, C)
+chk(r["funded"] == 100.0 and not d.kapat and r.get("zero_told") and "zero_ts" not in r, "uzun sürse de kabul edilmez, bir kez haber verilir")
 d.eq = 90.0; K._sync(d, r, C)
 chk(r["funded"] == 100.0 and not r["dead"] and "zero_ts" not in r and r["avail"] == 90.0, "sonraki doğru okumada masa kaldığı yerden sürer")
 # bakiye hiç gelmezken zarar büyürse toplam ve günlük sınır yine zamanında çalışır, taban şişmez
@@ -128,6 +128,13 @@ r, d = masa(), Desk(0.0); d.positions = lambda: {}; r.update(pos={}, realized=0.
 K._sync(d, r, C); chk(r["funded"] == 100.0, "pozisyon yokken tek 0 okuma hemen kabul edilmez")
 r["zero_ts"] = 1; K._sync(d, r, C); chk(r["funded"] == 0.0 and not r["dead"], "1 dakika 0 kalırsa çekilmiş sayılır, masa zarardan durmaz")
 chk(lr({"loss_left": .01, "loss_max": .01, "funded": 0, "equity": 0, "pnl": 0}) == [7, 7], "boş masada 0,01 yerine ayardaki sınır görünür")
+
+# bakiye uzun süre gelmezken stop pozisyonu kapatırsa 1 dk'lık süre o anda başlar (yanlış "MASA DURDU" yok)
+r, d = masa(), Desk(0.0); K._sync(d, r, C); r["zero_pos"] = 1; K._sync(d, r, C)
+d.positions = lambda: {}; d.last_closed = lambda c: {"uTime": str(int(_t.time() * 1000) + 9), "realizedPnl": "-20", "closeAvgPx": "80", "type": "2"}
+K._sync(d, r, C); K._sync(d, r, C)
+chk("BTC" not in r["pos"] and not r["dead"] and r["funded"] == 100.0, f"stop kapanışından sonra masa yanlışlıkla durmaz {r['dead']}")
+d.eq = 80.0; K._sync(d, r, C); chk(r["eq"] == 80.0 and not r["dead"], "bakiye gelince sürer")
 
 # iş akışının son adımı: gerçek betik, sahte curl ile
 import tempfile, textwrap

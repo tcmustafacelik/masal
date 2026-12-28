@@ -555,14 +555,19 @@ def _sync(D, R, cfg):
     # 1.208.4: bakiye satırı eksik gelirse okuma 0 olur. Pozisyonun teminatı borsadayken hesap 0 olamaz: ne kadar sürerse sürsün
     # bu okuma kullanılmaz. Pozisyon yokken 0 gerçek olabilir (hepsi çekildi): 1 dk boyunca hep 0 gelirse kabul edilir.
     # Eskiden tek bir 0 "para çekildi" sayılıp başlangıç ve zarar sınırı düşüyor, pozisyon kapatılabiliyordu.
-    bos = False
+    bos, now_ = False, time.time()
     if eq <= 0 and (R.get("eq") or 0) > 0.5:
-        bos = any(c in live for c in R["pos"]) or time.time() - R.setdefault("zero_ts", time.time()) < 60
-        if time.time() - R.setdefault("zero_ts", time.time()) >= 60 and bos and not R.get("zero_told"):
-            R["zero_told"] = True
-            _note(R, "risk", "Borsa hesabın bakiyesini göndermiyor: düzelene kadar yeni işlem açılmaz; açık pozisyonların stopu borsada, zarar sınırları çalışıyor")
+        if any(c in live for c in R["pos"]):
+            bos = True
+            R.pop("zero_ts", None)  # pozisyonsuz 1 dk'lık süre, pozisyon kapandıktan sonra baştan sayılır (1.208.5)
+            if now_ - R.setdefault("zero_pos", now_) >= 60 and not R.get("zero_told"):
+                R["zero_told"] = True
+                _note(R, "risk", "Borsa hesabın bakiyesini göndermiyor: düzelene kadar yeni işlem açılmaz; açık pozisyonların stopu borsada, zarar sınırları çalışıyor")
+        else:
+            bos = now_ - R.setdefault("zero_ts", now_) < 60
     else:
-        R.pop("zero_ts", None), R.pop("zero_told", None)
+        for k_ in ("zero_ts", "zero_pos", "zero_told"):
+            R.pop(k_, None)
     oth = deneme.share(live, pre)
     if oth:  # aynı işlem hesabındaki Atılım masası: parası ve pozisyonları bu masanın değildir
         eq, avail, live = max(0.0, eq - oth[0]), max(0.0, avail - oth[1]), oth[3]
