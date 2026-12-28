@@ -1,11 +1,19 @@
 {
-  "version": "1.205.1",
+  "version": "1.206.0",
   "date": "2026-12-28",
   "notes": [
-    "Coin adları artık kısaltılmaz; adı bulunamayan Simya tokenlerinin adı sonradan tamamlanır. Listelerde tutarlar aynı hizada.",
-    "Son hareketler'de 1.000 USDT'nin üstündeki Futures sonucu artık doğru yazılır."
+    "Aktarımlar bağımsız denetimden geçti: kilitli para uyarısı, geç açılan para ve hata açıklamaları düzeltildi.",
+    "Simya'da adı sonradan düzelen satışların kâr/zararı iki kez sayılmaz."
   ],
   "history": [
+    {
+      "version": "1.206.0",
+      "date": "2026-12-28",
+      "notes": [
+        "Aktarımlar bağımsız denetimden geçti: kilitli para uyarısı, geç açılan para ve hata açıklamaları düzeltildi.",
+        "Simya'da adı sonradan düzelen satışların kâr/zararı iki kez sayılmaz."
+      ]
+    },
     {
       "version": "1.205.1",
       "date": "2026-12-28",
@@ -109,13 +117,6 @@
       "date": "2026-12-27",
       "notes": [
         "Simya özeti portföy freni devredeyken artık \"para bekliyor\" demez: Fren satırı devrede yazar, sebebini ve ne zaman yeniden sayılacağını gösterir. Ajan masasındaki Simya kartı da sebebi yazar. Alım satım kuralları değişmedi."
-      ]
-    },
-    {
-      "version": "1.194.3",
-      "date": "2026-12-25",
-      "notes": [
-        "Kesik yazılar düzeldi: bot notlarındaki AKTARIM etiketi tam görünür, Kurallar'daki sırada açıklaması düğmenin altına indi; pozisyon satırları, bölüm başlıkları ve dar telefonlardaki sığmayan yazılar da düzeltildi."
       ]
     }
   ]

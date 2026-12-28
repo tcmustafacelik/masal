@@ -34,7 +34,7 @@ def box(state):
 
 
 def _fp(desk, t):
-    return f"{desk}|{int(t.get('ts') or 0)}|{t.get('sym') or t.get('inst') or ''}|{t.get('side') or ''}|{round(float(t.get('pnl') or 0), 4)}"
+    return f"{desk}|{int(t.get('ts') or 0)}|{t.get('sym0') or t.get('sym') or t.get('inst') or ''}|{t.get('side') or ''}|{round(float(t.get('pnl') or 0), 4)}"
 
 
 def add(state, desk, trade):
@@ -69,6 +69,31 @@ def add(state, desk, trade):
     return True
 
 
+def _fix_names(state, P):
+    """1.206.0: 1.205.1'de adı sonradan düzelen Simya satışları (sym0 yazılmadan) deftere ikinci kez girdi. Aynı satışın hem eski
+    ("Ffyv…") hem yeni adla izi varsa ikincisi bir kez geri alınır; sonra işlem hep eski iziyle tanınır."""
+    R = state.get("memer") if isinstance(state.get("memer"), dict) else {}
+    todo = [t for t in R.get("trades") or [] if t.get("side") == "SAT" and t.get("mint") and "sym0" not in t]
+    if not todo:
+        return
+    seen, row = set(P["seen"]), P["d"]["simya"]
+    for t in todo:
+        for old in (t["mint"][:4] + "…", t["mint"][:4]):
+            if t.get("sym") == old or _fp("simya", {**t, "sym0": old}) not in seen:
+                continue
+            fp = _fp("simya", t)
+            if fp in seen:
+                v, fee = float(t.get("pnl") or 0), abs(float(t.get("fee") or 0))
+                P["seen"].remove(fp)
+                seen.discard(fp)
+                row["pnl"], row["fee"] = round(row["pnl"] - v, 4), round(row["fee"] - fee, 4)
+                row["n"], row["win"] = max(0, int(row["n"]) - 1), max(0, int(row["win"]) - (1 if v > 0 else 0))
+                k = "gp" if v >= 0 else "gl"
+                row[k] = round(row[k] - v, 4)
+            t["sym0"] = old
+            break
+
+
 def _is_trend(t):
     r = str(t.get("reason") or "")
     return r.startswith("Trend avcısı") or bool(t.get("trend"))
@@ -93,6 +118,7 @@ def _hisse_syms(state):
 def ingest(state):
     """Tur sonunda mevcut işlem listelerini tarar: kancası olmayan / eski kayıtlar da deftere girer."""
     P = box(state)
+    _fix_names(state, P)
     hs = _hisse_syms(state)
     live = state.get("live") if isinstance(state.get("live"), dict) else {}
     for t in live.get("trades") or []:

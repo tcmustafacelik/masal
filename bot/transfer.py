@@ -140,6 +140,10 @@ class Ex:
                 # "meşgul" yanıtından sonra yeniden denendi ve borsa "bu emir kimliği zaten var" dedi: ilk istek işlenmiş.
                 # Ret değildir; sonucu emir kimliğiyle sorulur (emir "verilmedi" sanılıp yenisi gönderilmesin)
                 raise OSError("emir ilk istekte işlenmiş; sonucu kimliğiyle sorulacak")
+            if method == "POST" and path.endswith("/asset/withdrawal") and _DUP.search(f"{d.get('msg')} {d0.get('sMsg', '')}"):
+                # çekimde de aynı: bu kimlikle bir istek borsada var (yanıtı kaybolmuş / "meşgul" denmiş olabilir). Ret sayılırsa
+                # kullanıcı yeniden ister, para iki kez gider; sonucu çekim geçmişinden aranır (geçmiş geç güncellenebilir)
+                raise OSError("çekim ilk istekte işlenmiş; sonucu kimliğiyle sorulacak")
             raise RuntimeError(f"{d.get('code')}: {d.get('msg') or ''} {d0.get('sMsg', '')}".strip() + ("" if d.get("msg") else f" {json.dumps(d)[:200]}"))
         return d["data"]
 
@@ -248,6 +252,11 @@ def _day():
 
 def _note(X, text):
     X["log"] = ([[int(time.time() * 1000), text]] + X.get("log", []))[:60]
+    codes = re.findall(r"(?<![\d.,])5\d{4}(?=:)", str(text))  # "58380: …"; tutarın ondalığı ("2.51234 SOL") kod sayılmaz
+    if codes or str(text).startswith(("Aktarım başarısız", "HATA")):
+        # borsanın hata yazısı alıcı adını / adresini yineleyebilir: herkese açık günlüğe yalnız hata kodu yazılır
+        print("Aktarım: başarısız" + "".join(f" · kod {k}" for k in codes[:3]))
+        return
     print("Aktarım:", re.sub(r"\d", "#", str(text)))  # herkese açık günlük: rakam yazılmaz (tutar/saat zincirde adresi ele vermesin)
 
 
@@ -609,7 +618,10 @@ def _send(ex, side, addr, dest, amt, job, X):
     try:
         res = _wd(ex, body, info, nm, dest, tr=side == "tr")
     except RuntimeError as e:
-        if dest and ("58207" in str(e) or "58380" in str(e)):
+        if dest and _FMT.search(str(e)):
+            raise RuntimeError(f"{NAMES[side]} alıcı bilgisini kabul etmedi; para gitmedi ({str(e)[:90]}). GitHub'daki OKX_ALICI ve "
+                               f"OKX_ALICI_ADRES ayarlarını ve {NAMES[side]} adres defterindeki {NAMES[dest]} UID kaydını kontrol et")
+        if dest and "58207" in str(e):
             # Borsalar arası (TR ↔ Global) yalnız OKX iç transferiyle (kullanıcı tercihi: zincir yok, ücret yok).
             # 58207: alıcı UID gönderen borsanın adres defterinde "OKX kullanıcısı (UID)" olarak doğrulanmış kayıtlı değil
             src_nm = "OKX TR" if dest == "g" else "OKX Global"
@@ -622,8 +634,9 @@ def _send(ex, side, addr, dest, amt, job, X):
     _note(X, f"{NAMES[side]} → {NAMES[dest]}: {amt:.2f} USDT gönderildi ({chain}, ücret {fee:g})")
 
 
-_TRV = re.compile(r"\b58(237|38\d|39\d)\b|rcvr|travel|receiver|recipient|beneficiary|wallet type|local laws|turkeytransferdescribe", re.I)
-_FMT = re.compile(r"\b(58380|58391)\b")  # alıcı bilgisinin biçimi (58391: ülke kodu ISO olmalı)
+_TRV = re.compile(r"\b58(237|38\d|39\d)\b|rcvr|travel|receiver|recipient|beneficiary|wallet type|local laws|turkeytransferdescribe|alıcı|seyahat kural", re.I)
+_DUP = re.compile(r"duplicat|already exist|repeated", re.I)  # "bu kimlikle istek zaten var": ret sayılmaz, borsanın kaydına bakılır
+_FMT = re.compile(r"\b(58380|58391)\b|rcvrCountry")  # alıcı bilgisinin biçimi (58391: ülke kodu ISO olmalı)
 
 
 def _wd(ex, body, info, nm, dest, tr=False):
@@ -651,6 +664,7 @@ def _wd(ex, body, info, nm, dest, tr=False):
         alt = {k: (v.translate(tr_) if fold and isinstance(v, str) else v) for k, v in info.items()}
         if country:
             alt["rcvrCountry"] = country
+        fmt = False  # bu yazımda biçim hatası alındı mı: alındıysa sıradaki yazım denenir
         for lst in (False, True):  # açıklama alanı belgede tek değer; borsa bu alanın biçimini reddederse bir kez liste olarak
             if lst:
                 alt["turkeyTransferDescribe"] = [alt["turkeyTransferDescribe"]]
@@ -660,10 +674,14 @@ def _wd(ex, body, info, nm, dest, tr=False):
                 print("Aktarım: alıcı bilgisi biçimi kabul edildi:", country or "-", "harfsiz" if fold else "", "liste" if lst else "")
                 return r
             except RuntimeError as e:
-                last = e
-                if lst or not tr or "turkeytransferdescribe" not in str(e).lower():
+                if _DUP.search(str(e)):
+                    raise OSError("çekim isteği borsada kayıtlı görünüyor; sonucu kimliğiyle sorulacak")
+                if not (lst and _FMT.search(str(last))):  # liste denemesi, asıl biçim hatasını (58380 / 58391) gizlemesin
+                    last = e
+                fmt = fmt or bool(_FMT.search(str(e)))
+                if lst or not tr or not re.search(r"turkeytransferdescribe|\b58380\b", str(e), re.I):
                     break
-        if not _FMT.search(str(last)):
+        if not fmt:
             break
     if dest and "rcvrStreetName" in str(last) and "rcvrStreetName" not in info:
         raise RuntimeError("OKX TR alıcı adresi istiyor; GitHub'a OKX_ALICI_ADRES (İl|İlçe|Mahalle ve sokak) eklenmeli")
@@ -674,7 +692,7 @@ LOCK_WAIT = 600  # sn: gelmeyen para bu kadar sonra borsanın "gönderici bilgis
 LOCK_GAP = 300   # sn: bu listeye bakma aralığı
 
 
-def locked(ex, job, amt, now=None):
+def locked(ex, job, amt, now=None, ccy="USDT"):
     """1.205.0: beklenen para borsada seyahat kuralı (gönderici bilgisi) yüzünden kilitli mi? Yalnız okur; kilidi bot açmaz
     (gönderici beyanı kullanıcınındır). True / False; bakılmadıysa ya da okunamadıysa son bilinen."""
     now = now or time.time()
@@ -684,8 +702,12 @@ def locked(ex, job, amt, now=None):
     try:
         rows = ex.req("GET", "/api/v5/asset/travel-rule/get-locked") or []
         tx, ref = job.get("txId"), float(amt)
-        job["lk"] = 1 if any((tx and r.get("txId") == tx) or (abs(float(r.get("amt") or 0) - ref) <= max(1e-6, ref * 0.001)
+        rows = [r for r in rows if not r.get("ccy") or r["ccy"] == ccy]
+        # işlem kodu iki tarafta da varsa yalnız ona bakılır; tutar ve zaman kodu olmayan iç transfer içindir
+        job["lk"] = 1 if any(r["txId"] == tx if tx and r.get("txId") else (abs(float(r.get("amt") or 0) - ref) <= max(1e-6, ref * 0.001)
                              and int(r.get("ts") or 0) >= job.get("sent_ts", 0) - 120_000) for r in rows) else 0
+        if job["lk"]:
+            job["lock_ts"] = int(now * 1000)  # son kilitli görülme: kilit açılınca süreler buradan sayılır
     except Exception:
         pass  # uç bu hesapta yoksa / okunamadıysa: eskisi gibi beklenir
     return bool(job.get("lk"))
@@ -765,6 +787,7 @@ def _poll(C, job, X, N):
                 ask_sender(job, N, NAMES[dest], f"{job['amt']:.2f} USDT", f"kendini ({NAMES[src]})")
             return
         if str(hit.get("state")) not in ("1", "2"):
+            job["lock_ts"] = int(time.time() * 1000)  # son "henüz açılmadı" görülmesi: açılınca geç sayılmasın
             if dest == "tr":
                 # OKX TR gelen parayı gönderici bilgisi (seyahat kuralı) verilene kadar kilitler; bunu yalnız kullanıcı yapabilir
                 job["msg"] = "OKX TR gönderici bilgisi istiyor: OKX TR'de bildirime dokun, gönderici kendin (OKX Global) seç; onaylayınca bot TL'ye çevirir"
@@ -795,7 +818,7 @@ def _poll(C, job, X, N):
                 N.add("money", "OKX Global'e ulaştı", f"{got:.2f} USDT OKX Global'e geçti.", 4, ["globe_with_meridians"])
         else:  # TR'ye geldi: TL'ye çevrilip "Nakit"e konur
             X["g_base"] = round(max(0.0, X.get("g_base", 0) - job["amt"]), 2)
-            late = time.time() * 1000 - (job.get("sent_ts") or job.get("ts") or time.time() * 1000) > 3 * 3600_000
+            late = time.time() * 1000 - max(job.get("sent_ts") or job.get("ts") or time.time() * 1000, job.get("lock_ts") or 0) > 3 * 3600_000
             try:
                 if late:  # saatler önce ulaşmış (takip geç yakaladı): para bu arada başka işte kullanılmış olabilir; çevrilmez
                     raise RuntimeError("geç fark edildi; USDT olarak bırakıldı")
@@ -810,7 +833,9 @@ def _poll(C, job, X, N):
                 job["tl"] = round(tl_got, 2)
                 N.add("money", "OKX TR'ye ulaştı", f"{got:.2f} USDT geldi, ~{tl_got:,.0f} TL'ye çevrilip Nakit'e kondu. Bankaya çekebilirsin.".replace(",", "."), 4, ["moneybag"])
             except Exception as e:
-                if not late:
+                if late:
+                    N.add("money", "OKX TR'ye ulaştı", f"{got:.2f} USDT OKX TR'de. Geç fark edildiği için TL'ye çevrilmedi, USDT olarak duruyor.", 4, ["moneybag"])
+                else:
                     N.add("alerts", "TR'ye geldi ama TL'ye çevrilemedi", f"{got:.2f} USDT TR'de duruyor: {e}", 4, ["warning"])
             job["stage"] = "done"
         job["msg"] = "tamamlandı"
@@ -963,7 +988,8 @@ def _run_jobs(X, C, cfg, state, N, now):
                 meme_aktar.run(job, X, C, N, _note, state)
             except Exception as e:
                 if ((job["stage"] == "sent" and "reddetti" not in str(e) and "ulaşmadı" not in str(e))
-                        or ((job.get("ordId") or job.get("clOrd") or job.get("mv")) and not isinstance(e, RuntimeError))):
+                        or ((job.get("ordId") or job.get("clOrd") or job.get("mv") or job.get("wd_ts"))
+                            and (not isinstance(e, RuntimeError) or str(e)[:5] in BUSY))):  # "meşgul" yanıtı ret değildir
                     # ağ hatası: SOL alındıysa, alım emri ya da hesap içi aktarım gönderilmiş olabilirse iş bırakılmaz, tekrar denenir
                     job["msg"] = f"kontrol edilemedi, tekrar denenecek: {str(e)[:120]}"
                 else:

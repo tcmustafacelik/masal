@@ -1093,6 +1093,8 @@ def _name_fix(R, now=None):
             continue
         for k, r in rows:
             if k == m and _nameless(r.get("sym"), m):
+                if "side" in r:
+                    r["sym0"] = r.get("sym") or ""  # defter (pnl._fp) işlemi eski adıyla tanır: ad değişince ikinci kez sayılmaz
                 r["sym"] = s
         if len({k for k, _ in rows if k and k[:4] == m[:4]}) == 1:  # aynı dört harfle başlayan başka token yoksa notlar da düzelir
             for ln in R["log"]:

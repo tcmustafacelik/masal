@@ -2405,6 +2405,11 @@ for _k, _v in {
     '{0}: emrin sonucu öğrenilemedi (bağlantı); borsadan doğrulanacak, emir iki kez verilmez': '{0}: order result unknown (connection); it will be verified on the exchange, the order is not sent twice',
     ': pozisyon borsada masa dışında değişti ({0} → {1} sözleşme); kayıt borsadan alındı': ': the position changed outside the desk ({0} → {1} contracts); the record was taken from the exchange',
     ': bu masanın açtığı pozisyon kayıtta yoktu; kapatılıyor': ": a position opened by this desk was missing from the record; closing it",
+    # 1.206.0
+    "{0} kapandı": "{0} closed", "{0} {1} kapandı": "{0} {1} closed", "{0} {1} açıldı": "{0} {1} opened", "{0} {1} eklendi": "{0} {1} added", "{0} eklendi": "{0} added", "{0} kademe satıldı": "{0} step sold", "eklendi": "added",
+    "{0} Global'e vardı; borsanın onayı bekleniyor": "Arrived at {0} Global; waiting for the exchange to confirm",
+    "Aktarımlar bağımsız denetimden geçti: kilitli para uyarısı, geç açılan para ve hata açıklamaları düzeltildi.": "Transfers passed an independent audit: the locked money alert, late unlocks and error texts were fixed.",
+    "Simya'da adı sonradan düzelen satışların kâr/zararı iki kez sayılmaz.": "Profit and loss of Simya sales whose name was filled in later is no longer counted twice.",
     # 1.205.1
     "Coin adları artık kısaltılmaz; adı bulunamayan Simya tokenlerinin adı sonradan tamamlanır. Listelerde tutarlar aynı hizada.": "Coin names are no longer shortened; missing Simya token names are filled in later. Amounts line up in the lists.",
     "Son hareketler'de {0} {1}'nin üstündeki Futures sonucu artık doğru yazılır.": "Futures results above {0} {1} are now shown correctly in Recent activity.",

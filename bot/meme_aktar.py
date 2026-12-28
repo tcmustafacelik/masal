@@ -263,6 +263,12 @@ def _g2m(g, job, X, N, note, state=None):
                 X["day_sum"] = round(X.get("day_sum", 0) + job["amt"], 2)
                 X["g_base"] = round(max(0.0, X.get("g_base", 0) - job["amt"]), 2)
                 return
+        wd_age = time.time() * 1000 - float(job.get("wd_ts") or 0)  # çekim isteğinin yanıtı kaybolduysa: o andan beri geçen süre
+        if wd_age < transfer.NET_WAIT * 1000:
+            job["msg"] = "çekim isteğinin sonucu borsada aranıyor"
+            return
+        if job.get("wd_ts0") and time.time() * 1000 - job["wd_ts0"] > 24 * 3600_000:
+            raise RuntimeError("SOL çekiminin sonucu 24 saattir öğrenilemedi; yeniden istemeden önce OKX Global'in çekim geçmişine bak")
         chain, fee, mn, can_wd, _ = _g_sol_chain(g)
         if not can_wd:
             job["msg"] = "OKX Global'de SOL çekimi şu an kapalı; bekleniyor"
@@ -318,23 +324,32 @@ def _g2m(g, job, X, N, note, state=None):
             job["bought"] = round(got, 6)
             time.sleep(1)
         amt = math.floor((min(job["bought"], g.funding("SOL")) - fee) * 1e6) / 1e6
+        if amt < mn and wd_age < 24 * 3600_000:
+            job["msg"] = "çekim isteğinin sonucu borsada aranıyor"  # SOL fondan çıkmış görünüyor: gitmiş olabilir, "başarısız" denmez
+            return
         if amt < mn:
             raise RuntimeError(f"tutar en az çekimin ({mn} SOL) altında")
         body = {"ccy": "SOL", "amt": f"{amt:f}", "dest": "4", "toAddr": addr, "chain": chain,
                 "fee": f"{fee:f}".rstrip("0").rstrip("."), "clientId": cid}
         try:
-            r = g.req("POST", "/api/v5/asset/withdrawal", body)[0]
-        except RuntimeError as e:
-            if "58207" in str(e):
-                # SOL zaten alındı: iş düşürülmez (yeniden istekte ikinci kez SOL alınmasın); adres eklenince aynı
-                # kimlikle çekim yeniden denenir
-                if time.time() * 1000 - job["ts"] < 24 * 3600_000:
-                    job["msg"] = ("Simya adresi OKX Global adres defterinde yok; ekleyince gönderilecek "
-                                  f"(alınan {job['bought']:g} SOL Global fon hesabında bekliyor)")
-                    return
-                raise RuntimeError(f"Simya adresi adres defterinde doğrulanmadı; {job['bought']:g} SOL Global fon hesabında kaldı")
-            body["rcvrInfo"] = {"walletType": "private"}
-            r = g.req("POST", "/api/v5/asset/withdrawal", body)[0]
+            try:
+                r = g.req("POST", "/api/v5/asset/withdrawal", body)[0]
+            except RuntimeError as e:
+                if "58207" in str(e):
+                    # SOL zaten alındı: iş düşürülmez (yeniden istekte ikinci kez SOL alınmasın); adres eklenince aynı
+                    # kimlikle çekim yeniden denenir
+                    if time.time() * 1000 - job["ts"] < 24 * 3600_000:
+                        job["msg"] = ("Simya adresi OKX Global adres defterinde yok; ekleyince gönderilecek "
+                                      f"(alınan {job['bought']:g} SOL Global fon hesabında bekliyor)")
+                        return
+                    raise RuntimeError(f"Simya adresi adres defterinde doğrulanmadı; {job['bought']:g} SOL Global fon hesabında kaldı")
+                body["rcvrInfo"] = {"walletType": "private"}
+                r = g.req("POST", "/api/v5/asset/withdrawal", body)[0]
+        except Exception as e:
+            if transfer._net_err(e):
+                job.setdefault("wd_ts0", int(time.time() * 1000))
+                job["wd_ts"] = int(time.time() * 1000)  # istek borsaya ulaşmış olabilir: önce çekim geçmişi beklenir
+            raise
         job.update(stage="sent", wdId=r.get("wdId"), sol=amt, sent_ts=int(time.time() * 1000), msg=f"{amt:g} SOL gönderildi; ağda")
         X["day_sum"] = round(X.get("day_sum", 0) + job["amt"], 2)
         X["g_base"] = round(max(0.0, X.get("g_base", 0) - job["amt"]), 2)  # Global'den çıkan para Global'in zararı sayılmasın
@@ -451,6 +466,7 @@ def _m2g(g, job, X, N, note):
         job["msg"] = "ağda; Global'e ulaşması bekleniyor"
         note(X, f"Simya → OKX Global: {job.get('sol', 0):.4f} SOL (~{job['amt']:.2f} USDT) gönderildi")
     elif job["stage"] == "sent":
+        listed = False
         for d in g.req("GET", "/api/v5/asset/deposit-history?ccy=SOL"):
             if d.get("txId") == job["txId"]:
                 if str(d.get("state")) in ("1", "2"):  # 1: hesaba geçti (işlemde kullanılabilir), 2: tamam
@@ -500,11 +516,21 @@ def _m2g(g, job, X, N, note):
                     X["g_base"] = round(X.get("g_base", 0) + usd, 2)
                     note(X, f"Global'e ulaştı: {usd:.2f} USDT")
                     N.add("money", "Simya'dan Global'e ulaştı", f"{usd:.2f} USDT", 3, ["x"])
-                return
-        if job.get("sol") and transfer.locked(g, job, job["sol"]) and time.time() * 1000 - job["sent_ts"] < 72 * 3600_000:
-            # para Global'e ulaşmış, gönderici bilgisi bekliyor: iş düşürülmez (kilit açılınca SOL satılıp aktarım tamamlanır)
-            transfer.ask_sender(job, N, "OKX Global", f"{float(job['sol']):.4f} SOL", "kendi cüzdanını")
+                if str(d.get("state")) in ("1", "2"):
+                    return
+                job["lock_ts"] = int(time.time() * 1000)
+                listed = True  # borsa parayı gördü ama henüz açmadı (onay ya da gönderici bilgisi bekliyor)
+                break
+        age = time.time() * 1000 - job["sent_ts"]
+        lk = bool(job.get("sol")) and transfer.locked(g, job, job["sol"], ccy="SOL")
+        if lk or listed:  # para borsada: iş düşürülmez (açılınca SOL satılıp aktarım tamamlanır)
+            if age > 72 * 3600_000:
+                raise RuntimeError("SOL OKX Global'e vardı ama 72 saattir açılmadı, fon hesabına ulaşmadı; açılınca Global fon hesabında SOL olarak kalır, elle USDT'ye çevir")
+            if lk:
+                transfer.ask_sender(job, N, "OKX Global", f"{float(job['sol']):.4f} SOL", "kendi cüzdanını")
+            else:
+                job["msg"] = "OKX Global'e vardı; borsanın onayı bekleniyor"
             return
-        if time.time() * 1000 - job["sent_ts"] > 3 * 3600_000:
+        if time.time() * 1000 - max(job["sent_ts"], job.get("lock_ts") or 0) > 3 * 3600_000:
             raise RuntimeError("3 saattir Global'e ulaşmadı; işlem kodu uygulamadaki aktarım ayrıntısında")
         job["msg"] = "ağda; Global'e ulaşması bekleniyor"
