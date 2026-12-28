@@ -2405,6 +2405,9 @@ for _k, _v in {
     '{0}: emrin sonucu öğrenilemedi (bağlantı); borsadan doğrulanacak, emir iki kez verilmez': '{0}: order result unknown (connection); it will be verified on the exchange, the order is not sent twice',
     ': pozisyon borsada masa dışında değişti ({0} → {1} sözleşme); kayıt borsadan alındı': ': the position changed outside the desk ({0} → {1} contracts); the record was taken from the exchange',
     ': bu masanın açtığı pozisyon kayıtta yoktu; kapatılıyor': ": a position opened by this desk was missing from the record; closing it",
+    # 1.205.1
+    "Coin adları artık kısaltılmaz; adı bulunamayan Simya tokenlerinin adı sonradan tamamlanır. Listelerde tutarlar aynı hizada.": "Coin names are no longer shortened; missing Simya token names are filled in later. Amounts line up in the lists.",
+    "Son hareketler'de {0} {1}'nin üstündeki Futures sonucu artık doğru yazılır.": "Futures results above {0} {1} are now shown correctly in Recent activity.",
     # 1.204.1
     "Öneriyi geç": "Skip proposal",
     "dört kasa birlikte · {0} {1} {2}": "four vaults together · {0} {1} {2}",

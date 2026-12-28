@@ -286,7 +286,7 @@ def _fetch(held, man=()):
 def _sym(raw, mint):
     """Token sembolü dış kaynaktan (DexScreener) gelir: kayıtlara, bildirimlere ve uygulamaya yalnız yazdırılabilir,
     işaretleme karakteri içermeyen kısa bir ad girer (HTML/ayırıcı karakterleri ve satır sonları atılır)."""
-    s = "".join(ch for ch in str(raw or "") if ch.isprintable() and ch not in "<>&\"'`·\\" and not ch.isspace())[:16]
+    s = "".join(ch for ch in str(raw or "") if ch.isprintable() and ch not in "<>&\"'`·\\" and not ch.isspace())[:24]
     return s or str(mint)[:4]
 
 

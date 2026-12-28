@@ -1,11 +1,19 @@
 {
-  "version": "1.205.0",
+  "version": "1.205.1",
   "date": "2026-12-28",
   "notes": [
-    "OKX TR'den çıkan aktarımlar OKX'in yeni seyahat kuralı alanıyla gönderilir. Gelen para gönderici bilgisi beklerken kilitlenirse telefona haber gelir.",
-    "OKX hisse vadelisi için onay isterse ne yapacağın düz Türkçe yazılır."
+    "Coin adları artık kısaltılmaz; adı bulunamayan Simya tokenlerinin adı sonradan tamamlanır. Listelerde tutarlar aynı hizada.",
+    "Son hareketler'de 1.000 USDT'nin üstündeki Futures sonucu artık doğru yazılır."
   ],
   "history": [
+    {
+      "version": "1.205.1",
+      "date": "2026-12-28",
+      "notes": [
+        "Coin adları artık kısaltılmaz; adı bulunamayan Simya tokenlerinin adı sonradan tamamlanır. Listelerde tutarlar aynı hizada.",
+        "Son hareketler'de 1.000 USDT'nin üstündeki Futures sonucu artık doğru yazılır."
+      ]
+    },
     {
       "version": "1.205.0",
       "date": "2026-12-28",
@@ -108,15 +116,6 @@
       "date": "2026-12-25",
       "notes": [
         "Kesik yazılar düzeldi: bot notlarındaki AKTARIM etiketi tam görünür, Kurallar'daki sırada açıklaması düğmenin altına indi; pozisyon satırları, bölüm başlıkları ve dar telefonlardaki sığmayan yazılar da düzeltildi."
-      ]
-    },
-    {
-      "version": "1.194.2",
-      "date": "2026-12-25",
-      "notes": [
-        "Portföy freni düzeltildi: Simya ya da Futures başlangıcı sıfırlanınca fren artık yanlış devreye girmez. Takılı kalan fren kalktı, düşüş bu sürümden itibaren yeniden sayılır; zarar sınırları aynı.",
-        "Fren devreye girince ve kalkınca telefona bildirim gelir.",
-        "Bildirim servisi botu engellerse 'Bot durdu' uyarısı başka bir yoldan ertelenir; yanlış uyarı büyük ölçüde önlenir."
       ]
     }
   ]
