@@ -214,7 +214,7 @@ chk(d0["on"] is False and d0["budget"] == 0 and d0 == T.DEFAULT, "varsayılan ka
 st, S, D = fresh(on=False, budget=0.0)
 run(st, S, D)
 chk(not B["x"].calls and T._W["t"] is None and "denr" not in st and T.share({}) is None and T.FREE["v"] == 0, f"kapalıyken hiçbir istek yok {B['x'].calls[:3]}")
-for kw in ({"budget": 0.0}, {"budget": 19.99}, {"brk": False}, {"on": "evet"}, {"budget": float("nan")}):
+for kw in ({"budget": 0.0}, {"budget": 14.99}, {"brk": False}, {"on": "evet"}, {"budget": float("nan")}):
     st, S, D = fresh(**kw)
     run(st, S, D)
     chk(not B["x"].calls, f"açık ama kullanılamaz ayar: istek yok {kw}")
@@ -471,6 +471,47 @@ chk("deneme" not in str(report.public_settings({**settings.DEFAULTS, "deneme": {
 chk("denr" in RUN.SEALED and T.public({}) is None and T.public({"denr": T.blank()})["positions"] == [], "kayıt şifreli, özet güvenli")
 src = open(os.path.join(os.path.dirname(__file__), "..", "bot", "report.py"), encoding="utf-8").read()
 chk(src.count("_denr(state)") == 2 and '"denr": _denr(state)}, z=True' in src, "özet yalnız şifreli kutuya yazılır")
+
+# 14) 1.208.6: masa açık, para henüz gelmedi: gelen para bu masaya ayrılır; Futures ve Global spot bütçe tamamlarken almaz
+def sira(once):
+    """Fon boşken Atılım açılır, Futures'ın bütçesi de eksiktir; sonra Fon'a 19,2 gelir. once: hangi masa önce davranır."""
+    st, S, D = fresh(fund=0.0, budget=20.0, start=7)
+    T.prime(st, S)
+    run(st, S, D, sec=30)
+    w = T.WAIT["v"]
+    FC = {"real": True, "real_budget": 65.0, "max_loss": 45, "daily_loss_pct": 20, "coins": ["BTC"], "_held": [], "_harvest": False, "auto": True}
+    FR = G._new(FC); FR.update(funded=0.8, eq=0.2, sync=1, day=G._day(), day_eq=0.2, day_pl=0.0, trades=[{"ts": 1, "pnl": 0}])
+    B["x"].t = 0.2
+    B["x"].f += 19.2  # Simya'dan geldi
+    for i in range(20):
+        if once == "futures":
+            G._sync(D, FR, FC)
+        run(st, S, D, sec=4)
+        if once != "futures":
+            G._sync(D, FR, FC)
+        CLOCK["t"] += 10
+    return w, T._W["R"], FR, st, S, D
+for kim in ("futures", "atilim"):
+    w, R, FR, st, S, D = sira(kim)
+    chk(w == 20.0 and abs(R["funded"] - 19.2) < 1e-6 and R["filled"] and FR["funded"] < 1, f"gelen 19,2 Atılım'a gider, Futures almaz ({kim} önce) {w} {R['funded']} {FR['funded']}")
+    chk(T.WAIT["v"] == 0.0, "para geçince ayrılan tutar kalkar")
+nextbar()
+run(st, S, D, bar=bar(BTC=(1, 9), SOL=(1, 8)))
+chk(set(B["x"].pos) == {"BTC", "SOL"}, f"19,2 USDT ile işlem açılabiliyor {list(B['x'].pos)}")
+st, S, D = fresh(fund=0.0, budget=20.0); T.prime(st, S); a = T.WAIT["v"]
+T.prime(st, {"deneme": {**S["deneme"], "on": False}}); chk(a == 20.0 and T.WAIT["v"] == 0.0, "masa kapatılınca para serbest kalır")
+T._W["R"]["dead"] = "x"; T._W["R"]["start"] = S["deneme"]["start"]; T.prime(st, S); chk(T.WAIT["v"] == 0.0, "durmuş masa para ayırmaz")
+R = T._W["R"]; R.update(dead="", mv={"way": "out", "amt": 5}, funded=5.0, filled=True); T.prime(st, {"deneme": {**S["deneme"], "start": 99}})
+chk(T.WAIT["v"] == 20.0, f"eski para dönerken yeniden açılırsa da ayrılır {T.WAIT['v']}")
+# Simya'nın SOL satışı İşlem hesabından geçerken Futures onu yatırma saymaz
+st, S, D = fresh(fund=0.0, on=False)
+FC = {"real": True, "real_budget": 1.0, "max_loss": 45, "daily_loss_pct": 20, "coins": ["BTC"], "_held": [], "_harvest": False, "auto": True}
+FR = G._new(FC); FR.update(funded=10.0, eq=10.0, avail=10.0, sync=1, day=G._day(), day_eq=10.0, day_pl=0.0, trades=[{"ts": 1, "pnl": 0}])
+B["x"].t = 10.0; G._sync(D, FR, FC)
+transfer.PASS["v"] = time.time() + 30; B["x"].t = 29.2; G._sync(D, FR, FC)
+chk(FR["eq"] == 10.0 and FR["funded"] == 10.0, f"geçen para Futures'a yazılmaz {FR['eq']} {FR['funded']}")
+transfer.PASS["v"] = 0.0; B["x"].t = 10.0; G._sync(D, FR, FC)
+chk(FR["eq"] == 10.0 and FR["funded"] == 10.0 and not any("çıkmış" in l[2] or "girmiş" in l[2] for l in FR["log"]), "geçtikten sonra kayıt aynı")
 
 print(f"{ok} kontrol geçti" + (f", {len(bad)} KALDI:" if bad else ""))
 for b in bad:

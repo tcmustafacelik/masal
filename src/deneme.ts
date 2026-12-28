@@ -2,7 +2,7 @@
  * Ayrı dosya (docs/deneme.js): app.js'teki ortak yardımcıları yalnız çalışırken kullanır (üst düzeyde app.js işlevi çağrılmaz).
  * Bir videoda anlatılan giriş fikirlerinin yorumu (bot/deneme.py): kendi bütçesi, kendi kaldıracı, kendi aç / kapa düğmesi.
  * Ayar: buluttaki şifreli ayarlarda "deneme"; kayıt: şifreli kutudaki "denr". Kapalı ve bütçesiz gelir; yalnız "Kaydet ve aç" ile başlar. */
-const DN_DEF = {on: false, budget: 0, lev: 3, brk: true, vwap: false, fund: false, stop_pct: 50, start: 0}, DN_MIN = 20;
+const DN_DEF = {on: false, budget: 0, lev: 3, brk: true, vwap: false, fund: false, stop_pct: 50, start: 0}, DN_MIN = 15;
 /** Kaldıraç → [geçmiş testin sonucu %, 90 günde paranın yarısını kaybetme olasılığı %]; yalnız kırılım kuralı, 1.04–24.12.2026 */
 const DN_LEV: Record<number, [number, number]> = {1: [-17, 0], 2: [-34, 2], 3: [-49, 15], 5: [-73, 44], 10: [-96, 76], 20: [-100, 93]};
 /** Kural: [ayar anahtarı, ad, simge, renk, test sonucu %, açıklama] */
@@ -113,9 +113,10 @@ function dnTopH(ed: boolean): string {
   let h = `<div class="card kmc k-e"><div class="kmh"><span class="kmi">${ic('i-flag')}</span><div class="kmt"><b>Atılım masası</b><small>OKX Global vadeli · ayrı bütçe, ayrı kaldıraç</small></div><em class="kst s-${c}"><i></i>${t}</em></div>`;
   h += dnGaugeH(b ? +r.equity || 0 : 0, b ? +r.funded || 0 : 0, lim, b ? +r.pnl || 0 : 0) + dnTilesH(r);
   if (b && lim > 0) h += `<p class="kmn">${ic('i-shield')}<span>Masanın durmasına kalan: <b>${U(left, 2)}</b> · ${s.lev}× izole</span></p>`;
+  if (b && s.on && !r?.dead && +r.funded > 0 && +r.funded < (+s.budget || 0) - 0.5) h += `<p class="kmn">${ic('i-info')}<span>Bütçenin ${U(+r.funded, 2)} kadarı geldi; masa bu tutarla çalışıyor. Artırmak için kapatıp yeniden aç.</span></p>`;
   if (!b && ed) h += `<p class="kmn">${ic('i-info')}<span>Videodaki kesin kurallar bilinmiyor. Buradakiler, anlatılan üç giriş fikrinin bizim yorumumuz.</span></p>`;
   if (r?.dead) h += `<p class="kmn bad">${ic('i-stop')}<span>Durdu: ${escH(r.dead)}. Kalan para Global Fon hesabına döner. Yeniden açmak senin elinde.</span></p>`;
-  else if (t === 'PARA BEKLİYOR') h += `<p class="kmn bad">${ic('i-wallet')}<span>Global Fon hesabında yeterli boş USDT yok. Para gelince kendiliğinden başlar.</span></p>`;
+  else if (t === 'PARA BEKLİYOR') h += `<p class="kmn bad">${ic('i-wallet')}<span>Global Fon hesabında yeterli boş USDT yok. Para gelince kendiliğinden başlar; gelen para bu masaya ayrılır.</span></p>${dnGetH()}`;
   else if (t === 'BAŞLIYOR') h += `<p class="kmn">${ic('i-clock')}<span>Bot bütçeyi alıyor; birkaç saniye sürer.</span></p>`;
   else if (t === 'KAPANIYOR') h += `<p class="kmn">${ic('i-clock')}<span>İşlemler kapanıyor, kalan para Global Fon hesabına dönüyor.</span></p>`;
   if (r?.err && (b || s.on)) h += `<p class="kmn bad">${ic('i-info')}<span>${escH(typeof trErr === 'function' ? trErr(String(r.err)) : r.err)}</span></p>`;
@@ -123,6 +124,8 @@ function dnTopH(ed: boolean): string {
   if (s.on && !r?.dead) h += `<button type="button" class="btn dnoff${DN_ARM ? ' kwarn' : ''}" data-dn="close"${DN_BUSY ? ' disabled' : ''}>${ic('i-power')}${DN_ARM ? 'Emin misin? Tekrar dokun' : 'Kapat ve parayı geri al'}</button>`;
   return h + '</div>' + dnCardH() + (ed ? dnTestH() : '');
 }
+/** Simya'dan para getirme: yalnız Kasalar'ı Simya → OKX Global seçili açar; göndermek kullanıcının dokunuşudur */
+const dnGetH = (): string => `<button type="button" class="btn dnget" data-dn="get">${ic('i-out')}Simya'dan getir: Kasalar'ı aç</button>`;
 function dnTestH(): string {
   return `<div class="card kmc dnte"><div class="kmh"><span class="kmi a">${ic('i-info')}</span><div class="kmt"><b>Geçmiş testte kazandırmadı</b><small>1 Nisan – 24 Aralık 2026 · 7 kripto ve petrol</small></div></div>
     <div class="kmng dng">${DN_RULE.map(([, n, , , v]) => `<span class="kmtl"><small>${n}</small>${dnPc(v)}</span>`).join('')}</div>
@@ -134,7 +137,7 @@ function dnFormH(): string {
   return `<h2 class="mh">${ic('i-gear')}Ayarlar<button class="mset" type="button" data-dn="def">${ic('i-refresh')}Varsayılan</button></h2><div class="card dnf">
     <div class="dnl"><b>Bütçe</b><span>Global Fon hesabından geçer; en fazla bunu kaybedersin</span></div>
     <div class="dna"><input class="inp" id="dnAmt" type="text" inputmode="decimal" autocomplete="off" maxlength="9" placeholder="en az ${DN_MIN}" aria-label="Bütçe"><em>USDT</em></div>
-    ${X.g_fund != null ? `<p class="dnn">Fon hesabında boşta: <b>${U(Math.max(0, +X.g_fund), 2)}</b></p>` : ''}
+    ${X.g_fund != null ? `<p class="dnn">Fon hesabında boşta: <b>${U(Math.max(0, +X.g_fund), 2)}</b>${+X.g_fund < DN_MIN ? '<span> · önce masayı açabilirsin; gelen para ona ayrılır</span>' : ''}</p>` : ''}
     <div class="dnl"><b>Giriş kuralları</b><span>Birini ya da birkaçını seç; yüzde, geçmiş testin sonucu</span></div>
     <div class="lvt dnr">${DN_RULE.map(([k, n, i, c, v]) => `<button type="button" class="k-${c}${d[k] ? ' on' : ''}" data-dnr="${k}"><i>${ic(i)}</i><b>${n}</b><small>${dnPc(v)}</small></button>`).join('')}</div>
     ${on.map(x => `<p class="dnn"><b>${x[1]}:</b> <span>${x[5]}</span></p>`).join('')}
@@ -170,14 +173,13 @@ async function dnSave(open: boolean) {
   if (open) {
     if (!(b >= DN_MIN)) {toast(`Bütçe en az ${DN_MIN} USDT olmalı`); return}
     if (!DN_RULE.some(x => d[x[0]])) {toast('En az bir giriş kuralı seç'); return}
-    if (X.g_fund != null && b > +X.g_fund + 0.005) {toast(`Global Fon hesabında boşta ${U(Math.max(0, +X.g_fund), 2)} var; bütçeyi düşür ya da Kasalar'dan para gönder`); return}
   }
   if (b > 100000) {toast('Bütçe çok yüksek'); return}
   const v = {budget: b, lev: d.lev, stop_pct: d.stop_pct, brk: !!d.brk, vwap: !!d.vwap, fund: !!d.fund, ...(open ? {on: true, start: Date.now()} : {on: false})};
   DN_BUSY = true; dnDraw();
   const ok = await cloudPatch(o => {(o as any).deneme = {...DN_DEF, ...((o as any).deneme || {}), ...v}}, 'Atılım masası');
   DN_BUSY = false; if (ok) DN_D = null;
-  toast(ok ? open ? 'Atılım masası açıldı; bot birkaç saniyede başlar' : 'Kaydedildi. Masa kapalı' : 'Kaydedilemedi, tekrar dene', ok ? '' : patchWhy());
+  toast(ok ? open ? X.g_fund != null && +X.g_fund < DN_MIN ? 'Atılım açıldı; para Global Fon hesabına gelince başlar' : X.g_fund != null && b > +X.g_fund + 0.005 ? `Atılım açıldı; Fon hesabındaki ${U(+X.g_fund, 2)} ile başlar` : 'Atılım masası açıldı; bot birkaç saniyede başlar' : 'Kaydedildi. Masa kapalı' : 'Kaydedilemedi, tekrar dene', ok ? '' : patchWhy());
   dnDraw(); if (S) render();
 }
 async function dnClose() {
@@ -194,7 +196,7 @@ function dnBind() {
   document.addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest?.('[data-dn],[data-dnc],[data-dnr],[data-dnl],[data-dns]') as HTMLButtonElement; if (!b || b.disabled) return;
     const {dn, dnc, dnr, dnl, dns} = b.dataset;
-    if (dnc) {DN_C = dnc; dnDraw(); dnCandles()} else if (dn === 'open') showDen(true); else if (dn === 'close') dnClose(); else if (dn === 'save' || dn === 'go') dnSave(dn === 'go');
+    if (dnc) {DN_C = dnc; dnDraw(); dnCandles()} else if (dn === 'open') showDen(true); else if (dn === 'close') dnClose(); else if (dn === 'get') {OF_RET = OF_OV = false; showDen(false); KV_FROM = 'm'; KV_TO = 'g'; showView('kasa')} else if (dn === 'save' || dn === 'go') dnSave(dn === 'go');
     else if (!DN_D) return;
     else if (dn === 'def') {const {lev, stop_pct, brk, vwap, fund} = DN_DEF; DN_D = {lev, stop_pct, brk, vwap, fund}; dnDraw()} // bütçeye dokunmaz
     else if (dnr) {DN_D[dnr] = !DN_D[dnr]; dnDraw()} else if (dnl) {DN_D.lev = +dnl; dnDraw()} else if (dns) {DN_D.stop_pct = +dns; dnDraw()}

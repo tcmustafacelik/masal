@@ -323,7 +323,11 @@ def _g2m(g, job, X, N, note, state=None):
             _move_once(g, job, "s", "SOL", math.floor(got * 1e6) / 1e6, transfer.TRADING, transfer.FUNDING)
             job["bought"] = round(got, 6)
             time.sleep(1)
-        amt = math.floor((min(job["bought"], g.funding("SOL")) - fee) * 1e6) / 1e6
+        sol_f = g.funding("SOL")
+        if sol_f <= 0 and time.time() - job.setdefault("sol_ts", time.time()) < 600 and wd_age >= 24 * 3600_000:
+            job["msg"] = "alınan SOL fon hesabında henüz görünmüyor; bekleniyor"  # tek boş yanıtla iş düşmesin (SOL alındı)
+            return
+        amt = math.floor((min(job["bought"], sol_f) - fee) * 1e6) / 1e6
         if amt < mn and wd_age < 24 * 3600_000:
             job["msg"] = "çekim isteğinin sonucu borsada aranıyor"  # SOL fondan çıkmış görünüyor: gitmiş olabilir, "başarısız" denmez
             return
@@ -488,6 +492,7 @@ def _m2g(g, job, X, N, note):
                                 _move_once(g, job, "s", "SOL", amt, transfer.FUNDING, transfer.TRADING)
                                 job["in_trading"] = True
                             job["sellCl"] = cl = _cl(job, "s")  # iş başına tek satış emri kimliği
+                            transfer.PASS["v"] = time.time() + 30  # satışın USDT'si İşlem hesabından geçerken Futures onu kendi parası sanmasın
                             o = g.market("SOL-USDT", "sell", f"{math.floor(amt * 1e6) / 1e6:f}", cl=cl)
                             job["sold"] = o["ordId"]
                             time.sleep(2)
@@ -499,7 +504,9 @@ def _m2g(g, job, X, N, note):
                         job["msg"] = "SOL satışı bekleniyor"
                         return
                     usd = job["usd"]
+                    transfer.PASS["v"] = time.time() + 30  # taşıma yinelenirse süre de yenilenir
                     _move_once(g, job, "u", "USDT", math.floor(usd * 100) / 100, transfer.TRADING, transfer.FUNDING)
+                    transfer.PASS["v"] = time.time() + 3  # az önce okunmuş ara bakiye de kullanılmasın
                     job.update(stage="done", msg=f"Global'e ulaştı; {usd:.2f} USDT olarak fon hesabında")
                     try:
                         k_fee = float(g.chain()[1])

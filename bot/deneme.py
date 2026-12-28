@@ -32,7 +32,7 @@ DEFAULT = {"on": False, "budget": 0.0, "lev": 3, "brk": True, "vwap": False, "fu
 LEVS = (1, 2, 3, 5, 10, 20)
 COINS = ("BTC", "ETH", "SOL", "HYPE", "XRP", "ZEC", "DOGE", "CL", "BZ")  # sınanan evren (CL, BZ: petrol)
 OIL = ("CL", "BZ")     # petrolde fonlama kuralı sınanmadı
-MIN_BUDGET = 20.0      # USDT: altında teminat payı borsanın en küçük işlemine yetmez
+MIN_BUDGET = 15.0      # USDT: altında teminat payı borsanın en küçük işlemine yetmez (en büyüğü BTC: 0,0001 BTC; 3x'te işlem başına 15/5·0,97·3 ≈ 8,7 USDT, BTC 87.000'in üstündeyse o coin atlanır)
 SLOT = 5               # en çok pozisyon; teminat kasanın 1/SLOT'u
 Q = 900_000            # ms: 15 dk
 HOLD = 96              # mum: en çok 24 saat
@@ -44,6 +44,7 @@ CL = "msld"            # açma emirlerinin kimlik öneki (Futures: mslf)
 TITLE = "Atılım"
 RULE = {"B": "kırılım", "A": "VWAP", "C": "fonlama dönüşü"}
 FREE = {"v": 0.0}      # işlem hesabında bu masanın boş USDT'si: aktarımlar (transfer.g_buyable / g_trade_free) dokunmaz
+WAIT = {"v": 0.0}      # masa açıldı ama bütçesi Fon hesabına henüz gelmedi: bekleyen tutar. Futures bütçe tamamlarken almaz (Global spot yalnız kendi ayrılmış parasını, FUNDRES, kullanır)
 _W = {"t": None, "R": None, "cfg": None, "pub": "", "sync": 0.0, "try": 0.0, "orph": 0.0, "held": False}
 
 
@@ -587,7 +588,16 @@ def _loop():
 
 
 # ---------- ana tur ----------
-def prime(state):
+def _wait(S):
+    """Açılmış masanın henüz geçmemiş bütçesi. Elle aktarımlar buna bakmaz: kullanıcı parasını istediği yere gönderebilir."""
+    R, cfg = _W["R"], cfg_of(S)
+    renew = cfg["start"] != R["start"]
+    ok = cfg["on"] and (renew or (not R["dead"] and not R["filled"])) and (renew or (R["mv"] or {}).get("way") != "out")
+    have = 0.0 if (R["mv"] or {}).get("way") == "out" else max(0.0, R["funded"] + (R["realized"] if renew else 0.0))  # dönen para Fon'a iner
+    WAIT["v"] = round(max(0.0, cfg["budget"] - have), 2) if ok else 0.0
+
+
+def prime(state, S=None):
     """Kayıt, aktarımlar ve Futures eşitlemesi çalışmadan ÖNCE yüklenir (yeniden başlamada masanın parası sahipsiz görünmesin)."""
     if _W["R"] is None:
         R = state.get("denr")
@@ -597,11 +607,13 @@ def prime(state):
         if (state.get("locked") or {}).get("denr") and not state.get("denr"):
             R["dead"] = "kayıt açılamadı (şifre değişmiş olabilir); OKX'te açık işlemine ve bakiyene bak"
         _refresh(R)
+    if S is not None:
+        _wait(S)
     return _W["R"]
 
 
 def step(state, S, N=None):
-    R, cfg = prime(state), cfg_of(S)
+    R, cfg = prime(state, S), cfg_of(S)
     if not cfg["on"] and not active(R) and _W["t"] is None:
         if state.get("denr") is not None and state["denr"].get("on"):
             state["denr"]["on"] = R["on"] = False

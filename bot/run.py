@@ -832,7 +832,7 @@ def _spot_sync(live, state):
 
     def _bg():
         try:
-            out = spot_snapshot(api, algos, ccys)
+            out = spot_snapshot(api, algos, ccys, [i.split("-")[0] for i in qty])
             out["qty"] = qty
             _SPOT["out"] = out
         except Exception as e:
@@ -1117,6 +1117,7 @@ def main():
     except Exception as e:
         print("Spot yenileyici kaydı okunamadı (Spot yeni alıma kapalı sayılır):", e)
     S = settings.load()
+    deneme.prime(state, S)  # açılmış ama parası gelmemiş Atılım'ın beklediği tutar, masalar bütçe tamamlamadan önce bilinsin
     N = Notifier(S)
     try:  # günlüğe yazılıp geçilen kod hatası varsa telefona bildirilir
         from . import hata

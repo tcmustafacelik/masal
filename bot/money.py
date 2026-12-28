@@ -70,12 +70,19 @@ def fetch_events(api):
     return out
 
 
+_SON = {"tl": 0.0}  # Fonlama hesabında son okunan TL
+
+
 def balances(api):
     """TL bakiyesi: fonlama ve alım-satım hesapları."""
     fund = trade = None
     try:
         rows = api._req("GET", f"/api/v5/asset/balances?ccy={config.CASH}")
+        if not rows and _SON["tl"] > 1:  # boş yanıt: "para çekildi" denmeden önce bir kez daha sorulur
+            time.sleep(0.7)
+            rows = api._req("GET", f"/api/v5/asset/balances?ccy={config.CASH}")
         fund = sum(_amt(r.get("bal")) for r in rows)
+        _SON["tl"] = fund
     except Exception as e:
         print("Fonlama bakiyesi okunamadı:", e)
     try:
