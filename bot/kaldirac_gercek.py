@@ -954,6 +954,12 @@ def _loss_floor(R, cfg, loss):
     # zirvedeki kasa = başlangıç + zirve kâr − masadan çıkmış kâr (fona alınan / elle çekilen): masada olmayan para
     # sayılmaz (yoksa Çekim izni açık→kapalı geçişinde sınır masadaki paradan büyük çıkar, masa hiç durmazdı)
     base = max(0.0, R["funded"] + R["peak"] - R["harvest"] - R.get("taken", 0.0))
+    if base <= 0:
+        # 1.208.2: çekilen para kayıttaki başlangıç + kârı aşmış, kayıt sıfıra inmiş: eskiden ayardaki büyük sınır aynen
+        # kalıyordu. Masada gerçekten duran paraya göre küçülür. 1 USDT'nin altında işlem açılamaz: durma da tetiklenmez.
+        eq, dd = max(0.0, float(R.get("eq") or 0)), R["peak"] - loss
+        limit = min(ml, kaldirac.CORE_MAX_LOSS * (eq + dd) if eq >= 1 else dd + max(0.01, kaldirac.CORE_MAX_LOSS * eq))  # eskisinden gevşek olmaz
+        return R["peak"] - limit, limit
     limit = max(loss_cap(ml, base), kaldirac.CORE_MAX_LOSS * base)
     return R["peak"] - limit, limit
 

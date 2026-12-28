@@ -63,5 +63,19 @@ urllib.request.urlopen = real
 chk(loop.NEXT_LEAD < 600 and "cancel-in-progress: false" in Y and "group: masal-bot" in Y, "aynı anda iki bot çalışmaz (concurrency)")
 i, j = Y.index("Sıradaki oturum zaten bekliyor"), Y.index("for round in 1 2 3")
 chk(i < j and "startup_failure" in Y[j:], "bekleyen yoksa eski yol sürer")
+# 1.208.2: para masadan çıkınca zarar sınırı kalan paraya göre
+from bot import kaldirac_gercek as K
+def lim(loss=2.0, want=20, ml=70, **k):
+    r = K._new({}); r.update(k)
+    fl, li = K._loss_floor(r, {"max_loss": ml, "real_budget": want, "_harvest": False, "auto": True}, loss)
+    return round(li, 3), round(loss - fl, 3), loss <= fl
+Z = dict(funded=1.0, taken=3.5, realized=2.0, peak=2.0)
+chk(lim(eq=.2, **Z) == (.14, .14, False), "kayıt sıfırın altında, masada kırıntı: sınır onun %70'i, masa durmaz")
+chk(lim(eq=10.0, **Z) == (3.5, 3.5, False) and lim(eq=2.0, **Z)[0] == 1.4, "sınır masadaki paranın %70'ini aşmaz")
+chk(lim(loss=-6.0, ml=700, eq=2.0, **Z)[2] is True, "paranın %70'i kaybedilince durur")
+chk(lim(loss=0.0, eq=0.0, **Z)[2] is False, "boş masa yanlışlıkla durmaz")
+N = dict(funded=100.0, taken=0.0, realized=0.0, peak=0.0)
+chk(lim(loss=0.0, want=100, eq=100.0, **N) == (70, 70, False) and lim(loss=-70.0, want=100, eq=30.0, **N)[2] is True, "olağan masada kural değişmedi")
+
 print("\nHATA:" if F else "\nHepsi geçti", F or "")
 sys.exit(bool(F))

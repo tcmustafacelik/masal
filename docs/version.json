@@ -1,10 +1,17 @@
 {
-  "version": "1.208.1",
+  "version": "1.208.2",
   "date": "2026-12-28",
   "notes": [
-    "Bütçe yazıları doğru düğmeyi gösterir: bütçe masanın kendi Eşleştir düğmesiyle güncellenir"
+    "Futures: para masadan çekilince zarar sınırı masada kalan paraya göre küçülür"
   ],
   "history": [
+    {
+      "version": "1.208.2",
+      "date": "2026-12-28",
+      "notes": [
+        "Futures: para masadan çekilince zarar sınırı masada kalan paraya göre küçülür"
+      ]
+    },
     {
       "version": "1.208.1",
       "date": "2026-12-28",
@@ -111,14 +118,6 @@
       "notes": [
         "Hisse bölünmesi ve ters bölünmede Masal artık pozisyonu kapatmaz ve korumasız bırakmaz: OKX ayarlamayı bitirince zarar durdur ve kâr al yeni fiyat ve miktarla yeniden kurulur.",
         "Canlı fiyat akışı OKX'in 11 Ocak 2027'de kapatacağı 8443 portundan standart bağlantıya geçti."
-      ]
-    },
-    {
-      "version": "1.200.0",
-      "date": "2026-12-27",
-      "notes": [
-        "Test kapısı anahtarı: Simya ve Hisse'de kapıyı kendin açıp kapatabilirsin (açık önerilir). Hisse kapısı artık elle seçilen listede de geçerli.",
-        "Hisse kapısı açılınca ve kapanınca telefona bildirim gelir; ileriye dönük test çok daha kısa sürer. Bağımsız denetimde bulunan kusurlar giderildi."
       ]
     }
   ]
