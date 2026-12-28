@@ -1,11 +1,19 @@
 {
-  "version": "1.207.3",
+  "version": "1.208.0",
   "date": "2026-12-28",
   "notes": [
-    "Yeni yatırılan para Simya'ya giderken Simya alıma kapalıysa artık ekranda uyarı var: para SOL olarak bekler.",
-    "İngilizcede Türkçe kalan yazılar tamamlandı."
+    "Videodaki hatalar düzeltildi: taşan yazı, kesilen kutucuklar, çelişen zarar sınırı ve kademe tutarları, tarihsiz kayıtlar",
+    "Açılış ve sekme geçişleri hızlandı; botun 50 dakikada bir oturum değişimindeki beklemesi kısaltıldı"
   ],
   "history": [
+    {
+      "version": "1.208.0",
+      "date": "2026-12-28",
+      "notes": [
+        "Videodaki hatalar düzeltildi: taşan yazı, kesilen kutucuklar, çelişen zarar sınırı ve kademe tutarları, tarihsiz kayıtlar",
+        "Açılış ve sekme geçişleri hızlandı; botun 50 dakikada bir oturum değişimindeki beklemesi kısaltıldı"
+      ]
+    },
     {
       "version": "1.207.3",
       "date": "2026-12-28",
@@ -112,13 +120,6 @@
       "date": "2026-12-27",
       "notes": [
         "Simya zarar kes ayarı bir kez %25'e indirildi. Sonra Ayarlar'dan değiştirirsen senin değerin geçerli kalır."
-      ]
-    },
-    {
-      "version": "1.198.0",
-      "date": "2026-12-27",
-      "notes": [
-        "Deneme masasının yeni adı Atılım. Ekranda, bildirimlerde ve bot notlarında ad değişti; kurallar ve ayarlar aynı."
       ]
     }
   ]

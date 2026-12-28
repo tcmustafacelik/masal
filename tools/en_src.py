@@ -2091,8 +2091,6 @@ for _s, _v in (
     ("maliyet katılma anı fiyatı", "cost is the price at join time"),
     (" · katılma anı fiyatı", " · price at join time"),
     (" · maliyet katılma anı fiyatı", " · cost is the price at join time"),
-    ("Eşleştirme gönderildi: borsalar ve Simya cüzdanı hemen okunuyor. Bütçe ve kasa değişmez; gerekirse masanın Eşleştir düğmesini kullan. Bot birkaç saniyede karşılaştırır.",
-     "Match sent: exchanges and the Simya wallet are read now. Budget and vault are unchanged; use the desk Match button if needed. The bot compares in a few seconds."),
 ):
     EN.setdefault(_key(_s), _val(_s, _v))
 
@@ -2458,6 +2456,15 @@ for _k, _v in {
     "Simya zarar kes ayarı bir kez {0}'e indirildi. Sonra Ayarlar'dan değiştirirsen senin değerin geçerli kalır.": "The Simya stop loss setting was lowered to {0} once. If you change it later in Settings, your value stays.",
     "Renk kuralı tamamlandı: yeşil yalnız kâr, kırmızı yalnız zarar, satış ve uyarı. Hisse masası mürdüm oldu.": "Colour rule completed: green only for profit, red only for losses, sales and warnings. The Stocks desk is now plum.",
     "Üst çubukta zil görününce Masal yazısı artık kesilmez. İngilizcede her masada aynı çıkan tutar ve sayılar düzeltildi.": "The Masal name is no longer cut when the bell shows in the top bar. Amounts and counts that looked the same on every desk in English are fixed.",
+    # 1.208.0: videodan düzeltmeler
+    "Eşleştirme gönderildi: borsalar ve Simya cüzdanı hemen okunuyor. Bütçe ve kasa değişmez.": "Match sent: the exchanges and the Simya wallet are being read now. Budget and vault stay the same.",
+    "Yeni alım kapalı": "New buys are off",
+    "59 coini izliyor ama yeni alım yapmıyor; eldeki coinler kurallarıyla satılır.": "Watching 59 coins but not buying; coins held are sold by their rules.",
+    "Coinleri izliyor ama yeni alım yapmıyor; eldeki coinler kurallarıyla satılır.": "Watching coins but not buying; coins held are sold by their rules.",
+    "Masayı durduran kayıp, masadaki 0,18 USDT paraya göre küçüldü.": "The loss that stops the desk was reduced to match the 0,18 USDT on the desk.",
+    "Masayı durduran kayıp, bütçenin %70'inden küçük kalmaz.": "The loss that stops the desk never goes below 70% of the budget.",
+    "Düşen piyasada KISA, yükselende UZUN açar; rejime göre ayar değiştirmek gerekmez. Masayı durduran kayıp, masadaki 0,18 USDT paraya göre küçüldü.": "Opens SHORT in falling markets and LONG in rising ones; no need to change settings by regime. The loss that stops the desk was reduced to match the 0,18 USDT on the desk.",
+    "Düşen piyasada KISA, yükselende UZUN açar; rejime göre ayar değiştirmek gerekmez. Masayı durduran kayıp, bütçenin %70'inden küçük kalmaz.": "Opens SHORT in falling markets and LONG in rising ones; no need to change settings by regime. The loss that stops the desk never goes below 70% of the budget.",
     # 1.207.3
     "Yeni yatırılan para Simya'ya gider; Simya'nın alım kapısı kapalı, SOL olarak bekler.": "New deposits go to Simya; its buy gate is closed, so the money waits as SOL.",
     "Simya'nın alım kapısı şu an kapalı: gönderilen para SOL olarak bekler, kapı açılana kadar yeni token alınmaz ve değeri SOL fiyatıyla değişir. Beklemesin dersen \"OKX TR'de kalsın\" seç.": "Simya's buy gate is closed right now: money sent there waits as SOL, no new token is bought until it opens, and its value moves with the SOL price. If you do not want that, choose \"Keep on OKX TR\".",

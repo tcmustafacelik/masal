@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.207.3';
+const APP_VERSION = '1.208.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -17,6 +17,12 @@ const nf = (v, d = 2) => (NF[d] || (NF[d] = new Intl.NumberFormat('tr-TR', { min
 const tl = (v, d = 2) => nf(v, d) + '\u00a0TL';
 const U = (v, d = 2) => nf(v, d) + '\u00a0USDT';
 const ut = (x) => x.replace(/([+\-−]?)\$(\d[\d.,]*)/g, '$1$2\u00a0USDT').replace(/(\d[\d.,]*) ?\$/g, '$1\u00a0USDT').replace(/\u00a0USDT USDT/g, '\u00a0USDT');
+const spotCnt = (x) => { let n = 0; try {
+    const d = deskData('sp');
+    n = +(d?.cnt ?? d?.tr?.length) || 0;
+}
+catch (e) { } return Math.max(n, +x?.trades || 0); };
+const tlk = (v) => tl(v, Math.abs(v) < 10 && Math.abs(v - Math.round(v)) > .004 ? 2 : 0), nfk = (v) => nf(v, Math.abs(v) < 10 && Math.abs(v - Math.round(v)) > .004 ? 2 : 0);
 const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v));
 const spc = (v, d = 2) => (v > 0 ? '+' : v < 0 ? '−' : '') + '%' + nf(Math.abs(v), d);
 const cls = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
@@ -800,7 +806,7 @@ function render() {
 const pp = (v, d = 1) => '%' + nf(v * 100, Math.round(v * 1000) % 10 ? d : 0);
 function gloss(k) {
     const L = S?.strategies?.live, c = (L && !L.locked && L.cfg) || null;
-    const step = c ? pp(c.step) : '%1,5', tp = c ? pp(c.lot_tp) : '%4', stop = c ? pp(c.stop) : '%12', ml = c ? c.max_lots : 4, mc = c ? c.max_coins : 20, lot = c ? tl(c.lot, 0) : 'bir kademe', use = c ? pp(c.max_use, 0) : '%40', cf = c?.coin_filter ? pp(c.coin_filter) : '%1', qt = S?.settings?.quote || S?.okx?.quote || 'USDT';
+    const step = c ? pp(c.step) : '%1,5', tp = c ? pp(c.lot_tp) : '%4', stop = c ? pp(c.stop) : '%12', ml = c ? c.max_lots : 4, mc = c ? c.max_coins : 20, lot = c ? tlk(+c.lot) : 'bir kademe', use = c ? pp(c.max_use, 0) : '%40', cf = c?.coin_filter ? pp(c.coin_filter) : '%1', qt = S?.settings?.quote || S?.okx?.quote || 'USDT';
     const G = {
         nasil: ['Bot nasıl alıp satar?', `${c?.instant ? '<p>Bot <b>saniyede bir</b> fiyatlara bakar; fiyat alım seviyesine değdiği an alır. Alım seviyesi son kapanan 15 dakikalık mumlara göre hesaplanır.</p>' : '<p>Bot <b>2 saniyede bir</b> piyasaya bakar, kararını <b>15 dakikalık mum</b> kapanınca verir.</p>'}
       <ul><li><b>Alım:</b> Bir coin son ${c?.sma_h || 20} saatin ortalamasından <b>${step}</b> aşağı inince ${lot}'lik bir parça (kademe) alır.</li>
@@ -977,7 +983,7 @@ function nobetRows(x, sc = 'all') {
     ];
     if (sc === 'all' && typeof hsSet === 'function' && hsSet().on)
         rows.push(hsNobet()[0]);
-    return sc === 'ft' ? rows.filter(r => ['rj', 'hb', 'fr'].includes(r[0])) : rows;
+    return sc === 'ft' ? rows.filter(r => ['hb', 'fr'].includes(r[0])) : rows;
 }
 function usDst(t) { const y = new Date(t).getUTCFullYear(), sun = (mo, nth, h) => { const f = Date.UTC(y, mo, 1, h); return f + ((7 - new Date(f).getUTCDay()) % 7 + 7 * (nth - 1)) * 864e5; }; return t >= sun(2, 2, 7) && t < sun(10, 1, 6); }
 const US_HOL = new Set(['2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25',
@@ -1020,7 +1026,7 @@ function designH(x) {
         return '';
     const r = +(S?.xfer?.usdtry || USDTTRY || 0) || 1, bc = D.btc && D.btc0 ? (D.btc / D.btc0 - 1) * 100 : null;
     const day = new Date(D.ts).toLocaleDateString(LANG === 'en' ? 'en-GB' : 'tr-TR', { day: 'numeric', month: 'long' });
-    const row = (d, n, v, k) => `<div class="dg"><i class="dk ${d}">${d.toUpperCase()}</i><b>${n}</b>
+    const row = (d, n, v, k) => `<div class="dg"><i class="dk ${d}">${{ mm: 'SM', tv: 'TA' }[d] || d.toUpperCase()}</i><b>${n}</b>
     <span>${v?.n || 0} işlem${v?.n ? ` · %${nf(v.win / v.n * 100, 0)} kârlı` : ''}</span><em class="${cls(v?.pnl || 0)}">${sgn((v?.pnl || 0) / k)}</em></div>`;
     return `<div class="rsh">${ic('i-chart')}Test ve gerçek<small>başlangıç ${day}</small></div>
     <div class="dgc">
@@ -1360,7 +1366,7 @@ function renderLevR(part) {
     if (!R)
         return S?.live_z && !pw ? `<div class="warn">${ic('i-lock')}<div>Gerçek futures masasını görmek için kilidi aç.</div></div>` : '';
     const usd = (v, d = 2) => U(v, d), esc = escH;
-    const lv = levEff((orig || S?.settings)?.lev), left = R.loss_left != null ? Math.max(0, +R.loss_left) : Math.max(0, (+lv.max_loss || 10) + Math.min(0, R.pnl)), ml = Math.max(R.loss_max != null ? +R.loss_max : levLoss((orig || S?.settings)?.lev) || 10, left);
+    const lv = levEff((orig || S?.settings)?.lev), [left, ml] = levRisk((orig || S?.settings)?.lev);
     const PS = R.positions || [], isS = (p) => typeof hsIsStock === 'function' && hsIsStock(p.sym);
     const hp = typeof hsPct === 'function' ? hsPct() : 0, fpn = futPnlSplit();
     const cc = (R.coins || []).filter((c) => !isStk(String(c.inst || '').split('-')[0])), cN = cc.reduce((a, c) => a + (+c.sells || 0), 0), cW = cc.reduce((a, c) => a + (+c.w || 0), 0);
@@ -2037,9 +2043,11 @@ function renderNow(x) {
         st = ['amb', 'i-layers', 'Bütçe sınırı dolu', `Coinlere ayrılan ${tl(w.cap, 0)}'nin ${tl(used, 0)}'si kullanımda. Bir kademe kârla satılınca yeniden alır.`];
     else if (w && w.coins >= w.max_coins)
         st = ['amb', 'i-layers', 'Coin sayısı dolu', `Aynı anda en fazla ${w.max_coins} coin tutuluyor. Biri satılınca yeni coin alır.`];
+    else if (syHold())
+        st = ['amb', 'i-lock', 'Yeni alım kapalı', `${w ? w.items.length + ' coini' : 'Coinleri'} izliyor ama yeni alım yapmıyor; eldeki coinler kurallarıyla satılır.`];
     else
         st = ['', 'i-target', 'Fırsat kolluyor',
-            c ? `${w ? w.items.length + ' coini' : 'Coinleri'} izliyor. Bir coin ${c.sma_h || 20} saatlik ortalamasının ${pp(c.step)} altına inince ${tl(c.lot, 0)} alır, ${pp(c.lot_tp)} kârda satar.`
+            c ? `${w ? w.items.length + ' coini' : 'Coinleri'} izliyor. Bir coin ${c.sma_h || 20} saatlik ortalamasının ${pp(c.step)} altına inince ${tlk(+c.lot)} alır, ${pp(c.lot_tp)} kârda satar.`
                 : 'Coinleri izliyor; strateji şartı oluşunca alım yapar.'];
     let h = `<div class="st ${st[0]}"><span class="si">${ic(st[1])}</span><div><b>${st[2]}</b><p>${st[3]}</p></div></div>`;
     if (syHold() && !x.halted) {
@@ -2108,10 +2116,10 @@ function renderMetrics(x) {
         const used = x.positions.reduce((a, p) => a + p.cost, 0), r = Math.min(100, used / w.cap * 100);
         h += `<div class="use"><div class="ul">Coinlere ayrılan sınır<button class="qm" data-q="use" aria-label="Açıklama">?</button><b>${tl(used, 0)} / ${tl(w.cap, 0)}</b></div>
       <div class="ub"><i class="${w.room ? '' : 'full'}" style="width:${r.toFixed(1)}%"></i></div>
-      <div class="uh">${x.positions.length > w.max_coins ? `${x.positions.length} coin · sınır ${w.max_coins}, yeni coin alınmaz` : `${x.positions.length}/${w.max_coins} coin`} · ${x.trades} kapanan işlem · ${stx}</div></div>`;
+      <div class="uh">${x.positions.length > w.max_coins ? `${x.positions.length} coin · sınır ${w.max_coins}, yeni coin alınmaz` : `${x.positions.length}/${w.max_coins} coin`} · ${spotCnt(x)} kapanan işlem · ${stx}</div></div>`;
     }
     else
-        h += `<div class="use">${live ? '' : `<div class="uh" style="color:var(--text);font-size:12.5px;line-height:1.45">${x.desc}</div>`}<div class="uh">${x.trades} kapanan işlem · ${stx}</div></div>`;
+        h += `<div class="use">${live ? '' : `<div class="uh" style="color:var(--text);font-size:12.5px;line-height:1.45">${x.desc}</div>`}<div class="uh">${spotCnt(x)} kapanan işlem · ${stx}</div></div>`;
     h += assetsExtra(x, eq);
     if (setH(hero, h)) {
         const sb = document.getElementById('syncBtn');
@@ -2255,7 +2263,7 @@ async function syncAll() {
     fastWatch();
     const ok = await cloudPatch(c => { c.desk_cmd = [...(c.desk_cmd || []).filter((r) => Date.now() - (r.ts || 0) < 600000), ...reqs]; }, 'Tümünü eşleştir');
     if (ok) {
-        toast('Eşleştirme gönderildi: borsalar ve Simya cüzdanı hemen okunuyor. Bütçe ve kasa değişmez; gerekirse masanın Eşleştir düğmesini kullan. Bot birkaç saniyede karşılaştırır.');
+        toast('Eşleştirme gönderildi: borsalar ve Simya cüzdanı hemen okunuyor. Bütçe ve kasa değişmez.');
     }
     else {
         SYNCALL_AT = 0;
@@ -2515,7 +2523,7 @@ function renderXfer() {
     const jobs = (X?.jobs || []).slice(0, 6).map((j) => {
         const st = XST[j.stage] || [j.stage, 'i-info', 'w'];
         return `<div class="xr" data-xj="${escH(j.id)}" role="button"><span class="xs ${st[2]}">${ic(st[1])}</span><div class="xm"><b>${xjName(j)}<i>${U(+j.amt || 0, 2)}</i></b>
-      <small>${masaClock(j.ts)} · ${escH(st[0])}${j.stage !== 'done' && j.msg && j.msg !== 'sırada' ? ' · ' + ut(escH(j.msg)) : ''}${j.src === 'split' ? '<span> · otomatik bölüştürme</span>' : j.src === 'pay' ? '<span> · Simya birikimi</span>' : ''}</small>${xjBar(j)}</div>${j.stage === 'new' ? `<button class="xc" data-xc="${escH(j.id)}">İptal</button>` : ''}</div>`;
+      <small>${xjTime(j.ts)} · ${escH(st[0])}${j.stage !== 'done' && j.msg && j.msg !== 'sırada' ? ' · ' + ut(escH(j.msg)) : ''}${j.src === 'split' ? '<span> · otomatik bölüştürme</span>' : j.src === 'pay' ? '<span> · Simya birikimi</span>' : ''}</small>${xjBar(j)}</div>${j.stage === 'new' ? `<button class="xc" data-xc="${escH(j.id)}">İptal</button>` : ''}</div>`;
     }).join('');
     const live = (X?.jobs || []).filter((j) => !['done', 'failed'].includes(j.stage)).length;
     const logRows = nCut('xlg', (X?.log || [])).map(([t, m0]) => {
@@ -2523,7 +2531,7 @@ function renderXfer() {
         const parts = escH(String(m).replace(/^(HATA|İptal:) /, '')).split(' · ');
         const [c, lb] = /^İptal/i.test(m) ? ['wn', 'İPTAL'] : /çevrildi.*çevrilemedi/i.test(m) ? ['wn', 'KISMEN'] : /başarısız|hata|reddetti|yapılamadı|ulaşmadı|çevrilemedi/i.test(m) ? ['dn', 'HATA'] : /uzlaştırıldı|silindi/i.test(m) ? ['ac', 'TEMİZ'] : /alınamadı|edilemedi|edilecek/i.test(m) ? ['wn', 'BEKLE'] : /ulaştı|tamamlandı/i.test(m) ? ['up', 'ULAŞTI'] : /gönderildi|aktarıldı/i.test(m) ? ['b', 'GÖNDER']
             : /çevrildi|satıldı|alındı/i.test(m) ? ['ac', 'ÇEVİR'] : /bekle|sınır|iptal/i.test(m) ? ['wn', 'BEKLE'] : ['z', 'BİLGİ'];
-        return `<div class="xl lg"><time>${masaClock(t)}</time><em class="lk ${c}">${lb}</em><div><b>${parts[0]}</b>${parts.length > 1 ? `<small>${parts.slice(1).join(' · ')}</small>` : ''}</div></div>`;
+        return `<div class="xl lg"><time>${xjTime(t)}</time><em class="lk ${c}">${lb}</em><div><b>${parts[0]}</b>${parts.length > 1 ? `<small>${parts.slice(1).join(' · ')}</small>` : ''}</div></div>`;
     }).join('');
     const dustBtns = DUST.map(([k, f, to]) => {
         const l = dustList(k), u = l.reduce((a, x) => a + (+x.usd || 0), 0);
@@ -3265,6 +3273,8 @@ function overlayView(on) {
             showView(VIEW); }, 0);
 }
 function showView(v) {
+    if (scrollY)
+        scrollTo(0, 0);
     if (isGuest())
         v = 'home';
     VIEW = v;
@@ -3272,7 +3282,6 @@ function showView(v) {
     for (const [k, id] of Object.entries(m))
         document.getElementById(id).hidden = k !== v;
     document.querySelectorAll('#deck button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-    scrollTo(0, 0);
     if (S)
         render();
     navSave();
@@ -3509,9 +3518,24 @@ document.addEventListener('click', e => {
     else
         NOPEN.delete(k);
 });
-let NWT = 0;
-new MutationObserver(() => { if (NWT)
-    return; noteWrap(); NWT = requestAnimationFrame(() => { NWT = 0; noteWrap(); }); }).observe(document.body, { childList: true, subtree: true });
+function keepUp(fn, o) {
+    let t = 0, d = false;
+    const mo = new MutationObserver(() => {
+        if (t) {
+            d = true;
+            return;
+        }
+        fn();
+        mo.takeRecords();
+        t = requestAnimationFrame(() => { t = 0; if (d) {
+            d = false;
+            fn();
+            mo.takeRecords();
+        } });
+    });
+    mo.observe(document.body, o);
+}
+keepUp(noteWrap, { childList: true, subtree: true });
 let OV_CUR = localStore('masal-ovcur') || 'usd', OV_HIDE = localStore('masal-ovhide') === '1';
 document.addEventListener('click', e => {
     const t = e.target.closest?.('[data-ovc],[data-ovh]');
@@ -3946,7 +3970,7 @@ function feedTxt(raw) {
 function renderRules(R, c) {
     const tz = (v) => +v > 0 ? tl(+v, 0) : '—';
     const rows = c ? [
-        ['i-coins', !(+c.lot > 0) ? '—' : (c.lot2 ?? 1) === 1 && (c.lot3 ?? 1) === 1 ? tl(c.lot, 0) : `${nf(c.lot, 0)}·${nf(c.lot * (c.lot2 ?? 1), 0)}·${tl(c.lot * (c.lot3 ?? 1), 0)}`, '1., 2. ve 3. kademe tutarı'],
+        ['i-coins', !(+c.lot > 0) ? '—' : (c.lot2 ?? 1) === 1 && (c.lot3 ?? 1) === 1 ? tlk(+c.lot) : `${nfk(+c.lot)} · ${nfk(c.lot * (c.lot2 ?? 1))} · ${tlk(c.lot * (c.lot3 ?? 1))}`, '1., 2. ve 3. kademe tutarı'],
         ['i-layers', c.max_coins + ' coin', 'Aynı anda en fazla'],
         ['i-grid', c.max_lots + ' kademe', 'Bir coinde en fazla'],
         ['i-pnl', pp(c.lot_tp) + ' kâr', 'Her kademe ayrı satılır'],
@@ -4465,6 +4489,8 @@ function renderBacktest() {
       <div class="end"><b class="${cls(r.pnl_pct)}">${spc(r.pnl_pct)}</b><span>${tl(r.final, 0)}</span></div></div>`).join('')
         + `<div class="note">${B.custom ? `<b>Senin istediğin ayarlarla</b> (${dt(B.generated)}). ` : ''}Son ${B.days} gün, ${B.symbols.length} coin, gerçek OKX TR fiyatları, komisyon dahil. Aynı coinleri alıp hiç dokunmamak (al-tut): <b class="${cls(B.hold_pct)}">${spc(B.hold_pct)}</b>. Geçmiş sonuç geleceği garanti etmez.</div>`);
 }
+let chW = 0;
+addEventListener('resize', () => { chW = 0; });
 function renderChart() {
     const box = document.getElementById('chartBox'), leg = document.getElementById('legend'), note = document.getElementById('chartNote');
     const src = view === 'live' ? Object.fromEntries(Object.entries(S.strategies).filter(([k, v]) => v.equity_series && (k === 'live' || !S.strategies.live || S.strategies.live.locked)).map(([k, v]) => [k, v.equity_series]))
@@ -4480,7 +4506,9 @@ function renderChart() {
         setH(leg, '');
         return;
     }
-    const W = 520, H = 170, pl = 4, pr = 4, pt = 10, pb = 18;
+    if (!chW)
+        chW = Math.round(box.clientWidth);
+    const W = Math.max(240, chW || 520), H = innerWidth >= 700 ? 220 : 170, pl = 4, pr = 4, pt = 10, pb = 18;
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]).concat([0]);
     const x0 = Math.min(...xs), x1 = Math.max(...xs);
     let y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -4490,13 +4518,14 @@ function renderChart() {
     const X = t => pl + (t - x0) / (x1 - x0 || 1) * (W - pl - pr), Y = v => pt + (1 - (v - y0) / (y1 - y0)) * (H - pt - pb);
     const path = s => s.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(' ');
     let g = `<line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--zero)" stroke-dasharray="4 4" stroke-width="1"/>`;
+    let lab = '';
     {
         const z = Y(0), zl = z + 12 > H - pb - 16 ? z - 5 : z + 12;
-        g += `<text x="2" y="${zl}" font-size="10" fill="var(--faint)">Başlangıç %0</text>`;
+        lab += `<text paint-order="stroke" stroke="var(--surface)" stroke-width="3" x="2" y="${zl}" font-size="10" fill="var(--faint)">Başlangıç %0</text>`;
         if (pt + 8 < zl - 14)
-            g += `<text x="2" y="${pt + 8}" font-size="10" fill="var(--faint)">${spc(y1, 1)}</text>`;
+            lab += `<text paint-order="stroke" stroke="var(--surface)" stroke-width="3" x="2" y="${pt + 8}" font-size="10" fill="var(--faint)">${spc(y1, 1)}</text>`;
         if (H - pb - 3 > zl + 14)
-            g += `<text x="2" y="${H - pb - 3}" font-size="10" fill="var(--faint)">${spc(y0, 1)}</text>`;
+            lab += `<text paint-order="stroke" stroke="var(--surface)" stroke-width="3" x="2" y="${H - pb - 3}" font-size="10" fill="var(--faint)">${spc(y0, 1)}</text>`;
     }
     const order = Object.keys(src).filter(k => k !== sel).concat(src[sel] ? [sel] : []);
     for (const k of order) {
@@ -4510,6 +4539,7 @@ function renderChart() {
             g += `<circle cx="${X(l[0])}" cy="${Y(l[1])}" r="3.5" fill="${AMBER}" stroke="var(--surface)" stroke-width="1.5"/>`;
         }
     }
+    g += lab;
     g += `<text x="2" y="${H - 4}" font-size="10" fill="#9AA1AC">${dt(x0).split(' ')[0]}</text><text x="${W - 2}" y="${H - 4}" text-anchor="end" font-size="10" fill="#9AA1AC">${dt(x1).split(' ')[0]}</text>`;
     setH(box, `<svg id="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${g}</svg>`);
     setH(leg, Object.keys(src).map(k => `<span><i style="background:${k === sel ? AMBER : COLORS[k]};opacity:${k === sel ? 1 : .6}"></i>${S.strategies[k]?.name || B?.results?.[k]?.name || k}</span>`).join(''));
@@ -4565,6 +4595,15 @@ function levLoss(l) {
     const e = +levEff(l).max_loss || 0, b = futBudget(l || {}), f = +S?.levr?.funded || 0, x = f > 0 && f < b ? e * f / b : e, p = f > 0 ? f : b;
     return Math.round((p > 0 && x >= p ? .7 * p : x) * 100) / 100;
 }
+function levRisk(l) {
+    const R = S?.levr, o = (orig || S?.settings)?.lev || {};
+    l = l || {};
+    const same = ['max_loss', 'real_budget', 'auto'].every(k => JSON.stringify(l[k]) === JSON.stringify(o[k])), cap = Math.max(+R?.funded || 0, +R?.equity || 0);
+    if (!same || !R || R.loss_max == null)
+        return [Math.max(0, levLoss(l) + Math.min(0, +R?.pnl || 0)), levLoss(l)];
+    const ml = Math.max(+R.loss_max || 0, +R.loss_left || 0);
+    return cap > 0 ? [Math.min(Math.max(0, +R.loss_left || 0), Math.max(0, +R.equity || 0)), Math.min(ml, cap)] : [Math.max(0, +R.loss_left || 0), ml];
+}
 const levLossT = (v) => U(v, v < 10 && v % 1 ? 2 : 0);
 const GS_PRESET = { v: 2, set: { max_coins: 6, lot_tp_pct: 1.8, step_pct: 2.5, step3_pct: 6, use_pct: 95, stop_pct: 10, vol_filter: 2, max_loss: 20 } }, LEV_PRESET = { v: 1, set: { real_lev: 5 } };
 function gyMan(g) { g = g || (orig || S?.settings)?.gspot || {}; return g.on !== false && g.yen !== false; }
@@ -4586,7 +4625,7 @@ function gsEff(g) {
     return { ...g, max_loss: r(b > 0 ? Math.max(+g.max_loss || 0, .3 * b) * k : Math.max(+g.max_loss || 0, .3 * a)) };
 }
 function budgetHint(d, base) {
-    const st = draft?.[d === 'fut' ? 'lev' : 'gspot'] || {}, a = splitAdd(d, st), eff = (+(d === 'fut' ? st.real_budget : st.budget) || 0) + a, R = S?.[d === 'fut' ? 'levr' : 'gspotr'], f = d === 'fut' ? (R?.funded != null ? +R.funded : null) : (R ? gReal(R) : null), low = f != null && eff > 0 && f < eff * .9 ? ` · masada şu an ${U(f, 2)} var; bot bu kadarıyla çalışır` : '';
+    const st = draft?.[d === 'fut' ? 'lev' : 'gspot'] || {}, a = splitAdd(d, st), eff = (+(d === 'fut' ? st.real_budget : st.budget) || 0) + a, R = S?.[d === 'fut' ? 'levr' : 'gspotr'], f = d === 'fut' ? (R?.equity != null ? +R.equity : R?.funded != null ? +R.funded : null) : (R ? gReal(R) : null), low = f != null && eff > 0 && f < eff * .9 ? ` · masada şu an ${U(f, 2)} var; bot bu kadarıyla çalışır` : '';
     return (a > 0 ? `Otomatik bölüştürmeyle +${U(a, 2)} eklendi; etkin bütçe ${U(eff, 2)}` : base) + low;
 }
 const MIN_ORDER = 10;
@@ -4811,8 +4850,8 @@ const STRAT_F = {
         ['grid.step_pct', '1. ve 2. kademe aralığı', '1. alım ortalamadan, 2. alım 1. alımdan bu kadar aşağıda', '%', .5, .5, 20, 1],
         ['grid.step3_pct', '3. ve sonraki kademe aralığı', 'Her yeni kademe bir öncekinden bu kadar aşağıda', '%', .5, .5, 30, 1],
         ['grid.lot_pct', '1. kademe tutarı', () => `Bottaki paranın; şu an ${sizeTL(draft.grid.lot_pct)}`, '%', .5, .5, 50, 1],
-        ['grid.lot2_pct', '2. kademe tutarı', () => `1. kademenin; ${tl(draft.budget * draft.grid.lot_pct / 100 * (draft.grid.lot2_pct ?? 100) / 100, 0)}`, '%', 5, 10, 100, 0],
-        ['grid.lot3_pct', '3. ve sonraki kademe tutarı', () => `1. kademenin; her biri ${tl(draft.budget * draft.grid.lot_pct / 100 * (draft.grid.lot3_pct ?? 100) / 100, 0)}`, '%', 5, 10, 100, 0],
+        ['grid.lot2_pct', '2. kademe tutarı', () => `1. kademenin; ${tlk(draft.budget * draft.grid.lot_pct / 100 * (draft.grid.lot2_pct ?? 100) / 100)}`, '%', 5, 10, 100, 0],
+        ['grid.lot3_pct', '3. ve sonraki kademe tutarı', () => `1. kademenin; her biri ${tlk(draft.budget * draft.grid.lot_pct / 100 * (draft.grid.lot3_pct ?? 100) / 100)}`, '%', 5, 10, 100, 0],
         ['grid.lot_tp_pct', 'Kademe kârı', 'Her kademe kendi alış fiyatının bu kadar üstünde ayrı satılır', '%', .5, .5, 50, 1],
         ['grid.pos_tp_pct', 'Toplu kâr al', 'Açıkken kademeler tek tek satılmaz; fiyat bütün kademelerin alış ortalamasının bu kadar üstüne çıkınca hepsi birden satılır. 0 kapalı', '%', .1, 0, 30, 1],
         ['grid.max_lots', 'En fazla kademe', 'Bir coinde en çok kaç alım', 'adet', 1, 1, 10, 0],
@@ -5085,7 +5124,7 @@ const SUMS = {
         return t.on ? (tot ? `Açık · kasa dahil ${a} olunca her şey satılır` : `Açık · +${a} kârda her şey satılır`) : `Kapalı · ${tot ? 'kasa dahil ' : 'kâr '}${a}`;
     },
     'Koruma': () => draft.strategy === 'grid' ? `Günlük ${pc(draft.risk.daily_loss_pct)} · acil fren ${pc(draft.risk.kill_pct)}` : `Zarar ${pc(draft.risk.stop_pct)} · günlük ${pc(draft.risk.daily_loss_pct)} · acil fren ${pc(draft.risk.kill_pct)}`,
-    grid: () => `${(() => { const l = draft.budget * draft.grid.lot_pct / 100, a = (draft.grid.lot2_pct ?? 100) / 100, c = (draft.grid.lot3_pct ?? 100) / 100; return a === 1 && c === 1 ? tl(l, 0) + ' kademe' : `${nf(l, 0)} → ${nf(l * a, 0)} → ${tl(l * c, 0)}`; })()} · ${draft.grid.max_coins} coine kadar · en çok ${tl(draft.budget * (draft.grid.use_pct ?? 40) / 100, 0)}${draft.grid.instant ? ' · anlık alım' : ''}`,
+    grid: () => `${(() => { const l = draft.budget * draft.grid.lot_pct / 100, a = (draft.grid.lot2_pct ?? 100) / 100, c = (draft.grid.lot3_pct ?? 100) / 100; return a === 1 && c === 1 ? tlk(l) + ' kademe' : `${nfk(l)} → ${nfk(l * a)} → ${tlk(l * c)}`; })()} · ${draft.grid.max_coins} coine kadar · en çok ${tl(draft.budget * (draft.grid.use_pct ?? 40) / 100, 0)}${draft.grid.instant ? ' · anlık alım' : ''}`,
     dip: () => `Düşüş ${pc(draft.dip.dip_pct)} · kâr ${pc(draft.dip.take_profit_pct)} · en çok ${draft.dip.max_hold_hours} saat`,
     trend: () => `İz süren stop ${pc(draft.trend.trailing_pct)}`,
     kural: () => { const k = draft.kural || {}; return `${(k.long_in || []).length} alış · ${(k.long_out || []).length} satış koşulu · zarar sınırı ${pc(draft.risk.stop_pct)}`; },
@@ -5808,8 +5847,8 @@ function futExtra() {
     if (l.auto !== false)
         h += `<div class="corebox"><div class="cbh">${ic('i-shield')}<b>Geçmiş testle seçilen kurallar</b><em>kasaya oranlı</em></div>
     <div class="cbg"><div><span>İşlem başına risk</span><b>%${nf(e.risk_pct, 0)}</b></div><div><span>Zarar durdur</span><b>${nf(e.sl_atr, 0)} ATR</b></div><div><span>En fazla pozisyon</span><b>${hsPct() ? `${hsMx(hsSet().kripto_max)} kripto · ${hsMx(hsSet().max_pos)} hisse` : e.max_pos}</b></div>
-    <div><span>Günlük zarar sınırı</span><b>%${e.daily_loss_pct}</b></div><div><span>Kırılım · eğilim</span><b>${e.brk_h} · ${e.trend_h} sa</b></div><div><span>Masayı durduran kayıp</span><b>${levLossT(levLoss(l))}</b></div></div>
-    <p class="hint">Düşen piyasada KISA, yükselende UZUN açar; rejime göre ayar değiştirmek gerekmez. Masayı durduran kayıp, bütçenin %70'inden küçük kalmaz${levLoss(l) < +e.max_loss ? `; masada şu an ${U(+R?.funded || 0, 2)} olduğu için aynı oranla küçüldü` : ''}.</p></div>`;
+    <div><span>Günlük zarar sınırı</span><b>%${e.daily_loss_pct}</b></div><div><span>Kırılım · eğilim</span><b>${e.brk_h} · ${e.trend_h} sa</b></div><div><span>Masayı durduran kayıp</span><b>${levLossT(levRisk(l)[1])}</b></div></div>
+    <p class="hint">Düşen piyasada KISA, yükselende UZUN açar; rejime göre ayar değiştirmek gerekmez. ${levRisk(l)[1] < +e.max_loss ? `Masayı durduran kayıp, masadaki ${U(+R?.equity || 0, 2)} paraya göre küçüldü.` : 'Masayı durduran kayıp, bütçenin %70\'inden küçük kalmaz.'}</p></div>`;
     if (+l.max_loss > +l.real_budget)
         h += `<div class="warn">${ic('i-info')}<div>En fazla kayıp bütçeden büyük; bot onun yerine masadaki paranın %70'ini (${levLossT(levLoss(l))}) kullanır.</div></div>`;
     if (R?.dead)
@@ -5833,10 +5872,10 @@ function ladder() {
         wc += w;
         qty += w / px;
         const drop = (1 - px) * 100, pt = +g.pos_tp_pct || 0, hep = (wc / qty * (1 + pt / 100) - 1) * 100;
-        rows += `<div class="lr${dead ? ' off' : ''}"><em>${i + 1}</em><span><b>−%${nf(drop, 1)}</b><small>ortalamadan</small></span><span><b>${tl(amt, 0)}</b><small>alım</small></span><span>${pt > 0 ? `<b class="up">${hep < 0 ? '−' : '+'}%${nf(Math.abs(hep), 1)}</b><small>${dead ? 'ulaşılmaz' : 'hepsi satılır'}</small>` : `<b class="up">+%${nf(g.lot_tp_pct, 1)}</b><small>${dead ? 'ulaşılmaz' : 'kârla satılır'}</small>`}</span><i style="width:${Math.min(100, drop * 2.2).toFixed(1)}%"></i></div>`;
+        rows += `<div class="lr${dead ? ' off' : ''}"><em>${i + 1}</em><span><b>−%${nf(drop, 1)}</b><small>ortalamadan</small></span><span><b>${tlk(amt)}</b><small>alım</small></span><span>${pt > 0 ? `<b class="up">${hep < 0 ? '−' : '+'}%${nf(Math.abs(hep), 1)}</b><small>${dead ? 'ulaşılmaz' : 'hepsi satılır'}</small>` : `<b class="up">+%${nf(g.lot_tp_pct, 1)}</b><small>${dead ? 'ulaşılmaz' : 'kârla satılır'}</small>`}</span><i style="width:${Math.min(100, drop * 2.2).toFixed(1)}%"></i></div>`;
     }
     const avg = wc / qty, stopPx = (1 - avg * (1 - g.stop_pct / 100)) * 100;
-    setH(el, `<div class="ldh">Kademe merdiveni<span>${n} kademe · hepsi dolarsa ${tl(cost, 0)}</span></div>${rows}
+    setH(el, `<div class="ldh">Kademe merdiveni<span>${n} kademe · hepsi dolarsa ${tlk(cost)}</span></div>${rows}
     <p class="hint">Fiyat düştükçe sırayla alır; ${+g.pos_tp_pct > 0 ? `kademeler tek tek satılmaz: fiyat o ana kadar alınan bütün kademelerin alış ortalamasının %${nf(g.pos_tp_pct, 1)} üstüne çıkınca hepsi birden kârla satılır (son sütun: ortalamaya göre satış yeri). ` : `her kademe kendi fiyatından %${nf(g.lot_tp_pct, 1)} yükselince ayrı satılır. `}Fiyat alış ortalamasının %${nf(g.stop_pct, 1)} altına (ortalamadan −%${nf(stopPx, 1)}) inerse hepsi satılır.${stopAt ? ` <b class="dn">${stopAt}. kademeden itibaren zarar sınırına önce ulaşılır; bu kademeler hiç alınmaz.</b>` : ''}</p>`);
 }
 function clean(o) { const c = JSON.parse(JSON.stringify(o, (k, v) => k === '_bad' ? undefined : v)); return c; }
@@ -6228,7 +6267,7 @@ function toast(t, why) {
     else
         el.hidden = true; };
     clearTimeout(toastT);
-    toastT = setTimeout(() => el.hidden = true, Math.min(9000, 3800 + Math.max(0, s.length - 70) * 25));
+    toastT = setTimeout(() => el.hidden = true, k === 'er' ? Math.min(7000, 3200 + s.length * 20) : Math.min(4500, 1900 + s.length * 16));
 }
 let HIST = null, hCoin = '', hSide = '';
 function showHist(on) {
@@ -6592,7 +6631,7 @@ function hideSplash() {
     const sp = document.getElementById('splash');
     if (!sp || sp.classList.contains('out'))
         return;
-    setTimeout(() => { sp.classList.add('out'); setTimeout(() => sp.remove(), 400); }, Math.max(0, 2000 - (Date.now() - splashT0)));
+    setTimeout(() => { sp.classList.add('out'); setTimeout(() => sp.remove(), 400); }, Math.max(0, 450 - (Date.now() - splashT0)));
 }
 setTimeout(hideSplash, 4000);
 document.getElementById('logo').onclick = () => { const l = document.querySelector('#logo .lg'); const c = l.cloneNode(true); c.classList.remove('done'); l.replaceWith(c); setTimeout(() => c.classList.add('done'), 1600); };
@@ -6667,7 +6706,10 @@ addEventListener('popstate', () => {
     history.pushState({ masal: 1 }, '');
 });
 let navReady = false;
-function navSave() { if (!navReady)
+let navT = 0;
+function navSave() { clearTimeout(navT); navT = setTimeout(navSave_, 120); }
+addEventListener('pagehide', () => navSave_());
+function navSave_() { if (!navReady)
     return; try {
     sessionStorage.setItem('masal_nav', JSON.stringify({ v: VIEW, of: OF_ON ? 1 : OF_RET ? 2 : 0, set: !document.getElementById('setv').hidden, stab: STAB, y: Math.round(scrollY) }));
 }
@@ -7230,7 +7272,10 @@ function fDay(ts) {
     const t = +d;
     return t >= d0 ? 'Bugün' : t >= d0 - 86400000 ? 'Dün' : `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
-function feedRows(rows, n = 30) {
+const trNum = (t) => String(t).replace(/\b\d{1,3}(?:,\d{3})+\.\d+(?=[\s\u00a0]?(?:USDT|USDC|TL)\b)/g, m => m.replace(/,/g, '\u0001').replace('.', ',').replace(/\u0001/g, '.'))
+    .replace(/\b(\d+)\.(\d+)(?=[\s\u00a0]?(?:USDT|USDC|USD|SOL|TL|ATR)\b)/g, '$1,$2').replace(/%([+\-−]?)(\d+)\.(\d+)/g, '%$1$2,$3');
+function feedRows(rows0, n = 30) {
+    const rows = rows0.map(r => [r[0], r[1], r[2], trNum(r[3])]);
     const g = [];
     const nm = (t) => /^<span class="fh"><b>([^<]{1,24})<\/b>:([\s\S]*)$/.exec(t);
     for (const [ts, k, tag, txt] of rows) {
@@ -7256,7 +7301,7 @@ function feedRows(rows, n = 30) {
         const m0 = nm(txt);
         g.push({ ts, t0: ts, k, tag, txt, txt0: txt, names: m0 ? [m0[1]] : [], n: 1 });
     }
-    const multi = g.length > 1 && fDay(g[0].ts) !== fDay(g[g.length - 1].ts);
+    const multi = g.length > 0 && (fDay(g[0].ts) !== 'Bugün' || fDay(g[0].ts) !== fDay(g[g.length - 1].ts));
     let prev = '';
     return g.map(r => {
         const d = fDay(r.ts), sep = multi && d !== prev ? `<div class="fday"><span>${d}</span></div>` : '';
@@ -7423,12 +7468,12 @@ function acKur() {
         acCls(c, 'ack', !open);
         acChev(hd);
     });
-    document.querySelectorAll('.mfeed .fr .fh').forEach(f => {
+    const fhs = [...document.querySelectorAll('main:not([hidden]) .mfeed .fr .fh')], fhn = fhs.filter(f => f.closest('.fr')._u == null);
+    fhn.forEach(f => acCls(f, 'fop', false));
+    fhn.map(f => [f, f.clientHeight, f.scrollHeight]).forEach(([f, c, h]) => { if (c)
+        f.closest('.fr')._u = h > c + 2; });
+    fhs.forEach(f => {
         const op = AC_TXT.has((f.textContent || '').slice(0, 60)), r = f.closest('.fr');
-        if (r._u == null && f.clientHeight) {
-            acCls(f, 'fop', false);
-            r._u = f.scrollHeight > f.clientHeight + 2;
-        }
         acCls(f, 'fop', op);
         if (r._u) {
             acCls(r, 'fuz', true);
@@ -7489,6 +7534,4 @@ document.addEventListener('keydown', e => { const h = e.target; if ((e.key === '
     e.preventDefault();
     h.click();
 } });
-let ACT = 0;
-new MutationObserver(() => { if (ACT)
-    return; acKur(); ACT = requestAnimationFrame(() => { ACT = 0; acKur(); }); }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+keepUp(acKur, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
