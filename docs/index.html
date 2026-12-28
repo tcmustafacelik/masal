@@ -2088,6 +2088,27 @@ main>div>.ctg.dbx:first-child,main .ctg.dbx{margin-top:10px}
 @keyframes vRise{from{opacity:0;transform:translateY(10px)}}@keyframes vGrow{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
 @keyframes vBar{from{transform:scaleX(0)}}@keyframes vCol{from{transform:scaleY(0)}}@keyframes vPop{from{transform:scale(.3)}}
 @media (max-width:359px){.ov2 .obig strong,.dbv strong{font-size:27px;letter-spacing:-1px}.dbm>b{font-size:19px}.hdesk .hv{font-size:17px}}
+
+/* ── 1.204.1 · Renk kuralı: yeşil yalnız kâr / hedef, kırmızı yalnız zarar, satış ve uyarı. "Açık, iyi, sakin" durumları petrol;
+   Hisse masası mürdüm (--plum). Durum rozeti yazarken yeşil kullanma: aşağıdaki listeye ekle. ── */
+:root{--plum:#A0448A;--plum-bg:#F8EAF4}[data-theme=dark]{--plum:#E294CD;--plum-bg:#3A2035}
+:is(.crk,.kgs,.kst,.gsb-i,.rb,.hs,.hson,.vihd,.ck,.kmtk,.acch,.k-g,.jd){--green:var(--acc);--green-bg:var(--acc-bg)}
+.hson.on{background:var(--acc-bg);border-color:var(--acc-line)}.warn>.nwr,.warnbox>.nwr{flex:1 1 0;min-width:0}.vihd em.on{background:var(--acc-bg);color:var(--acc-ink)}
+.gsb-i.g,[data-theme=dark] .gsb-i.g{background:var(--acc-bg);color:var(--acc)}
+:root .pq.pq.q-USDT.q-USDT,[data-theme=dark] .pq.pq.q-USDT.q-USDT{background:var(--well);color:var(--muted)}
+.kd.lu{background:var(--acc-bg)!important;color:var(--acc-ink)!important}.kd.ls{background:var(--violet-bg)!important;color:var(--violet)!important}
+.rbadge:not(.pp){background:var(--pri-bg)!important;color:var(--pri-fg)!important}
+.db .ring .fg.hi,.ov2 .ring .fg.hi{stroke:var(--amber)}
+.db-hs{--dc:var(--plum)}.dbm-b,.db-hs+.dbg .dbm-b{--mc:var(--acc)}.dbm-c,.db-ft+.dbg .dbm-c{--mc:var(--muted)}.db-hs+.dbg .dbm-a{--mc:var(--plum)}
+.deck .d6,.deck button[data-v=viop]{--tc:var(--plum);--tb:var(--plum-bg);--dk:var(--plum)}.hdesk button:has(.h6){--dk:var(--plum)}.hk.h6{background:var(--plum)}.h6{color:var(--plum)}
+.k-e{--kc:var(--gold);--kb:var(--amber-bg)}.k-p{--kc:var(--plum);--kb:var(--plum-bg)}
+.c-green{--cc:var(--acc);--cb:var(--acc-bg)}#setv h2 .hb.c-green{color:var(--acc)}
+.cds i.al,.cdk i.al{background:var(--blue)}
+:root:not([data-theme=dark]) h2.ach .hsum.up{color:#126B4A}
+/* başlık: zil görününce altı düğme; "Masal" kesilmesin */
+.ttl{min-width:0}.ttl b{overflow:visible;text-overflow:clip}
+@media (max-width:480px){header .bar:has(#bellBtn:not([hidden])){gap:5px}header .bar:has(#bellBtn:not([hidden])) :is(.ibtn,.mode,.ibtn.asst){width:34px;height:34px}header .bar:has(#bellBtn:not([hidden])) .ttl{margin:0 2px}}
+@media (max-width:374px){header .bar:has(#bellBtn:not([hidden])){gap:4px}header .bar:has(#bellBtn:not([hidden])) :is(.ibtn,.mode,.ibtn.asst,.logo){width:30px;height:30px}header .bar:has(#bellBtn:not([hidden])) .ttl b{font-size:14.5px;letter-spacing:-.4px}}
 </style>
 </head>
 <body>
@@ -2315,10 +2336,10 @@ main>div>.ctg.dbx:first-child,main .ctg.dbx{margin-top:10px}
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script src="hisse.js?v=1.204.0"></script>
-<script src="meme.js?v=1.204.0"></script>
-<script src="kurallar.js?v=1.204.0"></script>
-<script src="deneme.js?v=1.204.0"></script>
-<script src="app.js?v=1.204.0"></script>
+<script src="hisse.js?v=1.204.1"></script>
+<script src="meme.js?v=1.204.1"></script>
+<script src="kurallar.js?v=1.204.1"></script>
+<script src="deneme.js?v=1.204.1"></script>
+<script src="app.js?v=1.204.1"></script>
 </body>
 </html>

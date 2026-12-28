@@ -1,10 +1,17 @@
 {
-  "version": "1.204.0",
-  "date": "2026-12-27",
+  "version": "1.204.1",
+  "date": "2026-12-28",
   "notes": [
-    "Yeni görünüm: sakin gri zemin, düz beyaz kartlar, tek koyu ana renk, dolu simge kutuları, çentikli çubuklar ve büyük sade rakamlar. Koyu tema da yenilendi. Yalnız görünüm değişti; masalar ve kurallar aynı."
+    "Renk kuralı tamamlandı: yeşil yalnız kâr, kırmızı yalnız zarar, satış ve uyarı. Hisse masası mürdüm oldu.", "Üst çubukta zil görününce Masal yazısı artık kesilmez. İngilizcede her masada aynı çıkan tutar ve sayılar düzeltildi."
   ],
   "history": [
+    {
+      "version": "1.204.1",
+      "date": "2026-12-28",
+      "notes": [
+        "Renk kuralı tamamlandı: yeşil yalnız kâr, kırmızı yalnız zarar, satış ve uyarı. Hisse masası mürdüm oldu.", "Üst çubukta zil görününce Masal yazısı artık kesilmez. İngilizcede her masada aynı çıkan tutar ve sayılar düzeltildi."
+      ]
+    },
     {
       "version": "1.204.0",
       "date": "2026-12-27",
@@ -107,13 +114,6 @@
       "date": "2026-12-24",
       "notes": [
         "OKX Global'de boşta yazan tutar artık doğrudan OKX'ten okunur; açık pozisyondaki para boşta sayılmaz. Simya'ya Hepsi gönderirken borsanın istediği küçük pay (yaklaşık %0,5) bırakılır, yetersiz bakiye hatası verirse bir kez biraz azıyla yeniden denenir."
-      ]
-    },
-    {
-      "version": "1.194.0",
-      "date": "2026-12-24",
-      "notes": [
-        "Hissede kademeli kâr alma kapandı: hisse pozisyonu tek hedef ve iz süren stopla yönetilir. Daha önce kademesi satılmış açık pozisyonun stop koruması aynen sürer. Kripto kademeleri aynı."
       ]
     }
   ]

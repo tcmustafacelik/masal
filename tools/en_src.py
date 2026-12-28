@@ -1682,6 +1682,20 @@ def _key(sample):
     return " ".join(sample.split()) if _re.fullmatch(r"[\s{}0-9·/:()\-]*", k) else k
 
 
+def _val(sample, v):
+    """1.204.1: örnek cümledeki rakam / kısaltma karşılıkta yer tutucuya döner ("pozisyonda 1.190 TL" → "in positions {0} {1}").
+    Eskiden örnekteki rakam sabit kalıyordu: İngilizcede her masada aynı tutar yazıyordu."""
+    if "{" in v or "{" not in _key(sample):
+        return v
+    for i, t in enumerate(_TOKJS.findall(" ".join(sample.split()))):
+        for q in (t, t.rstrip(".,:")):
+            n = _re.sub(r"(?<![\w%.,{])" + _re.escape(q) + r"(?![\w%}]|[.,]\d)", lambda m: "{%d}" % i, v, count=1) if q else v
+            if n != v:
+                v = n
+                break
+    return v
+
+
 for _s, _v in (
     # Ayarlar › Aktarım ve KASA
     ("Simya payı", "Simya share"), ("Simya payı oranı", "Simya share rate"),
@@ -1748,7 +1762,7 @@ for _s, _v in (
     ("Bölüştürüldü: 4.000 TL yatırıldı → Futures 44.72 USDT, Global 44.72 USDT, Simya payı 9.93 USDT", "Split: {0} {1} deposited → Futures {2} {3}, Global {4} {5}, Simya share {6} {7}"),
     ("Bölüştürüldü: 4.000 TL + 50.00 USDT yatırıldı → Futures 44.72 USDT, Global 44.72 USDT, Simya payı 9.93 USDT", "Split: {0} {1} + {2} {3} deposited → Futures {4} {5}, Global {6} {7}, Simya share {8} {9}"),
 ):
-    EN.setdefault(_key(_s), _v)
+    EN.setdefault(_key(_s), _val(_s, _v))
 # ---- Spot yenileyici (bot/spot_yen.py): Ajan masası kartı, Spot sekmesi notu, Ayarlar anahtarı, Kurallar menüsü, bildirimler ----
 for _s, _v in (
     # Ajan masası › Spot yenileyici kartı
@@ -1801,7 +1815,7 @@ for _s, _v in (
     ("Spot yenileyici: yeni alım kapalı (eldeki coinler kurallarıyla satılır)", "Spot refresher: new buys closed (coins held are sold by their rules)"),
     ("Spot yenileyici: yeni alım açık", "Spot refresher: new buys open"),
 ):
-    EN.setdefault(_key(_s), _v)
+    EN.setdefault(_key(_s), _val(_s, _v))
 EN.setdefault("YENİLEYİCİ", "REFRESHER")  # büyük harfli rozet (Spot › alıma en yakın coinler): birebir aranır
 for _s, _v in (("VERİ BEKLİYOR", "WAITING FOR DATA"), ("PAYI KÜÇÜLTTÜ", "SHARE CUT")):
     EN.setdefault(_s, _v)  # büyük harfli rozetler kalıpsız, birebir aranır
@@ -1993,7 +2007,7 @@ for _s, _v in (
      "The wallet has {0} {1}; free {2} is under {3} {4} ({5} {6} stays for fees). Send a bit more"),
     ("boş SOL 1 USDT'nin altında", "free {0} is under {1} {2}"),
 ):
-    EN.setdefault(_key(_s), _v)
+    EN.setdefault(_key(_s), _val(_s, _v))
 
 # 1.178.0 Kasalar: dört kasa, %25 / %50 / Hepsi
 for _s, _v in (
@@ -2032,7 +2046,7 @@ for _s, _v in (
     ("Yeni yatırılan para Simya'ya gider (1 USDT birikince).", "New deposits go to Simya (once 1 USDT accumulates)."),
     ("Yeni yatırılan para OKX TR'de kalır.", "New deposits stay on OKX TR."),
 ):
-    EN.setdefault(_key(_s), _v)
+    EN.setdefault(_key(_s), _val(_s, _v))
 
 # 1.179 Bento kartları
 for _s, _v in (
@@ -2043,7 +2057,7 @@ for _s, _v in (
     ("cüzdanı bağla", "connect wallet"), ("ajanlar avda", "agents hunting"), ("gerçek masa kapalı", "live desk off"), ("beklemede", "paused"),
     ("Pz", "Su"), ("Pt", "Mo"), ("Sa", "Tu"), ("Ça", "We"), ("Pe", "Th"), ("Cu", "Fr"), ("Ct", "Sa"),
 ):
-    EN.setdefault(_key(_s), _v)
+    EN.setdefault(_key(_s), _val(_s, _v))
 
 # 1.180 elle işlem eşitlemesi, toz dönüştürme
 for _s, _v in (
@@ -2052,7 +2066,7 @@ for _s, _v in (
     ("KASA'daki küçük bakiyeler burada çevrilemez: KASA'nın anahtarı sistemde yok, Trust Wallet'ta çevrilir.", "Small balances in KASA can't be converted here: the KASA key isn't in the system; convert them in Trust Wallet."),
     ("3 hareket daha", "3 more moves"),
 ):
-    EN.setdefault(_key(_s), _v)
+    EN.setdefault(_key(_s), _val(_s, _v))
 
 # 1.180.1 tek kasa sistemi, tek satır açıklamalar
 for _s, _v in (
@@ -2061,7 +2075,7 @@ for _s, _v in (
     ("Yeni yatırılan para Simya'ya gider.", "New deposits go to Simya."), ("Yeni yatırılan para yarı Futures, yarı Global.", "New deposits go half to Futures, half to Global."),
     ("Para gönder", "Send money"), ("Geri al", "Take back"),
 ):
-    EN.setdefault(_key(_s), _v)
+    EN.setdefault(_key(_s), _val(_s, _v))
 
 # 1.182.1 eşleştirme güvenliği, maliyet etiketi
 for _s, _v in (
@@ -2071,7 +2085,7 @@ for _s, _v in (
     ("Eşleştirme gönderildi: borsalar ve Simya cüzdanı hemen okunuyor. Bütçe ve kasa değişmez; gerekirse masanın Eşleştir düğmesini kullan. Bot birkaç saniyede karşılaştırır.",
      "Match sent: exchanges and the Simya wallet are read now. Budget and vault are unchanged; use the desk Match button if needed. The bot compares in a few seconds."),
 ):
-    EN.setdefault(_key(_s), _v)
+    EN.setdefault(_key(_s), _val(_s, _v))
 
 # 1.181 futures elle pozisyon, Simya otomatik toz
 for _s, _v in (
@@ -2080,7 +2094,7 @@ for _s, _v in (
     ("Küçük artıkları SOL'a çevir", "Convert small leftovers to SOL"),
     ("Açık: Simya cüzdanında 1 USDT'nin altında kalan, masanın tutmadığı token artıkları 6 saatte bir kendiliğinden SOL'a çevrilir, boşalan hesapların kirası geri alınır", "On: token leftovers under 1 USDT in the Simya wallet that the desk doesn't hold are converted to SOL every 6 hours, and the rent of emptied accounts is reclaimed"),
 ):
-    EN.setdefault(_key(_s), _v)
+    EN.setdefault(_key(_s), _val(_s, _v))
 
 # 1.183.0 kârlılık, risk freni, sade ajan masası
 for _s, _v in (
@@ -2103,7 +2117,7 @@ for _s, _v in (
     ("açık pozisyonlar stop ve kâr al ile yönetilir", "open positions are managed with stop and take-profit"),
     ("Kapalı (0): masa hiç durmaz", "Off (0): the desk never stops"),
 ):
-    EN.setdefault(_key(_s), _v)
+    EN.setdefault(_key(_s), _val(_s, _v))
 
 EN.update({  # 1.183.13: Ajan masası, durum penceresi ve kazanç kapıları
     "Masaların durumu": "Desk status", "Ayarlarda değiştir": "Change in settings", "Çalışıyor": "Running",
@@ -2382,6 +2396,51 @@ for _k, _v in {
     '{0}: emrin sonucu öğrenilemedi (bağlantı); borsadan doğrulanacak, emir iki kez verilmez': '{0}: order result unknown (connection); it will be verified on the exchange, the order is not sent twice',
     ': pozisyon borsada masa dışında değişti ({0} → {1} sözleşme); kayıt borsadan alındı': ': the position changed outside the desk ({0} → {1} contracts); the record was taken from the exchange',
     ': bu masanın açtığı pozisyon kayıtta yoktu; kapatılıyor': ": a position opened by this desk was missing from the record; closing it",
+    # 1.204.1
+    "Öneriyi geç": "Skip proposal",
+    "dört kasa birlikte · {0} {1} {2}": "four vaults together · {0} {1} {2}",
+    "az önce · Futures": "just now · Futures",
+    "az önce · Global": "just now · Global",
+    "az önce · Spot": "just now · Spot",
+    "az önce · Simya": "just now · Simya",
+    "az önce · Hisse": "just now · Stocks",
+    "{0} dk önce · Global": "{0} min ago · Global",
+    "{0} dk önce · Spot": "{0} min ago · Spot",
+    "{0} dk önce · Simya": "{0} min ago · Simya",
+    "{0} dk önce · Hisse": "{0} min ago · Stocks",
+    "{0} dk önce · Spot · kâr al": "{0} min ago · Spot · take profit",
+    "{0} dk önce · hedef": "{0} min ago · target",
+    "Coinleri izliyor; strateji şartı oluşunca alım yapar.": "Watching the coins; it buys when the strategy condition is met.",
+    "Sonraki karar {0}'te ({1} dakikalık mum kapanışı) · fiyatlar saniyede bir kontrol edilir": "Next decision at {0} ({1}-minute candle close) · prices are checked every second",
+    "Geçmiş test sonucu henüz yok": "No backtest result yet",
+    "Son not: Tur tamam: yeni aday yok": "Last note: Round done: no new candidates",
+    "Tur tamam: yeni aday yok": "Round done: no new candidates",
+    "kontrol bekleniyor": "waiting for check",
+    "Fon hesabında masaya ayrılmamış {0} {1} var; Eşleştir'e basınca bütçeye eklenir.": "{0} {1} in Funding is not assigned to the desk; tap Match to add it to the budget.",
+    "Eldeki coinler": "Held coins",
+    "maliyet {0} {1}": "cost {0} {1}",
+    "elde · {0} {1}": "held · {0} {1}",
+    "aday yok": "no candidates",
+    "{0} hisse · otomatik seçim": "{0} stocks · automatic pick",
+    "Cüzdanı bağla: adresi onayla, sonra gerçek masa açılabilir": "Link the wallet: confirm the address, then the live desk can be opened",
+    "Gerçek masa {0}": "Live desk {0}",
+    "Gerçek masa KAPALI": "Live desk OFF",
+    "Gerçek masa AÇIK": "Live desk ON",
+    "kâr al {0}": "take profit {0}",
+    "zarar kes": "stop loss",
+    "hedef": "target",
+    "iz": "trailing",
+    "{0} kripto · {1} {2} ve {3} günlük yön · günde bir güncellenir. Ücret ve fonlama dahil, kaldıraçsız.": "{0} coins · {1} {2} and {3}-day direction · updated once a day. Fees and funding included, no leverage.",
+    "Yeni görünüm: sakin gri zemin, düz beyaz kartlar, tek koyu ana renk, dolu simge kutuları, çentikli çubuklar ve büyük sade rakamlar. Koyu tema da yenilendi. Yalnız görünüm değişti; masalar ve kurallar aynı.": "New look: calm grey background, plain white cards, one dark main colour, solid icon tiles, notched bars and large plain figures. The dark theme is new too. Only the look changed; desks and rules are the same.",
+    "Kurallar ekranında yeni kart: Eğilim izleme. Araştırmada son {0} ayı artıda geçen tek kural, {1} gün boyunca parasız izlenir. Gerçek emir vermez, masaları etkilemez.": "New card on the Rules screen: Trend watch. The only rule that ended the last {0} months positive in research is tracked without money for {1} days. It places no real orders and does not affect the desks.",
+    "Hisse bölünmesinde stop boşluğu kapandı: miktar beklenenden farklı çıksa da zarar durdur yeni fiyatla hemen kurulur, bekleme süresiz uzamaz.": "Stop gap during stock splits closed: even if the quantity differs from what was expected, the stop loss is set at the new price at once, and the wait is limited.",
+    "Hisse bölünmesi ve ters bölünmede Masal artık pozisyonu kapatmaz ve korumasız bırakmaz: {0} ayarlamayı bitirince zarar durdur ve kâr al yeni fiyat ve miktarla yeniden kurulur.": "In stock splits and reverse splits Masal no longer closes the position or leaves it unprotected: when {0} finishes the adjustment, stop loss and take profit are set again with the new price and quantity.",
+    "Canlı fiyat akışı {0}'in {1} Ocak {2}'de kapatacağı {3} portundan standart bağlantıya geçti.": "The live price stream moved from port {3}, which {0} closes on {1} January {2}, to the standard connection.",
+    "Test kapısı anahtarı: Simya ve Hisse'de kapıyı kendin açıp kapatabilirsin (açık önerilir). Hisse kapısı artık elle seçilen listede de geçerli.": "Test gate switch: you can turn the gate on or off yourself for Simya and Stocks (on is recommended). The Stocks gate now also applies to a hand-picked list.",
+    "Hisse kapısı açılınca ve kapanınca telefona bildirim gelir; ileriye dönük test çok daha kısa sürer. Bağımsız denetimde bulunan kusurlar giderildi.": "You get a phone notification when the Stocks gate opens or closes; the forward test takes much less time. Defects found in the independent audit were fixed.",
+    "Simya zarar kes ayarı bir kez {0}'e indirildi. Sonra Ayarlar'dan değiştirirsen senin değerin geçerli kalır.": "The Simya stop loss setting was lowered to {0} once. If you change it later in Settings, your value stays.",
+    "Renk kuralı tamamlandı: yeşil yalnız kâr, kırmızı yalnız zarar, satış ve uyarı. Hisse masası mürdüm oldu.": "Colour rule completed: green only for profit, red only for losses, sales and warnings. The Stocks desk is now plum.",
+    "Üst çubukta zil görününce Masal yazısı artık kesilmez. İngilizcede her masada aynı çıkan tutar ve sayılar düzeltildi.": "The Masal name is no longer cut when the bell shows in the top bar. Amounts and counts that looked the same on every desk in English are fixed.",
     # 1.203.0: eğilim izleme (parasız kayıt)
     "Eğilim izleme": "Trend watch", "parasız kayıt · gerçek emir vermez": "paper record · places no real orders", "İZLENİYOR": "WATCHING", "BAŞLIYOR": "STARTING",
     "Sonuç": "Result", "En büyük düşüş": "Largest drop", "Gün": "Day", "Yükseliş yönünde": "Upward side", "Düşüş yönünde": "Downward side", "Başlangıç": "Start",

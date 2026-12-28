@@ -12,8 +12,8 @@ const KM_KINDS: [string, string][] = [['tl', 'TL'], ['usdt', 'USDT']]; // Spot y
 const KM_DESK: Record<string, [string, string, string, string]> = {
   kyen: ['Futures kuralı', 'i-layers', 'v', 'haftada bir · 180 günlük test'],
   gyen: ['Global kuralı', 'i-globe', 't', 'haftada bir · 180 günlük test'],
-  hsec: ['Hisse seçimi', 'i-trend', 'b', 'haftada bir · 90 günlük test'],
-  syen: ['Spot kuralı', 'i-coins', 'g', 'haftada bir · 180 günlük test · TL ve USDT ayrı']};
+  hsec: ['Hisse seçimi', 'i-trend', 'p', 'haftada bir · 90 günlük test'],
+  syen: ['Spot kuralı', 'i-coins', 'b', 'haftada bir · 180 günlük test · TL ve USDT ayrı']};
 const KM_SHORT: Record<string, string> = {kyen: 'Futures', gyen: 'Global', hsec: 'Hisse', syen: 'Spot', smy: 'Simya'}; // smy: Simya bekçisi (yenileyici değil; yalnız geçmiş + durum kartı)
 const KM_ACT: Record<string, [string, string, string]> = { // [yazı, simge, renk]
   change: ['kural değişti', 'i-refresh', 'b'], switch: ['ayar değişti', 'i-refresh', 'b'], open: ['yeni alıma açıldı', 'i-check', 'g'],
@@ -171,7 +171,7 @@ function kmPendH(who: string, p: any): string {
       : `<div class="kmk bad">${ic('i-info')}<div><b>Şartları sağlamıyor</b>${(p.fails || []).map((f: string) => `<span>${KM_FAIL[f] || escH(f)}</span>`).join('')}<span class="kmw">Bot bu ayarı kendisi seçmezdi. Uygularsan karar senin; haftalık otomatik test izlemeye devam eder.</span></div></div>`}
     ${p.why ? `<p class="kmy">${kmWhy(p.why)}</p>` : ''}
     <div class="kmb">${none ? `<button type="button" class="btn" data-km="reject" data-w="${who}">${ic('i-check')}Tamam</button>`
-      : `<button type="button" class="btn ${p.ok ? 'primary' : 'kwarn'}" data-km="apply" data-w="${who}">${ic('i-check')}${p.ok ? 'Uygula' : arm ? 'Emin misin? Tekrar dokun' : 'Yine de uygula'}</button><button type="button" class="btn" data-km="reject" data-w="${who}">${ic('i-minus')}Uygulama</button>`}</div></div>`;
+      : `<button type="button" class="btn ${p.ok ? 'primary' : 'kwarn'}" data-km="apply" data-w="${who}">${ic('i-check')}${p.ok ? 'Uygula' : arm ? 'Emin misin? Tekrar dokun' : 'Yine de uygula'}</button><button type="button" class="btn" data-km="reject" data-w="${who}">${ic('i-minus')}Öneriyi geç</button>`}</div></div>`;
 }
 function kmRulesH(): string {
   const k = kmK();
@@ -209,7 +209,7 @@ function kmEglH(): string {
   let g = '';
   if (hs.length > 2) {const lo = Math.min(100, ...hs), hi = Math.max(100, ...hs), sp = hi - lo || 1, Y = (v: number) => (4 + (hi - v) / sp * 48).toFixed(1);
     g = `<svg class="egl ${r < 0 ? 'dn' : 'up'}" viewBox="0 0 320 56" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="320" y1="${Y(100)}" y2="${Y(100)}"/><path d="${hs.map((v, i) => `${i ? 'L' : 'M'}${(i / (hs.length - 1) * 320).toFixed(1)} ${Y(v)}`).join('')}"/></svg>`}
-  return `<div class="card kmc k-b"><div class="kmh"><span class="kmi">${ic('i-eye')}</span><div class="kmt"><b>Eğilim izleme</b><small>parasız kayıt · gerçek emir vermez</small></div><em class="kgs s-${e ? 'ok' : 'run'}"><i></i>${e ? 'İZLENİYOR' : 'BAŞLIYOR'}</em></div>
+  return `<div class="card kmc k-e"><div class="kmh"><span class="kmi">${ic('i-eye')}</span><div class="kmt"><b>Eğilim izleme</b><small>parasız kayıt · gerçek emir vermez</small></div><em class="kgs s-${e ? 'ok' : 'run'}"><i></i>${e ? 'İZLENİYOR' : 'BAŞLIYOR'}</em></div>
       ${e ? `<div class="kmng dng"><span class="kmtl"><small>Sonuç</small>${pc(r)}</span><span class="kmtl"><small>En büyük düşüş</small><span>%${nf(+e.dd || 0, 1)}</span></span><span class="kmtl"><small>Gün</small><span>${d} / ${KM_EGL_DAYS}</span></span></div>${g}
       <div class="kmd"><span>Yükseliş yönünde</span><b>${l(e.up)}</b></div><div class="kmd"><span>Düşüş yönünde</span><b>${l(e.dn)}</b></div>
       <div class="kmd"><span>Başlangıç</span><b>${kmDT(+e.since / 1000 + 86400)}</b></div>` : `<p class="kmn">${ic('i-clock')}<span>Bot ilk günlük veriyi okuyor.</span></p>`}
