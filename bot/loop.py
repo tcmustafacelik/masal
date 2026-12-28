@@ -360,6 +360,22 @@ def resume_desks():
 NEXT_LEAD = 75  # sn: sıradaki oturum bu kadar önce istenir; bu oturum biter bitmez başlar (değişimdeki boşluk kısalır)
 
 
+_NEXT = {"ok": False}  # sıradaki oturum bu iş akışıyla istendi mi (iş akışının son adımına bildirilir)
+
+
+def _mark_next(on):
+    """İş akışının son adımı yalnız bu işaret varsa yeniden istemez. İş akışı dosyası değiştiyse işaret konmaz: sırada bekleyen
+    oturum eski tanımla başlayacağı için yenisi istenir."""
+    p = os.path.join(os.environ.get("RUNNER_TEMP") or "/tmp", "masal_sira")
+    try:
+        if on:
+            open(p, "w").close()
+        elif os.path.exists(p):
+            os.remove(p)
+    except OSError as e:
+        print("Sıra işareti yazılamadı:", type(e).__name__)
+
+
 def ask_next():
     """1.208.0: sıradaki oturum bitişten önce istenir. Aynı anda iki bot çalışmaz: iş akışındaki "concurrency" yenisini bu
     oturum kapanana kadar bekletir. İstek gitmezse iş akışının son adımı eskisi gibi kendisi ister."""
@@ -374,6 +390,7 @@ def ask_next():
             headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "User-Agent": "masal/1.0"}),
             timeout=15).close()
         print("Sıradaki oturum önceden istendi")
+        _NEXT["ok"] = True
         return True
     except Exception as e:
         print("Sıradaki oturum önceden istenemedi:", type(e).__name__)
@@ -408,6 +425,8 @@ def main():
     ayar_ilk()
     weekly_backtest()
     asked = False
+    wf_new = False
+    _mark_next(False)
     while time.time() - start < DURATION:
         t0 = time.time()
         if not asked and t0 - start >= DURATION - NEXT_LEAD:
@@ -420,6 +439,7 @@ def main():
                 wf = lambda r: sh("git", "rev-parse", f"{r}:.github/workflows/bot.yml").stdout.strip()
                 if wf(sha) != wf("HEAD"):
                     print("İş akışı güncellendi; oturum yenisiyle değiştiriliyor.")
+                    wf_new = True
                     break
                 # yalnız bot kodu değişti: aynı oturumda birkaç saniyede yeniden başla (yeni oturumu 1 dk beklemeden)
                 import sys
@@ -500,6 +520,7 @@ def main():
         time.sleep(max(0.1, STEP - took))
     flush_desks()
     push_data(wait=True)
+    _mark_next(_NEXT["ok"] and not wf_new)
     print(f"Oturum bitti: {n} tur.")
 
 

@@ -63,6 +63,16 @@ urllib.request.urlopen = real
 chk(loop.NEXT_LEAD < 600 and "cancel-in-progress: false" in Y and "group: masal-bot" in Y, "aynı anda iki bot çalışmaz (concurrency)")
 i, j = Y.index("Sıradaki oturum zaten bekliyor"), Y.index("for round in 1 2 3")
 chk(i < j and "startup_failure" in Y[j:], "bekleyen yoksa eski yol sürer")
+# 1.208.3: kalan yerler
+chk(len(re.findall(r"levLoss\(", A)) == 3 and "function levLoss(" in A, "zarar sınırı yazan her yer levRisk kullanır (levLoss yalnız onun içinde)")
+chk("row('at', 'Atılım'" in A, "Ajan masası karşılaştırmasında Atılım var")
+r = js(["atRow"], "(S={denr:{trades:[{ts:5,pnl:2},{ts:9,pnl:-1},{ts:1,pnl:7}]}},atRow(4))", "let S;")
+chk(r == {"n": 2, "win": 1, "pnl": 1}, "Atılım: yalnız başlangıçtan sonraki işlemler")
+chk("Aktarımlar ${U(cut,2)} aldı" in A, "Futures bütçe farkının nedeni yazar")
+
+D = json.loads(rd("docs/en.json"))
+chk("{0} coini izliyor ama yeni alım yapmıyor; eldeki coinler kurallarıyla satılır." in D and "Aktarımlar {0} {1} aldı; etkin bütçe {2} {3}" in D, "sayılı yeni yazılar İngilizcede kalıp olarak bulunur")
+
 # 1.208.2: para masadan çıkınca zarar sınırı kalan paraya göre
 from bot import kaldirac_gercek as K
 def lim(loss=2.0, want=20, ml=70, **k):
@@ -76,6 +86,49 @@ chk(lim(loss=-6.0, ml=700, eq=2.0, **Z)[2] is True, "paranın %70'i kaybedilince
 chk(lim(loss=0.0, eq=0.0, **Z)[2] is False, "boş masa yanlışlıkla durmaz")
 N = dict(funded=100.0, taken=0.0, realized=0.0, peak=0.0)
 chk(lim(loss=0.0, want=100, eq=100.0, **N) == (70, 70, False) and lim(loss=-70.0, want=100, eq=30.0, **N)[2] is True, "olağan masada kural değişmedi")
+
+# 1.208.3: bağımsız denetimin bulguları
+Q = dict(funded=0.0, peak=0.0, realized=0.0, taken=0.0)
+chk(lim(loss=-8.0, want=100, eq=3.0, fund_try={"eq": 0}, **Q)[2] is False, "yanıtı beklenen bütçe aktarımında masa yanlışlıkla durmaz")
+chk(lim(loss=-8.0, want=100, eq=3.0, pos={"BTC": {"hand": True}}, **Q)[2] is False, "elle pozisyon varken eski kural")
+
+class Desk:
+    def __init__(s, eq): s.eq, s.kapat = eq, []; s.ex = s
+    def balance(s): return s.eq, s.eq
+    def positions(s): return {"BTC": {"pos": "1", "avgPx": "100", "markPx": "90", "last": "90", "upl": "-10", "margin": "30", "mgnMode": "isolated"}}
+    def close(s, c, side): s.kapat.append(c)
+    def funding(s, c): return 0.0
+    def __getattr__(s, k): return lambda *a, **kw: True
+import time as _t
+def masa():
+    r = K._new({}); r.update(funded=100.0, eq=90.0, day=K._day(), day_eq=100.0, day_pl=0.0, sync=1, realized=0.0, pl_prev=-10.0, trades=[{"ts": 1, "pnl": 0}],
+        pos={"BTC": {"side": 1, "ts": 1, "entry": 100.0, "now": 90.0, "qty": 1, "contracts": 1, "margin": 30.0, "stop": 80.0, "tp": 130.0, "upl": -10.0, "prot": True, "stop_chk": _t.time()}})
+    return r
+C = {"real": True, "real_budget": 100.0, "max_loss": 70, "daily_loss_pct": 50, "coins": ["BTC"], "_harvest": False, "auto": True}
+r, d = masa(), Desk(0.0)
+try: K._sync(d, r, C); ok = False
+except OSError: ok = True
+chk(ok and r["funded"] == 100.0 and not r["dead"] and not d.kapat, "pozisyon açıkken gelen 0 bakiye çekim sayılmaz, pozisyon kapanmaz")
+d.eq = 90.0; K._sync(d, r, C)
+chk(r["funded"] == 100.0 and not r["dead"] and "zero_ts" not in r, "sonraki doğru okumada masa kaldığı yerden sürer")
+
+# iş akışının son adımı: gerçek betik, sahte curl ile
+import tempfile, textwrap
+adim = textwrap.dedent(Y[Y.index("        run: |\n", Y.index("name: Sonraki oturumu başlat")) + len("        run: |\n"):])
+adim = adim.replace("${{ job.status }}", "success").replace("${{ github.repository }}", "a/b").replace("${{ github.run_id }}", "1")
+def son(runs, isaret):
+    with tempfile.TemporaryDirectory() as t:
+        open(t + "/runs", "w").write(runs)
+        open(t + "/curl", "w").write('#!/bin/bash\ncase "$*" in *dispatches*) echo x >> "%s/istek";; *) cat "%s/runs";; esac\n' % (t, t))
+        open(t + "/sleep", "w").write("#!/bin/bash\n")
+        for f in ("curl", "sleep"): os.chmod(t + "/" + f, 0o755)
+        if isaret: open(t + "/masal_sira", "w").close()
+        q = subprocess.run(["bash", "-e", "-c", adim], env={**os.environ, "PATH": t + ":" + os.environ["PATH"], "RUNNER_TEMP": t, "GH_TOKEN": "x"}, capture_output=True, text=True)
+        return q.returncode, os.path.exists(t + "/istek")
+bek = json.dumps({"workflow_runs": [{"id": 2, "status": "pending", "conclusion": None}]})
+chk(son(bek, True) == (0, False), "sıradaki oturum bekliyorsa ikinci kez istenmez")
+chk(son(bek, False) == (0, True), "iş akışı değiştiyse bekleyen eski tanıma güvenilmez, yenisi istenir")
+chk(son('{"message":"Server Error"}', True)[1] and son("<html>", True)[1], "GitHub bozuk yanıt verse de sonraki oturum istenir")
 
 print("\nHATA:" if F else "\nHepsi geçti", F or "")
 sys.exit(bool(F))

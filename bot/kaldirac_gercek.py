@@ -552,6 +552,14 @@ def _sync(D, R, cfg):
     g_n, g_busy, g_adj = gspot.PHYS.get("n", 0), gspot.PHYS.get("busy"), gspot.PHYS.get("adj", 0.0)
     eq, avail = D.balance()
     live = D.positions()
+    if eq <= 0 and (R.get("eq") or 0) > 0.5 and any(c in live for c in R["pos"]):
+        # 1.208.3: açık pozisyonun teminatı varken hesap 0 olamaz: borsa bakiye satırını eksik göndermiştir. Eskiden bu okuma
+        # "para çekildi" sayılıp başlangıç ve zarar sınırı düşüyor, pozisyon kapatılabiliyordu. Bu eşitleme atlanır (stoplar
+        # borsada durur); 2 dk'dan uzun sürerse okuma kabul edilir (masa sonsuza kadar eşitlemesiz kalmasın).
+        if time.time() - R.setdefault("zero_ts", time.time()) < 120:
+            raise OSError("borsa bakiyeyi eksik gönderdi; yeniden okunacak")
+    else:
+        R.pop("zero_ts", None)
     oth = deneme.share(live, pre)
     if oth:  # aynı işlem hesabındaki Atılım masası: parası ve pozisyonları bu masanın değildir
         eq, avail, live = max(0.0, eq - oth[0]), max(0.0, avail - oth[1]), oth[3]
@@ -954,7 +962,8 @@ def _loss_floor(R, cfg, loss):
     # zirvedeki kasa = başlangıç + zirve kâr − masadan çıkmış kâr (fona alınan / elle çekilen): masada olmayan para
     # sayılmaz (yoksa Çekim izni açık→kapalı geçişinde sınır masadaki paradan büyük çıkar, masa hiç durmazdı)
     base = max(0.0, R["funded"] + R["peak"] - R["harvest"] - R.get("taken", 0.0))
-    if base <= 0:
+    if base <= 0 and not R.get("fund_try") and not any(p.get("hand") for p in R["pos"].values()):
+        # (yanıtı beklenen bütçe aktarımında gelen para, elle pozisyonda açık kâr henüz kayıtta değildir: taban yanıltır, eski kural)
         # 1.208.2: çekilen para kayıttaki başlangıç + kârı aşmış, kayıt sıfıra inmiş: eskiden ayardaki büyük sınır aynen
         # kalıyordu. Masada gerçekten duran paraya göre küçülür. 1 USDT'nin altında işlem açılamaz: durma da tetiklenmez.
         eq, dd = max(0.0, float(R.get("eq") or 0)), R["peak"] - loss

@@ -1,4 +1,4 @@
-const APP_VERSION='1.208.2';
+const APP_VERSION='1.208.3';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -12,6 +12,8 @@ const U=(v,d=2)=>nf(v,d)+'\u00a0USDT';
 /** bot kayıtlarındaki "$8.63" / "+0.38$" yazımları USDT olarak gösterilir */
 const ut=(x: string)=>x.replace(/([+\-−]?)\$(\d[\d.,]*)/g,'$1$2\u00a0USDT').replace(/(\d[\d.,]*) ?\$/g,'$1\u00a0USDT').replace(/\u00a0USDT USDT/g,'\u00a0USDT'); // Global ve futures tutarları USDT olarak yazılır (yanında TL karşılığı)
 /** Spot'ta kapanan işlem: üstteki 'Kazanma' kutusuyla aynı sayaç (liste); listede yoksa botun toplamı */
+/** Atılım'ın kapanan işlemleri (aynı başlangıçtan beri) 'Test ve gerçek' listesi için */
+const atRow=(t0: number)=>{const v=(((S as any)?.denr?.trades||[]) as any[]).filter(t=>+t.ts>=(+t0||0)).map(t=>+t.pnl||0);return {n:v.length,win:v.filter(x=>x>0).length,pnl:v.reduce((a,x)=>a+x,0)}};
 const spotCnt=(x: any): number=>{let n=0;try{const d: any=deskData('sp');n=+(d?.cnt??d?.tr?.length)||0}catch(e){}return Math.max(n,+x?.trades||0)};
 /** Küçük TL tutarı kuruşuyla: 10'un altı yuvarlanınca 0 ya da 1 görünüyordu ('1·0·0 TL') */
 const tlk=(v: number)=>tl(v,Math.abs(v)<10&&Math.abs(v-Math.round(v))>.004?2:0),nfk=(v: number)=>nf(v,Math.abs(v)<10&&Math.abs(v-Math.round(v))>.004?2:0);
@@ -610,7 +612,7 @@ function designH(x: any): string {
   return `<div class="rsh">${ic('i-chart')}Test ve gerçek<small>başlangıç ${day}</small></div>
     <div class="dgc">
       <div class="dgb"><span>BTC</span><b class="${bc == null ? '' : cls(bc)}">${bc == null ? '—' : (bc >= 0 ? '+' : '−') + '%' + nf(Math.abs(bc), 1)}</b><small>${nf(D.btc0, 0)} → ${D.btc ? nf(D.btc, 0) : '—'}</small></div>
-      ${row('tr', 'Spot', D.spot, r)}${row('gl', 'Global', D.gs, 1)}${row('ft', 'Futures', D.fut, 1)}${row('hs', 'Hisse', D.hisse, 1)}${row('mm', 'Simya', D.simya, 1)}${row('tv', 'Trend', D.trend, 1)}
+      ${row('tr', 'Spot', D.spot, r)}${row('gl', 'Global', D.gs, 1)}${row('ft', 'Futures', D.fut, 1)}${row('hs', 'Hisse', D.hisse, 1)}${row('mm', 'Simya', D.simya, 1)}${row('at', 'Atılım', atRow(D.ts), 1)}${row('tv', 'Trend', D.trend, 1)}
       <p class="hint">Yalnız kapanan işlemler. Testteki beklenti: Spot ve Global BTC yükselirken kârda, sert düşüşte küçük zarar (eski kurallardaki zararın üçte biri); BTC 5 günlük ortalamanın altındayken işlem olmaması normaldir. Futures (1 saatlik mod) iki yönde de kâr edebilir ama ara düşüşleri %15–20'ye varabilir.</p></div>`;
 }
 /** 17: Günde bir kez say — dünün kademe, stop, ücret ve net sonucu; ücret kârdan büyükse bugün lot yarı */
@@ -2752,8 +2754,9 @@ function gsEff(g: any): any{g=g||{};const b=+g.budget||0,a=splitAdd('gs',g),k=a>
 function budgetHint(d: 'fut'|'gs',base: string): string{const st=(draft as any)?.[d==='fut'?'lev':'gspot']||{},a=splitAdd(d,st),
     eff=(+(d==='fut'?st.real_budget:st.budget)||0)+a,R: any=(S as any)?.[d==='fut'?'levr':'gspotr'],f=d==='fut'?(R?.equity!=null?+R.equity:R?.funded!=null?+R.funded:null):(R?gReal(R):null),
     // masadaki gerçek para bütçeden belirgin azsa (ör. para elle çekildi) yanına yazılır: bot sınırları ona göre küçültür
-    low=f!=null&&eff>0&&f<eff*.9?` · masada şu an ${U(f,2)} var; bot bu kadarıyla çalışır`:'';
-  return (a>0?`Otomatik bölüştürmeyle +${U(a,2)} eklendi; etkin bütçe ${U(eff,2)}`:base)+low}
+    low=f!=null&&eff>0&&f<eff*.9?` · masada şu an ${U(f,2)} var; bot bu kadarıyla çalışır`:'',
+  cut=d==='fut'?Math.max(0,+(S as any)?.xfer?.fcut||0):0; // aktarımın masadan aldığı para: başlıktaki bütçe bu yüzden alandakinden düşük
+  return (a>0||cut>0?[a>0?`Otomatik bölüştürmeyle +${U(a,2)} eklendi`:'',cut>0?`Aktarımlar ${U(cut,2)} aldı`:''].filter(Boolean).join(' · ')+`; etkin bütçe ${U(Math.max(0,eff-cut),2)}`:base)+low}
 const MIN_ORDER=10;
 const pctTL=(p)=>tl((draft.budget||0)*p/100,0);
 const sizeTL=(p)=>{const v=(draft.budget||0)*p/100;return v<MIN_ORDER?`${tl(v,2)} (${MIN_ORDER} TL altı, alım yapılamaz)`:tl(v,0)};
@@ -2835,7 +2838,7 @@ const SECTIONS=[
   ['target.amount','Hedef kâr',()=>`Bu kârda her şey satılır, bot durur`,'TL',500,100,1e8,0]]},
  {t:'Futures',i:'i-layers',sw:[['lev.hand_sync','Borsadaki elle pozisyonlar','Açık: OKX Global vadelide elle açtığın pozisyon masaya katılır ("borsadan alındı" yazar); bot kendi zarar durdur, kâr al, kademe ve risk kurallarını uygular · kaldıraç ve teminat türüne dokunmaz'],['lev.auto','Otomatik kurallar','Açık: bot 2,5 yıllık geçmiş testle seçilen kurallarla çalışır ve her şey kasaya oranlanır; para ekleyince ayar gerekmez. Kapalı: aşağıdaki değerler elle girilir'],['lev.lad_on','Kademeli kâr alma','Yalnız kripto. Açık: 4 / 10 ATR kârda pozisyonun %50 / %75\'ini satar; ilk satıştan sonra stop girişe çekilir (zararla kapanmaz), kalan iz süren stopla yükselişte tutulur · küçük pozisyonda ilk kademede en az bir birim satılır · kapalı: eski çıkış (tek hedef). Kademeler pozisyon çubuğunda yeşil çentik · hissede kademe yok: tek hedef ve iz süren stop'],['lev.cross_ok','Ters pozisyona izin','Açık: Global spot uzun + Futures kısa aynı coinde durabilir (çift ücret) · kapalı: aynı coinde ters pozisyon açılmaz']],f:[
   ['lev.real_budget','Bütçe',()=>budgetHint('fut','Global fon hesabından futures\'a geçecek para'),'USDT',5,5,10000,0],
-  ['lev.max_loss','En fazla kayıp',()=>{const l=(draft as any).lev||{},e=levEff(l),x=levLoss(l);return x<+e.max_loss?`Şu an ${levLossT(x)}: sınır masadaki paraya göre küçülür`:l.auto!==false&&+e.max_loss>(+l.max_loss||0)?`Otomatik: şu an ${U(e.max_loss,0)} (bütçeyle büyür)`:+e.max_loss>(+l.max_loss||0)?`Eklenen parayla şu an ${U(e.max_loss,0)} (bütçeyle aynı oranda büyür)`:'Toplam zarar buna ulaşınca masa tamamen durur'},'USDT',5,1,10000,0],
+  ['lev.max_loss','En fazla kayıp',()=>{const l=(draft as any).lev||{},e=levEff(l),x=levRisk(l)[1];return x<+e.max_loss?`Şu an ${levLossT(x)}: sınır masadaki paraya göre küçülür`:l.auto!==false&&+e.max_loss>(+l.max_loss||0)?`Otomatik: şu an ${U(e.max_loss,0)} (bütçeyle büyür)`:+e.max_loss>(+l.max_loss||0)?`Eklenen parayla şu an ${U(e.max_loss,0)} (bütçeyle aynı oranda büyür)`:'Toplam zarar buna ulaşınca masa tamamen durur'},'USDT',5,1,10000,0],
   ['lev.real_lev','Kaldıraç','İzole marjin','x',1,1,20,0],
   ['lev.risk_pct','İşlem başına risk','Zarar durdurmaya kadar kaybedilecek; kasanın','%',.5,.5,5,1],
   ['lev.max_pos','En fazla pozisyon','Aynı anda açık','adet',1,1,10,0],
@@ -3082,7 +3085,7 @@ const SUMS={
  dip:()=>`Düşüş ${pc(draft.dip.dip_pct)} · kâr ${pc(draft.dip.take_profit_pct)} · en çok ${draft.dip.max_hold_hours} saat`,
  trend:()=>`İz süren stop ${pc(draft.trend.trailing_pct)}`,
  kural:()=>{const k=(draft as any).kural||{};return `${(k.long_in||[]).length} alış · ${(k.long_out||[]).length} satış koşulu · zarar sınırı ${pc(draft.risk.stop_pct)}`},
- 'Futures':()=>{const l=levEff((draft as any).lev);return `${l.on===false?'Kapalı':l.auto!==false&&(S as any)?.kyen?.closed===true?'Açık · yeni kripto girişi kapalı (kural testte)':'Açık'} · bütçe ${U(futBudget(l),0)} · ${l.real_lev??3}x${l.auto!==false?' · otomatik':` · en fazla ${levLossT(levLoss((draft as any).lev))} kayıp`}${levSrc(l)==='kural'?' · kendi kuralın':''}`},
+ 'Futures':()=>{const l=levEff((draft as any).lev);return `${l.on===false?'Kapalı':l.auto!==false&&(S as any)?.kyen?.closed===true?'Açık · yeni kripto girişi kapalı (kural testte)':'Açık'} · bütçe ${U(futBudget(l),0)} · ${l.real_lev??3}x${l.auto!==false?' · otomatik':` · en fazla ${levLossT(levRisk((draft as any).lev)[1])} kayıp`}${levSrc(l)==='kural'?' · kendi kuralın':''}`},
  'Simya':()=>{const m=(draft as any).meme||{};return m.on===false?'Kapalı':`${m.real?((S as any)?.memer?.gate?'Gerçek masa açık · yeni otomatik alım kapalı (kapı)':'Gerçek masa açık'):'Gerçek masa kapalı'} · giriş %${nf(+m.size_pct||15,0)} · en fazla ${+m.max_pos||10} token · kâr al %${nf(+m.tp_pct||50,0)}`},
  'Kademeli kâr alma':()=>{const m=(draft as any).meme||{};return m.ladder_on===false?'Kapalı · yalnız kâr al kuralı':`Stop alışa ${spc(+m.be_pct||0,0)} · ${spc(+m.tp1_pct||0,0)} kârda ${mmPct(+m.tp1_part||0)} · ${spc(+m.tp3_pct||0,0)} kârda ${mmPct(+m.tp3_part||0)} · ${spc(+m.tp2_pct||0,0)} kârda ${mmPct(+m.tp2_part||0)}`},
  'Bekçi kontrolleri':()=>{const m=(draft as any).meme||{},a=[m.need_lp_lock!==false?'havuz kilidi':'',m.no_authority!==false?'yetkiler':'',+m.max_top10>0?`ilk 10 cüzdan ${mmPct(+m.max_top10)}`:''].filter(Boolean);return a.length?a.join(' · '):'Tuzak kontrolleri kapalı'},
@@ -3450,7 +3453,7 @@ function futExtra(){const R=(S as any)?.levr,l=(draft as any).lev||{},e=levEff(l
     <div class="cbg"><div><span>İşlem başına risk</span><b>%${nf(e.risk_pct,0)}</b></div><div><span>Zarar durdur</span><b>${nf(e.sl_atr,0)} ATR</b></div><div><span>En fazla pozisyon</span><b>${hsPct() ? `${hsMx(hsSet().kripto_max)} kripto · ${hsMx(hsSet().max_pos)} hisse` : e.max_pos}</b></div>
     <div><span>Günlük zarar sınırı</span><b>%${e.daily_loss_pct}</b></div><div><span>Kırılım · eğilim</span><b>${e.brk_h} · ${e.trend_h} sa</b></div><div><span>Masayı durduran kayıp</span><b>${levLossT(levRisk(l)[1])}</b></div></div>
     <p class="hint">Düşen piyasada KISA, yükselende UZUN açar; rejime göre ayar değiştirmek gerekmez. ${levRisk(l)[1]<+e.max_loss?`Masayı durduran kayıp, masadaki ${U(+R?.equity||0,2)} paraya göre küçüldü.`:'Masayı durduran kayıp, bütçenin %70\'inden küçük kalmaz.'}</p></div>`;
-  if(+l.max_loss>+l.real_budget)h+=`<div class="warn">${ic('i-info')}<div>En fazla kayıp bütçeden büyük; bot onun yerine masadaki paranın %70'ini (${levLossT(levLoss(l))}) kullanır.</div></div>`;
+  if(+l.max_loss>+l.real_budget)h+=`<div class="warn">${ic('i-info')}<div>En fazla kayıp bütçeden büyük; bot onun yerine masadaki paraya göre küçülen sınırı (${levLossT(levRisk(l)[1])}) kullanır.</div></div>`;
   if(R?.dead)h+=`<div style="margin:4px 0 8px"><button class="btn xsync" type="button" id="levReset">${ic('i-refresh')}Yeniden başlat</button><p class="hint">Masa durdu: ${String(R.dead).replace(/</g,'&lt;')}. Yeniden başlatınca kayıp sayacı sıfırlanır ve bütçe fon hesabından yeniden tamamlanır.</p></div>`;
   return h}
 /** Kademe merdiveni: ayarlara göre bir coinde her kademenin nerede, ne kadarla alınıp nerede satılacağı */
