@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.208.0';
+const APP_VERSION = '1.208.1';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -2036,7 +2036,7 @@ function renderNow(x) {
     else if (x.paused)
         st = ['amb', 'i-pause', 'Beklemede: yeni alım yapmıyor', 'Ayarlardan durdurdun. Elindeki coinlerin kâr al / zarar durdur koruması sürüyor.'];
     else if (spotEmpty(x))
-        st = ['amb', 'i-wallet', 'Masada para yok', splitMode() === 'simya' ? 'OKX TR alım-satım hesabında bota ait para yok; hata ya da zarar değil. Yeni yatırdığın para Simya\'ya gider.' : splitOn() ? 'OKX TR alım-satım hesabında bota ait para yok; hata ya da zarar değil. Yeni yatırdığın para otomatik bölüştürmeyle Futures ve Global spota gider. Spot için para ayıracaksan Ayarlar › Kasalar\'da bölüştürmeyi kapatıp yatır, sonra Özet › Tümünü eşleştir.' : 'OKX TR alım-satım hesabında bota ait para yok; hata ya da zarar değil. Para yatırınca Özet › Tümünü eşleştir ile bütçe güncellenir.'];
+        st = ['amb', 'i-wallet', 'Masada para yok', splitMode() === 'simya' ? 'OKX TR alım-satım hesabında bota ait para yok; hata ya da zarar değil. Yeni yatırdığın para Simya\'ya gider.' : splitOn() ? 'OKX TR alım-satım hesabında bota ait para yok; hata ya da zarar değil. Yeni yatırdığın para otomatik bölüştürmeyle Futures ve Global spota gider. Spot için para ayıracaksan Ayarlar › Kasalar\'da bölüştürmeyi kapatıp yatır, sonra Spot › Eşleştir.' : 'OKX TR alım-satım hesabında bota ait para yok; hata ya da zarar değil. Para yatırınca Spot › Eşleştir ile bütçe güncellenir.'];
     else if (x.blocked_today)
         st = ['amb', 'i-stop', 'Bugünlük durdu', 'Günlük zarar sınırına ulaşıldı; yarın yeniden alım yapar. Satışlar sürüyor.'];
     else if (w && !w.room)
@@ -4454,7 +4454,7 @@ function renderKasa(x) {
     ${okxLine()}
     <div class="split"><i style="width:${aw}%;background:var(--amber)"></i></div>
     <div class="kv"><div>Botta aktif<b>${tl(active, 0)}</b></div><div>Kasada yedek<b>${tl(reserve, 0)}</b></div><div>Eklemeler<b>${x.topups} kez</b></div></div>
-    ${kgap >= 1 ? `<p class="hint" style="margin:8px 2px 0">Bütçe ayarı ${tl(x.start_cash, 0)}; ${tl(kgap, 0)}'si borsada yok (aktarıldı / çekildi). Zarar sayılmaz; Özet › Tümünü eşleştir ayarı masadaki paraya indirir.</p>` : ''}
+    ${kgap >= 1 ? `<p class="hint" style="margin:8px 2px 0">Bütçe ayarı ${tl(x.start_cash, 0)}; ${tl(kgap, 0)}'si borsada yok (aktarıldı / çekildi). Zarar sayılmaz; Spot › Eşleştir ayarı masadaki paraya indirir.</p>` : ''}
     <div class="prog">${full ? `<div class="lbl"><span>${amt <= 0 ? 'Kasadan ekleme kapalı.' : 'Kasada ekleme için yeterli yedek yok; yeni ekleme yapılmayacak.'}</span></div>`
         : `<div class="lbl"><span>Sonraki +${tl(amt, 0)} için kâr hedefi</span><b>${tl(liveEquity(x), 0)} / ${tl(target, 0)}</b></div>
       <div class="bar2"><i style="width:${(prog * 100).toFixed(1)}%"></i></div>
@@ -5829,7 +5829,7 @@ function gspotExtra() {
     {
         const G = S?.gspotr, b = +(orig?.gspot?.budget) || 0;
         if (G && g.on !== false && b - (+G.start || 0) > 0.5 && b - gReal(G) > 0.5)
-            h += `<div class="warn">${ic('i-info')}<div>Masada şu an ${U(gReal(G), 2)} var. Bütçe ayarındaki ${U(b, 0)} eski tutar: masadan çıkan para ayardan kendiliğinden düşmez, bot yalnız masadaki parayla çalışır (zarar sayılmaz). ${splitOn() ? 'Yeni yatırdığın para otomatik bölüştürmeyle kendiliğinden eklenir. ' : ''}Ayarı masadaki paraya indirmek için Özet › Tümünü eşleştir.</div></div>`;
+            h += `<div class="warn">${ic('i-info')}<div>Masada şu an ${U(gReal(G), 2)} var. Bütçe ayarındaki ${U(b, 0)} eski tutar: masadan çıkan para ayardan kendiliğinden düşmez, bot yalnız masadaki parayla çalışır (zarar sayılmaz). ${splitOn() ? 'Yeni yatırdığın para otomatik bölüştürmeyle kendiliğinden eklenir. ' : ''}Ayarı masadaki paraya indirmek için Global › Eşleştir.</div></div>`;
     }
     const l1 = (+g.budget || 0) * (+g.lot_pct || 0) / 100, use = (+g.budget || 0) * (+g.use_pct || 0) / 100;
     if (l1 < 5)

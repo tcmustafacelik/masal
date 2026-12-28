@@ -1,11 +1,17 @@
 {
-  "version": "1.208.0",
+  "version": "1.208.1",
   "date": "2026-12-28",
   "notes": [
-    "Videodaki hatalar düzeltildi: taşan yazı, kesilen kutucuklar, çelişen zarar sınırı ve kademe tutarları, tarihsiz kayıtlar",
-    "Açılış ve sekme geçişleri hızlandı; botun 50 dakikada bir oturum değişimindeki beklemesi kısaltıldı"
+    "Bütçe yazıları doğru düğmeyi gösterir: bütçe masanın kendi Eşleştir düğmesiyle güncellenir"
   ],
   "history": [
+    {
+      "version": "1.208.1",
+      "date": "2026-12-28",
+      "notes": [
+        "Bütçe yazıları doğru düğmeyi gösterir: bütçe masanın kendi Eşleştir düğmesiyle güncellenir"
+      ]
+    },
     {
       "version": "1.208.0",
       "date": "2026-12-28",
@@ -113,13 +119,6 @@
       "notes": [
         "Test kapısı anahtarı: Simya ve Hisse'de kapıyı kendin açıp kapatabilirsin (açık önerilir). Hisse kapısı artık elle seçilen listede de geçerli.",
         "Hisse kapısı açılınca ve kapanınca telefona bildirim gelir; ileriye dönük test çok daha kısa sürer. Bağımsız denetimde bulunan kusurlar giderildi."
-      ]
-    },
-    {
-      "version": "1.199.0",
-      "date": "2026-12-27",
-      "notes": [
-        "Simya zarar kes ayarı bir kez %25'e indirildi. Sonra Ayarlar'dan değiştirirsen senin değerin geçerli kalır."
       ]
     }
   ]

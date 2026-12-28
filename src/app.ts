@@ -1,4 +1,4 @@
-const APP_VERSION='1.208.0';
+const APP_VERSION='1.208.1';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -1282,7 +1282,7 @@ function renderNow(x: Strategy){NOWX=x;
   if(x.halted)st=['red','i-power','Durdu: acil fren devrede',`${String(x.halt_reason||'').replace(/</g,'&lt;')}. Yeni işlem açılmıyor.`];
   else if(x.target_done)st=['','i-flag','Kâr hedefi tuttu',`${tl(parseFloat(x.target_done),0)} hedefine ulaşıldı; bütün coinler satıldı, bot durdu. Devam etmek için Ayarlar'dan hedefi kapat ya da yükselt.`];
   else if(x.paused)st=['amb','i-pause','Beklemede: yeni alım yapmıyor','Ayarlardan durdurdun. Elindeki coinlerin kâr al / zarar durdur koruması sürüyor.'];
-  else if(spotEmpty(x))st=['amb','i-wallet','Masada para yok',splitMode()==='simya'?'OKX TR alım-satım hesabında bota ait para yok; hata ya da zarar değil. Yeni yatırdığın para Simya\'ya gider.':splitOn()?'OKX TR alım-satım hesabında bota ait para yok; hata ya da zarar değil. Yeni yatırdığın para otomatik bölüştürmeyle Futures ve Global spota gider. Spot için para ayıracaksan Ayarlar › Kasalar\'da bölüştürmeyi kapatıp yatır, sonra Özet › Tümünü eşleştir.':'OKX TR alım-satım hesabında bota ait para yok; hata ya da zarar değil. Para yatırınca Özet › Tümünü eşleştir ile bütçe güncellenir.'];
+  else if(spotEmpty(x))st=['amb','i-wallet','Masada para yok',splitMode()==='simya'?'OKX TR alım-satım hesabında bota ait para yok; hata ya da zarar değil. Yeni yatırdığın para Simya\'ya gider.':splitOn()?'OKX TR alım-satım hesabında bota ait para yok; hata ya da zarar değil. Yeni yatırdığın para otomatik bölüştürmeyle Futures ve Global spota gider. Spot için para ayıracaksan Ayarlar › Kasalar\'da bölüştürmeyi kapatıp yatır, sonra Spot › Eşleştir.':'OKX TR alım-satım hesabında bota ait para yok; hata ya da zarar değil. Para yatırınca Spot › Eşleştir ile bütçe güncellenir.'];
   else if(x.blocked_today)st=['amb','i-stop','Bugünlük durdu','Günlük zarar sınırına ulaşıldı; yarın yeniden alım yapar. Satışlar sürüyor.'];
   else if(w&&!w.room)st=['amb','i-layers','Bütçe sınırı dolu',`Coinlere ayrılan ${tl(w.cap,0)}'nin ${tl(used,0)}'si kullanımda. Bir kademe kârla satılınca yeniden alır.`];
   else if(w&&w.coins>=w.max_coins)st=['amb','i-layers','Coin sayısı dolu',`Aynı anda en fazla ${w.max_coins} coin tutuluyor. Biri satılınca yeni coin alır.`];
@@ -2619,7 +2619,7 @@ function renderKasa(x){
     ${okxLine()}
     <div class="split"><i style="width:${aw}%;background:var(--amber)"></i></div>
     <div class="kv"><div>Botta aktif<b>${tl(active,0)}</b></div><div>Kasada yedek<b>${tl(reserve,0)}</b></div><div>Eklemeler<b>${x.topups} kez</b></div></div>
-    ${kgap>=1?`<p class="hint" style="margin:8px 2px 0">Bütçe ayarı ${tl(x.start_cash,0)}; ${tl(kgap,0)}'si borsada yok (aktarıldı / çekildi). Zarar sayılmaz; Özet › Tümünü eşleştir ayarı masadaki paraya indirir.</p>`:''}
+    ${kgap>=1?`<p class="hint" style="margin:8px 2px 0">Bütçe ayarı ${tl(x.start_cash,0)}; ${tl(kgap,0)}'si borsada yok (aktarıldı / çekildi). Zarar sayılmaz; Spot › Eşleştir ayarı masadaki paraya indirir.</p>`:''}
     <div class="prog">${full?`<div class="lbl"><span>${amt<=0?'Kasadan ekleme kapalı.':'Kasada ekleme için yeterli yedek yok; yeni ekleme yapılmayacak.'}</span></div>`
       :`<div class="lbl"><span>Sonraki +${tl(amt,0)} için kâr hedefi</span><b>${tl(liveEquity(x),0)} / ${tl(target,0)}</b></div>
       <div class="bar2"><i style="width:${(prog*100).toFixed(1)}%"></i></div>
@@ -3440,7 +3440,7 @@ function mpayHint(): string{const m=mpayP();if(!m)return '';const [t,why]=mpayTx
   return `<p class="hint" style="margin:0 2px 12px"><span>Simya payı birikimi: ${t}.</span>${why?` <span>${escH(noteNum(why))}</span>`:''}${on&&x.auto_split==='off'?' <span>Otomatik bölüştürme kapalıyken OKX TR yatırmasından pay ayrılmaz (para Global\'e gitmez); yalnız OKX Global\'e gelen yatırmadan ayrılır.</span>':''}${+m.sent>0?` <span>Bugüne kadar gönderilen: ${U(+m.sent,2)}.</span>`:''}</p>`}
 function gspotExtra(){const g=(draft as any).gspot||{};let h='';
   {const G: any=(S as any)?.gspotr,b=+((orig as any)?.gspot?.budget)||0;  // ayardaki bütçe ile masadaki para neden farklı
-    if(G&&g.on!==false&&b-(+G.start||0)>0.5&&b-gReal(G)>0.5)h+=`<div class="warn">${ic('i-info')}<div>Masada şu an ${U(gReal(G),2)} var. Bütçe ayarındaki ${U(b,0)} eski tutar: masadan çıkan para ayardan kendiliğinden düşmez, bot yalnız masadaki parayla çalışır (zarar sayılmaz). ${splitOn()?'Yeni yatırdığın para otomatik bölüştürmeyle kendiliğinden eklenir. ':''}Ayarı masadaki paraya indirmek için Özet › Tümünü eşleştir.</div></div>`}
+    if(G&&g.on!==false&&b-(+G.start||0)>0.5&&b-gReal(G)>0.5)h+=`<div class="warn">${ic('i-info')}<div>Masada şu an ${U(gReal(G),2)} var. Bütçe ayarındaki ${U(b,0)} eski tutar: masadan çıkan para ayardan kendiliğinden düşmez, bot yalnız masadaki parayla çalışır (zarar sayılmaz). ${splitOn()?'Yeni yatırdığın para otomatik bölüştürmeyle kendiliğinden eklenir. ':''}Ayarı masadaki paraya indirmek için Global › Eşleştir.</div></div>`}
   const l1=(+g.budget||0)*(+g.lot_pct||0)/100,use=(+g.budget||0)*(+g.use_pct||0)/100;if(l1<5)h+=use>=5?`<div class="warn">${ic('i-info')}<div>1. kademe ${U(l1,2)}; borsanın en küçük emri 5 USDT olduğu için kademeler 5 USDT alınır (en çok ${Math.floor(use/5)} kademe). Bütçe büyüdükçe kendiliğinden yüzdeye döner.</div></div>`:`<div class="warn">${ic('i-info')}<div>Kullanılabilir bütçe ${U(use,2)}; 5 USDT'nin altında emir verilemez. Masa bütçe artana kadar bekler.</div></div>`;
   const GR: any=(S as any)?.gspotr;if(GR?.halt){const set=!!g.reset&&g.reset!==(orig as any)?.gspot?.reset;
     h+=`<div style="margin:4px 0 8px"><button class="btn xsync${set?' on':''}" type="button" id="gsReset">${ic('i-refresh')}${set?'Kaydedince yeniden başlar':'Yeniden başlat'}</button><p class="hint">Masa durdu: ${escH(String(GR.halt))}. Yeniden başlatınca kayıp sayacı sıfırlanır.</p></div>`}
