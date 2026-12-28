@@ -571,6 +571,24 @@ S = {**S, "deneme": {**S["deneme"], "start": S["deneme"]["start"] + 1}}
 for _ in range(6): run(st, S, D, sec=60)
 chk(T._W["R"]["funded"] == 30.0 and not T._W["R"].get("lost") and T.WAIT["v"] == 0, "kullanıcı yeniden açınca çalışır"); transfer.FON_SEEN.clear()
 
+# 17) 1.209.3: gerçek ücret yalnız okunur; okunamazsa eskisi kalır, sık sorulmaz
+class FX:
+    def __init__(s, v): s.v, s.n = v, []
+    def req(s, m, u, *a):
+        s.n.append((m, u))
+        if isinstance(s.v, Exception): raise s.v
+        return s.v
+class FD: pass
+d, R = FD(), {}
+CLOCK["t"] = (CLOCK["t"] // 900 + 1) * 900 + 5; T._W["fee"] = 0.0; d.ex = FX([{"takerU": "-0.0005"}]); T._fee(d, R); chk(not d.ex.n, "mum kapanışına yakın sorulmaz"); CLOCK["t"] += 295
+T._W["fee"] = 0.0; d.ex = FX([{"takerU": "-0.0005"}]); T._fee(d, R); T._fee(d, R)
+chk(R["fee"] == 0.05 and d.ex.n == [("GET", "/api/v5/account/trade-fee?instType=SWAP&instFamily=BTC-USDT")], "ücret okunur, 12 saatte bir")
+for v in ([], [{"takerU": ""}], [{"takerU": "nan"}], OSError("x")):
+    T._W["fee"] = 0.0; d.ex = FX(v); T._fee(d, R); T._fee(d, R); chk(R["fee"] == 0.05 and len(d.ex.n) == 1, f"bozuk yanıt {v}")
+CLOCK["t"] += 1801; d.ex = FX([{"takerU": "-0.0004"}]); T._fee(d, R); chk(R["fee"] == 0.04, "yarım saat sonra yeniden sorulur")
+for g, w in (([{"taker": "-0.0003"}, {"taker": "-0.0003"}], 0.03), ([{"taker": "-0.0002"}, {"taker": "-0.0005"}], 0.03)):
+    T._W["fee"] = 0.0; d.ex = FX([{"takerU": "", "feeGroup": g}]); T._fee(d, R); chk(R["fee"] == w, f"yeni alan {g}")
+
 print(f"{ok} kontrol geçti" + (f", {len(bad)} KALDI:" if bad else ""))
 for b in bad:
     print("  -", b)

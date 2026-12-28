@@ -132,7 +132,7 @@ def cfg_of(S):
 
 def blank():
     return {"v": 1, "on": False, "funded": 0.0, "realized": 0.0, "pos": {}, "opening": {}, "mv": None, "filled": False, "start": 0, "dead": "",
-            "trades": [], "log": [], "equity": [], "err": "", "sync": 0, "bar": 0, "eq": 0.0}
+            "trades": [], "log": [], "equity": [], "err": "", "sync": 0, "bar": 0, "eq": 0.0, "fee": None}
 
 
 def active(R):
@@ -578,6 +578,21 @@ def turn(D, R, cfg):
             decide(D, R, cfg, bar, live)
 
 
+def _fee(D, R):
+    """Hesabın gerçek vadeli işlem ücreti (tek yön, %; ekranda gösterilir, karara girmez). 12 saatte bir okunur; okunamazsa eskisi kalır."""
+    if time.time() - _W.get("fee", 0.0) < 43200 or not 120 < time.time() % 900 < 780:
+        return  # mum kapanışına yakın sorulmaz: yanıt gecikirse giriş / çıkış kararı beklemesin
+    _W["fee"] = time.time() - 43200 + 1800  # olmazsa yarım saat sonra yeniden
+    try:
+        d = D.ex.req("GET", "/api/v5/account/trade-fee?instType=SWAP&instFamily=BTC-USDT")[0]
+        g = {x.get("taker") for x in d.get("feeGroup") or []}  # OKX'in yeni alanı; takerU eski ama hâlâ dolu gelebilir
+        v = -float(d.get("takerU") or (g.pop() if len(g) == 1 else "")) * 100
+        if math.isfinite(v) and abs(v) < 1:
+            R["fee"], _W["fee"] = round(v, 4), time.time()
+    except Exception:
+        pass
+
+
 def _loop():
     D = K._Desk()
     while True:
@@ -585,6 +600,8 @@ def _loop():
         R = _W["R"]
         try:
             turn(D, R, _W["cfg"])
+            if _W["cfg"]["on"]:
+                _fee(D, R)
         except Exception as e:
             R["err"], _W["sync"] = str(e)[:200], time.time()  # hata sürse de borsa saniyede bir sorulmaz
 
@@ -735,4 +752,4 @@ def public(state):
                            "tp": p["tp"] if p["rule"] != "A" else None, "liq": p["liq"], "margin": round(p["margin"], 4), "pnl": round(p.get("upl", 0), 4),
                            "why": p["why"], "lev": p["lev"], "closing": bool(p.get("closing"))} for c, p in R["pos"].items()],
             "trades": done[-40:][::-1], "log": R["log"][-40:][::-1], "equity_series": R["equity"][-200:], "closed": len(done),
-            "total": round(sum(t["pnl"] for t in done), 2), "win_rate": round(win / len(done) * 100) if done else None}
+            "total": round(sum(t["pnl"] for t in done), 2), "win_rate": round(win / len(done) * 100) if done else None, "fee": R.get("fee")}

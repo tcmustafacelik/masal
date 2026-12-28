@@ -1,11 +1,19 @@
 {
-  "version": "1.209.2",
+  "version": "1.209.3",
   "date": "2026-12-28",
   "notes": [
-    "Atılım: kaldıraç ve risk rakamları seçtiğin kurallara göre, dokuz ayın gerçek fonlama kayıtlarıyla yeniden ölçüldü",
-    "Sinyal radarı kalan engelleri de yazar: en küçük işlem, Global spot'ta elde, stop tasfiyeye yakın"
+    "Atılım: temkinli test sonucunun yanında gerçeğe yakın maliyetli sonuç da yazar",
+    "Atılım: OKX'in senden aldığı gerçek işlem ücreti ekranda"
   ],
   "history": [
+    {
+      "version": "1.209.3",
+      "date": "2026-12-28",
+      "notes": [
+        "Atılım: temkinli test sonucunun yanında gerçeğe yakın maliyetli sonuç da yazar",
+        "Atılım: OKX'in senden aldığı gerçek işlem ücreti ekranda"
+      ]
+    },
     {
       "version": "1.209.2",
       "date": "2026-12-28",
@@ -115,14 +123,6 @@
       "notes": [
         "Canlı Ofis: işlem açamayan masa artık çalışıyor görünmez; kapalı, bugünlük duran ve tamamen duran masalar ayrıldı.",
         "Ofiste haber yasağı ve trend avcısı da görünür. Sayfa yenilenince ofiste kalırsın."
-      ]
-    },
-    {
-      "version": "1.207.0",
-      "date": "2026-12-28",
-      "notes": [
-        "Yeni ekran: Canlı Ofis. Masalarını tek bakışta gör: çalışan, işlemde, molada, duran, kapalı ve kararını bekleyen. Özet'ten açılır.",
-        "Ofis yalnız izlenir: oradan alım satım ya da aç / kapa yapılmaz. Masaya dokununca kendi ekranı açılır, geri dönünce ofise dönersin."
       ]
     }
   ]

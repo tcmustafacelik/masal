@@ -65,9 +65,9 @@ chk(all((a[:4] == "stop") == (h[5] == "stop") and (a[:5] == "tutar") == (h[5] ==
 chk(min(sum(h[5] == w for h in H2) for w in ("", "pay", "stop")) > 200, "engel örnekleri yetersiz")
 chk(g2[0].startswith("Global spot") and g2[1] == "" and g2[2] == "", f"Global spot kısa engeli {g2}")
 s = rd("src/deneme.ts"); s = s[s.index("DN_TEST: "):s.index("const dnTest =")]
-chk(all(len(json.loads("[" + m[1] + "]")) == 6 for m in re.finditer(r"\b[bvf]+: \[((?:\[\d+, \d+\](?:, )?)+)\]", s)) and len(re.findall(r"\b[bvf]+: \[\[", s)) == 7, "test tablosu 7 birleşim × 6 kaldıraç")
+chk(all(len(json.loads("[" + m[1] + "]")) == 6 for m in re.finditer(r"\b[bvf]+: \[((?:\[\d+, \d+, -?\d+\](?:, )?)+)\]", s)) and len(re.findall(r"\b[bvf]+: \[\[", s)) == 7, "test tablosu 7 birleşim × 6 kaldıraç")
 j3 = subprocess.run(["node", "-e", js[js.index("const DN_LV"):js.index("const DN_RULE")] + "console.log(JSON.stringify([dnTest({brk:true},7),dnTest({brk:true},5),dnTest({brk:true,vwap:true},3),dnTest({},3),dnTest({fund:true},20)]))"], capture_output=True, text=True, check=True).stdout
-chk(json.loads(j3) == [[63, 41], [63, 41], [80, 46], None, [100, 100]], "test tablosu seçimi " + j3)
+chk(json.loads(j3) == [[63, 41, -23], [63, 41, -23], [80, 46, -56], None, [100, 100, -96]], "test tablosu seçimi " + j3)
 v = fn("dnVwap")
 chk(v.count("cloudPatch") == 1 and "if (on && !DN_VARM)" in v and re.search(r"if \(y\)\s*d\.vwap = on;", v) and len(re.findall(r"\bd\.\w+ = ", v)) == 1, "VWAP düğmesi yalnız vwap yazmalı; açmak iki dokunuş")
 kod = "let DN_VARM=1,DN_BUSY=false,DN_ON=false,S=null,SET,MSG;const dnSet=()=>SET,dnDraw=()=>{},toast=x=>{MSG=x},patchWhy=()=>'';let BUL,DENE;const cloudPatch=async f=>{for(let i=0;i<=DENE;i++)f({deneme:BUL[i]},true);return true};async " + v + """
