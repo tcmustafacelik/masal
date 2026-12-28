@@ -90,6 +90,7 @@ chk(abs(sent.get("lam", 0) - (0.5 - G.RESERVE) * 1e9) < 1e3, f"yalnız SOL: ücr
 # Elle satış (Trust Wallet): token kaybolur, SOL artar → satış satırı; SOL artmazsa (başka adrese gönderim) satır yok
 import importlib
 importlib.reload(G)
+G._still = lambda a, m: m in hold  # 1.208.5: token tek başına sorulur
 G._solpx = lambda: 100.0
 bal = {"sol": 1.0}
 hold = {"MX": {"raw": 1000, "dec": 6, "ui": 10.0}}

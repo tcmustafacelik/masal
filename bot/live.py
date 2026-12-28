@@ -218,7 +218,10 @@ def spot_snapshot(api, algos, ccys=None):
         try:
             # "*": hesaptaki bütün coinler (elle / borsa tarafında alınan coin masaya katılabilsin diye)
             rows = api._req("GET", "/api/v5/account/balance" + ("" if ccys == "*" else "?ccy=" + ",".join(ccys)))
-            snap["have"] = {d["ccy"]: float(d.get("cashBal") or d.get("eq") or 0) for d in (rows[0].get("details", []) if rows else [])}
+            if not rows:
+                raise RuntimeError("borsa bakiye yanıtı boş")  # 1.208.5: boş yanıt "bütün coinler satılmış" sayılmaz
+            dl = okx.acct_rows(rows) if ccys == "*" else rows[0].get("details", [])
+            snap["have"] = {d["ccy"]: float(d.get("cashBal") or d.get("eq") or 0) for d in dl}
         except Exception as e:
             print("Bakiye eşleştirme yapılamadı:", e)
     # Bekleyen korumalar kayıtta koruma olmasa da okunur: kayıtta karşılığı kalmayan (sahipsiz) koruma böyle bulunur

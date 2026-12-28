@@ -22,7 +22,7 @@ import re
 import threading
 import time
 
-from . import config, gates, httpcache, port, trend
+from . import config, gates, httpcache, okx, port, trend
 from .engine import sma
 
 BASE = "https://www.okx.com"
@@ -768,11 +768,13 @@ def _work():
                 # Borsayla eşleştirme: masadaki coinlerin işlem hesabındaki gerçek miktarı + USDT (işlem / fon)
                 bal = {}
                 # bütün coinler okunur: borsada elle alınan / dönüştürülen coin de görülsün (masaya katılır)
-                d = ex.req("GET", "/api/v5/account/balance")
-                if not d or "details" not in d[0]:
-                    raise RuntimeError("borsa bakiye yanıtı boş")
-                for x in d[0]["details"]:
-                    bal[x["ccy"]] = float(x.get("cashBal") or x.get("availBal") or 0)
+                need = {i.split("-")[0] for i in job.get("insts") or []} | ({"USDT"} if (job.get("usdt") or 0) > 0.5 else set())
+                for n in range(3):  # masanın coini listede yoksa hemen "satılmış" sanılmaz: 1 sn arayla yeniden okunur
+                    for x in okx.acct_rows(ex.req("GET", "/api/v5/account/balance")):
+                        bal[x["ccy"]] = float(x.get("cashBal") or x.get("availBal") or 0)
+                    if need <= set(bal) or n == 2:
+                        break
+                    time.sleep(1)
                 res.update(ok=True, bal=bal, fund=ex.funding("USDT"))
                 try:  # 1.183.2: elle satışın kanıtı borsanın satış dolumları (nakit farkı tek başına yetmez)
                     res["sfills"] = ex.req("GET", "/api/v5/trade/fills?instType=SPOT&limit=100") or []
@@ -860,7 +862,7 @@ def _work():
                     # Borsa stopu coin'i tutar; kaldırıldıktan sonra serbest kalması gecikebilir. Coin hesapta durduğu
                     # hâlde serbest değilse beklenir (yoksa "küsurat" sanılıp kayıttan silinirdi).
                     have, tot = _coin(ex, base)
-                    if have >= min(want, tot) * 0.98:
+                    if tot > 0 and have >= min(want, tot) * 0.98:
                         break
                     if n == 0:
                         try:  # kaydı olmayan bir bot stopu coin'i tutuyor olabilir (ör. önceki oturumdan kalan)
@@ -873,6 +875,10 @@ def _work():
                 if (sz <= 0 or (min_sz and sz < min_sz)) and szt > 0 and szt >= min_sz:
                     # coin hesapta var ama serbest değil (bekleyen bir emirde): kayıt silinmez, satış yeniden denenir
                     res.update(ok=False, fail=f"{base} borsada serbest değil (bekleyen bir emirde duruyor)")
+                elif tot <= 0:
+                    # coin borsa yanıtında hiç yok: elle satılmış da olabilir, liste eksik de gelmiş olabilir. Kayıt burada
+                    # silinmez; borsayla karşılaştırma (en az 5 dk arayla iki ölçüm) karar verir
+                    res.update(ok=False, fail=f"{base} borsa bakiyesinde görünmüyor; yeniden denenecek")
                 elif sz <= 0 or (min_sz and sz < min_sz):
                     res.update(ok=False, dust=True, fail=f"hesapta satılabilecek {base} yok ya da en küçük emrin altında")
                 else:
@@ -912,7 +918,7 @@ def recon(R, force=False):
     _start_worker()
     G = R.get("guard") or {}
     known = {x for g in G.values() for x in (g.get("id"), g.get("cl")) if x}
-    _Q.put({"act": "recon", "inst": "RECON-USDT", "insts": list(R["positions"]), "force": force,
+    _Q.put({"act": "recon", "inst": "RECON-USDT", "insts": list(R["positions"]), "usdt": R.get("phys", 0.0), "force": force,
             "guards": {i: dict(g) for i, g in G.items()}, "known": sorted(known)})
 
 
@@ -943,6 +949,9 @@ def _recon_apply(R, r, ts):
     short = (R.get("phys", 0.0) > usdt + 0.5 or max(0.0, R["cash"] - R.get("phys", 0.0)) > fund + 0.5
              or any(sum(l["qty"] for l in p["lots"]) > 0 and bal.get(i.split("-")[0], 0.0) < sum(l["qty"] for l in p["lots"]) * 0.98
                     for i, p in R["positions"].items() if i not in R["pending"]))
+    # o anda satış denenen (bekleyen) coin karşılaştırılmaz ama eksikliği sürüyorsa 5 dk'lık sayaç sıfırlanmaz
+    wait = any(sum(l["qty"] for l in p["lots"]) > 0 and bal.get(i.split("-")[0], 0.0) < sum(l["qty"] for l in p["lots"]) * 0.98
+               for i, p in R["positions"].items() if i in R["pending"])
     if r.get("force"):
         fix = True
     elif short and R.get("short_ts") and ts - R["short_ts"] >= 300_000:
@@ -951,7 +960,7 @@ def _recon_apply(R, r, ts):
         fix = False
         if short:
             R.setdefault("short_ts", ts)
-    if fix or not short:
+    if fix or not (short or wait):
         R.pop("short_ts", None)
     for inst, pos in list(R["positions"].items()):
         if inst in R["pending"]:
