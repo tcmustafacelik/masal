@@ -2482,6 +2482,7 @@ for _k, _v in {
     "Renk kuralı tamamlandı: yeşil yalnız kâr, kırmızı yalnız zarar, satış ve uyarı. Hisse masası mürdüm oldu.": "Colour rule completed: green only for profit, red only for losses, sales and warnings. The Stocks desk is now plum.",
     "Üst çubukta zil görününce Masal yazısı artık kesilmez. İngilizcede her masada aynı çıkan tutar ve sayılar düzeltildi.": "The Masal name is no longer cut when the bell shows in the top bar. Amounts and counts that looked the same on every desk in English are fixed.",
     # 1.208.3
+    "Borsa hesabın bakiyesini göndermiyor: düzelene kadar yeni işlem açılmaz; açık pozisyonların stopu borsada, zarar sınırları çalışıyor": "The exchange is not sending the account balance: no new trades until it recovers; stops of open positions are on the exchange and loss limits work",
     # 1.208.0: videodan düzeltmeler
     "Eşleştirme gönderildi: borsalar ve Simya cüzdanı hemen okunuyor. Bütçe ve kasa değişmez.": "Match sent: the exchanges and the Simya wallet are being read now. Budget and vault stay the same.",
     "Yeni alım kapalı": "New buys are off",

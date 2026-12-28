@@ -552,14 +552,17 @@ def _sync(D, R, cfg):
     g_n, g_busy, g_adj = gspot.PHYS.get("n", 0), gspot.PHYS.get("busy"), gspot.PHYS.get("adj", 0.0)
     eq, avail = D.balance()
     live = D.positions()
-    if eq <= 0 and (R.get("eq") or 0) > 0.5 and any(c in live for c in R["pos"]):
-        # 1.208.3: açık pozisyonun teminatı varken hesap 0 olamaz: borsa bakiye satırını eksik göndermiştir. Eskiden bu okuma
-        # "para çekildi" sayılıp başlangıç ve zarar sınırı düşüyor, pozisyon kapatılabiliyordu. Bu eşitleme atlanır (stoplar
-        # borsada durur); 2 dk'dan uzun sürerse okuma kabul edilir (masa sonsuza kadar eşitlemesiz kalmasın).
-        if time.time() - R.setdefault("zero_ts", time.time()) < 120:
-            raise OSError("borsa bakiyeyi eksik gönderdi; yeniden okunacak")
+    # 1.208.4: bakiye satırı eksik gelirse okuma 0 olur. Pozisyonun teminatı borsadayken hesap 0 olamaz: ne kadar sürerse sürsün
+    # bu okuma kullanılmaz. Pozisyon yokken 0 gerçek olabilir (hepsi çekildi): 1 dk boyunca hep 0 gelirse kabul edilir.
+    # Eskiden tek bir 0 "para çekildi" sayılıp başlangıç ve zarar sınırı düşüyor, pozisyon kapatılabiliyordu.
+    bos = False
+    if eq <= 0 and (R.get("eq") or 0) > 0.5:
+        bos = any(c in live for c in R["pos"]) or time.time() - R.setdefault("zero_ts", time.time()) < 60
+        if time.time() - R.setdefault("zero_ts", time.time()) >= 60 and bos and not R.get("zero_told"):
+            R["zero_told"] = True
+            _note(R, "risk", "Borsa hesabın bakiyesini göndermiyor: düzelene kadar yeni işlem açılmaz; açık pozisyonların stopu borsada, zarar sınırları çalışıyor")
     else:
-        R.pop("zero_ts", None)
+        R.pop("zero_ts", None), R.pop("zero_told", None)
     oth = deneme.share(live, pre)
     if oth:  # aynı işlem hesabındaki Atılım masası: parası ve pozisyonları bu masanın değildir
         eq, avail, live = max(0.0, eq - oth[0]), max(0.0, avail - oth[1]), oth[3]
@@ -570,8 +573,9 @@ def _sync(D, R, cfg):
     # sanılıp bütçe düşülüyor ve fon hesabından fazladan para çekiliyordu.
     stale = bool((g_busy or gspot.PHYS.get("busy") or gspot.PHYS.get("n", 0) != g_n or (oth and oth[2]))
                  and R.get("sync") and time.time() - R.get("bal_ok", 0) < 60)
+    stale = stale or bos
     if stale:
-        eq, avail = R.get("eq") or 0.0, R.get("avail") or 0.0
+        eq, avail = R.get("eq") or 0.0, 0.0 if bos else R.get("avail") or 0.0  # bakiye bilinmiyorken yeni teminat ayrılmaz
     else:
         R["bal_ok"] = time.time()
     for c, p in R["pos"].items():
@@ -771,13 +775,15 @@ def _sync(D, R, cfg):
             R["funded"] = round(max(0.0, R["funded"] - d), 4)
             R["day_eq"] = max(0.0, R["day_eq"] - d)
             _note(R, "info", f"Hesaptan {d:.2f} USDT çıkmış (çekim/aktarım; pozisyonlar açıkken); zarar sayılmadı")
-    R["pl_prev"] = round(pl, 4)
+    if not stale:  # 1.208.4: bakiye eski okumada dururken açık zarar büyür; aradaki fark "para girdi" sanılıp sınır gevşemesin
+        R["pl_prev"] = round(pl, 4)
     if R["day"] != _day() or R.get("day_pl") is None:
         if R["day"] != _day():
             R["day"], R["day_eq"], R["halt"] = _day(), eq, ""
         R["day_pl"] = round(pl, 4)
     # Sayılmamış yatırma/aktarım: taban sabahki bakiyede kalmasın (günlük zarar sınırı küçük bakiyeye göre dolmasın)
-    _align_in(R, eq, pl)
+    if not stale:
+        _align_in(R, eq, pl)
     # Günlük zarar sınırı bakiyeye değil işlemlerin bugünkü sonucuna bakar: hesaptan para çekmek sınırı doldurmaz
     if (R["pos"] and not R["halt"] and R["day_eq"] > 0
             and pl - R["day_pl"] <= -R["day_eq"] * cfg["daily_loss_pct"] / 100):

@@ -1,4 +1,4 @@
-const APP_VERSION='1.208.3';
+const APP_VERSION='1.208.4';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -2727,7 +2727,7 @@ function levLoss(l: any): number{const e=+levEff(l).max_loss||0,b=futBudget(l||{
  *  Üst kart, Ayarlar ve Hisse aynı sayıyı gösterir. Formda sınır / bütçe değiştirildiyse yeni ayarın önizlemesi. */
 function levRisk(l: any): [number,number]{const R: any=(S as any)?.levr,o: any=((orig||S?.settings) as any)?.lev||{};l=l||{};
   const same=['max_loss','real_budget','auto'].every(k=>JSON.stringify(l[k])===JSON.stringify(o[k])),cap=Math.max(+R?.funded||0,+R?.equity||0);
-  if(!same||!R||R.loss_max==null)return [Math.max(0,levLoss(l)+Math.min(0,+R?.pnl||0)),levLoss(l)];
+  if(!same||!R||R.loss_max==null||cap<.01)return [Math.max(0,levLoss(l)+Math.min(0,+R?.pnl||0)),levLoss(l)];
   const ml=Math.max(+R.loss_max||0,+R.loss_left||0);return cap>0?[Math.min(Math.max(0,+R.loss_left||0),Math.max(0,+R.equity||0)),Math.min(ml,cap)]:[Math.max(0,+R.loss_left||0),ml]}
 const levLossT=(v: number): string=>U(v,v<10&&v%1?2:0);
 /** Kazanç ayarı (bot/settings.py GSPOT_PRESET ile aynı): kayıtlı ayarda bu sürüm yoksa bir kez uygulanır; sonra kullanıcı istediği gibi değiştirir. */
