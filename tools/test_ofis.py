@@ -24,7 +24,7 @@ for k in ("run", "open", "rest", "stop", "off", "none"):
     chk(f"{k}: ['" in src[src.index("const OF_TX"):], f"durum: {k}")
 chk("p.new != null" in src, "öneri yoksa karar beklenmez")
 chk("prefers-reduced-motion:reduce){.ofs *{animation:none" in css and ".ofz .owv" in css and ".ofhid" in css, "hareketi azalt / eski veri / gizli sayfa")
-st = css[css.index("1.207.0 · Canlı Ofis"):css.index("</style>", css.index("1.207.0 · Canlı Ofis"))]
+st = css[css.index("1.207.0 · Canlı Ofis"):css.index("1.209.0 · Gece", css.index("1.207.0 · Canlı Ofis"))]
 chk(not re.search(r"#[0-9a-fA-F]{3,8}\b(?![\w-]*[ .{>])", re.sub(r"#of\w+", "", st)) and not re.search(r"#[0-9A-Fa-f]{6}", src), "sabit renk yok")
 chk(css.index('src="ofis.js') < css.index('src="app.js') and "ofis.js" in rd("docs/sw.js") and "ofis" in rd("tools/surum.py") and "docs/ofis.js" in rd(".github/workflows/denetim.yml"), "dosya bütün listelerde")
 chk("meme" not in re.sub(r"'meme'|st\.meme|, 'meme|meme'", "", re.sub(r"/\*.*?\*/", "", src, flags=re.S)).lower().replace("alınmaz", ""), "ekranda Simya adı")

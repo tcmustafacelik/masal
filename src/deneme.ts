@@ -37,7 +37,7 @@ function showDen(on: boolean) {
   if (!on && DN_ON && OF_OV) {ofBack(); return} // Canlı Ofis'ten açıldıysa oraya dönülür
   DN_ON = on; overlayView(on); document.getElementById('mainv').hidden = on; document.getElementById('denv').hidden = !on;
   document.querySelector('header').hidden = on; scrollTo(0, 0);
-  clearInterval(DN_T); if (on) {DN_D = null; dnDraw(); dnCandles(); DN_T = setInterval(dnCandles, 2500)} else pollMarket();
+  clearInterval(DN_T); if (on) {DN_D = null; dnDraw(); dnCandles(); dnRadar(); DN_T = setInterval(() => {dnCandles(); dnRadar()}, 2500)} else pollMarket();
 }
 function dnDirty(): boolean {
   if (!DN_D) return false; const s = dnSet();
@@ -88,7 +88,7 @@ function dnCardH(): string {
   const say = p ? escH(p.why || '') : wait ? 'Sinyal aranıyor' : on ? 'Yeni işlem durduruldu' : st === 'KAPALI' ? 'Masa kapalı; işlem açmaz' : st === 'DURDU' ? 'Masa durdu; işlem açmaz' : 'Masa hazırlanıyor';
   return `<h2 class="mh">${ic('i-chart')}Canlı<span class="hsum">OKX Global vadeli · 15 dk</span></h2><div class="card dnlv">${pick}
     <div class="dnlh">${cico(c + '-USDT')}<div class="dnlt"><b>${escH(c)}</b><small>${p ? `${ago(p.ts)} açıldı` : 'yalnız piyasa fiyatı'}</small></div>${p ? `<em class="${p.side === 'UZUN' ? 'up' : 'dn'}">${p.side} ${p.lev}×</em>` : ''}</div>
-    ${ok ? coinSvg(rows, mk) : `<div class="empty">${ic('i-chart')}<div>${DN_K.err && DN_K.c === c ? 'Grafik verisi alınamadı' : 'Grafik yükleniyor…'}</div></div>`}
+    ${ok ? coinSvg(rows, mk) : DN_K.err && DN_K.c === c ? `<div class="empty">${ic('i-chart')}<div>Grafik verisi alınamadı</div></div>` : skChart()}
     <div class="dnst">${steps}</div>
     <div class="dnlf"><span>${say}</span>${p ? `<b class="${cls(+p.pnl)}"><small>şu anki kâr/zarar</small>${sgnU(+p.pnl || 0)}</b>` : ''}</div></div>`;
 }
@@ -107,6 +107,58 @@ async function dnCandles() {
   if (rows.length > 1) {DN_K.rows = rows; DN_K.err = false} else {DN_K.err = true; if (!same || Date.now() - (DN_K.rows[DN_K.rows.length - 1]?.[0] || 0) > 1800_000) DN_K.rows = []} // bayat grafik canlı diye durmasın
   if (DN_ON) dnDraw();
 }
+/* 1.209.0 · Sinyal radarı (YALNIZ EKRAN): botun izlediği coinler sinyale ne kadar yakın. Hesap bot/deneme.py calc + signals ile aynı tanım
+   (test: tools/test_radar.py); burada oluşmakta olan mumla yapılır. Kararı bot, mum kapanınca kendi verisiyle verir. */
+const DN_COINS = ['BTC', 'ETH', 'SOL', 'HYPE', 'XRP', 'ZEC', 'DOGE', 'CL', 'BZ'], DN_CN: Record<string, string> = {CL: 'Petrol (CL)', BZ: 'Brent (BZ)'};
+type DnRad = {vr: number, up: number, dn: number, vw: number, turn: number};
+const DN_RD: {t: number, busy: boolean, v: Record<string, DnRad>} = {t: 0, busy: false, v: {}};
+let DN_VARM = 0;
+/** Mumlar [an, yüksek, düşük, kapanış, USDT hacmi] eskiden yeniye → hacim katı, zirveye / dibe uzaklık (oran; aşıldıysa ≤ 0), VWAP'a uzaklık, dönüş yönü (0: şartı yok) */
+function dnRadCalc(k: number[][]): DnRad | null {
+  if (k.length < 98) return null;
+  const l = k[k.length - 1], prev = k.slice(-97, -1), m = prev.reduce((a, x) => a + x[4], 0) / 96, day = Math.floor(l[0] / 864e5), side: boolean[] = [];
+  let pv = 0, v = 0, vw = l[3];
+  for (const x of k) if (Math.floor(x[0] / 864e5) === day) {pv += (x[1] + x[2] + x[3]) / 3 * x[4]; v += x[4]; vw = v > 0 ? pv / v : x[3]; side.push(x[3] > vw)}
+  const old = side.slice(-13, -1), one = old.length === 12 && old.every(x => x === old[0]);
+  return {vr: m > 0 ? l[4] / m : 0, up: (Math.max(...prev.map(x => x[1])) - l[3]) / l[3], dn: (l[3] - Math.min(...prev.map(x => x[2]))) / l[3], vw: (l[3] - vw) / l[3], turn: one ? (old[0] ? -1 : 1) : 0};
+}
+/** Radar satırı: [yakınlık 0–1, ne eksik, hacim yazısı, tamam mı] */
+function dnRadRow(x: DnRad, s: any): [number, string, string, boolean] {
+  const pc = (v: number) => '%' + nf(Math.abs(v) * 100, 1), near = (d: number, w: number) => 1 - Math.min(1, Math.max(0, d) / w), out: [number, string, string, boolean][] = [];
+  if (s.brk) {const u = x.up <= x.dn, d = Math.min(x.up, x.dn); out.push([Math.min(1, x.vr / 6) * .5 + near(d, .03) * .5, d < 0 ? `${u ? 'zirveyi' : 'dibi'} aştı` : `${u ? 'zirveye' : 'dibe'} ${pc(d)}`, `${nf(x.vr, 1)} / 6 kat`, d < 0 && x.vr >= 6])}
+  if (s.vwap && x.turn) {const d = -x.turn * x.vw; out.push([Math.min(1, x.vr / 2) * .5 + near(d, .015) * .5, d < 0 ? 'VWAP\'ı geçti' : `VWAP\'a ${pc(d)}`, `${nf(x.vr, 1)} / 2 kat`, d < 0 && x.vr >= 2])}
+  return out.sort((a, b) => +b[3] - +a[3] || b[0] - a[0])[0] || [0, 'şart oluşmadı', `${nf(x.vr, 1)} kat`, false];
+}
+function dnRadH(): string {
+  const s = dnSet(); if (!s.brk && !s.vwap) return '';
+  const P: any[] = dnR()?.positions || [], L = DN_COINS.filter(c => DN_RD.v[c]).map(c => ({c, r: dnRadRow(DN_RD.v[c], s)})).sort((a, b) => +b.r[3] - +a.r[3] || b.r[0] - a.r[0]);
+  const left = Math.max(1, Math.ceil((9e5 - Date.now() % 9e5) / 6e4));
+  return `<h2 class="mh">${ic('i-target')}Sinyal radarı<span class="hsum">karara ${left} dk</span></h2><div class="card dnrd">${L.length ? L.map(({c, r}) => {const o = P.some(p => p.sym === c);
+    return `<div class="dnrr${r[3] && !o ? ' hot' : ''}"><b>${DN_CN[c] || c}</b><span>${o ? 'işlem açık' : r[3] ? 'şart tamam, kapanış bekleniyor' : r[1]}</span><em>${r[2]}</em><i class="dnrb"><u style="width:${(r[0] * 100).toFixed(0)}%"></u></i></div>`}).join('') : DN_RD.t && !DN_RD.busy ? `<div class="empty">${ic('i-target')}<div>Fiyatlar alınamadı</div></div>` : skRows(4)}
+    <p class="dnn">Sağdaki sayı, son mumun hacminin normale göre katı. Bot 15 dakikada bir, mum kapanınca karar verir; bu ekran emir vermez.</p>
+    ${s.vwap ? '' : `<div class="dnvw"><span><b>VWAP kapalı</b><small>Açılınca sinyal sıklaşır; geçmiş testte −%32</small></span><button type="button" class="btn${DN_VARM ? ' kwarn' : ''}" data-dn="vwap"${DN_BUSY ? ' disabled' : ''}>${DN_VARM ? 'Onayla' : 'VWAP\'ı aç'}</button></div>`}</div>`;
+}
+/** Radarın mumları: Atılım ekranı açıkken 30 sn'de bir, yalnız herkese açık fiyat */
+async function dnRadar() {
+  const s = dnSet(); if (!DN_ON || document.hidden || !pw || DN_RD.busy || !s.on || (!s.brk && !s.vwap) || Date.now() - DN_RD.t < 30000) return;
+  DN_RD.busy = true; const v: Record<string, DnRad> = {};
+  await Promise.all(DN_COINS.map(async c => {try {
+    const j = await tfetch(`https://www.okx.com/api/v5/market/candles?instId=${c}-USDT-SWAP&bar=15m&limit=110`, {cache: 'no-store'}, 8000).then(r => r.json());
+    const x = dnRadCalc((j?.data || []).map((r: any) => [+r[0], +r[2], +r[3], +r[4], +r[7]]).filter((r: number[]) => r.every(isFinite)).reverse()); if (x) v[c] = x} catch (e) {}}));
+  DN_RD.t = Date.now(); DN_RD.busy = false; DN_RD.v = v;
+  if (DN_ON) dnDraw();
+}
+/** VWAP kuralını masa açıkken ekler: yalnız kullanıcının iki dokunuşuyla; bütçe, kaldıraç, zarar sınırı ve açık işlemler aynı kalır */
+async function dnVwap() {
+  if (DN_BUSY || !dnSet().on) return;
+  if (!DN_VARM) {DN_VARM = 1; setTimeout(() => {DN_VARM = 0; if (DN_ON) dnDraw()}, 5000); dnDraw(); return}
+  DN_VARM = 0; DN_BUSY = true; dnDraw();
+  let was = false;
+  const ok = await cloudPatch((o, cloud) => {const d = (o as any).deneme; if (d?.on === true) {d.vwap = true; if (cloud) was = true}}, 'Atılım masası');
+  DN_BUSY = false;
+  toast(ok ? was ? 'Kaydedildi: VWAP açık; bot sonraki mumda bakar' : 'Masa kapalı olduğu için VWAP açılmadı' : 'Kaydedilemedi, tekrar dene', ok ? '' : patchWhy());
+  dnDraw(); if (S) render();
+}
 function dnTopH(ed: boolean): string {
   const s = dnSet(), r = dnR(), [t, c] = dnSt(), b = dnBusy(r), hold = typeof stopAll === 'function' && stopAll() ? 'Hepsini durdurdun: bu masa da yeni işlem açmaz.' : (S as any)?.port?.hold ? 'Portföy freni devrede: bu masa da yeni işlem açmaz. Açık işlemler kurallarıyla sürer.' : '';
   const lim = (+r?.funded || 0) * s.stop_pct / 100, left = Math.max(0, lim + Math.min(0, +r?.pnl || 0));
@@ -122,7 +174,7 @@ function dnTopH(ed: boolean): string {
   if (r?.err && (b || s.on)) h += `<p class="kmn bad">${ic('i-info')}<span>${escH(typeof trErr === 'function' ? trErr(String(r.err)) : r.err)}</span></p>`;
   if (hold && s.on) h += `<p class="kmn bad">${ic('i-shield')}<span>${hold}</span></p>`;
   if (s.on && !r?.dead) h += `<button type="button" class="btn dnoff${DN_ARM ? ' kwarn' : ''}" data-dn="close"${DN_BUSY ? ' disabled' : ''}>${ic('i-power')}${DN_ARM ? 'Emin misin? Tekrar dokun' : 'Kapat ve parayı geri al'}</button>`;
-  return h + '</div>' + dnCardH() + (ed ? dnTestH() : '');
+  return h + '</div>' + dnCardH() + (s.on && !r?.dead ? dnRadH() : '') + (ed ? dnTestH() : '');
 }
 /** Simya'dan para getirme: yalnız Kasalar'ı Simya → OKX Global seçili açar; göndermek kullanıcının dokunuşudur */
 const dnGetH = (): string => `<button type="button" class="btn dnget" data-dn="get">${ic('i-out')}Simya'dan getir: Kasalar'ı aç</button>`;
@@ -196,7 +248,7 @@ function dnBind() {
   document.addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest?.('[data-dn],[data-dnc],[data-dnr],[data-dnl],[data-dns]') as HTMLButtonElement; if (!b || b.disabled) return;
     const {dn, dnc, dnr, dnl, dns} = b.dataset;
-    if (dnc) {DN_C = dnc; dnDraw(); dnCandles()} else if (dn === 'open') showDen(true); else if (dn === 'close') dnClose(); else if (dn === 'get') {OF_RET = OF_OV = false; showDen(false); KV_FROM = 'm'; KV_TO = 'g'; showView('kasa')} else if (dn === 'save' || dn === 'go') dnSave(dn === 'go');
+    if (dnc) {DN_C = dnc; dnDraw(); dnCandles()} else if (dn === 'open') showDen(true); else if (dn === 'close') dnClose(); else if (dn === 'vwap') dnVwap(); else if (dn === 'get') {OF_RET = OF_OV = false; showDen(false); KV_FROM = 'm'; KV_TO = 'g'; showView('kasa')} else if (dn === 'save' || dn === 'go') dnSave(dn === 'go');
     else if (!DN_D) return;
     else if (dn === 'def') {const {lev, stop_pct, brk, vwap, fund} = DN_DEF; DN_D = {lev, stop_pct, brk, vwap, fund}; dnDraw()} // bütçeye dokunmaz
     else if (dnr) {DN_D[dnr] = !DN_D[dnr]; dnDraw()} else if (dnl) {DN_D.lev = +dnl; dnDraw()} else if (dns) {DN_D.stop_pct = +dns; dnDraw()}

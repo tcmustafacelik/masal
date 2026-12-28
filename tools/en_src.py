@@ -2594,6 +2594,21 @@ for _k, _v in {
 }.items():
     EN.setdefault(_k, _v)
 
+# 1.209.0 sinyal radarı, hareketler
+for _s, _v in (
+    ("Sinyal radarı", "Signal radar"), ("karara 7 dk", "7 min to decision"), ("zirveye %1,2", "%1,2 to high"), ("dibe %1,2", "%1,2 to low"),
+    ("zirveyi aştı", "above high"), ("dibi aştı", "below low"), ("VWAP'a %0,4", "%0,4 to VWAP"), ("VWAP'ı geçti", "crossed VWAP"),
+    ("2,1 / 6 kat", "2,1 / 6x"), ("2,1 kat", "2,1x"), ("şart oluşmadı", "no setup"), ("işlem açık", "trade open"),
+    ("şart tamam, kapanış bekleniyor", "condition met, awaiting close"), ("Petrol (CL)", "Crude (CL)"), ("Fiyatlar alınamadı", "Prices unavailable"),
+    ("Sağdaki sayı, son mumun hacminin normale göre katı. Bot 15 dakikada bir, mum kapanınca karar verir; bu ekran emir vermez.",
+     "The number on the right is the latest candle's volume versus normal. The bot decides every 15 minutes, when the candle closes; this screen places no orders."),
+    ("VWAP kapalı", "VWAP is off"), ("Açılınca sinyal sıklaşır; geçmiş testte −%32", "On means more frequent signals; −%32 in the backtest"),
+    ("VWAP'ı aç", "Turn on VWAP"), ("Onayla", "Confirm"), ("Kaydedildi: VWAP açık; bot sonraki mumda bakar", "Saved: VWAP is on; the bot checks at the next candle"),
+    ("Kopyalandı", "Copied"), ("Masa kapalı olduğu için VWAP açılmadı", "The desk is off, so VWAP was not turned on"),
+):
+    EN.setdefault(_key(_s), _val(_s, _v))
+
+
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     bad = [k for k in EN if _re.fullmatch(r"[\s{}0-9·/:()\-]*", k)]  # yalnız yer tutucudan oluşan anahtar her şeyi çevirir

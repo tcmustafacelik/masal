@@ -288,7 +288,7 @@ function mmBind() {
   const ar = document.getElementById('mmAdr'); // adres kilitli: önce kilidi aç, sonra değiştir (kullanıcı kuralı)
   if (ar) ar.onclick = () => {if (!mmSet().wallet) return; MM_ULK = !MM_ULK; clearTimeout(MM_ULK_T); if (MM_ULK) MM_ULK_T = setTimeout(() => {MM_ULK = false; mmDraw()}, 60000); mmDraw()};
   const cp = document.getElementById('mmCp');
-  if (cp) cp.onclick = () => {try {navigator.clipboard.writeText(String(mmSet().wallet || '')); toast('Adres kopyalandı')} catch (e) {toast('Kopyalanamadı')}};
+  if (cp) cp.onclick = async () => {try {await navigator.clipboard.writeText(String(mmSet().wallet || '')); toast('Adres kopyalandı')} catch (e) {toast('Kopyalanamadı')}};
   const ub2 = document.getElementById('mmUnbind2');
   if (ub2) ub2.onclick = async () => {const ok = await mmPatch(m => {m.wallet = ''; m.real = false}, 'Simya cüzdan bağlantısı kaldırıldı');
     MM_ULK = false; if (ok) {toast('Adres kaldırıldı; bot birkaç saniyede adresleri gösterir, yenisini seç'); mmDraw()} else toast('Kaydedilemedi, tekrar dene', patchWhy())};

@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.208.7';
+const APP_VERSION = '1.209.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -484,6 +484,8 @@ async function load_(quiet) {
             catch (e) {
                 S = null;
             }
+            if (!S)
+                hideSplash();
         }
         const needB = !B || Date.now() - lastB > 6e5 || testPending();
         const [s, b] = await Promise.all([getData('summary.json'), needB ? getData('backtest.json').catch(() => null) : Promise.resolve(B)]);
@@ -537,6 +539,7 @@ async function load_(quiet) {
         console.error(e);
         err.textContent = 'Veriler alınamadı (bağlantı ya da VPN). Kendiliğinden yeniden deneniyor…';
         err.style.display = 'block';
+        mvFail(err.textContent);
         retryTimer = setTimeout(() => load(true), 10000);
     }
     finally {
@@ -682,6 +685,7 @@ function renderGuest() {
 }
 const spotOn = () => VIEW === 'spot' && !document.getElementById('mainv').hidden;
 function render() {
+    mvReady();
     if (guestOn()) {
         updLine();
         renderGuest();
@@ -1539,7 +1543,7 @@ function levWatch() {
         return `<div class="swr wsw${swOpen === 't:${escH(r.sym)}' ? ' open' : ''}" data-i="t:${escH(r.sym)}"><button class="swb buy" type="button" data-nb="${escH(r.sym)}" data-ls="${up ? 1 : -1}">${ic(up ? 'i-buy' : 'i-sell')}Pozisyon aç</button><div class="wr swc ${up ? 'wu' : 'wd'}${r.open ? ' ws-o' : r.sig ? ' ws-s' : past ? ' ws-k' : ''}" data-lo="${escH(r.sym)}" data-ls="${up ? 1 : -1}" role="button"><div><b>${escH(r.sym)}</b><em>${r.open ? 'AÇIK' : r.sig ? 'SİNYAL' : up ? '↑ UZUN' : '↓ KISA'}</em>${volHot(r) ? `<span class="vsp" title="Hacim ortalamanın ${nf(r.vr, 1)} katı">${ic('i-bolt')}×${nf(r.vr, 1)}</span>` : ''}</div><div class="wpx"><span>${ps}</span><small>${pxTL(r.px)}</small></div><div class="wfk"><small class="${past && !r.open ? 'up' : ''}">Fark ${past ? '−' : '+'}%${nf(d, 1)}</small><small class="wst">${r.open ? 'pozisyon açık' : r.sig ? 'masada yok' : past ? 'kırıldı' : 'sinyale'}</small></div><i style="width:${(r.open || past ? 100 : near).toFixed(0)}%"></i></div></div>`;
     }).join('');
     return `<h2 class="mh">${ic('i-eye')}İzlenen coinler<span class="hsum">sinyale uzaklık · saatlik</span></h2>
-    <div class="card"><div class="wgrid wlev">${w || `<div class="empty">${ic('i-refresh')}<div>Mumlar yükleniyor</div></div>`}</div>
+    <div class="card"><div class="wgrid wlev">${w || `${skChart()}`}</div>
     <p class="hint">${levSrc(lv) === 'kural' ? 'Kendi kuralın açık: işlemler senin giriş koşulların sağlanınca açılır; aşağıdaki çubuklar yalnız kırılım seviyesine uzaklığı gösterir. ' : ''}Elle açmak için coine dokun. Çubuk dolu = sinyale yakın. Fiyat son ${lv.brk_h ?? 20} saatin zirvesini aşınca UZUN, dibini kırınca KISA açılır (${lv.trend_on === false ? 'eğilim filtresi kapalı' : `${lv.trend_h ?? 200} saatlik ortalamanın yönünde`}).</p></div>
 `;
 }
@@ -1796,7 +1800,7 @@ function renderGspot(part) {
     ${deskTrades('gtr', G.trades, 'gspot', hold ? 'Henüz işlem yok; yeni alım kapalı' : 'Henüz işlem yok; fiyat alım hedefine inince alır')}${deskCoins('gco', G.coins, Object.fromEntries((G.positions || []).map((p) => [p.inst, +p.pnl || 0])), 'gspot', (G.fav && G.fav.length ? G.fav : P?.fav) || [])}
     ${feed ? `<h2 class="mh">${ic('i-info')}Bot notları<span class="hsum">engel · bilgi · uyarı</span></h2><div class="card mfeed">${feed}</div>` : ''}
     <h2 class="mh">${ic('i-eye')}Alım adayları<span class="hsum">${P?.uni || 0} coin · 15 dk</span><button class="mset" type="button" data-gb="">${ic('i-buy')}Elle al</button></h2>
-    <div class="card"><div class="wgrid">${W || `<div class="empty">${ic('i-refresh')}<div>Mumlar yükleniyor</div></div>`}</div>
+    <div class="card"><div class="wgrid">${W || `${skChart()}`}</div>
     <p class="hint">Hacmi en yüksek ${gs.coins ?? 30} USDT paritesi izlenir. Fiyat son ${gs.sma_hours ?? 72} saatin ortalamasının %${nf(+(gs.step_pct ?? 3.3), 1)} altına inince 1. kademe alınır; her kademe alışının %${nf(tp, 1)} üstünde satılır. Çubuk dolu = hedefe yakın. Grafik ve elle alım için coine dokun.</p>${warm}</div>${deskMarket('g')}`;
 }
 const DESK_BUSY = {};
@@ -3117,7 +3121,7 @@ function openCoin(inst, x = 'tr', mk, info, act) {
     q.dataset.n = '';
     qHead('i-chart', 'Kapat');
     document.getElementById('qTitle').textContent = base + (x === 'g' ? ' · Global' : x === 'sw' ? ' · Futures' : '');
-    document.getElementById('qText').innerHTML = `<div class="cdv" id="cdv"><div class="empty">${ic('i-refresh')}<div>Yükleniyor…</div></div></div>`;
+    document.getElementById('qText').innerHTML = `<div class="cdv" id="cdv">${skChart()}</div>`;
     q.hidden = false;
     drawCoin();
     const me = CD, tick = () => { if (CD !== me)
@@ -6267,6 +6271,8 @@ function toast(t, why) {
     }
     else
         el.hidden = true; };
+    if (/kopyalandı/i.test(s))
+        mvCopied();
     clearTimeout(toastT);
     toastT = setTimeout(() => el.hidden = true, k === 'er' ? Math.min(7000, 3200 + s.length * 20) : Math.min(4500, 1900 + s.length * 16));
 }
@@ -6285,7 +6291,7 @@ async function openHistory() {
     hSide = '';
     showHist(true);
     const body = document.getElementById('histBody');
-    body.innerHTML = `<div class="empty">${ic('i-refresh')}<div>Yükleniyor…</div></div>`;
+    body.innerHTML = `<div class="card">${skRows(6)}</div>`;
     const x = S.strategies[sel];
     document.getElementById('histTitle').textContent = 'İşlem geçmişi · ' + (x?.name || '');
     try {
@@ -6496,7 +6502,7 @@ const darkMQ = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme() {
     const m = themeMode(), d = m === 'dark' || (m === 'auto' && darkMQ.matches);
     document.documentElement.dataset.theme = d ? 'dark' : 'light';
-    document.querySelector('meta[name=theme-color]').content = d ? '#0E1413' : '#EDEEEA';
+    document.querySelector('meta[name=theme-color]').content = d ? '#080D18' : '#EDEEEA';
     APK?.bar(d);
 }
 delete document.documentElement.dataset.accent;
@@ -6640,6 +6646,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:')
     navigator.serviceWorker.register('sw.js').catch(() => { });
 document.getElementById('save').onclick = () => save();
 document.getElementById('undo').onclick = () => { draft = JSON.parse(JSON.stringify(orig)); renderForm(); };
+mvKur();
 (async () => { await initLang(); await openLink(); load(); })();
 let backExit = 0;
 function backLayer() {
