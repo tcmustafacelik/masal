@@ -144,8 +144,7 @@ function kmStatus(who) {
     return last && Math.abs(last.t - rec.ts) < 3600 ? ['DEĞİŞTİRDİ', 'chg'] : ['İZLİYOR', 'ok'];
 }
 function showKural(on) {
-    if (!on && KM_ON && typeof ofBack === 'function' && OF_RET) {
-        KM_ON = false;
+    if (!on && KM_ON && OF_OV) {
         ofBack();
         return;
     }
@@ -665,6 +664,7 @@ async function kmSetBack(box) {
         return;
     }
     KM_DRAFT = o;
+    OF_RET = OF_OV = false;
     showKural(false);
     showSettings(true);
 }
