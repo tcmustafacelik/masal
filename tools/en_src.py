@@ -2600,11 +2600,14 @@ for _s, _v in (
     ("zirveyi aştı", "above high"), ("dibi aştı", "below low"), ("VWAP'a %0,4", "%0,4 to VWAP"), ("VWAP'ı geçti", "crossed VWAP"),
     ("2,1 / 6 kat", "2,1 / 6x"), ("2,1 kat", "2,1x"), ("şart oluşmadı", "no setup"), ("işlem açık", "trade open"),
     ("şart tamam, kapanış bekleniyor", "condition met, awaiting close"), ("Petrol (CL)", "Crude (CL)"), ("Fiyatlar alınamadı", "Prices unavailable"),
-    ("Sağdaki sayı, son mumun hacminin normale göre katı. Bot 15 dakikada bir, mum kapanınca karar verir; bu ekran emir vermez.",
-     "The number on the right is the latest candle's volume versus normal. The bot decides every 15 minutes, when the candle closes; this screen places no orders."),
-    ("VWAP kapalı", "VWAP is off"), ("Açılınca sinyal sıklaşır; geçmiş testte −%32", "On means more frequent signals; −%32 in the backtest"),
+    ("Sağdaki sayı, son mumun hacminin normale göre katı; mum yeni açıldıysa düşük görünür. Bot 15 dakikada bir, mum kapanınca karar verir; bu ekran emir vermez.",
+     "The number on the right is the latest candle's volume versus normal; it looks low right after a candle opens. The bot decides every 15 minutes, when the candle closes; this screen places no orders."),
+    ("VWAP kapalı", "VWAP is off"), ("VWAP açık", "VWAP is on"), ("VWAP'ı kapat", "Turn off VWAP"), ("Kaydedildi: VWAP kapalı", "Saved: VWAP is off"),
+    ("Kırılımla birlikte testte −%80; 90 günde paranın yarısını kaybetme olasılığı %46", "With breakout, −%80 in the backtest; %46 chance to lose half the money in 90 days"),
+    ("Kırılım kapalı; VWAP tek başına testte kaldıraçsız −%32", "Breakout is off; VWAP alone made −%32 in the backtest without leverage"),
+    ("Futures'ta açık", "open in Futures"), ("haber yasağı", "news ban"), ("yer yok: 5 işlem açık", "no room: 5 trades open"),
     ("VWAP'ı aç", "Turn on VWAP"), ("Onayla", "Confirm"), ("Kaydedildi: VWAP açık; bot sonraki mumda bakar", "Saved: VWAP is on; the bot checks at the next candle"),
-    ("Kopyalandı", "Copied"), ("Masa kapalı olduğu için VWAP açılmadı", "The desk is off, so VWAP was not turned on"),
+    ("Kopyalandı", "Copied"), ("Masa kapalı olduğu için VWAP değişmedi", "The desk is off, so VWAP was not changed"),
 ):
     EN.setdefault(_key(_s), _val(_s, _v))
 

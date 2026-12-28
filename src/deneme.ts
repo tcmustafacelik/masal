@@ -4,7 +4,9 @@
  * Ayar: buluttaki şifreli ayarlarda "deneme"; kayıt: şifreli kutudaki "denr". Kapalı ve bütçesiz gelir; yalnız "Kaydet ve aç" ile başlar. */
 const DN_DEF = {on: false, budget: 0, lev: 3, brk: true, vwap: false, fund: false, stop_pct: 50, start: 0}, DN_MIN = 15;
 /** Kaldıraç → [geçmiş testin sonucu %, 90 günde paranın yarısını kaybetme olasılığı %]; yalnız kırılım kuralı, 1.04–24.12.2026 */
-const DN_LEV: Record<number, [number, number]> = {1: [-17, 0], 2: [-34, 2], 3: [-49, 15], 5: [-73, 44], 10: [-96, 76], 20: [-100, 93]};
+const DN_LEV: Record<number, [number, number]> = {1: [-15, 0], 2: [-25, 1], 3: [-39, 10], 5: [-64, 42], 10: [-100, 86], 20: [-100, 90]};
+/** Kırılım + VWAP birlikte: kaldıraç → [test kaybı %, 90 günde yarısını kaybetme olasılığı %] (28.12.2026 ölçümü; aynı dönem, tek yön %0,1 ücret + kayma) */
+const DN_TWO: Record<number, [number, number]> = {1: [42, 0], 2: [65, 12], 3: [80, 46], 5: [94, 80], 10: [100, 99], 20: [100, 100]};
 /** Kural: [ayar anahtarı, ad, simge, renk, test sonucu %, açıklama] */
 const DN_RULE: [string, string, string, string, number, string][] = [
   ['brk', 'Kırılım', 'i-bolt', 'v', -16, 'Fiyat son 24 saatin en yükseğini ya da en düşüğünü 6 kat hacimle aşınca girer.'],
@@ -129,14 +131,22 @@ function dnRadRow(x: DnRad, s: any): [number, string, string, boolean] {
   if (s.vwap && x.turn) {const d = -x.turn * x.vw; out.push([Math.min(1, x.vr / 2) * .5 + near(d, .015) * .5, d < 0 ? 'VWAP\'ı geçti' : `VWAP\'a ${pc(d)}`, `${nf(x.vr, 1)} / 2 kat`, d < 0 && x.vr >= 2])}
   return out.sort((a, b) => +b[3] - +a[3] || b[0] - a[0])[0] || [0, 'şart oluşmadı', `${nf(x.vr, 1)} kat`, false];
 }
+/** Şart tamam olsa bile bu coinde işlem açılmaz mı? Botun bakacağı engellerin ekranda bilinenleri ('' yoksa) */
+function dnRadNo(c: string): string {
+  const A: any = S, H: any = A?.haber, P: any[] = dnR()?.positions || [];
+  if ((A?.levr?.positions || []).some((p: any) => p.sym === c)) return 'Futures\'ta açık';
+  if (banAll(kmSt()).includes(banKey(c))) return 'kara listede';
+  if (H && H.mode !== 'uyari' && (H.bans || []).some((b: any) => b?.sym === c)) return 'haber yasağı';
+  return P.length >= 5 ? 'yer yok: 5 işlem açık' : '';
+}
 function dnRadH(): string {
   const s = dnSet(); if (!s.brk && !s.vwap) return '';
   const P: any[] = dnR()?.positions || [], L = DN_COINS.filter(c => DN_RD.v[c]).map(c => ({c, r: dnRadRow(DN_RD.v[c], s)})).sort((a, b) => +b.r[3] - +a.r[3] || b.r[0] - a.r[0]);
-  const left = Math.max(1, Math.ceil((9e5 - Date.now() % 9e5) / 6e4));
-  return `<h2 class="mh">${ic('i-target')}Sinyal radarı<span class="hsum">karara ${left} dk</span></h2><div class="card dnrd">${L.length ? L.map(({c, r}) => {const o = P.some(p => p.sym === c);
-    return `<div class="dnrr${r[3] && !o ? ' hot' : ''}"><b>${DN_CN[c] || c}</b><span>${o ? 'işlem açık' : r[3] ? 'şart tamam, kapanış bekleniyor' : r[1]}</span><em>${r[2]}</em><i class="dnrb"><u style="width:${(r[0] * 100).toFixed(0)}%"></u></i></div>`}).join('') : DN_RD.t && !DN_RD.busy ? `<div class="empty">${ic('i-target')}<div>Fiyatlar alınamadı</div></div>` : skRows(4)}
-    <p class="dnn">Sağdaki sayı, son mumun hacminin normale göre katı. Bot 15 dakikada bir, mum kapanınca karar verir; bu ekran emir vermez.</p>
-    ${s.vwap ? '' : `<div class="dnvw"><span><b>VWAP kapalı</b><small>Açılınca sinyal sıklaşır; geçmiş testte −%32</small></span><button type="button" class="btn${DN_VARM ? ' kwarn' : ''}" data-dn="vwap"${DN_BUSY ? ' disabled' : ''}>${DN_VARM ? 'Onayla' : 'VWAP\'ı aç'}</button></div>`}</div>`;
+  const left = Math.max(1, Math.ceil((9e5 - Date.now() % 9e5) / 6e4)), [tot, half] = DN_TWO[s.lev] || DN_TWO[3], can = s.brk || s.fund;
+  return `<h2 class="mh">${ic('i-target')}Sinyal radarı<span class="hsum">karara ${left} dk</span></h2><div class="card dnrd">${L.length ? L.map(({c, r}) => {const o = P.some(p => p.sym === c), no = o ? '' : dnRadNo(c);
+    return `<div class="dnrr${r[3] && !o && !no ? ' hot' : ''}${no ? ' no' : ''}"><b>${DN_CN[c] || c}</b><span>${o ? 'işlem açık' : no || (r[3] ? 'şart tamam, kapanış bekleniyor' : r[1])}</span><em>${r[2]}</em><i class="dnrb"><u style="width:${(r[0] * 100).toFixed(0)}%"></u></i></div>`}).join('') : DN_RD.t && !DN_RD.busy ? `<div class="empty">${ic('i-target')}<div>Fiyatlar alınamadı</div></div>` : skRows(4)}
+    <p class="dnn">Sağdaki sayı, son mumun hacminin normale göre katı; mum yeni açıldıysa düşük görünür. Bot 15 dakikada bir, mum kapanınca karar verir; bu ekran emir vermez.</p>
+    ${s.vwap && !can ? '' : `<div class="dnvw"><span><b>${s.vwap ? 'VWAP açık' : 'VWAP kapalı'}</b><small>${s.brk ? `Kırılımla birlikte testte −%${tot}; 90 günde paranın yarısını kaybetme olasılığı %${half}` : 'Kırılım kapalı; VWAP tek başına testte kaldıraçsız −%32'}</small></span><button type="button" class="btn${DN_VARM ? ' kwarn' : ''}" data-dn="vwap"${DN_BUSY ? ' disabled' : ''}>${DN_VARM ? 'Onayla' : s.vwap ? 'VWAP\'ı kapat' : 'VWAP\'ı aç'}</button></div>`}</div>`;
 }
 /** Radarın mumları: Atılım ekranı açıkken 30 sn'de bir, yalnız herkese açık fiyat */
 async function dnRadar() {
@@ -148,15 +158,15 @@ async function dnRadar() {
   DN_RD.t = Date.now(); DN_RD.busy = false; DN_RD.v = v;
   if (DN_ON) dnDraw();
 }
-/** VWAP kuralını masa açıkken ekler: yalnız kullanıcının iki dokunuşuyla; bütçe, kaldıraç, zarar sınırı ve açık işlemler aynı kalır */
+/** VWAP kuralını masa açıkken açar (iki dokunuş) ya da kapatır (tek dokunuş; riski azaltır). Yalnız vwap alanı değişir; açık işlemler kendi kuralıyla
+ *  sürer. Tek kural VWAP ise kapatılmaz: kuralsız masa kapanmış sayılır */
 async function dnVwap() {
-  if (DN_BUSY || !dnSet().on) return;
-  if (!DN_VARM) {DN_VARM = 1; setTimeout(() => {DN_VARM = 0; if (DN_ON) dnDraw()}, 5000); dnDraw(); return}
-  DN_VARM = 0; DN_BUSY = true; dnDraw();
-  let was = false;
-  const ok = await cloudPatch((o, cloud) => {const d = (o as any).deneme; if (d?.on === true) {d.vwap = true; if (cloud) was = true}}, 'Atılım masası');
+  const s = dnSet(), on = !s.vwap; if (DN_BUSY || !s.on) return;
+  if (on && !DN_VARM) {DN_VARM = 1; setTimeout(() => {DN_VARM = 0; if (DN_ON) dnDraw()}, 5000); dnDraw(); return}
+  DN_VARM = 0; DN_BUSY = true; dnDraw(); let was = false;
+  const ok = await cloudPatch((o, cloud) => {const d = (o as any).deneme, y = d?.on === true && (on || d.brk === true || d.fund === true); if (cloud) was = y; if (y) d.vwap = on}, 'Atılım masası');
   DN_BUSY = false;
-  toast(ok ? was ? 'Kaydedildi: VWAP açık; bot sonraki mumda bakar' : 'Masa kapalı olduğu için VWAP açılmadı' : 'Kaydedilemedi, tekrar dene', ok ? '' : patchWhy());
+  toast(!ok ? 'Kaydedilemedi, tekrar dene' : !was ? 'Masa kapalı olduğu için VWAP değişmedi' : on ? 'Kaydedildi: VWAP açık; bot sonraki mumda bakar' : 'Kaydedildi: VWAP kapalı', ok ? '' : patchWhy());
   dnDraw(); if (S) render();
 }
 function dnTopH(ed: boolean): string {

@@ -1,12 +1,21 @@
 {
-  "version": "1.209.0",
+  "version": "1.209.1",
   "date": "2026-12-28",
   "notes": [
-    "Koyu tema yenilendi: lacivert zemin, eşit kutular, ince kenarlık; seçili kutu hafif ışıklı",
-    "Küçük hareketler: iskelet ekran, dolan halka, sayaç, büyüyen çubuklar, kayan sekme, Kopyalandı ve Kaydedildi onayı",
-    "Atılım'da Sinyal radarı: hangi coin sinyale ne kadar yakın, canlı görünür; VWAP kuralı masa açıkken iki dokunuşla açılır"
+    "Atılım: VWAP'ın gerçek riski düğmenin yanında yazar, masa açıkken tek dokunuşla kapatılır; kaldıraç tablosu yeni ölçümle",
+    "Sinyal radarı işlem açılamayacak coini nedeniyle gösterir",
+    "Atılım'dan dönen paranın korunması sağlamlaştı"
   ],
   "history": [
+    {
+      "version": "1.209.1",
+      "date": "2026-12-28",
+      "notes": [
+        "Atılım: VWAP'ın gerçek riski düğmenin yanında yazar, masa açıkken tek dokunuşla kapatılır; kaldıraç tablosu yeni ölçümle",
+        "Sinyal radarı işlem açılamayacak coini nedeniyle gösterir",
+        "Atılım'dan dönen paranın korunması sağlamlaştı"
+      ]
+    },
     {
       "version": "1.209.0",
       "date": "2026-12-28",
@@ -115,14 +124,6 @@
       "notes": [
         "Aktarımlar bağımsız denetimden geçti: kilitli para uyarısı, geç açılan para ve hata açıklamaları düzeltildi.",
         "Simya'da adı sonradan düzelen satışların kâr/zararı iki kez sayılmaz."
-      ]
-    },
-    {
-      "version": "1.205.1",
-      "date": "2026-12-28",
-      "notes": [
-        "Coin adları artık kısaltılmaz; adı bulunamayan Simya tokenlerinin adı sonradan tamamlanır. Listelerde tutarlar aynı hizada.",
-        "Son hareketler'de 1.000 USDT'nin üstündeki Futures sonucu artık doğru yazılır."
       ]
     }
   ]
