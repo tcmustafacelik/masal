@@ -1,4 +1,4 @@
-const APP_VERSION='1.207.2';
+const APP_VERSION='1.207.3';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -1612,7 +1612,7 @@ function renderXfer(){
     return `<button data-dust="${k}"><span class="xrt">${xEnd(f)}${ic('i-chev')}<span class="xe e5">${to}</span></span><b>${XEND[f][0]}</b><small>${l.length?`${l.length} coin · ${U(u,2)}`:'artık yok'}</small></button>`}).join('');
   const desk=['g2f','f2g','gs2g','gs2f'].map(k=>{const [f,t,sub]=XDIR[k],sh=(e: string)=>e==='g'?'Fon':XEND[e][0];return `<button data-x="${k}"><span class="xrt">${xEnd(f)}${ic('i-chev')}${xEnd(t)}</span><b>${sh(f)} → ${sh(t)}</b><small>${sub}</small></button>`}).join('');
   const sm=X?.split?.mode,mp: any=X?.mpay||{};
-  const auto=sm==='simya'?'Yeni yatırılan para Simya\'ya gider.':sm==='split'?'Yeni yatırılan para yarı Futures, yarı Global.':'Yeni yatırılan para OKX TR\'de kalır.';
+  const auto=sm==='simya'?smShut()?'Yeni yatırılan para Simya\'ya gider; Simya\'nın alım kapısı kapalı, SOL olarak bekler.':'Yeni yatırılan para Simya\'ya gider.':sm==='split'?'Yeni yatırılan para yarı Futures, yarı Global.':'Yeni yatırılan para OKX TR\'de kalır.';
   const acc=+mp.acc||0,busyAmt=+mp.busy||0;
   const fold=(id: string,title: string,sub: string,body: string,c='')=>`<div class="kvfold${XOPEN.has(id)?' on':''}"><button type="button" class="kvfh ${c}" data-xopen="${id}"><span class="kvfi">${ic('i-chev')}</span><b>${title}</b><small>${sub}</small></button>${XOPEN.has(id)?`<div class="kvfb xf">${body}</div>`:''}</div>`;
   const pBtn=(p: number)=>{const e=kvEst(KV_FROM,KV_TO,p),off=kind==='off'||e==null||e<1;
@@ -2138,9 +2138,9 @@ document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest?
 const NOPEN=new Set<string>(),NSEL='main .mnote,main .hint,main .catt .car small,main .warn>div,main #nowSec p,main .xw';
 const noteKey=(e: Element)=>(e.textContent||'').trim().slice(0,40);
 /** Uzun açıklama: tek satır görünür (yarım satır hiç görünmez), sonunda küçük "i"; dokununca tamamı açılır, yeniden dokununca kapanır.
- *  Ekran yenilense de açık olan açık kalır (metnin başıyla tanınır). Düğme ya da bağlantı içeren açıklamaya dokunulmaz. */
+ *  Ekran yenilense de açık olan açık kalır (metnin başıyla tanınır). Düğme ya da bağlantı içeren açıklamaya ve data-tam işaretli önemli uyarıya dokunulmaz. */
 function noteWrap(){document.querySelectorAll<HTMLElement>(NSEL).forEach(e=>{
-  if(e.dataset.nw||e.querySelector('button,a,input,.ncl'))return;const t=(e.textContent||'').trim();if(t.length<64)return;
+  if(e.dataset.nw||e.dataset.tam||e.querySelector('button,a,input,.ncl'))return;const t=(e.textContent||'').trim();if(t.length<64)return;
   (e as any)._o=e.innerHTML;e.dataset.nw='1';const sp=document.createElement('span');sp.className='ncl';while(e.firstChild)sp.appendChild(e.firstChild);
   e.appendChild(sp);const b=document.createElement('button');b.type='button';b.className='ni';b.setAttribute('aria-label','Ayrıntı');b.textContent='i';e.appendChild(b);
   e.classList.add('nwr');if(NOPEN.has(noteKey(e)))e.classList.add('nopen')})}
@@ -3398,6 +3398,8 @@ function spotExtra(){const L: any=S?.strategies?.live;if(!L?.halted)return '';
   const set=!!(draft as any).live_reset&&(draft as any).live_reset!==(orig as any)?.live_reset;
   return `<div style="margin:4px 0 8px"><button class="btn xsync${set?' on':''}" type="button" id="spotReset">${ic('i-refresh')}${set?'Kaydedince yeniden başlar':'Acil freni kaldır, yeniden başlat'}</button>
     <p class="hint">Fren devrede: ${escH(String(L.halt_reason||''))}. OKX TR'ye para yatırdıysan bütçeyi (Kasa) yatırdığın tutara göre gir, sonra buna dokunup kaydet. Bot bu bütçeyle temiz başlar.</p></div>`}
+/** Simya'nın yeni otomatik alım kapısı kapalı mı (herkese açık özet: yalnız açık / kapalı) */
+const smShut=(): boolean=>(S as any)?.live_public?.simya_kapi==='kapalı';
 /** Ayarlar › Kasalar: OKX TR'ye yeni yatırılan paranın ne olacağı (karolarla seçilir) */
 const SPLIT_OPTS: [string,string,string,string][]=[['simya','i-bolt','Simya öncelikli','yeni yatırma Simya\'ya'],['split','i-layers','Bölüştür','yarısı Futures · yarısı Global spot'],['off','i-bank','OKX TR\'de kalsın','elle aktarırsın']];
 function splitExtra(): string{const x: any=(draft as any).xfer||{},v=x.auto_split==='simya'?'simya':x.auto_split==='off'?'off':'split',sp: any=(S as any)?.xfer?.split,l=sp?.last;
@@ -3408,7 +3410,7 @@ function splitExtra(): string{const x: any=(draft as any).xfer||{},v=x.auto_spli
   const last=v==='simya'&&l?.simya?` <span>Son: Simya +${U(+l.simya,2)}.</span>`:v==='split'&&l?` <span>Son: Futures +${U(+l.fut||0,2)} · Global spot +${U(+l.gs||0,2)}.</span>`:'';
   return `<div class="field" style="border:0;padding-bottom:6px"><div class="lb"><b>Yeni yatırılan para</b><span class="h">Bankadan OKX TR'ye yatırdığın para</span></div></div>
    <div class="tiles spl" data-g="asplit" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px">${SPLIT_OPTS.map(([k,i,n,sub])=>tile(v===k,k,i,n,sub)).join('')}</div>
-   <p class="hint" style="margin:0 2px 12px">${body}${pend?` <span>Bekleyen: ${pend}.</span>`:''}${last}</p>${mpayHint()}`}
+   <p class="hint" style="margin:0 2px 12px">${body}${pend?` <span>Bekleyen: ${pend}.</span>`:''}${last}</p>${v==='simya'&&smShut()?`<div class="warn" style="margin:0 0 14px">${ic('i-info')}<div data-tam="1">Simya\'nın alım kapısı şu an kapalı: gönderilen para SOL olarak bekler, kapı açılana kadar yeni token alınmaz ve değeri SOL fiyatıyla değişir. Beklemesin dersen "OKX TR\'de kalsın" seç.</div></div>`:''}${mpayHint()}`}
 /** Simya payı (bot/transfer._mpay_step): birikim, yoldaki tutar ve gönderilmeme sebebi. Kayıt şifreli (kilit kapalıyken yok). */
 const mpayP=(): any=>{const m=(S as any)?.xfer?.mpay;return m&&typeof m==='object'?m:null};
 /** [birikim yazısı, sebep] */

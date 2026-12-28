@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.207.2';
+const APP_VERSION = '1.207.3';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -2531,7 +2531,7 @@ function renderXfer() {
     }).join('');
     const desk = ['g2f', 'f2g', 'gs2g', 'gs2f'].map(k => { const [f, t, sub] = XDIR[k], sh = (e) => e === 'g' ? 'Fon' : XEND[e][0]; return `<button data-x="${k}"><span class="xrt">${xEnd(f)}${ic('i-chev')}${xEnd(t)}</span><b>${sh(f)} → ${sh(t)}</b><small>${sub}</small></button>`; }).join('');
     const sm = X?.split?.mode, mp = X?.mpay || {};
-    const auto = sm === 'simya' ? 'Yeni yatırılan para Simya\'ya gider.' : sm === 'split' ? 'Yeni yatırılan para yarı Futures, yarı Global.' : 'Yeni yatırılan para OKX TR\'de kalır.';
+    const auto = sm === 'simya' ? smShut() ? 'Yeni yatırılan para Simya\'ya gider; Simya\'nın alım kapısı kapalı, SOL olarak bekler.' : 'Yeni yatırılan para Simya\'ya gider.' : sm === 'split' ? 'Yeni yatırılan para yarı Futures, yarı Global.' : 'Yeni yatırılan para OKX TR\'de kalır.';
     const acc = +mp.acc || 0, busyAmt = +mp.busy || 0;
     const fold = (id, title, sub, body, c = '') => `<div class="kvfold${XOPEN.has(id) ? ' on' : ''}"><button type="button" class="kvfh ${c}" data-xopen="${id}"><span class="kvfi">${ic('i-chev')}</span><b>${title}</b><small>${sub}</small></button>${XOPEN.has(id) ? `<div class="kvfb xf">${body}</div>` : ''}</div>`;
     const pBtn = (p) => {
@@ -3474,7 +3474,7 @@ const NOPEN = new Set(), NSEL = 'main .mnote,main .hint,main .catt .car small,ma
 const noteKey = (e) => (e.textContent || '').trim().slice(0, 40);
 function noteWrap() {
     document.querySelectorAll(NSEL).forEach(e => {
-        if (e.dataset.nw || e.querySelector('button,a,input,.ncl'))
+        if (e.dataset.nw || e.dataset.tam || e.querySelector('button,a,input,.ncl'))
             return;
         const t = (e.textContent || '').trim();
         if (t.length < 64)
@@ -5756,6 +5756,7 @@ function spotExtra() {
     return `<div style="margin:4px 0 8px"><button class="btn xsync${set ? ' on' : ''}" type="button" id="spotReset">${ic('i-refresh')}${set ? 'Kaydedince yeniden başlar' : 'Acil freni kaldır, yeniden başlat'}</button>
     <p class="hint">Fren devrede: ${escH(String(L.halt_reason || ''))}. OKX TR'ye para yatırdıysan bütçeyi (Kasa) yatırdığın tutara göre gir, sonra buna dokunup kaydet. Bot bu bütçeyle temiz başlar.</p></div>`;
 }
+const smShut = () => S?.live_public?.simya_kapi === 'kapalı';
 const SPLIT_OPTS = [['simya', 'i-bolt', 'Simya öncelikli', 'yeni yatırma Simya\'ya'], ['split', 'i-layers', 'Bölüştür', 'yarısı Futures · yarısı Global spot'], ['off', 'i-bank', 'OKX TR\'de kalsın', 'elle aktarırsın']];
 function splitExtra() {
     const x = draft.xfer || {}, v = x.auto_split === 'simya' ? 'simya' : x.auto_split === 'off' ? 'off' : 'split', sp = S?.xfer?.split, l = sp?.last;
@@ -5766,7 +5767,7 @@ function splitExtra() {
     const last = v === 'simya' && l?.simya ? ` <span>Son: Simya +${U(+l.simya, 2)}.</span>` : v === 'split' && l ? ` <span>Son: Futures +${U(+l.fut || 0, 2)} · Global spot +${U(+l.gs || 0, 2)}.</span>` : '';
     return `<div class="field" style="border:0;padding-bottom:6px"><div class="lb"><b>Yeni yatırılan para</b><span class="h">Bankadan OKX TR'ye yatırdığın para</span></div></div>
    <div class="tiles spl" data-g="asplit" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px">${SPLIT_OPTS.map(([k, i, n, sub]) => tile(v === k, k, i, n, sub)).join('')}</div>
-   <p class="hint" style="margin:0 2px 12px">${body}${pend ? ` <span>Bekleyen: ${pend}.</span>` : ''}${last}</p>${mpayHint()}`;
+   <p class="hint" style="margin:0 2px 12px">${body}${pend ? ` <span>Bekleyen: ${pend}.</span>` : ''}${last}</p>${v === 'simya' && smShut() ? `<div class="warn" style="margin:0 0 14px">${ic('i-info')}<div data-tam="1">Simya\'nın alım kapısı şu an kapalı: gönderilen para SOL olarak bekler, kapı açılana kadar yeni token alınmaz ve değeri SOL fiyatıyla değişir. Beklemesin dersen "OKX TR\'de kalsın" seç.</div></div>` : ''}${mpayHint()}`;
 }
 const mpayP = () => { const m = S?.xfer?.mpay; return m && typeof m === 'object' ? m : null; };
 function mpayTxt() {
