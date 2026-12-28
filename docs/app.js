@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.207.0';
+const APP_VERSION = '1.207.1';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -3248,8 +3248,11 @@ document.addEventListener('click', e => {
     openCoin(c.dataset.coin);
 });
 let VIEW = 'home';
+let ovN = 0;
 function overlayView(on) {
+    const n0 = ++ovN;
     setTimeout(fitGuard, 200);
+    setTimeout(ofBar, 0);
     document.getElementById('deck').hidden = on;
     if (on)
         document.getElementById('ovw').hidden = true;
@@ -3258,7 +3261,8 @@ function overlayView(on) {
     for (const id of ['futv', 'kasav', 'homev', 'gspotv', 'viopv', 'memev'])
         document.getElementById(id).hidden = true;
     if (!on)
-        setTimeout(() => showView(VIEW), 0);
+        setTimeout(() => { if (n0 === ovN)
+            showView(VIEW); }, 0);
 }
 function showView(v) {
     if (isGuest())
@@ -6667,7 +6671,7 @@ addEventListener('popstate', () => {
 let navReady = false;
 function navSave() { if (!navReady)
     return; try {
-    sessionStorage.setItem('masal_nav', JSON.stringify({ v: VIEW, set: !document.getElementById('setv').hidden, stab: STAB, y: Math.round(scrollY) }));
+    sessionStorage.setItem('masal_nav', JSON.stringify({ v: VIEW, of: OF_ON ? 1 : OF_RET ? 2 : 0, set: !document.getElementById('setv').hidden, stab: STAB, y: Math.round(scrollY) }));
 }
 catch (e) { } }
 {
@@ -6689,8 +6693,15 @@ catch (e) { } }
             STAB = n.stab || 'spot';
             showSettings(true);
         }
+        else if ((n.of === 1 || n.of === 2 && n.v === 'home') && !isGuest())
+            showOfis(true);
         else if (n.v && n.v !== 'home')
             showView(n.v);
+        if (n.of === 2 && n.v !== 'home' && !isGuest()) {
+            VIEW = n.v;
+            OF_RET = true;
+            ofBar();
+        }
         navReady = true;
         let k = 0;
         const go = () => { scrollTo(0, n.y || 0); if (++k < 6 && Math.abs(scrollY - (n.y || 0)) > 4)

@@ -1,4 +1,4 @@
-const APP_VERSION='1.207.0';
+const APP_VERSION='1.207.1';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -2005,8 +2005,9 @@ document.addEventListener('click',e=>{
 /* ---------- Bölümler: Spot (OKX TR botu), Global spot, Futures (kaldıraç masası), Kasalar — her biri ayrı ekranda ---------- */
 let VIEW='home';
 /** Tam ekran bir pencere (ayarlar, geçmiş, ajan masası) açılınca bölümler ve sekmeler gizlenir; kapanınca kalınan bölüme dönülür */
-function overlayView(on: boolean){setTimeout(fitGuard,200);document.getElementById('deck').hidden=on;if(on)document.getElementById('ovw').hidden=true;else setTimeout(renderOverview,0);for(const id of ['futv','kasav','homev','gspotv','viopv','memev'])document.getElementById(id).hidden=true;
-  if(!on)setTimeout(()=>showView(VIEW),0)}
+let ovN=0; // art arda iki pencere (ör. Kurallar kapanıp Ayarlar açılırken) bölüm ekranı alttan görünmesin
+function overlayView(on: boolean){const n0=++ovN;setTimeout(fitGuard,200);setTimeout(ofBar,0);document.getElementById('deck').hidden=on;if(on)document.getElementById('ovw').hidden=true;else setTimeout(renderOverview,0);for(const id of ['futv','kasav','homev','gspotv','viopv','memev'])document.getElementById(id).hidden=true;
+  if(!on)setTimeout(()=>{if(n0===ovN)showView(VIEW)},0)}
 function showView(v: string){
   if(isGuest())v='home'; // misafirde tek ekran (özet)
   VIEW=v;const m: Record<string,string>={home:'homev',spot:'mainv',gspot:'gspotv',fut:'futv',kasa:'kasav',viop:'viopv',meme:'memev'};
@@ -3851,13 +3852,14 @@ addEventListener('popstate', () => {
 
 /* ---------- sayfa yenilenince aynı yerde kal: bölüm, ayarlar sekmesi ve kaydırma konumu (bu sekmede saklanır) ---------- */
 let navReady=false;
-function navSave(){if(!navReady)return;try{sessionStorage.setItem('masal_nav',JSON.stringify({v:VIEW,set:!document.getElementById('setv').hidden,stab:STAB,y:Math.round(scrollY)}))}catch(e){}}
+function navSave(){if(!navReady)return;try{sessionStorage.setItem('masal_nav',JSON.stringify({v:VIEW,of:OF_ON?1:OF_RET?2:0,set:!document.getElementById('setv').hidden,stab:STAB,y:Math.round(scrollY)}))}catch(e){}}
 {let t: any=0;addEventListener('scroll',()=>{clearTimeout(t);t=setTimeout(navSave,250)},{passive:true})}
 (function navRestore(){
   let n: any=null;try{n=JSON.parse(sessionStorage.getItem('masal_nav')||'null')}catch(e){}
   if(!n){navReady=true;return}
   setTimeout(()=>{
-    if(n.set){STAB=n.stab||'spot';showSettings(true)}else if(n.v&&n.v!=='home')showView(n.v);
+    if(n.set){STAB=n.stab||'spot';showSettings(true)}else if((n.of===1||n.of===2&&n.v==='home')&&!isGuest())showOfis(true);else if(n.v&&n.v!=='home')showView(n.v);
+    if(n.of===2&&n.v!=='home'&&!isGuest()){VIEW=n.v;OF_RET=true;ofBar()} // ofisten açılmış masa: yenilenince de ofise dönülebilir
     navReady=true;let k=0;const go=()=>{scrollTo(0,n.y||0);if(++k<6&&Math.abs(scrollY-(n.y||0))>4)setTimeout(go,400)};setTimeout(go,300);
   },60);
 })();

@@ -1,11 +1,19 @@
 {
-  "version": "1.207.0",
+  "version": "1.207.1",
   "date": "2026-12-28",
   "notes": [
-    "Yeni ekran: Canlı Ofis. Masalarını tek bakışta gör: çalışan, işlemde, molada, duran, kapalı ve kararını bekleyen. Özet'ten açılır.",
-    "Ofis yalnız izlenir: oradan alım satım ya da aç / kapa yapılmaz. Masaya dokununca kendi ekranı açılır, geri dönünce ofise dönersin."
+    "Canlı Ofis: işlem açamayan masa artık çalışıyor görünmez; kapalı, bugünlük duran ve tamamen duran masalar ayrıldı.",
+    "Ofiste haber yasağı ve trend avcısı da görünür. Sayfa yenilenince ofiste kalırsın."
   ],
   "history": [
+    {
+      "version": "1.207.1",
+      "date": "2026-12-28",
+      "notes": [
+        "Canlı Ofis: işlem açamayan masa artık çalışıyor görünmez; kapalı, bugünlük duran ve tamamen duran masalar ayrıldı.",
+        "Ofiste haber yasağı ve trend avcısı da görünür. Sayfa yenilenince ofiste kalırsın."
+      ]
+    },
     {
       "version": "1.207.0",
       "date": "2026-12-28",
@@ -110,14 +118,6 @@
       "notes": [
         "Simya: son 7 günün denemeleri ortalamada eksiyse yeni otomatik alım durur, artıya dönünce kendiliğinden açılır. Elle alım ve eldeki tokenlerin satış kuralları sürer. Yeniden başlat artık küçülen işlem payını sıfırlamaz.",
         "Hisse: bot artık seçtiği listeyi, seçimde görmediği haftalarda da sınar (26 hafta). Sonuç artıda değilse yeni otomatik giriş kapanır, açık pozisyonlar yönetilir. Geçmiş test hafta sonu girişlerini saymaz."
-      ]
-    },
-    {
-      "version": "1.195.0",
-      "date": "2026-12-27",
-      "notes": [
-        "Futures sekmesinde yeni Deneme masası: videodaki üç giriş fikrinin bizim yorumumuz, kendi bütçesi, kaldıracı, zarar sınırı ve aç / kapa düğmesiyle. Kapalı ve bütçesiz gelir; geçmiş test sonucu ekranda yazar.",
-        "Deneme masası öteki masaların parasını kullanmaz, aynı coinde Futures ile birlikte işlem açmaz; zararı portföy frenini devreye sokmaz."
       ]
     }
   ]

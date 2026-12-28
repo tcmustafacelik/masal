@@ -109,7 +109,7 @@ function kmStatus(who: string): [string, string] {
 }
 
 function showKural(on: boolean) {
-  if (!on && KM_ON && typeof ofBack === 'function' && OF_RET) {KM_ON = false; ofBack(); return} // Canlı Ofis'ten açıldıysa oraya dönülür
+  if (!on && KM_ON && OF_OV) {ofBack(); return} // Canlı Ofis'ten açıldıysa oraya dönülür
   KM_ON = on; overlayView(on); document.getElementById('mainv').hidden = on; document.getElementById('kuralv').hidden = !on;
   document.querySelector('header').hidden = on; scrollTo(0, 0);
   if (on) {kmDraw(); kmLoad(true)} else pollMarket();
@@ -403,7 +403,7 @@ async function kmSetBack(box: any) {
   if (!pw) {toast('Önce gerçek hesabın kilidini aç'); return}
   let o: any; try {o = await unseal(box, pw)} catch (e) {toast('Yedekteki ayarlar açılamadı (şifre farklı); hiçbir şey değişmedi'); return}
   if (!o || typeof o !== 'object' || Array.isArray(o) || !o.risk || !o.grid) {toast('Yedekteki ayarlar okunamadı; hiçbir şey değişmedi'); return}
-  KM_DRAFT = o; showKural(false); showSettings(true);
+  KM_DRAFT = o; OF_RET = OF_OV = false; showKural(false); showSettings(true);
 }
 /** app.ts loadSettings sonunda çağırır: bekleyen yedek ayarı varsa taslağa uygular (korunan alanlar hariç) */
 function kmAfterLoad() {
