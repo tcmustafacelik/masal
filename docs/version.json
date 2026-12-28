@@ -1,11 +1,21 @@
 {
-  "version": "1.209.3",
+  "version": "1.209.4",
   "date": "2026-12-28",
   "notes": [
-    "Atılım: temkinli test sonucunun yanında gerçeğe yakın maliyetli sonuç da yazar",
-    "Atılım: OKX'in senden aldığı gerçek işlem ücreti ekranda"
+    "Ekran tutarlılığı: parası yetmeyen Spot \"para yetersiz\" yazar, kapanış sayıları aynı hesapla, Hisse sekmesi kuruşlu",
+    "Atılım: test sonucu gerçek ücret ve temkinli hesap aralığıyla, en büyük düşüşle birlikte",
+    "Simya toplamı hangi tarihten beri sayıldığını yazar"
   ],
   "history": [
+    {
+      "version": "1.209.4",
+      "date": "2026-12-28",
+      "notes": [
+        "Ekran tutarlılığı: parası yetmeyen Spot \"para yetersiz\" yazar, kapanış sayıları aynı hesapla, Hisse sekmesi kuruşlu",
+        "Atılım: test sonucu gerçek ücret ve temkinli hesap aralığıyla, en büyük düşüşle birlikte",
+        "Simya toplamı hangi tarihten beri sayıldığını yazar"
+      ]
+    },
     {
       "version": "1.209.3",
       "date": "2026-12-28",
@@ -115,14 +125,6 @@
       "notes": [
         "Menüde bir yere dokununca ekranın iki kez açılmış gibi yanıp sönmesi düzeltildi.",
         "Özet ile Asistan, Spot ile çalışma modu artık aynı simgeyi kullanmıyor."
-      ]
-    },
-    {
-      "version": "1.207.1",
-      "date": "2026-12-28",
-      "notes": [
-        "Canlı Ofis: işlem açamayan masa artık çalışıyor görünmez; kapalı, bugünlük duran ve tamamen duran masalar ayrıldı.",
-        "Ofiste haber yasağı ve trend avcısı da görünür. Sayfa yenilenince ofiste kalırsın."
       ]
     }
   ]

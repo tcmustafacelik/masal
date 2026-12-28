@@ -232,7 +232,7 @@ function hsDraw() {
   const t = document.getElementById('dkViop') as any, h = hsSet();
   // diğer sekmeler gibi para: Futures kasasının hisse payı (Toplam varlıktaki Hisse dilimiyle aynı hesap)
   const R: any = typeof liveF === 'function' ? liveF((S as any)?.levr) : null, hp = hsPct();
-  const s = dkTxt(!h.on || !h.list.length ? 'kapalı' : R && hp > 0 ? U(futSplit()[1], 0) : h.list.length + ' hisse');
+  const s = dkTxt(!h.on || !h.list.length ? 'kapalı' : R && hp > 0 ? (v => nf(v, Math.abs(v) > 0.005 && Math.abs(v) < 10 ? 2 : 0) + ' USDT')(+futSplit()[1] || 0) : h.list.length + ' hisse');
   if (t && t._t !== s) {t.textContent = s; t._t = s}
   if (VIEW !== 'viop') return;
   if (!HS_INS.length) hsLoad().then(() => {if (HS_INS.length) hsDraw()});
