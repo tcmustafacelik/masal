@@ -2099,6 +2099,10 @@ main.wrap:not([hidden]),.ovw:not([hidden]){animation:vin .16s ease-out}@keyframe
 /* başlık: zil görününce altı düğme; "Masal" kesilmesin */
 .ttl{min-width:0}.ttl b{overflow:visible;text-overflow:clip}
 
+/* 1.208.3 · açılan bölüm boş görünmez: saydamdan değil, yarı görünürden başlar. Atılım etiketi */
+.acin{animation:acgel .14s ease-out!important}@keyframes acgel{from{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.acin{animation:none!important}}
+.dk.at{background:var(--amber-bg);color:var(--gold)}
 /* 1.208.0 · videodan: uzun cümle kartın dışına taşmaz; Simya kutucukları kesilmez; kara liste aralığı */
 .now .st>div{flex:1 1 0;min-width:0}
 .mchips{display:flex!important;flex-wrap:wrap}.mchips em{flex:1 1 auto;overflow:visible;text-overflow:clip}.mchips em.w{text-align:center}
@@ -2399,11 +2403,11 @@ div.ofq{cursor:default}.ofl{padding:4px 12px}.ofr1+.ofr1{border-top:1px solid va
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script src="hisse.js?v=1.208.2"></script>
-<script src="meme.js?v=1.208.2"></script>
-<script src="kurallar.js?v=1.208.2"></script>
-<script src="deneme.js?v=1.208.2"></script>
-<script src="ofis.js?v=1.208.2"></script>
-<script src="app.js?v=1.208.2"></script>
+<script src="hisse.js?v=1.208.3"></script>
+<script src="meme.js?v=1.208.3"></script>
+<script src="kurallar.js?v=1.208.3"></script>
+<script src="deneme.js?v=1.208.3"></script>
+<script src="ofis.js?v=1.208.3"></script>
+<script src="app.js?v=1.208.3"></script>
 </body>
 </html>

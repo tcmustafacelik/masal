@@ -1,10 +1,19 @@
 {
-  "version": "1.208.2",
+  "version": "1.208.3",
   "date": "2026-12-28",
   "notes": [
-    "Futures: para masadan çekilince zarar sınırı masada kalan paraya göre küçülür"
+    "Futures bütçe farkının nedeni yazar; zarar sınırı kalan yerlerde de aynı; karşılaştırma listesine Atılım eklendi",
+    "Bağımsız denetimin bulduğu ender durumlar kapatıldı: eksik gelen bakiye çekim sayılmaz, bot zinciri kopmaz"
   ],
   "history": [
+    {
+      "version": "1.208.3",
+      "date": "2026-12-28",
+      "notes": [
+        "Futures bütçe farkının nedeni yazar; zarar sınırı kalan yerlerde de aynı; karşılaştırma listesine Atılım eklendi",
+        "Bağımsız denetimin bulduğu ender durumlar kapatıldı: eksik gelen bakiye çekim sayılmaz, bot zinciri kopmaz"
+      ]
+    },
     {
       "version": "1.208.2",
       "date": "2026-12-28",
@@ -110,14 +119,6 @@
       "date": "2026-12-27",
       "notes": [
         "Hisse bölünmesinde stop boşluğu kapandı: miktar beklenenden farklı çıksa da zarar durdur yeni fiyatla hemen kurulur, bekleme süresiz uzamaz."
-      ]
-    },
-    {
-      "version": "1.201.0",
-      "date": "2026-12-27",
-      "notes": [
-        "Hisse bölünmesi ve ters bölünmede Masal artık pozisyonu kapatmaz ve korumasız bırakmaz: OKX ayarlamayı bitirince zarar durdur ve kâr al yeni fiyat ve miktarla yeniden kurulur.",
-        "Canlı fiyat akışı OKX'in 11 Ocak 2027'de kapatacağı 8443 portundan standart bağlantıya geçti."
       ]
     }
   ]
