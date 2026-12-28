@@ -1079,6 +1079,16 @@ def _other(c):
     return deneme.holds(c)
 
 
+def _say(e):
+    """Borsanın kullanıcıdan iş istediği retler düz Türkçe (1.205.0); ötekiler borsanın yazdığı gibi."""
+    s = str(e)
+    if "54092" in s:  # hisse / emtia vadelisi: hesap başına bir kez, yalnız uygulamadan onaylanır
+        return "OKX hisse vadelisi için onay istiyor: OKX Global uygulamasında bir hisse vadelisini açıp emir ekranında çıkan uyarıyı kabul et (54092)"
+    if "59113" in s:
+        return "OKX emir için 2. seviye kimlik doğrulaması istiyor: OKX Global uygulamasında kimlik doğrulamasını tamamla (59113)"
+    return s
+
+
 def _open(D, R, cfg, ev):
     _, c, side, px, dist, tpd, why = ev
     name = "UZUN" if side > 0 else "KISA"
@@ -1522,7 +1532,7 @@ def _loop():
             with _LOCK:
                 R["err"] = str(e)[:200]
                 if ev and ev[0] in ("open", "add"):
-                    _note(R, "risk", f"GERÇEK {ev[1]} {'eklenemedi' if ev[0] == 'add' else 'açılamadı'}: {e}")
+                    _note(R, "risk", f"GERÇEK {ev[1]} {'eklenemedi' if ev[0] == 'add' else 'açılamadı'}: {_say(e)}")
 
 
 def request_sync():

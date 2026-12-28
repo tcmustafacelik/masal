@@ -1,15 +1,25 @@
 {
-  "version": "1.204.1",
+  "version": "1.205.0",
   "date": "2026-12-28",
   "notes": [
-    "Renk kuralı tamamlandı: yeşil yalnız kâr, kırmızı yalnız zarar, satış ve uyarı. Hisse masası mürdüm oldu.", "Üst çubukta zil görününce Masal yazısı artık kesilmez. İngilizcede her masada aynı çıkan tutar ve sayılar düzeltildi."
+    "OKX TR'den çıkan aktarımlar OKX'in yeni seyahat kuralı alanıyla gönderilir. Gelen para gönderici bilgisi beklerken kilitlenirse telefona haber gelir.",
+    "OKX hisse vadelisi için onay isterse ne yapacağın düz Türkçe yazılır."
   ],
   "history": [
+    {
+      "version": "1.205.0",
+      "date": "2026-12-28",
+      "notes": [
+        "OKX TR'den çıkan aktarımlar OKX'in yeni seyahat kuralı alanıyla gönderilir. Gelen para gönderici bilgisi beklerken kilitlenirse telefona haber gelir.",
+        "OKX hisse vadelisi için onay isterse ne yapacağın düz Türkçe yazılır."
+      ]
+    },
     {
       "version": "1.204.1",
       "date": "2026-12-28",
       "notes": [
-        "Renk kuralı tamamlandı: yeşil yalnız kâr, kırmızı yalnız zarar, satış ve uyarı. Hisse masası mürdüm oldu.", "Üst çubukta zil görününce Masal yazısı artık kesilmez. İngilizcede her masada aynı çıkan tutar ve sayılar düzeltildi."
+        "Renk kuralı tamamlandı: yeşil yalnız kâr, kırmızı yalnız zarar, satış ve uyarı. Hisse masası mürdüm oldu.",
+        "Üst çubukta zil görününce Masal yazısı artık kesilmez. İngilizcede her masada aynı çıkan tutar ve sayılar düzeltildi."
       ]
     },
     {
@@ -107,13 +117,6 @@
         "Portföy freni düzeltildi: Simya ya da Futures başlangıcı sıfırlanınca fren artık yanlış devreye girmez. Takılı kalan fren kalktı, düşüş bu sürümden itibaren yeniden sayılır; zarar sınırları aynı.",
         "Fren devreye girince ve kalkınca telefona bildirim gelir.",
         "Bildirim servisi botu engellerse 'Bot durdu' uyarısı başka bir yoldan ertelenir; yanlış uyarı büyük ölçüde önlenir."
-      ]
-    },
-    {
-      "version": "1.194.1",
-      "date": "2026-12-24",
-      "notes": [
-        "OKX Global'de boşta yazan tutar artık doğrudan OKX'ten okunur; açık pozisyondaki para boşta sayılmaz. Simya'ya Hepsi gönderirken borsanın istediği küçük pay (yaklaşık %0,5) bırakılır, yetersiz bakiye hatası verirse bir kez biraz azıyla yeniden denenir."
       ]
     }
   ]

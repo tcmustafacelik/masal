@@ -501,6 +501,10 @@ def _m2g(g, job, X, N, note):
                     note(X, f"Global'e ulaştı: {usd:.2f} USDT")
                     N.add("money", "Simya'dan Global'e ulaştı", f"{usd:.2f} USDT", 3, ["x"])
                 return
+        if job.get("sol") and transfer.locked(g, job, job["sol"]) and time.time() * 1000 - job["sent_ts"] < 72 * 3600_000:
+            # para Global'e ulaşmış, gönderici bilgisi bekliyor: iş düşürülmez (kilit açılınca SOL satılıp aktarım tamamlanır)
+            transfer.ask_sender(job, N, "OKX Global", f"{float(job['sol']):.4f} SOL", "kendi cüzdanını")
+            return
         if time.time() * 1000 - job["sent_ts"] > 3 * 3600_000:
             raise RuntimeError("3 saattir Global'e ulaşmadı; işlem kodu uygulamadaki aktarım ayrıntısında")
         job["msg"] = "ağda; Global'e ulaşması bekleniyor"

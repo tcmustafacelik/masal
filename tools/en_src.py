@@ -2059,6 +2059,15 @@ for _s, _v in (
 ):
     EN.setdefault(_key(_s), _val(_s, _v))
 
+# 1.205.0 seyahat kuralı
+for _s, _v in (
+    ("OKX Global gönderici bilgisi istiyor: OKX Global uygulamasında bildirime dokun, göndericiyi doldur; onaylayınca aktarım sürer", "OKX Global asks for sender details: tap the notification in the OKX Global app and fill in the sender; the transfer continues once you confirm"),
+    ("OKX TR gönderici bilgisi istiyor: OKX TR uygulamasında bildirime dokun, göndericiyi doldur; onaylayınca aktarım sürer", "OKX TR asks for sender details: tap the notification in the OKX TR app and fill in the sender; the transfer continues once you confirm"),
+    ("OKX TR'den çıkan aktarımlar OKX'in yeni seyahat kuralı alanıyla gönderilir. Gelen para gönderici bilgisi beklerken kilitlenirse telefona haber gelir.", "Transfers out of OKX TR are sent with OKX's new travel rule field. You get a phone notification if incoming money is locked waiting for sender details."),
+    ("OKX hisse vadelisi için onay isterse ne yapacağın düz Türkçe yazılır.", "If OKX asks for approval for stock futures, what to do is written in plain words."),
+):
+    EN.setdefault(_key(_s), _val(_s, _v))
+
 # 1.180 elle işlem eşitlemesi, toz dönüştürme
 for _s, _v in (
     ("borsadan alındı", "bought on exchange"), ("Masal'dan alınmadı · soğuk cüzdandan alındı", "not bought by Masal · bought in cold wallet"),

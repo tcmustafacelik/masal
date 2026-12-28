@@ -596,7 +596,7 @@ def _send(ex, side, addr, dest, amt, job, X):
         # Türkiye kuralı: alıcı adresi de istenir. GitHub gizli ayarı OKX_ALICI_ADRES = "İl|İlçe|Mahalle ve sokak"
         ad = [x.strip() for x in os.environ.get("OKX_ALICI_ADRES", "").split("|")]
         if len(ad) >= 3 and all(ad[:3]):
-            info.update(rcvrCountry="Turkey", rcvrCountrySubDivision=ad[0], rcvrTownName=ad[1], rcvrStreetName=ad[2])
+            info.update(rcvrCountry="TR", rcvrCountrySubDivision=ad[0], rcvrTownName=ad[1], rcvrStreetName=ad[2])
     else:
         if not re.fullmatch(r"0x[0-9a-fA-F]{40}", addr or ""):
             raise RuntimeError("KASA adresi yok (GitHub gizli ayarı MASAL_KASA); güvenlik için gönderilmedi")
@@ -607,7 +607,7 @@ def _send(ex, side, addr, dest, amt, job, X):
                 "fee": f"{fee:f}".rstrip("0").rstrip(".") or "0", "clientId": job["id"][:32]}
         info = {"walletType": "private"}
     try:
-        res = _wd(ex, body, info, nm, dest)
+        res = _wd(ex, body, info, nm, dest, tr=side == "tr")
     except RuntimeError as e:
         if dest and ("58207" in str(e) or "58380" in str(e)):
             # Borsalar arası (TR ↔ Global) yalnız OKX iç transferiyle (kullanıcı tercihi: zincir yok, ücret yok).
@@ -622,40 +622,81 @@ def _send(ex, side, addr, dest, amt, job, X):
     _note(X, f"{NAMES[side]} → {NAMES[dest]}: {amt:.2f} USDT gönderildi ({chain}, ücret {fee:g})")
 
 
-def _wd(ex, body, info, nm, dest):
+_TRV = re.compile(r"\b58(237|38\d|39\d)\b|rcvr|travel|receiver|recipient|beneficiary|wallet type|local laws|turkeytransferdescribe", re.I)
+_FMT = re.compile(r"\b(58380|58391)\b")  # alıcı bilgisinin biçimi (58391: ülke kodu ISO olmalı)
+
+
+def _wd(ex, body, info, nm, dest, tr=False):
+    """Çekim isteği. Borsa seyahat kuralı bilgisi isterse aynı clientId ile yeniden dener. Yalnız AÇIK ret (RuntimeError: para gitmedi)
+    yeni denemeye geçer; yanıtsız kalan istek (OSError) hemen dışarı çıkar, çift gönderim olmaz.
+    tr: gönderen OKX TR. 1.205.0: OKX TR her çekimde ve iç transferde transfer açıklaması ister (turkeyTransferDescribe:
+    11 kendi cüzdanına, 12 başka kripto platformuna); ülke ISO koduyla gider (TR), ülke adı 58391 ile reddedilir."""
     try:
         return ex.req("POST", "/api/v5/asset/withdrawal", body)[0]
     except RuntimeError as e:
-        s = str(e).lower()
-        if not any(k in s for k in ("rcvr", "travel", "receiver", "recipient", "beneficiary", "wallet type", "local laws")):
+        if not _TRV.search(str(e)):
             raise
         # Seyahat kuralı: alıcı bilgisiyle tekrar dene
         if dest and len(nm) < 2:
             raise RuntimeError(f"OKX alıcı adı istiyor; GitHub'a OKX_ALICI (ad soyad) eklenmeli · {e}")
         if dest and "rcvrStreetName" in str(e) and "rcvrStreetName" not in info:
             raise RuntimeError("OKX TR alıcı adresi istiyor; GitHub'a OKX_ALICI_ADRES (İl|İlçe|Mahalle ve sokak) eklenmeli")
-        body["rcvrInfo"] = info
-        try:
-            return ex.req("POST", "/api/v5/asset/withdrawal", body)[0]
-        except RuntimeError as e2:
-            if "58380" not in str(e2) or "rcvrCountry" not in info:
-                raise
-            # 58380 (açıklamasız): alıcı bilgisinin biçimi. Ülke kodu ve Türkçe harfsiz yazımla dene
-            tr_ = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
-            last = e2
-            for country, fold in (("TR", False), ("TR", True), ("Turkey", True), ("Türkiye", False)):
-                alt = {k: (v.translate(tr_) if fold and isinstance(v, str) else v) for k, v in info.items()}
-                alt["rcvrCountry"] = country
-                body["rcvrInfo"] = alt
-                try:
-                    r = ex.req("POST", "/api/v5/asset/withdrawal", body)[0]
-                    print("Aktarım: alıcı bilgisi biçimi kabul edildi:", country, "harfsiz" if fold else "")
-                    return r
-                except RuntimeError as e3:
-                    last = e3
-                    if "58380" not in str(e3):
-                        raise
-            raise last
+    if tr:
+        info = {**info, "turkeyTransferDescribe": "12" if dest else "11"}
+    # Ülke kodu ve Türkçe harfsiz yazım: yalnız biçim hatasında (58380 / 58391) sıradakine geçilir
+    tr_ = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
+    forms = (("TR", False), ("TR", True), ("Turkey", True), ("Türkiye", False)) if "rcvrCountry" in info else ((None, False),)
+    last = None
+    for country, fold in forms:
+        alt = {k: (v.translate(tr_) if fold and isinstance(v, str) else v) for k, v in info.items()}
+        if country:
+            alt["rcvrCountry"] = country
+        for lst in (False, True):  # açıklama alanı belgede tek değer; borsa bu alanın biçimini reddederse bir kez liste olarak
+            if lst:
+                alt["turkeyTransferDescribe"] = [alt["turkeyTransferDescribe"]]
+            body["rcvrInfo"] = dict(alt)
+            try:
+                r = ex.req("POST", "/api/v5/asset/withdrawal", body)[0]
+                print("Aktarım: alıcı bilgisi biçimi kabul edildi:", country or "-", "harfsiz" if fold else "", "liste" if lst else "")
+                return r
+            except RuntimeError as e:
+                last = e
+                if lst or not tr or "turkeytransferdescribe" not in str(e).lower():
+                    break
+        if not _FMT.search(str(last)):
+            break
+    if dest and "rcvrStreetName" in str(last) and "rcvrStreetName" not in info:
+        raise RuntimeError("OKX TR alıcı adresi istiyor; GitHub'a OKX_ALICI_ADRES (İl|İlçe|Mahalle ve sokak) eklenmeli")
+    raise last
+
+
+LOCK_WAIT = 600  # sn: gelmeyen para bu kadar sonra borsanın "gönderici bilgisi bekleyen yatırmalar" listesinde aranır
+LOCK_GAP = 300   # sn: bu listeye bakma aralığı
+
+
+def locked(ex, job, amt, now=None):
+    """1.205.0: beklenen para borsada seyahat kuralı (gönderici bilgisi) yüzünden kilitli mi? Yalnız okur; kilidi bot açmaz
+    (gönderici beyanı kullanıcınındır). True / False; bakılmadıysa ya da okunamadıysa son bilinen."""
+    now = now or time.time()
+    if now - float(job.get("sent_ts") or now * 1000) / 1000 < LOCK_WAIT or now - float(job.get("lk_ts") or 0) < LOCK_GAP:
+        return bool(job.get("lk"))
+    job["lk_ts"] = int(now)
+    try:
+        rows = ex.req("GET", "/api/v5/asset/travel-rule/get-locked") or []
+        tx, ref = job.get("txId"), float(amt)
+        job["lk"] = 1 if any((tx and r.get("txId") == tx) or (abs(float(r.get("amt") or 0) - ref) <= max(1e-6, ref * 0.001)
+                             and int(r.get("ts") or 0) >= job.get("sent_ts", 0) - 120_000) for r in rows) else 0
+    except Exception:
+        pass  # uç bu hesapta yoksa / okunamadıysa: eskisi gibi beklenir
+    return bool(job.get("lk"))
+
+
+def ask_sender(job, N, name, what, sender):
+    """Kilitli para için ekrandaki açıklama ve telefona tek bildirim."""
+    job["msg"] = f"{name} gönderici bilgisi istiyor: {name} uygulamasında bildirime dokun, göndericiyi doldur; onaylayınca aktarım sürer"
+    if not job.get("tr_asked"):
+        job["tr_asked"] = 1
+        N.add("money", f"{name} onayın gerekiyor", f"{what} {name}'{'ye' if name.endswith('TR') else 'e'} ulaştı ama kilitli. {name} uygulamasında bildirime dokun, gönderici olarak {sender} seç.", 5, ["key"])
 
 
 WD_STATE = {"-3": "iptal ediliyor", "-2": "iptal edildi", "-1": "başarısız", "0": "sırada", "1": "zincire gönderiliyor",
@@ -720,6 +761,8 @@ def _poll(C, job, X, N):
                 job["depId"] = hit.get("depId")
         if not hit:
             job["msg"] = f"{NAMES[dest]}'e ulaşması bekleniyor"
+            if locked(dex, job, job["amt"]):
+                ask_sender(job, N, NAMES[dest], f"{job['amt']:.2f} USDT", f"kendini ({NAMES[src]})")
             return
         if str(hit.get("state")) not in ("1", "2"):
             if dest == "tr":
@@ -730,6 +773,8 @@ def _poll(C, job, X, N):
                     N.add("money", "OKX TR onayın gerekiyor", f"{float(hit.get('amt') or job['amt']):.2f} USDT OKX TR'ye ulaştı ama kilitli. OKX TR uygulamasında bildirime dokun, gönderici olarak kendini (OKX Global) seç.", 5, ["key"])
             else:
                 job["msg"] = f"{NAMES[dest]} onayı bekleniyor"
+                if locked(dex, job, job["amt"]):
+                    ask_sender(job, N, NAMES[dest], f"{job['amt']:.2f} USDT", f"kendini ({NAMES[src]})")
             return
         got = float(hit.get("amt") or 0)
         job["got"] = got
