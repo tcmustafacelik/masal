@@ -2458,6 +2458,9 @@ for _k, _v in {
     "Simya zarar kes ayarı bir kez {0}'e indirildi. Sonra Ayarlar'dan değiştirirsen senin değerin geçerli kalır.": "The Simya stop loss setting was lowered to {0} once. If you change it later in Settings, your value stays.",
     "Renk kuralı tamamlandı: yeşil yalnız kâr, kırmızı yalnız zarar, satış ve uyarı. Hisse masası mürdüm oldu.": "Colour rule completed: green only for profit, red only for losses, sales and warnings. The Stocks desk is now plum.",
     "Üst çubukta zil görününce Masal yazısı artık kesilmez. İngilizcede her masada aynı çıkan tutar ve sayılar düzeltildi.": "The Masal name is no longer cut when the bell shows in the top bar. Amounts and counts that looked the same on every desk in English are fixed.",
+    # 1.207.2
+    "Menüde bir yere dokununca ekranın iki kez açılmış gibi yanıp sönmesi düzeltildi.": "Fixed: the screen no longer flashes as if it opened twice when you tap the menu.",
+    "Özet ile Asistan, Spot ile çalışma modu artık aynı simgeyi kullanmıyor.": "Overview and Assistant, and Spot and the running mode, no longer share the same icon.",
     # 1.207.0: Canlı Ofis
     "Test kapısı kapalı: yeni otomatik alım yok": "Test gate closed: no new automatic buys",
     "OKX TR bağlı değil": "OKX TR not connected", "Botta OKX TR anahtarı yok: gerçek alım yapılmaz": "The bot has no OKX TR key: no real buys", "OKX TR bağlantısı yok": "No OKX TR connection", "OKX TR bağlantısı kurulamıyor: yeni alım yok": "Cannot reach OKX TR: no new buys",

@@ -1,4 +1,4 @@
-const APP_VERSION='1.207.1';
+const APP_VERSION='1.207.2';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -353,7 +353,7 @@ function render(){
      :stopAll()?`<span class="mi">${ic('i-pause')}</span><span><b>Durduruldu</b><small>Bütün masalar</small></span>`
      :L&&L.paused?`<span class="mi">${ic('i-pause')}</span><span><b>Beklemede</b><small>Yeni alım yok</small></span>`
      :(()=>{const dm=deskModes(),n=dm.filter(d=>d[3]==='real').length;
-       return `<span class="mi">${ic('i-coins')}</span><span><b>Canlı</b><small>${n}/${dm.length} masa</small></span>`})());
+       return `<span class="mi">${ic('i-power')}</span><span><b>Canlı</b><small>${n}/${dm.length} masa</small></span>`})());
    m.onclick=openModes}
   setH(document.getElementById('foot'),'Fiyatlar uygulama açıkken OKX TR\'den anlık güncellenir; bot kesintisiz çalışır, yarım saniyede bir kontrol eder.<br>'+'Ekrandaki rakamlar borsadaki gerçek işlemlerdir.');
   if(S.strategies.live&&sel!=='live')sel='live'; // her zaman gerçek hesap
@@ -2013,11 +2013,8 @@ function showView(v: string){
   VIEW=v;const m: Record<string,string>={home:'homev',spot:'mainv',gspot:'gspotv',fut:'futv',kasa:'kasav',viop:'viopv',meme:'memev'};
   for(const [k,id] of Object.entries(m))document.getElementById(id).hidden=k!==v;
   document.querySelectorAll<HTMLElement>('#deck button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  viewIn();scrollTo(0,0);if(S)render();navSave();ofBar();
+  scrollTo(0,0);if(S)render();navSave();ofBar();
 }
-/** Ekran değişince kısa giriş hareketi (stil: body.vin); veri yenilenmesinde oynamaz */
-let vinT: any=0;
-function viewIn(){const c=document.body.classList;c.remove('vin');void document.body.offsetWidth;c.add('vin');clearTimeout(vinT);vinT=setTimeout(()=>c.remove('vin'),700)}
 document.querySelectorAll<HTMLElement>('#deck button').forEach(b=>b.onclick=()=>{
   if(isGuest()){const r=document.querySelector<HTMLElement>(`#guestBody [data-gd="${b.dataset.v}"]`);(r||document.getElementById('guestv')).scrollIntoView({block:r?'center':'start'});return} // misafir: sekmeler durum kutusudur
   OF_RET=false;showView(b.dataset.v)}); // alt sekmeye dokunmak ofisten ayrılmaktır

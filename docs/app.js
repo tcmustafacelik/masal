@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.207.1';
+const APP_VERSION = '1.207.2';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -715,7 +715,7 @@ function render() {
                 : L && L.paused ? `<span class="mi">${ic('i-pause')}</span><span><b>Beklemede</b><small>Yeni alım yok</small></span>`
                     : (() => {
                         const dm = deskModes(), n = dm.filter(d => d[3] === 'real').length;
-                        return `<span class="mi">${ic('i-coins')}</span><span><b>Canlı</b><small>${n}/${dm.length} masa</small></span>`;
+                        return `<span class="mi">${ic('i-power')}</span><span><b>Canlı</b><small>${n}/${dm.length} masa</small></span>`;
                     })());
         m.onclick = openModes;
     }
@@ -3272,15 +3272,12 @@ function showView(v) {
     for (const [k, id] of Object.entries(m))
         document.getElementById(id).hidden = k !== v;
     document.querySelectorAll('#deck button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-    viewIn();
     scrollTo(0, 0);
     if (S)
         render();
     navSave();
     ofBar();
 }
-let vinT = 0;
-function viewIn() { const c = document.body.classList; c.remove('vin'); void document.body.offsetWidth; c.add('vin'); clearTimeout(vinT); vinT = setTimeout(() => c.remove('vin'), 700); }
 document.querySelectorAll('#deck button').forEach(b => b.onclick = () => {
     if (isGuest()) {
         const r = document.querySelector(`#guestBody [data-gd="${b.dataset.v}"]`);

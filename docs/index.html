@@ -1728,8 +1728,6 @@ html[data-dev=phone] .dbg{grid-template-columns:repeat(2,minmax(0,1fr))}
 .ct{background:color-mix(in srgb,var(--tc,var(--muted)) 9%,var(--surface));border-color:color-mix(in srgb,var(--tc,var(--muted)) 18%,var(--line2));border-radius:13px}
 /* uzayan listeler: ilk üç satır, gerisi tek dokunuşla açılır */
 /* hafif geçiş: ekran değişince kısa süzülme (ağır 3B hareket yok) */
-main.wrap:not([hidden]){animation:vin .18s ease-out}@keyframes vin{from{opacity:.55;transform:translateY(5px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){main.wrap:not([hidden]){animation:none}}
 /* Bento varken masanın eski özet kartı ayrıntıya döner: aynı rakamlar iki kez yazılmaz (kalan risk, sınır çubuğu, eşleştirme kalır) */
 main:has(.db) .lvh .dhero,main:has(.db) .lvh .dchips,#mainv:has(.db) #hero .big,#mainv:has(.db) #hero .chg,#mainv:has(.db) #hero .hk{display:none}
 main:has(.db) .lvh .drisk{margin-top:0}
@@ -2075,18 +2073,11 @@ main>div>.ctg.dbx:first-child,main .ctg.dbx{margin-top:10px}
 .stb,.stb:not(.on){border:0;background:none;border-radius:12px}.stb .ic,.stb:not(.on) .ic{background:none!important}
 .stb.on.on{background:var(--pri-bg);border:0;box-shadow:none}.stb.on.on .nm,.stb.on.on .ic,.stb.on.on .ic svg{color:var(--pri-fg)!important}
 
-/* hareket: yalnız ekran değişince (body.vin, 700 ms); veri yenilenince oynamaz */
-@media (prefers-reduced-motion:no-preference){
- body.vin main:not([hidden]) :is(.card,.db,.dbm,.hdesk button,.kvhero),body.vin .ovw .ob{animation:vRise .42s cubic-bezier(.2,.8,.2,1) both}
- body.vin .dbm:nth-child(2),body.vin .hdesk button:nth-child(2n){animation-delay:.05s!important}body.vin .dbm:nth-child(n+3){animation-delay:.1s!important}
- body.vin :is(.kvbar,.dbbar){animation:vGrow .65s cubic-bezier(.2,.8,.2,1) both}
- body.vin .kvb i,body.vin .rb i{transform-origin:0 50%;animation:vBar .6s cubic-bezier(.2,.8,.2,1) both}
- body.vin .wk i{transform-origin:50% 100%;animation:vCol .5s cubic-bezier(.2,1.2,.3,1) both}
- body.vin .cds .ch i{animation:vPop .4s cubic-bezier(.3,1.6,.5,1) both}
- body.vin .deck button.on .dic svg{animation:vPop .4s cubic-bezier(.3,1.7,.5,1)}
-}
-@keyframes vRise{from{opacity:0;transform:translateY(10px)}}@keyframes vGrow{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
-@keyframes vBar{from{transform:scaleX(0)}}@keyframes vCol{from{transform:scaleY(0)}}@keyframes vPop{from{transform:scale(.3)}}
+/* 1.207.2 · hareket: ekran değişince YALNIZ kalıcı kap (main, #ovw) bir kez yumuşakça belirir. İçerideki kartlara / çubuklara giriş hareketi
+   KOYMA: canlı veri içeriği yeniden kurunca hareket baştan oynar, ekran iki kez açılmış gibi yanıp söner */
+main.wrap:not([hidden]),.ovw:not([hidden]){animation:vin .16s ease-out}@keyframes vin{from{opacity:.72}}
+.deck button{transition:none}
+@media (prefers-reduced-motion:reduce){main.wrap:not([hidden]),.ovw:not([hidden]){animation:none}}
 @media (max-width:359px){.ov2 .obig strong,.dbv strong{font-size:27px;letter-spacing:-1px}.dbm>b{font-size:19px}.hdesk .hv{font-size:17px}}
 
 /* ── 1.204.1 · Renk kuralı: yeşil yalnız kâr / hedef, kırmızı yalnız zarar, satış ve uyarı. "Açık, iyi, sakin" durumları petrol;
@@ -2213,6 +2204,7 @@ div.ofq{cursor:default}.ofl{padding:4px 12px}.ofr1+.ofr1{border-top:1px solid va
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z" fill="currentColor" fill-opacity=".2"/></symbol>
   <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 000-17z" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-del" viewBox="0 0 24 24"><path d="M9 5h10a2 2 0 012 2v10a2 2 0 01-2 2H9l-6-7 6-7z" fill="currentColor" fill-opacity=".2"/><path d="M12.5 9.5l5 5M17.5 9.5l-5 5"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M5.5 10.5V19a1.2 1.2 0 0 0 1.2 1.2h10.6a1.2 1.2 0 0 0 1.2-1.2v-8.5" fill="currentColor" fill-opacity=".2"/><path d="M3.5 12L12 4.2l8.5 7.8"/><path d="M10 20v-5h4v5"/></symbol>
   <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5z" fill="currentColor" fill-opacity=".2"/><path d="M18.5 15.5c.3 1.6 1 2.3 2.5 2.5-1.5.2-2.2.9-2.5 2.5-.3-1.6-1-2.3-2.5-2.5 1.5-.2 2.2-.9 2.5-2.5z" fill="currentColor" fill-opacity=".2"/></symbol><symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2" fill="currentColor" fill-opacity=".2"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/></symbol>
 </svg>
 
@@ -2236,7 +2228,7 @@ div.ofq{cursor:default}.ofl{padding:4px 12px}.ofr1+.ofr1{border-top:1px solid va
 
 <div class="upbar" id="upbar" hidden></div>
 <nav class="wrap dnav"><div class="deck" id="deck">
-  <button data-v="home" class="on"><span class="dic d0"><svg class="i"><use href="#i-spark"/></svg></span><b>Özet</b><small id="dkHome">…</small></button>
+  <button data-v="home" class="on"><span class="dic d0"><svg class="i"><use href="#i-home"/></svg></span><b>Özet</b><small id="dkHome">…</small></button>
   <button data-v="spot"><span class="dic d1"><svg class="i"><use href="#i-coins"/></svg></span><b>Spot</b><small id="dkSpot">…</small></button>
   <button data-v="gspot"><span class="dic d5"><svg class="i"><use href="#i-globe"/></svg></span><b>Global</b><small id="dkG">…</small></button>
   <button data-v="fut"><span class="dic d2"><svg class="i"><use href="#i-layers"/></svg></span><b>Futures</b><small id="dkFut">…</small></button>
@@ -2402,11 +2394,11 @@ div.ofq{cursor:default}.ofl{padding:4px 12px}.ofr1+.ofr1{border-top:1px solid va
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script src="hisse.js?v=1.207.1"></script>
-<script src="meme.js?v=1.207.1"></script>
-<script src="kurallar.js?v=1.207.1"></script>
-<script src="deneme.js?v=1.207.1"></script>
-<script src="ofis.js?v=1.207.1"></script>
-<script src="app.js?v=1.207.1"></script>
+<script src="hisse.js?v=1.207.2"></script>
+<script src="meme.js?v=1.207.2"></script>
+<script src="kurallar.js?v=1.207.2"></script>
+<script src="deneme.js?v=1.207.2"></script>
+<script src="ofis.js?v=1.207.2"></script>
+<script src="app.js?v=1.207.2"></script>
 </body>
 </html>
