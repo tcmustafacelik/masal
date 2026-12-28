@@ -357,6 +357,29 @@ def resume_desks():
         print("Masalar devam ettirilemedi:", e)
 
 
+NEXT_LEAD = 75  # sn: sıradaki oturum bu kadar önce istenir; bu oturum biter bitmez başlar (değişimdeki boşluk kısalır)
+
+
+def ask_next():
+    """1.208.0: sıradaki oturum bitişten önce istenir. Aynı anda iki bot çalışmaz: iş akışındaki "concurrency" yenisini bu
+    oturum kapanana kadar bekletir. İstek gitmezse iş akışının son adımı eskisi gibi kendisi ister."""
+    token, repo = os.environ.get("GH_TOKEN"), os.environ.get("GITHUB_REPOSITORY")
+    if not token or not repo:
+        return False
+    import urllib.request
+    try:
+        urllib.request.urlopen(urllib.request.Request(
+            f"https://api.github.com/repos/{repo}/actions/workflows/bot.yml/dispatches", method="POST",
+            data=b'{"ref":"main"}',
+            headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "User-Agent": "masal/1.0"}),
+            timeout=15).close()
+        print("Sıradaki oturum önceden istendi")
+        return True
+    except Exception as e:
+        print("Sıradaki oturum önceden istenemedi:", type(e).__name__)
+        return False
+
+
 _HB = {"ok": True, "busy": False, "last": 0, "fail": 0, "streak": 0, "rel": 0}  # nabız durumu (uygulamada görünür)
 
 
@@ -384,8 +407,12 @@ def main():
         print("Deneme bildirimi hazırlanamadı:", e)
     ayar_ilk()
     weekly_backtest()
+    asked = False
     while time.time() - start < DURATION:
         t0 = time.time()
+        if not asked and t0 - start >= DURATION - NEXT_LEAD:
+            asked = True
+            threading.Thread(target=ask_next, daemon=True).start()  # tur beklemesin
         n += 1
         try:
             rev, sha = refresh_settings()

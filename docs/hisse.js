@@ -86,7 +86,7 @@ function renderHisse() {
       <div class="hspct" id="hsGate" role="button">${ic('i-shield')}<span>Test kapısı</span><b>${v.gate !== false ? 'açık' : 'kapalı'} ›</b></div>
       <div>${ic('i-trend')}<span>İleriye dönük test</span><b>${hsFwd()}</b></div>
       <div>${ic('i-layers')}<span>Kaldıraç</span><b>${escH(lvs.real_lev ?? 3)}x izole</b></div>
-      <div>${ic('i-stop')}<span>Toplam zarar sınırı</span><b>${U(levLoss(lvs), 2)} · ortak</b></div>
+      <div>${ic('i-stop')}<span>Toplam zarar sınırı</span><b>${U(levRisk(lvs)[1], 2)} · ortak</b></div>
       <div>${ic('i-clock')}<span>İşlem saati</span><b>7/24 · hafta sonu yeni giriş yok</b></div></div></div>`;
     const pos = locked ? [] : (R?.positions || []).filter((p) => hsIsStock(p.sym));
     const fr = freshFx('hs', pos.map((p) => p.sym)), prow = pos.map((p) => levRow(p, fr(p.sym))).join(''), upl = pos.reduce((a, p) => a + (+p.pnl || 0), 0);

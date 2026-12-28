@@ -2098,6 +2098,11 @@ main.wrap:not([hidden]),.ovw:not([hidden]){animation:vin .16s ease-out}@keyframe
 :root:not([data-theme=dark]) h2.ach .hsum.up{color:#126B4A}
 /* başlık: zil görününce altı düğme; "Masal" kesilmesin */
 .ttl{min-width:0}.ttl b{overflow:visible;text-overflow:clip}
+
+/* 1.208.0 · videodan: uzun cümle kartın dışına taşmaz; Simya kutucukları kesilmez; kara liste aralığı */
+.now .st>div{flex:1 1 0;min-width:0}
+.mchips{display:flex!important;flex-wrap:wrap}.mchips em{flex:1 1 auto;overflow:visible;text-overflow:clip}.mchips em.w{text-align:center}
+.banc>.sw+.list,.banc .bne{margin-top:10px}
 @media (max-width:480px){header .bar:has(#bellBtn:not([hidden])){gap:5px}header .bar:has(#bellBtn:not([hidden])) :is(.ibtn,.mode,.ibtn.asst){width:34px;height:34px}header .bar:has(#bellBtn:not([hidden])) .ttl{margin:0 2px}}
 @media (max-width:374px){header .bar:has(#bellBtn:not([hidden])){gap:4px}header .bar:has(#bellBtn:not([hidden])) :is(.ibtn,.mode,.ibtn.asst,.logo){width:30px;height:30px}header .bar:has(#bellBtn:not([hidden])) .ttl b{font-size:14.5px;letter-spacing:-.4px}}
 
@@ -2394,11 +2399,11 @@ div.ofq{cursor:default}.ofl{padding:4px 12px}.ofr1+.ofr1{border-top:1px solid va
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script src="hisse.js?v=1.207.3"></script>
-<script src="meme.js?v=1.207.3"></script>
-<script src="kurallar.js?v=1.207.3"></script>
-<script src="deneme.js?v=1.207.3"></script>
-<script src="ofis.js?v=1.207.3"></script>
-<script src="app.js?v=1.207.3"></script>
+<script src="hisse.js?v=1.208.0"></script>
+<script src="meme.js?v=1.208.0"></script>
+<script src="kurallar.js?v=1.208.0"></script>
+<script src="deneme.js?v=1.208.0"></script>
+<script src="ofis.js?v=1.208.0"></script>
+<script src="app.js?v=1.208.0"></script>
 </body>
 </html>
