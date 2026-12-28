@@ -161,7 +161,7 @@ function ofDraw() {
     if (!box || !OF_ON)
         return;
     if (!S) {
-        morph(box, `<div class="card"><div class="empty">${ic('i-refresh')}<div>Veri bekleniyor</div></div></div>`);
+        morph(box, `<div class="card">${skRows(5)}</div>`);
         return;
     }
     if (ofLocked()) {

@@ -1,4 +1,4 @@
-const APP_VERSION='1.208.7';
+const APP_VERSION='1.209.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -217,7 +217,7 @@ async function load_(quiet?: boolean) {lastLoad=Date.now();offlineData=false;cle
   try{
     // açılışta son kayıtlı veri hemen gösterilir (bekleme yok), taze veri gelince yerine yazılır
     if(!S){try{const c=localStorage.getItem(CACHE_KEY+'summary.json');if(c){const s0: Summary=JSON.parse(c);await openLive(s0);S=s0;B=JSON.parse(localStorage.getItem(CACHE_KEY+'backtest.json')||'null');
-      if(S.strategies.live)sel='live';if(!S.strategies[sel])sel=Object.keys(S.strategies)[0] as StrategyKey;render();hideSplash()}}catch(e){S=null}}
+      if(S.strategies.live)sel='live';if(!S.strategies[sel])sel=Object.keys(S.strategies)[0] as StrategyKey;render();hideSplash()}}catch(e){S=null}if(!S)hideSplash()}
     // geçmiş test haftada bir değişir: 10 dakikada bir yeterli
     const needB=!B||Date.now()-lastB>6e5||testPending(); // istenen test bitene kadar her yüklemede bakılır
     const [s,b]=await Promise.all([getData('summary.json'),needB?getData('backtest.json').catch(()=>null):Promise.resolve(B)]);
@@ -231,7 +231,7 @@ async function load_(quiet?: boolean) {lastLoad=Date.now();offlineData=false;cle
     nMerge();
     if(offlineData){err.innerHTML=`Bağlantı kurulamadı; <b>${dt(S.updated)}</b> tarihli son veri gösteriliyor. Kendiliğinden yeniden deneniyor…`;err.style.display='block';retryTimer=setTimeout(()=>load(true),15000)}if(S.strategies.live)sel='live';if(!S.strategies[sel])sel = Object.keys(S.strategies)[0] as StrategyKey;render();pollMarket();startNotes();try{tradeWatch()}catch(e){}if(token&&pw&&!(window as any)._setChk){(window as any)._setChk=1;setTimeout(()=>{if(!orig)loadSettings()},4000)} // düz ayarlar ilk açılışta şifrelenir
     
-  }catch(e){syncMark(false);console.error(e);err.textContent='Veriler alınamadı (bağlantı ya da VPN). Kendiliğinden yeniden deneniyor…';err.style.display='block';retryTimer=setTimeout(()=>load(true),10000)}
+  }catch(e){syncMark(false);console.error(e);err.textContent='Veriler alınamadı (bağlantı ya da VPN). Kendiliğinden yeniden deneniyor…';err.style.display='block';mvFail(err.textContent);retryTimer=setTimeout(()=>load(true),10000)}
   finally{btn.classList.remove('spin');hideSplash();cloudUI()}
 }
 
@@ -344,7 +344,7 @@ function renderGuest() {
 }
 /** Spot ekranı görünür mü (başka sekme ya da tam ekran pencere açıkken ayrıntıları boşuna çizilmez) */
 const spotOn=()=>VIEW==='spot'&&!document.getElementById('mainv').hidden;
-function render(){
+function render(){mvReady();
   if(guestOn()){updLine();renderGuest();return} // misafir: yalnız herkese açık özet, işlem düğmesi yok
   updLine();homeChecks();renderMasa();renderDeck();xfRefresh();
   try{kmTick()}catch(e){}
@@ -960,7 +960,7 @@ function levWatch(): string {
     const ps = pf(r.px), sig = r.open && RP != null && !RP.some((p: any) => p.sym === r.sym); r = sig ? {...r, open: false, sig: true} : r;
     return `<div class="swr wsw${swOpen==='t:${escH(r.sym)}'?' open':''}" data-i="t:${escH(r.sym)}"><button class="swb buy" type="button" data-nb="${escH(r.sym)}" data-ls="${up ? 1 : -1}">${ic(up ? 'i-buy' : 'i-sell')}Pozisyon aç</button><div class="wr swc ${up ? 'wu' : 'wd'}${r.open ? ' ws-o' : r.sig ? ' ws-s' : past ? ' ws-k' : ''}" data-lo="${escH(r.sym)}" data-ls="${up ? 1 : -1}" role="button"><div><b>${escH(r.sym)}</b><em>${r.open ? 'AÇIK' : r.sig ? 'SİNYAL' : up ? '↑ UZUN' : '↓ KISA'}</em>${volHot(r) ? `<span class="vsp" title="Hacim ortalamanın ${nf(r.vr, 1)} katı">${ic('i-bolt')}×${nf(r.vr, 1)}</span>` : ''}</div><div class="wpx"><span>${ps}</span><small>${pxTL(r.px)}</small></div><div class="wfk"><small class="${past && !r.open ? 'up' : ''}">Fark ${past ? '−' : '+'}%${nf(d, 1)}</small><small class="wst">${r.open ? 'pozisyon açık' : r.sig ? 'masada yok' : past ? 'kırıldı' : 'sinyale'}</small></div><i style="width:${(r.open || past ? 100 : near).toFixed(0)}%"></i></div></div>`}).join('');
   return `<h2 class="mh">${ic('i-eye')}İzlenen coinler<span class="hsum">sinyale uzaklık · saatlik</span></h2>
-    <div class="card"><div class="wgrid wlev">${w || `<div class="empty">${ic('i-refresh')}<div>Mumlar yükleniyor</div></div>`}</div>
+    <div class="card"><div class="wgrid wlev">${w || `${skChart()}`}</div>
     <p class="hint">${levSrc(lv)==='kural'?'Kendi kuralın açık: işlemler senin giriş koşulların sağlanınca açılır; aşağıdaki çubuklar yalnız kırılım seviyesine uzaklığı gösterir. ':''}Elle açmak için coine dokun. Çubuk dolu = sinyale yakın. Fiyat son ${lv.brk_h??20} saatin zirvesini aşınca UZUN, dibini kırınca KISA açılır (${lv.trend_on===false?'eğilim filtresi kapalı':`${lv.trend_h??200} saatlik ortalamanın yönünde`}).</p></div>
 `;
 }
@@ -1130,7 +1130,7 @@ function renderGspot(part?: boolean): string {
     ${deskTrades('gtr', G.trades, 'gspot', hold ? 'Henüz işlem yok; yeni alım kapalı' : 'Henüz işlem yok; fiyat alım hedefine inince alır')}${deskCoins('gco', G.coins, Object.fromEntries((G.positions || []).map((p: any) => [p.inst, +p.pnl || 0])), 'gspot', (G.fav && G.fav.length ? G.fav : P?.fav) || [])}
     ${feed ? `<h2 class="mh">${ic('i-info')}Bot notları<span class="hsum">engel · bilgi · uyarı</span></h2><div class="card mfeed">${feed}</div>` : ''}
     <h2 class="mh">${ic('i-eye')}Alım adayları<span class="hsum">${P?.uni || 0} coin · 15 dk</span><button class="mset" type="button" data-gb="">${ic('i-buy')}Elle al</button></h2>
-    <div class="card"><div class="wgrid">${W || `<div class="empty">${ic('i-refresh')}<div>Mumlar yükleniyor</div></div>`}</div>
+    <div class="card"><div class="wgrid">${W || `${skChart()}`}</div>
     <p class="hint">Hacmi en yüksek ${gs.coins ?? 30} USDT paritesi izlenir. Fiyat son ${gs.sma_hours ?? 72} saatin ortalamasının %${nf(+(gs.step_pct ?? 3.3), 1)} altına inince 1. kademe alınır; her kademe alışının %${nf(tp, 1)} üstünde satılır. Çubuk dolu = hedefe yakın. Grafik ve elle alım için coine dokun.</p>${warm}</div>${deskMarket('g')}`;
 }
 /** Futures pozisyonunu elle kapatma düğmesi: istek ayarlara yazılır, bot birkaç saniyede uygular */
@@ -1936,7 +1936,7 @@ function openCoin(inst: string,x='tr',mk?: [number,string,string][],info?: [stri
   if(CD)clearTimeout(CD.t);
   const [base,q0]=String(inst).split('-');CD={base,q:x==='tr'?(q0||'USDT'):'USDT',bar:x==='tr'?'1H':'15m',t:null,x,mk,info,act};
   const q=document.getElementById('qsh');q.dataset.n='';qHead('i-chart','Kapat');document.getElementById('qTitle').textContent=base+(x==='g'?' · Global':x==='sw'?' · Futures':'');
-  document.getElementById('qText').innerHTML=`<div class="cdv" id="cdv"><div class="empty">${ic('i-refresh')}<div>Yükleniyor…</div></div></div>`;q.hidden=false;
+  document.getElementById('qText').innerHTML=`<div class="cdv" id="cdv">${skChart()}</div>`;q.hidden=false;
   drawCoin();
   const me=CD,tick=()=>{if(CD!==me)return;if(q.hidden){CD=null;return}if(!document.hidden)drawCoin(true);me.t=setTimeout(tick,5000)};me.t=setTimeout(tick,5000);
 }
@@ -3631,7 +3631,7 @@ async function save_(obj?: Settings, msg?: string, keepDraft?: boolean, retry = 
   finally{btn.innerHTML=ic('i-check')+'Kaydet'}
 }
 
-/** Bildirim balonu: yazıdan türü anlaşılır (hata kırmızı, tamam yeşil, bilgi kehribar), simge + yazı + kalan süre çizgisi */
+/** Bildirim balonu: yazıdan türü anlaşılır (hata kırmızı, tamam onay işareti, bilgi petrol), simge + yazı + kalan süre çizgisi */
 let toastT;function toast(t,why?: string){const el=document.getElementById('toast');const s=String(t);
   const k=/yanlış|hata|yapılamadı|kaydedilemedi|edilemedi|gönderilemez|alınamadı|bulunamadı|başarısız|yetmez|olmalı|gir$|bağlı değil|süresi dolmuş/i.test(s)?'er':/gönderildi|kaydedildi|açıldı|kapatıldı|kopyalandı|eşitlendi|tamam|silindi|güncellendi|başlatıldı|değişti/i.test(s)?'ok':'in';
   el.className='toast t-'+k;el.innerHTML=`<span class="ti">${ic(k==='er'?'i-info':k==='ok'?'i-check':'i-bell')}</span><span class="tt"><span></span><span></span></span><i class="tbar"></i>`;
@@ -3640,12 +3640,13 @@ let toastT;function toast(t,why?: string){const el=document.getElementById('toas
    if(i>0&&i<14){const j=s.indexOf(' · ',i+3);if(j>0&&j<48)i=j} // "OKX TR · küçük bakiyeler" birlikte başlık
    if(i>0){a.textContent=s.slice(0,i);b.className='tb';b.textContent=s.slice(i+3).replace(/\s+·\s+/g,' · ')+(why?' '+why:'')}else{a.textContent=s;b.textContent=why?' '+why:''}}
   el.classList.toggle('long',s.length>70);el.hidden=false;el.onclick=()=>{if(el.classList.contains('long')&&!el.classList.contains('full')){el.classList.add('full');clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,12000)}else el.hidden=true};
+  if(/kopyalandı/i.test(s))mvCopied();
   clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,k==='er'?Math.min(7000,3200+s.length*20):Math.min(4500,1900+s.length*16))}
 let HIST: Trade[] = null, hCoin = '', hSide: '' | Side = '';
 function showHist(on){overlayView(on);document.getElementById('mainv').hidden=on;document.getElementById('histv').hidden=!on;
   document.querySelector('header').hidden=on;scrollTo(0,0);if(!on)pollMarket()}
 async function openHistory(){hCoin='';hSide='';showHist(true);
-  const body=document.getElementById('histBody');body.innerHTML=`<div class="empty">${ic('i-refresh')}<div>Yükleniyor…</div></div>`;
+  const body=document.getElementById('histBody');body.innerHTML=`<div class="card">${skRows(6)}</div>`;
   const x=S.strategies[sel];document.getElementById('histTitle').textContent='İşlem geçmişi · '+(x?.name||'');
   try{const d=await getData('trades.json');let list=d.strategies?.[sel];
     if(!list&&sel==='live'&&d.live_enc&&pw)list=await unseal(d.live_enc,pw);
@@ -3769,7 +3770,7 @@ const standalone = () => matchMedia('(display-mode: standalone)').matches || (na
 function themeMode(){try{return localStorage.getItem('masal-tema')||'auto'}catch(e){return 'auto'}}
 const darkMQ=matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(){const m=themeMode(),d=m==='dark'||(m==='auto'&&darkMQ.matches);document.documentElement.dataset.theme=d?'dark':'light';
-  document.querySelector<HTMLMetaElement>('meta[name=theme-color]').content=d?'#0E1413':'#EDEEEA';APK?.bar(d)}
+  document.querySelector<HTMLMetaElement>('meta[name=theme-color]').content=d?'#080D18':'#EDEEEA';APK?.bar(d)}
 delete document.documentElement.dataset.accent;
 function setTheme(m){try{localStorage.setItem('masal-tema',m)}catch(e){}applyTheme()}
 darkMQ.addEventListener?.('change',applyTheme);applyTheme();
@@ -3843,6 +3844,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceW
 document.getElementById('save').onclick=()=>save();
 document.getElementById('undo').onclick=()=>{draft=JSON.parse(JSON.stringify(orig));renderForm()};
 
+mvKur();
 (async()=>{await initLang();await openLink();load()})();
 /* ---------- telefonun geri tuşu / geri kaydırma ----------
    Uygulama tek sayfa: geri tuşu tarayıcı geçmişinde geri gider ve uygulama kapanırdı. Her zaman bir "nöbetçi" geçmiş kaydı

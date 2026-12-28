@@ -156,7 +156,7 @@ function ofExtra(D: OfD[]): string {
 }
 function ofDraw() {
   const box = document.getElementById('ofisBody'); if (!box || !OF_ON) return;
-  if (!S) {morph(box, `<div class="card"><div class="empty">${ic('i-refresh')}<div>Veri bekleniyor</div></div></div>`); return}
+  if (!S) {morph(box, `<div class="card">${skRows(5)}</div>`); return}
   if (ofLocked()) {morph(box, `<div class="card"><div class="empty">${ic('i-lock')}<div>Ofisi görmek için önce gerçek hesabın kilidini aç.</div></div></div>`); return}
   const wide = (OF_W = box.clientWidth || OF_W) >= 620, stale = !(+S.updated > 0) || Date.now() - +S.updated > OF_STALE, P: any = (S as any).port || {}, stop = stopAll(), hold = !stop && P.hold === true, D = ofDesks();
   const say = (c: string, i: string, b: string, t: string) => `<div class="alert ${c}">${ic(i)}<div><b>${b}</b> <span>${t}</span></div></div>`;

@@ -4,7 +4,7 @@ name: Uygulama denetimi
 # yayındaki docs/app.js'in kaynakla aynı olduğu doğrulanır. Bot kodu değişince bütün bot testleri de çalışır.
 on:
   push:
-    paths: ["src/**", "tsconfig.json", "package.json", "package-lock.json", "docs/app.js", "docs/hisse.js", "docs/meme.js", "docs/kurallar.js", "docs/deneme.js", "docs/ofis.js", "bot/**", "tools/**", ".github/workflows/denetim.yml"]
+    paths: ["src/**", "tsconfig.json", "package.json", "package-lock.json", "docs/app.js", "docs/hisse.js", "docs/meme.js", "docs/kurallar.js", "docs/deneme.js", "docs/ofis.js", "docs/hareket.js", "bot/**", "tools/**", ".github/workflows/denetim.yml"]
   workflow_dispatch:
 
 permissions:
@@ -25,7 +25,7 @@ jobs:
       - name: Derleme güncel mi
         run: |
           npm run build --silent
-          git diff --exit-code docs/app.js docs/hisse.js docs/meme.js docs/kurallar.js docs/deneme.js docs/ofis.js || { echo "docs/*.js aynı değil: npm run build çalıştırılmalı"; exit 1; }
+          git diff --exit-code docs/app.js docs/hisse.js docs/meme.js docs/kurallar.js docs/deneme.js docs/ofis.js docs/hareket.js || { echo "docs/*.js aynı değil: npm run build çalıştırılmalı"; exit 1; }
   bot:
     runs-on: ubuntu-latest
     timeout-minutes: 10

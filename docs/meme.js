@@ -284,8 +284,8 @@ function mmBind() {
             MM_ULK_T = setTimeout(() => { MM_ULK = false; mmDraw(); }, 60000); mmDraw(); };
     const cp = document.getElementById('mmCp');
     if (cp)
-        cp.onclick = () => { try {
-            navigator.clipboard.writeText(String(mmSet().wallet || ''));
+        cp.onclick = async () => { try {
+            await navigator.clipboard.writeText(String(mmSet().wallet || ''));
             toast('Adres kopyalandı');
         }
         catch (e) {
