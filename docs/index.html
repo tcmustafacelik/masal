@@ -2119,6 +2119,54 @@ main>div>.ctg.dbx:first-child,main .ctg.dbx{margin-top:10px}
 .mmtr .kd.lu{background:var(--blue-bg)!important;color:var(--blue)!important}.mmtr .kd.ls{background:var(--well)!important;color:var(--muted)!important}
 .coin.c5{font-size:8.5px;letter-spacing:-.3px}.hst .coin.c5{font-size:7.5px}.coin:not(.sm):not(.c5){font-size:11.5px}
 @media (max-width:379px){.mmtr>.end{min-width:88px!important}.mmtr .fcs .fc{padding:0 2px;font-size:10px;letter-spacing:-.2px}}
+
+/* ---- 1.207.0 · Canlı Ofis (src/ofis.ts): izometrik çizim; renkler yalnız tema değişkenlerinden ---- */
+:root{--ofk:var(--text);--ofcu:var(--surface);--ofm:color-mix(in srgb,var(--text) 72%,var(--surface));--osb:color-mix(in srgb,var(--text) 90%,var(--acc));--ofsk:color-mix(in srgb,var(--gold) 46%,var(--surface));--oso:color-mix(in srgb,var(--acc) 34%,var(--surface));--oso2:color-mix(in srgb,var(--acc) 22%,var(--surface));--off:color-mix(in srgb,var(--well) 70%,var(--line2))}
+[data-theme=dark]{--ofk:var(--bg);--ofcu:var(--text);--ofm:color-mix(in srgb,var(--zero) 80%,var(--bg));--osb:var(--bg);--ofsk:color-mix(in srgb,var(--gold) 55%,var(--text));--off:color-mix(in srgb,var(--surface) 80%,var(--bg))}
+#ofBar{padding-top:8px;padding-bottom:2px}#ofBar .btn{min-height:42px}
+.ofs{position:relative;border-radius:18px;overflow:hidden;background:var(--off);box-shadow:var(--soft);margin-top:10px;isolation:isolate}
+.ofs>svg{display:block;width:100%;height:auto}
+.ofs .off0{fill:var(--off)}.ofs .oft{fill:none;stroke:var(--line);stroke-width:1;opacity:.75}
+.ofs .owl{fill:color-mix(in srgb,var(--surface) 90%,var(--acc))}.ofs .owr{fill:color-mix(in srgb,var(--surface) 82%,var(--acc))}.ofs .osk0{fill:none;stroke:color-mix(in srgb,var(--zero) 70%,var(--surface));stroke-width:7}.ofs .oed{stroke:var(--line);stroke-width:1.5}
+.ofs .owf{fill:var(--zero)}.ofs .owg{fill:color-mix(in srgb,var(--blue) 24%,var(--surface))}
+.ofs .ock{fill:var(--surface);stroke:var(--ofm);stroke-width:3}.ofs .och2{stroke:var(--text);stroke-width:2.5;stroke-linecap:round;fill:none}
+.ofs .ofbd{fill:var(--surface);stroke:var(--acc);stroke-width:2.5}.ofs .obc{fill:none;stroke:var(--acc);stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}.ofal .ofbd{fill:var(--red-bg);stroke:var(--red)}.ofal .obc{stroke:var(--red)}
+.ofs .ot{fill:var(--c)}.ofs .ol{fill:color-mix(in srgb,var(--c) 90%,var(--ofk))}.ofs .or{fill:color-mix(in srgb,var(--c) 78%,var(--ofk))}
+.ofs .oru{fill:color-mix(in srgb,var(--acc) 12%,var(--off))}
+.ofs .osh{fill:var(--ofk);opacity:.1}[data-theme=dark] .ofs .osh{opacity:.4}
+.ofs .odr{stroke:var(--ofm);stroke-width:1.5;opacity:.5}.ofs .okb{fill:color-mix(in srgb,var(--zero) 70%,var(--surface))}
+.ofs .osb{fill:var(--osb)}.ofs .och{fill:color-mix(in srgb,var(--ofm) 88%,var(--surface))}
+.ofs .ols{fill:none;stroke:var(--ofm);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}.ofs .olb,.ofs .olh{fill:var(--ofm)}
+.ofs .ogl{fill:var(--gold);opacity:0}.ofs .lit .ogl{opacity:.42}.ofs .lit .olh{fill:var(--gold)}
+.ofs .o-off,.ofs .o-none{opacity:.72}.ofs .o-stop{filter:brightness(.82)}
+.ofs .ozr{stroke:var(--faint);stroke-width:1;opacity:.7}.ofs .obp{fill:var(--green)}.ofs .obn{fill:var(--red)}.ofs .obz{fill:var(--faint)}
+:root:not([data-theme=dark]) .ofs .obp{fill:color-mix(in srgb,var(--green) 72%,var(--surface))}:root:not([data-theme=dark]) .ofs .obn{fill:color-mix(in srgb,var(--red) 74%,var(--surface))}
+.ofs .osr{stroke:color-mix(in srgb,var(--teal) 62%,var(--surface));stroke-width:3.5;stroke-linecap:round;fill:none;opacity:.85}.ofs .osc{fill:var(--teal);opacity:.34;animation:ofScan 3.6s ease-in-out infinite}
+.ofs .osp{stroke:var(--faint);stroke-width:5;stroke-linecap:round}.ofs .osw{fill:var(--red);stroke:var(--red);stroke-width:3;stroke-linejoin:round}.ofs .osx{stroke:var(--surface);stroke-width:4;stroke-linecap:round}
+.ofs .oto{fill:var(--c)}.ofs .oam{fill:none;stroke:color-mix(in srgb,var(--c) 84%,var(--ofk));stroke-width:7.5;stroke-linecap:round}.ofs .osk{fill:var(--ofsk)}.ofs .ohr{fill:color-mix(in srgb,var(--ofk) 78%,var(--gold))}
+.ofs .olg{fill:none;stroke:var(--ofm);stroke-width:9;stroke-linecap:round}.ofs .ofe{stroke:var(--ofk);stroke-width:5;stroke-linecap:round}.ofs .ocu{fill:var(--ofcu);stroke:var(--zero);stroke-width:1}
+.ofs .opt{fill:color-mix(in srgb,var(--gold) 38%,var(--surface))}.ofs .opl{fill:var(--ofm)}.ofs .olf{fill:color-mix(in srgb,var(--acc) 62%,var(--surface))}
+.ofs .oqm rect{fill:var(--gold)}.ofs .oqm text{fill:var(--ofk);font-weight:700;font-size:20px}
+.ofs .owv{transform-origin:13px -76px;animation:ofWave 1.5s ease-in-out infinite}.ofs .osi{transform-origin:13px -76px;animation:ofSip 7s ease-in-out infinite}.ofs .oty{animation:ofType .9s steps(2) infinite}
+@keyframes ofScan{0%,100%{transform:translateY(0)}50%{transform:translateY(29px)}}@keyframes ofWave{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(15deg)}}
+@keyframes ofSip{0%,72%,100%{transform:rotate(0)}80%,90%{transform:rotate(-14deg)}}@keyframes ofType{50%{transform:translateY(-2px)}}
+.ofz .owv,.ofz .osi,.ofz .oty,.ofz .osc{animation:none!important}.ofz>svg{filter:grayscale(.75);opacity:.75}.ofhid .ofs *{animation-play-state:paused!important}
+.ofal>svg{filter:brightness(.86) saturate(.7)}.ofal{box-shadow:inset 0 0 0 2px var(--red-line),var(--soft)}
+@media (prefers-reduced-motion:reduce){.ofs *{animation:none!important}}
+.ofb,.ofg{position:absolute;border:0;background:none;padding:0;margin:0;font:inherit;color:var(--text);cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.ofb{display:flex;justify-content:center}.ofb:focus-visible,.ofg:focus-visible{outline:2px solid var(--acc);outline-offset:-3px;border-radius:14px}
+.ofw{display:flex;flex-direction:column;align-items:center;max-width:calc(100% - 10px);padding:5px 9px 6px;border-radius:11px;background:var(--surface);box-shadow:var(--soft);line-height:1.25;text-align:center}
+.ofw{position:absolute;border:1px solid var(--line2);top:64.5%}.ofwd .ofw{top:66.5%}
+.ofn{display:flex;align-items:center;gap:6px;font-size:13px}.ofn b{font-weight:650}.ofn i{width:8px;height:8px;border-radius:3px;flex:none}
+.ofx{font-size:11px;color:var(--muted);font-weight:500}.ofx b{font-weight:650;white-space:nowrap}.ofx.dn{color:var(--red)}.ofx.am{color:var(--amber-ink);font-weight:650}
+.ofg span{position:absolute;top:75.5%;left:50%;transform:translateX(-50%);white-space:nowrap;border:1px solid var(--line2);font-size:11px;font-weight:650;padding:2px 6px;border-radius:7px;background:var(--surface);box-shadow:var(--soft)}
+.oft1 small>span+span{overflow-wrap:anywhere}.ofl{padding:4px 12px}.ofr1+.ofr1{border-top:1px solid var(--line2)}.ofq{display:flex;align-items:center;gap:11px;width:100%;padding:11px 0;border:0;background:none;font:inherit;color:var(--text);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ofi{width:34px;height:34px;border-radius:11px;background:var(--dc);color:var(--surface);display:grid;place-items:center;flex:none}.ofi svg{width:19px;height:19px}
+.oft1{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.oft1>b{font-size:14px;font-weight:600}.oft1 small{font-size:12px;color:var(--muted);line-height:1.35;overflow-wrap:anywhere}.oft1 small b{font-weight:650}
+.ofq em{font-style:normal;font-size:10.5px;font-weight:700;padding:4px 7px;border-radius:7px;flex:none;max-width:84px;text-align:center;line-height:1.2;background:var(--well);color:var(--muted)}
+.ofq em.ok{background:var(--acc-bg);color:var(--acc-ink)}.ofq em.wn{background:var(--amber-bg);color:var(--amber-ink)}.ofq em.bad{background:var(--red-bg);color:var(--red)}.ofl.old em{opacity:.6}
+.ofk{width:100%;margin:0 0 12px}
+@media (min-width:900px){.ofl{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}.ofr1:nth-child(2){border-top:0}}
 </style>
 </head>
 <body>
@@ -2196,6 +2244,7 @@ main>div>.ctg.dbx:first-child,main .ctg.dbx{margin-top:10px}
   <button data-v="meme"><span class="dic d7"><svg class="i"><use href="#i-bolt"/></svg></span><b>Simya</b><small id="dkMeme">…</small></button>
   <button data-v="kasa"><span class="dic d4"><svg class="i"><use href="#i-vault"/></svg></span><b>Kasalar</b><small id="dkKasa">…</small></button>
 </div></nav>
+<div class="wrap" id="ofBar" hidden><button type="button" class="btn" id="ofRet"><svg class="i"><use href="#i-back"/></svg>Ofise dön</button></div>
 <section class="wrap ovw" id="ovw" hidden></section>
 <main class="wrap" id="guestv" hidden><div id="guestBody"></div></main>
 <main class="wrap" id="homev"><div id="cmdAll"></div><div id="homeBody"></div></main>
@@ -2280,6 +2329,13 @@ main>div>.ctg.dbx:first-child,main .ctg.dbx{margin-top:10px}
   </div>
   <div id="masaBody"></div>
 </main>
+<main class="wrap" id="ofisv" hidden>
+  <div class="sethead">
+    <button class="ibtn" id="closeOfis" aria-label="Geri"><svg class="i"><use href="#i-back"/></svg></button>
+    <b>Canlı Ofis</b>
+  </div>
+  <div id="ofisBody"></div>
+</main>
 <main class="wrap" id="kuralv" hidden>
   <div class="sethead">
     <button class="ibtn" id="closeKural" aria-label="Geri"><svg class="i"><use href="#i-back"/></svg></button>
@@ -2346,10 +2402,11 @@ main>div>.ctg.dbx:first-child,main .ctg.dbx{margin-top:10px}
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script src="hisse.js?v=1.206.0"></script>
-<script src="meme.js?v=1.206.0"></script>
-<script src="kurallar.js?v=1.206.0"></script>
-<script src="deneme.js?v=1.206.0"></script>
-<script src="app.js?v=1.206.0"></script>
+<script src="hisse.js?v=1.207.0"></script>
+<script src="meme.js?v=1.207.0"></script>
+<script src="kurallar.js?v=1.207.0"></script>
+<script src="deneme.js?v=1.207.0"></script>
+<script src="ofis.js?v=1.207.0"></script>
+<script src="app.js?v=1.207.0"></script>
 </body>
 </html>

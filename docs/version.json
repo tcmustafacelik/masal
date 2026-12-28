@@ -1,11 +1,19 @@
 {
-  "version": "1.206.0",
+  "version": "1.207.0",
   "date": "2026-12-28",
   "notes": [
-    "Aktarımlar bağımsız denetimden geçti: kilitli para uyarısı, geç açılan para ve hata açıklamaları düzeltildi.",
-    "Simya'da adı sonradan düzelen satışların kâr/zararı iki kez sayılmaz."
+    "Yeni ekran: Canlı Ofis. Masalarını tek bakışta gör: çalışan, işlemde, molada, duran, kapalı ve kararını bekleyen. Özet'ten açılır.",
+    "Ofis yalnız izlenir: oradan alım satım ya da aç / kapa yapılmaz. Masaya dokununca kendi ekranı açılır, geri dönünce ofise dönersin."
   ],
   "history": [
+    {
+      "version": "1.207.0",
+      "date": "2026-12-28",
+      "notes": [
+        "Yeni ekran: Canlı Ofis. Masalarını tek bakışta gör: çalışan, işlemde, molada, duran, kapalı ve kararını bekleyen. Özet'ten açılır.",
+        "Ofis yalnız izlenir: oradan alım satım ya da aç / kapa yapılmaz. Masaya dokununca kendi ekranı açılır, geri dönünce ofise dönersin."
+      ]
+    },
     {
       "version": "1.206.0",
       "date": "2026-12-28",
@@ -110,13 +118,6 @@
       "notes": [
         "Futures sekmesinde yeni Deneme masası: videodaki üç giriş fikrinin bizim yorumumuz, kendi bütçesi, kaldıracı, zarar sınırı ve aç / kapa düğmesiyle. Kapalı ve bütçesiz gelir; geçmiş test sonucu ekranda yazar.",
         "Deneme masası öteki masaların parasını kullanmaz, aynı coinde Futures ile birlikte işlem açmaz; zararı portföy frenini devreye sokmaz."
-      ]
-    },
-    {
-      "version": "1.194.4",
-      "date": "2026-12-27",
-      "notes": [
-        "Simya özeti portföy freni devredeyken artık \"para bekliyor\" demez: Fren satırı devrede yazar, sebebini ve ne zaman yeniden sayılacağını gösterir. Ajan masasındaki Simya kartı da sebebi yazar. Alım satım kuralları değişmedi."
       ]
     }
   ]

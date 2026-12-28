@@ -34,6 +34,7 @@ function dnEntry(home?: boolean): string {
   return `${home ? '' : `<h2 class="mh">${ic('i-flag')}Ayrı masa<span class="hsum">kendi bütçesiyle</span></h2>`}<button type="button" class="card dnin" data-dn="open"><span class="kmi k-v">${ic('i-flag')}</span><span class="dnt"><b>Atılım masası</b><small>${b ? `<span>${U(+r.equity || 0, 2)}</span> · <span class="${cls(+r.pnl || 0)}">${sgnU(+r.pnl || 0)}</span>` : '<span>ayrı bütçe · videodaki giriş fikirleri</span>'}</small></span><em class="kst s-${c}"><i></i>${t}</em></button>`;
 }
 function showDen(on: boolean) {
+  if (!on && DN_ON && typeof ofBack === 'function' && OF_RET) {DN_ON = false; clearInterval(DN_T); ofBack(); return} // Canlı Ofis'ten açıldıysa oraya dönülür
   DN_ON = on; overlayView(on); document.getElementById('mainv').hidden = on; document.getElementById('denv').hidden = !on;
   document.querySelector('header').hidden = on; scrollTo(0, 0);
   clearInterval(DN_T); if (on) {DN_D = null; dnDraw(); dnCandles(); DN_T = setInterval(dnCandles, 2500)} else pollMarket();

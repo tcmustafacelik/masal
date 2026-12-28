@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.206.0';
+const APP_VERSION = '1.207.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -691,6 +691,10 @@ function render() {
     catch (e) { }
     try {
         dnTick();
+    }
+    catch (e) { }
+    try {
+        ofTick();
     }
     catch (e) { }
     try {
@@ -3269,6 +3273,7 @@ function showView(v) {
     if (S)
         render();
     navSave();
+    ofBar();
 }
 let vinT = 0;
 function viewIn() { const c = document.body.classList; c.remove('vin'); void document.body.offsetWidth; c.add('vin'); clearTimeout(vinT); vinT = setTimeout(() => c.remove('vin'), 700); }
@@ -3278,6 +3283,7 @@ document.querySelectorAll('#deck button').forEach(b => b.onclick = () => {
         (r || document.getElementById('guestv')).scrollIntoView({ block: r ? 'center' : 'start' });
         return;
     }
+    OF_RET = false;
     showView(b.dataset.v);
 });
 document.addEventListener('click', e => { const g = e.target.closest('.pgo[data-v]'); if (g)
@@ -3423,7 +3429,7 @@ function renderHome() {
         })(),
         ['kasa', 'h4', 'i-vault', 'Kasalar', kAll != null ? uh(kAll) : X?.kasa?.usd != null ? uh(+X.kasa.usd) : '—', '', ['on', kAll != null ? `dört kasa birlikte · KASA ${usd(+X.kasa.usd)}` : X?.kasa?.usd != null ? 'yalnız KASA' : 'aktarım']]
     ];
-    let h = `<h2 class="mh">${ic('i-layers')}Masalar<span class="hsum">dokun, aç</span></h2><div class="hdesk">${desks.map(([v, c, i, n, val, p, [d, st]]) => `<button type="button" data-goto="${v}"><span class="hi ${c}">${ic(i)}</span>${p}<span class="hn">${n}</span><span class="hv">${val}</span><span class="hs"><i class="${d}"></i>${st}</span></button>`).join('')}</div>${dnEntry(true)}`;
+    let h = `${ofEntry()}<h2 class="mh">${ic('i-layers')}Masalar<span class="hsum">dokun, aç</span></h2><div class="hdesk">${desks.map(([v, c, i, n, val, p, [d, st]]) => `<button type="button" data-goto="${v}"><span class="hi ${c}">${ic(i)}</span>${p}<span class="hn">${n}</span><span class="hv">${val}</span><span class="hs"><i class="${d}"></i>${st}</span></button>`).join('')}</div>${dnEntry(true)}`;
     const fd = [];
     for (const t of (sp.recent || []).slice(0, 40)) {
         const sell = t.side === 'SAT';
@@ -4073,7 +4079,7 @@ let lvMsg = 0, lvTick = 0, lvVer = 0, lvDrawT = null, lvDrawAt = 0, lvSlowAt = 0
 function lvWant() {
     if (!S || document.hidden)
         return false;
-    if (masaOn)
+    if (masaOn || OF_ON)
         return true;
     return !document.getElementById('deck')?.hidden && (VIEW === 'fut' || VIEW === 'gspot' || VIEW === 'home');
 }
@@ -4374,6 +4380,13 @@ function lvDraw() {
         if (slow) {
             lvSlowAt = now;
             renderMasa();
+        }
+        return;
+    }
+    if (OF_ON) {
+        if (slow) {
+            lvSlowAt = now;
+            ofTick();
         }
         return;
     }
@@ -6301,6 +6314,7 @@ document.getElementById('kuralBtn').onclick = () => showKural(true);
 document.getElementById('closeKural').onclick = () => showKural(false);
 kmBind();
 dnBind();
+ofBind();
 document.getElementById('closeSet').onclick = () => { if (draft && JSON.stringify(orig) !== JSON.stringify(clean(draft)) && !confirmLeave())
     return; showSettings(false); };
 let leaveArm = 0;
@@ -6624,6 +6638,12 @@ function backLayer() {
         showMasa(false);
         return true;
     }
+    if (!document.getElementById('ofisv').hidden) {
+        showOfis(false);
+        return true;
+    }
+    if (ofBack())
+        return true;
     if (VIEW !== 'home') {
         showView('home');
         return true;
