@@ -1,11 +1,19 @@
 {
-  "version": "1.208.3",
+  "version": "1.208.4",
   "date": "2026-12-28",
   "notes": [
-    "Futures bütçe farkının nedeni yazar; zarar sınırı kalan yerlerde de aynı; karşılaştırma listesine Atılım eklendi",
-    "Bağımsız denetimin bulduğu ender durumlar kapatıldı: eksik gelen bakiye çekim sayılmaz, bot zinciri kopmaz"
+    "Futures: borsa bakiyeyi eksik gönderirse para çekildi sayılmaz, zarar sınırları çalışmaya devam eder",
+    "Boş masada zarar sınırı 0,01 yerine ayardaki tutarı gösterir"
   ],
   "history": [
+    {
+      "version": "1.208.4",
+      "date": "2026-12-28",
+      "notes": [
+        "Futures: borsa bakiyeyi eksik gönderirse para çekildi sayılmaz, zarar sınırları çalışmaya devam eder",
+        "Boş masada zarar sınırı 0,01 yerine ayardaki tutarı gösterir"
+      ]
+    },
     {
       "version": "1.208.3",
       "date": "2026-12-28",
@@ -112,13 +120,6 @@
       "date": "2026-12-27",
       "notes": [
         "Kurallar ekranında yeni kart: Eğilim izleme. Araştırmada son 6 ayı artıda geçen tek kural, 90 gün boyunca parasız izlenir. Gerçek emir vermez, masaları etkilemez."
-      ]
-    },
-    {
-      "version": "1.202.0",
-      "date": "2026-12-27",
-      "notes": [
-        "Hisse bölünmesinde stop boşluğu kapandı: miktar beklenenden farklı çıksa da zarar durdur yeni fiyatla hemen kurulur, bekleme süresiz uzamaz."
       ]
     }
   ]

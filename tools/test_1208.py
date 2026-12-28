@@ -106,11 +106,28 @@ def masa():
     return r
 C = {"real": True, "real_budget": 100.0, "max_loss": 70, "daily_loss_pct": 50, "coins": ["BTC"], "_harvest": False, "auto": True}
 r, d = masa(), Desk(0.0)
-try: K._sync(d, r, C); ok = False
-except OSError: ok = True
-chk(ok and r["funded"] == 100.0 and not r["dead"] and not d.kapat, "pozisyon açıkken gelen 0 bakiye çekim sayılmaz, pozisyon kapanmaz")
+K._sync(d, r, C); r["bal_ok"] = r["bal_ok"] if r.get("bal_ok") else 0; K._sync(d, r, C)
+chk(r["funded"] == 100.0 and r["eq"] == 90.0 and not r["dead"] and not d.kapat, "pozisyon açıkken gelen 0 bakiye çekim sayılmaz, pozisyon kapanmaz")
+chk(r["avail"] == 0.0, "bakiye bilinmiyorken yeni işlem açılmaz")
+r["zero_ts"] = 1; K._sync(d, r, C)
+chk(r["funded"] == 100.0 and not d.kapat, "uzun sürse de kabul edilmez")
 d.eq = 90.0; K._sync(d, r, C)
-chk(r["funded"] == 100.0 and not r["dead"] and "zero_ts" not in r, "sonraki doğru okumada masa kaldığı yerden sürer")
+chk(r["funded"] == 100.0 and not r["dead"] and "zero_ts" not in r and r["avail"] == 90.0, "sonraki doğru okumada masa kaldığı yerden sürer")
+# bakiye hiç gelmezken zarar büyürse toplam ve günlük sınır yine zamanında çalışır, taban şişmez
+def duser(gun):
+    r, d = masa(), Desk(0.0); c = {**C, "daily_loss_pct": gun}
+    x = d.positions()["BTC"]; d.positions = lambda: {"BTC": x}
+    for z in range(10, 100):
+        x["upl"] = str(-z); K._sync(d, r, c)
+        if d.kapat: return z, r["funded"]
+    return None, r["funded"]
+chk(duser(999) == (70, 100.0), "bakiye gelmezken toplam zarar sınırı 70'te çalışır")
+chk(duser(20) == (20, 100.0), "bakiye gelmezken günlük sınır 20'de çalışır")
+r["zero_ts"] = 1
+r, d = masa(), Desk(0.0); d.positions = lambda: {}; r.update(pos={}, realized=0.0, pl_prev=0.0, eq=100.0)
+K._sync(d, r, C); chk(r["funded"] == 100.0, "pozisyon yokken tek 0 okuma hemen kabul edilmez")
+r["zero_ts"] = 1; K._sync(d, r, C); chk(r["funded"] == 0.0 and not r["dead"], "1 dakika 0 kalırsa çekilmiş sayılır, masa zarardan durmaz")
+chk(lr({"loss_left": .01, "loss_max": .01, "funded": 0, "equity": 0, "pnl": 0}) == [7, 7], "boş masada 0,01 yerine ayardaki sınır görünür")
 
 # iş akışının son adımı: gerçek betik, sahte curl ile
 import tempfile, textwrap
