@@ -56,7 +56,7 @@ function mvCount(key, el) {
     if (now - (MV_CNT.get(key) ?? -1e9) < 3000)
         return;
     MV_CNT.set(key, now);
-    const from = a ? a[1] : 0, d = a ? 450 : 700, st = { last: s, src: n._s };
+    const from = a ? a[1] : 0, d = 350, st = { last: s, src: n._s };
     n._mv = st;
     const step = (t) => {
         if (!n.isConnected || n.nodeValue !== st.last || n._s !== st.src || n._mv !== st) {

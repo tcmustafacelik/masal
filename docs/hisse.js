@@ -353,7 +353,7 @@ function hsDraw() {
         return;
     const t = document.getElementById('dkViop'), h = hsSet();
     const R = typeof liveF === 'function' ? liveF(S?.levr) : null, hp = hsPct();
-    const s = dkTxt(!h.on || !h.list.length ? 'kapalı' : R && hp > 0 ? U(futSplit()[1], 0) : h.list.length + ' hisse');
+    const s = dkTxt(!h.on || !h.list.length ? 'kapalı' : R && hp > 0 ? (v => nf(v, Math.abs(v) > 0.005 && Math.abs(v) < 10 ? 2 : 0) + ' USDT')(+futSplit()[1] || 0) : h.list.length + ' hisse');
     if (t && t._t !== s) {
         t.textContent = s;
         t._t = s;

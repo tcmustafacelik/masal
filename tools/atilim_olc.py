@@ -144,5 +144,8 @@ if __name__ == "__main__":
     for ad, ku in (("b", "B"), ("v", "A"), ("f", "C"), ("bv", "BA"), ("bf", "BC"), ("vf", "AC"), ("bvf", "BAC")):
         o = []
         for L in (1, 2, 3, 5, 10, 20):
-            a = sim(ku, L, i0, iE, cost=.001, curve=True); o.append([round(-a["r"] * 100), 100 if a["r"] <= -.99 else round(yari(a["E"], rng))])
-        print(ad, o, "· %0,06 maliyetle:", [round(sim(ku, L, i0, iE, cost=.0006)["r"] * 100) for L in (1, 2, 3, 5, 10, 20)])
+            a = sim(ku, L, i0, iE, cost=.001, curve=True); o.append([round(-a["r"] * 100), 100 if a["r"] <= -.99 else round(yari(a["E"], rng)), round(a["dd"] * 100)])  # üçüncü: en büyük düşüş
+        g = []
+        for L in (1, 2, 3, 5, 10, 20):  # gerçeğe yakın maliyet: sonuç, yarı kayıp olasılığı, en büyük düşüş
+            a = sim(ku, L, i0, iE, cost=.0006, curve=True); g.append([round(a["r"] * 100), 100 if a["r"] <= -.99 else round(yari(a["E"], np.random.default_rng(1))), round(a["dd"] * 100)])
+        print(ad, o, "· %0,06 maliyetle:", g)

@@ -5,19 +5,23 @@
 const DN_DEF = {on: false, budget: 0, lev: 3, brk: true, vwap: false, fund: false, stop_pct: 50, start: 0}, DN_MIN = 15;
 /** Geçmiş test (1.04–24.12.2026, 9 coin, gerçek fonlama, her alım ve satışta %0,1 ücret + kayma): seçili kurallar (b kırılım, v VWAP, f fonlama)
  *  → DN_LV sırasıyla kaldıraca göre [kayıp %, 90 günde paranın yarısını kaybetme olasılığı %,
- *  gerçeğe yakın maliyetle (%0,05 ücret + %0,01 kayma) sonuç %] */
-const DN_LV = [1, 2, 3, 5, 10, 20], DN_TEST: Record<string, [number, number, number][]> = {
-  b: [[15, 0, -2], [24, 1, 2], [37, 10, -3], [63, 41, -23], [100, 100, -94], [100, 100, -100]], v: [[34, 0, -24], [57, 0, -43], [73, 15, -57], [88, 67, -75], [100, 100, -94], [100, 100, -100]],
-  f: [[21, 0, -14], [38, 0, -26], [52, 2, -38], [72, 30, -58], [92, 70, -80], [100, 100, -96]], bv: [[41, 0, -23], [64, 12, -39], [80, 46, -56], [94, 80, -77], [100, 100, -100], [100, 100, -100]],
-  bf: [[25, 0, -7], [41, 4, -10], [58, 23, -20], [82, 59, -47], [100, 100, -100], [100, 100, -100]], vf: [[45, 0, -32], [71, 10, -55], [85, 53, -70], [96, 88, -87], [100, 100, -100], [100, 100, -100]],
-  bvf: [[45, 0, -24], [69, 19, -41], [84, 55, -58], [96, 84, -80], [100, 100, -100], [100, 100, -100]]};
+ *  gerçeğe yakın maliyetle (%0,05 ücret + %0,01 kayma) sonuç %, aynı olasılık %, yolda en büyük düşüş %, temkinli hesapta en büyük düşüş %] */
+type DnT = [number, number, number, number, number, number];
+const DN_LV = [1, 2, 3, 5, 10, 20], DN_TEST: Record<string, DnT[]> = {
+  b: [[15, 0, -2, 0, 19, 26], [24, 1, 2, 0, 36, 43], [37, 10, -3, 4, 50, 58], [63, 41, -23, 26, 71, 80], [100, 100, -94, 78, 97, 100], [100, 100, -100, 100, 100, 100]], v: [[34, 0, -24, 0, 29, 38], [57, 0, -43, 0, 50, 62], [73, 15, -57, 3, 65, 77], [88, 67, -75, 36, 81, 91], [100, 100, -94, 84, 97, 100], [100, 100, -100, 100, 100, 100]],
+  f: [[21, 0, -14, 0, 22, 27], [38, 0, -26, 0, 39, 47], [52, 2, -38, 1, 54, 62], [72, 30, -58, 17, 74, 82], [92, 70, -80, 52, 91, 96], [100, 100, -96, 81, 99, 100]], bv: [[41, 0, -23, 0, 34, 47], [64, 12, -39, 3, 53, 70], [80, 46, -56, 20, 70, 85], [94, 80, -77, 55, 87, 96], [100, 100, -100, 100, 100, 100], [100, 100, -100, 100, 100, 100]],
+  bf: [[25, 0, -7, 0, 26, 38], [41, 4, -10, 1, 43, 60], [58, 23, -20, 10, 59, 76], [82, 59, -47, 38, 81, 92], [100, 100, -100, 100, 100, 100], [100, 100, -100, 100, 100, 100]], vf: [[45, 0, -32, 0, 37, 49], [71, 10, -55, 2, 62, 75], [85, 53, -70, 23, 77, 88], [96, 88, -87, 64, 91, 97], [100, 100, -100, 100, 100, 100], [100, 100, -100, 100, 100, 100]],
+  bvf: [[45, 0, -24, 0, 37, 53], [69, 19, -41, 5, 59, 76], [84, 55, -58, 26, 75, 89], [96, 84, -80, 59, 91, 98], [100, 100, -100, 100, 100, 100], [100, 100, -100, 100, 100, 100]]};
 /** Listede olmayan kaldıraç, bottaki gibi alttaki değere iner; kural seçili değilse null */
-const dnTest = (d: any, lev: number): [number, number, number] | null => DN_TEST[(d.brk ? 'b' : '') + (d.vwap ? 'v' : '') + (d.fund ? 'f' : '')]?.[Math.max(0, DN_LV.filter(x => x <= lev).length - 1)] || null;
+const dnTest = (d: any, lev: number): DnT | null => DN_TEST[(d.brk ? 'b' : '') + (d.vwap ? 'v' : '') + (d.fund ? 'f' : '')]?.[Math.max(0, DN_LV.filter(x => x <= lev).length - 1)] || null;
 /** Kural: [ayar anahtarı, ad, simge, renk, test sonucu %, açıklama] */
 const DN_RULE: [string, string, string, string, number, string][] = [
   ['brk', 'Kırılım', 'i-bolt', 'v', -15, 'Fiyat son 24 saatin en yükseğini ya da en düşüğünü 6 kat hacimle aşınca girer.'],
   ['fund', 'Fonlama', 'i-refresh', 't', -21, 'Fonlama oranı üst üste 3 kez aynı işarette kalıp dönünce, yeni işaretin tersine girer.'],
   ['vwap', 'VWAP', 'i-chart', 'b', -34, 'Fiyat günün hacimli ortalamasını 2 kat hacimle öbür yana geçince girer; stop fiyatı izler.']];
+/** Test sonucu aralığı: gerçek ücretle … temkinli maliyetle ('%56 ile %80 arası kayıp'; gerçek ücretle artıdaysa '+%2 ile −%24 arası') */
+const dnRng = (t: DnT): string => t[2] === -t[0] ? `%${t[0]} kayıp` : t[2] < 0 ? `%${-t[2]} ile %${t[0]} arası kayıp` : `+%${t[2]} ile −%${t[0]} arası`;
+const dnTwo = (a: number, b: number): string => a === b ? `%${b}` : `%${a} ile %${b} arası`, dnOdd = (t: DnT): string => dnTwo(t[3], t[1]);
 let DN_ON = false, DN_D: any = null, DN_B = '', DN_BUSY = false, DN_ARM = 0, DN_T: any = 0;
 
 const dnPc = (v: number): string => `<span class="${v < 0 ? 'dn' : 'up'}">${v < 0 ? '−' : '+'}%${nf(Math.abs(v), 0)}</span>`;
@@ -155,11 +159,11 @@ function dnRadNo(c: string, side: number, x: DnRad): string {
 function dnRadH(): string {
   const s = dnSet(); if (!s.brk && !s.vwap) return '';
   const P: any[] = dnR()?.positions || [], L = DN_COINS.filter(c => DN_RD.v[c]).map(c => ({c, r: dnRadRow(DN_RD.v[c], s)})).sort((a, b) => +b.r[3] - +a.r[3] || b.r[0] - a.r[0]);
-  const left = Math.max(1, Math.ceil((9e5 - Date.now() % 9e5) / 6e4)), [tot, half] = dnTest({...s, vwap: true}, s.lev), can = s.brk || s.fund;
+  const left = Math.max(1, Math.ceil((9e5 - Date.now() % 9e5) / 6e4)), tv = dnTest({...s, vwap: true}, s.lev), can = s.brk || s.fund;
   return `<h2 class="mh">${ic('i-target')}Sinyal radarı<span class="hsum">karara ${left} dk</span></h2><div class="card dnrd">${L.length ? L.map(({c, r}) => {const o = P.some(p => p.sym === c), no = o ? '' : dnRadNo(c, r[4], DN_RD.v[c]);
     return `<div class="dnrr${r[3] && !o && !no ? ' hot' : ''}${no ? ' no' : ''}"><b>${DN_CN[c] || c}</b><span>${o ? 'işlem açık' : no || (r[3] ? 'şart tamam, kapanış bekleniyor' : r[1])}</span><em>${r[2]}</em><i class="dnrb"><u style="width:${(r[0] * 100).toFixed(0)}%"></u></i></div>`}).join('') : DN_RD.t && !DN_RD.busy ? `<div class="empty">${ic('i-target')}<div>Fiyatlar alınamadı</div></div>` : skRows(4)}
     <p class="dnn">Sağdaki sayı, son mumun hacminin normale göre katı; mum yeni açıldıysa düşük görünür. Bot 15 dakikada bir, mum kapanınca karar verir; bu ekran emir vermez.</p>
-    ${s.vwap && !can ? '' : `<div class="dnvw"><span><b>${s.vwap ? 'VWAP açık' : 'VWAP kapalı'}</b><small>${s.vwap ? 'Bu kurallarla' : 'Açılırsa'} ${s.lev}× testte −%${tot}; 90 günde paranın yarısını kaybetme olasılığı %${half}</small></span><button type="button" class="btn${DN_VARM ? ' kwarn' : ''}" data-dn="vwap"${DN_BUSY ? ' disabled' : ''}>${DN_VARM ? 'Onayla' : s.vwap ? 'VWAP\'ı kapat' : 'VWAP\'ı aç'}</button></div>`}</div>`;
+    ${s.vwap && !can ? '' : `<div class="dnvw"><span><b>${s.vwap ? 'VWAP açık' : 'VWAP kapalı'}</b><small>${s.vwap ? 'Bu kurallarla' : 'Açılırsa'} ${s.lev}× testte ${dnRng(tv)}; 90 günde paranın yarısını kaybetme olasılığı ${dnOdd(tv)}</small></span><button type="button" class="btn${DN_VARM ? ' kwarn' : ''}" data-dn="vwap"${DN_BUSY ? ' disabled' : ''}>${DN_VARM ? 'Onayla' : s.vwap ? 'VWAP\'ı kapat' : 'VWAP\'ı aç'}</button></div>`}</div>`;
 }
 /** Radarın mumları: Atılım ekranı açıkken 30 sn'de bir, yalnız herkese açık fiyat */
 async function dnRadar() {
@@ -219,7 +223,7 @@ function dnFormH(): string {
     ${on.map(x => `<p class="dnn"><b>${x[1]}:</b> <span>${x[5]}</span></p>`).join('')}
     <div class="dnl"><b>Kaldıraç</b><span>Altındaki yüzde, seçtiğin kurallarla testin sonucu</span></div>
     <div class="lvt">${lv.map(v => `<button type="button" data-dnl="${v}" class="${v === d.lev ? 'on' : ''}${v > 3 ? ' hi' : ''}"><b>${v}×</b><small>${tst ? dnPc(-dnTest(d, v)[0]) : '—'}</small></button>`).join('')}</div>
-    ${tst ? `<p class="kmn${d.lev > 3 ? ' bad' : ''}">${ic('i-info')}<span>Testte ${d.lev}× ile masa −%${tst[0]} oldu; 90 günde paranın yarısını kaybetme olasılığı %${tst[1]} çıktı.</span></p><p class="dnn">Bu temkinli hesap. OKX ücreti %0,05 ve az kaymayla aynı test: <b>${dnPc(tst[2])}</b></p>` : ''}
+    ${tst ? `<p class="kmn${d.lev > 3 ? ' bad' : ''}">${ic('i-info')}<span>${d.lev}× testte sonuç: ${dnRng(tst)} (gerçek ücret – temkinli hesap); yolda en büyük düşüş ${dnTwo(tst[4], tst[5])}; 90 günde paranın yarısını kaybetme olasılığı ${dnOdd(tst)}</span></p>` : ''}
     <div class="dnl"><b>Zarar sınırı</b><span>Bütçenin bu kadarı gidince masa durur, kalan para geri döner</span></div>
     <div class="lvt dns">${[30, 50, 70, 100].map(v => `<button type="button" data-dns="${v}" class="${v === d.stop_pct ? 'on' : ''}${v > 50 ? ' hi' : ''}"><b>%${v}</b><small>${v === 50 ? 'varsayılan' : v === 100 ? 'tamamı' : v < 50 ? 'temkinli' : 'gevşek'}</small></button>`).join('')}</div>
     <div class="kmb"><button type="button" class="btn" data-dn="save"${DN_BUSY ? ' disabled' : ''}>${ic('i-check')}Kaydet</button><button type="button" class="btn primary" data-dn="go"${DN_BUSY ? ' disabled' : ''}>${ic('i-power')}${st === 'DURDU' ? 'Yeniden aç' : 'Kaydet ve aç'}</button></div>

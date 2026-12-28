@@ -1764,7 +1764,7 @@ def public(state):
     sells = [t for t in R["trades"] if t["side"] == "SAT"]
     ppl = config.by_position([{**t, "open": t.get("bts"), "sym": t.get("mint") or t.get("sym")} for t in sells])  # kademeler tek işlem
     return {"on": R.get("on"), "gate": gate_text(state), "addr": R.get("addr"), "addrs": R.get("addrs") or [], "sol": round(R["sol"], 4), "solpx": R["solpx"], "value": R["value"],
-            "start": R["start"], "pnl": round(R["value"] - R["start"], 2) if R["start"] else 0, "dead": R["dead"], "err": R["err"],
+            "start": R["start"], "start_ts": R.get("start_ts") or 0, "pnl": round(R["value"] - R["start"], 2) if R["start"] else 0, "dead": R["dead"], "err": R["err"],
             "sync": R.get("sync"), "positions": [{"mint": m, "sym": p["sym"], "ts": p["ts"], "cost": round(p["cost"], 2),
                                                   "val": p.get("val", 0), "why": p["why"], "part": bool(p.get("part")),
                                                   "sold": round(_sold(p), 1), "man": bool(p.get("man")), "hand": bool(p.get("hand")),

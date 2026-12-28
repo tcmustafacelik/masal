@@ -38,7 +38,7 @@ function mvCount(key: string, el: Element) {
   if (!b || !b[1] || (old != null && (!a || a[0] !== b[0] || a[3] !== b[3] || a[2] !== b[2]))) return;
   if (now - (MV_CNT.get(key) ?? -1e9) < 3000) return; // canlı fiyat saniyede birkaç kez değişebilir: telefonu yorma
   MV_CNT.set(key, now);
-  const from = a ? a[1] : 0, d = a ? 450 : 700, st = {last: s, src: (n as any)._s}; (n as any)._mv = st;
+  const from = a ? a[1] : 0, d = 350, st = {last: s, src: (n as any)._s}; (n as any)._mv = st;
   const step = (t: number) => {
     if (!n.isConnected || n.nodeValue !== st.last || (n as any)._s !== st.src || (n as any)._mv !== st) {if ((n as any)._mv === st) delete (n as any)._mv; return}
     const k = Math.min(1, Math.max(0, (t - now) / d)), e = 1 - Math.pow(1 - k, 3);
