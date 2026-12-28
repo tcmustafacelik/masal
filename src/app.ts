@@ -1,4 +1,4 @@
-const APP_VERSION='1.205.1';
+const APP_VERSION='1.206.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -2116,9 +2116,9 @@ function renderHome(){
   type F=[number,string,string,string,string,string];const fd: F[]=[];
   for(const t of (sp.recent||[]).slice(0,40)){const sell=t.side==='SAT';fd.push([t.ts,'h1','i-coins',`${sym(t.inst)} ${sell?'satıldı':'alındı'}`,`Spot · ${t.reason||''}`,sell?`<span class="hx ${cls(t.pnl)||'z'}">${sgn(t.pnl)} TL</span>`:`<span class="hx b">${tl(t.amount,0)}</span>`])}
   for(const [ts,k,t] of ((R?.log)||[]).slice(0,40) as [number,string,string][]){if(k!=='buy'&&k!=='exit')continue;const v=notePnl(t);
-    const hd0=ut(t).replace(/^GERÇEK\s+/,'').split(' · ')[0],stk=isStk(hd0.split(' ')[1]),hm=/^(AÇ|KAPAT|EKLE) (\S+) (UZUN|KISA)\b/.exec(hd0),
-      hd=hm?`${hm[2]} ${hm[3]} ${hm[1]==='AÇ'?'açıldı':hm[1]==='EKLE'?'eklendi':'kapandı'}`:hd0;
-    fd.push([ts,stk?'h6':'h2',stk?'i-trend':'i-layers',hd,stk?'Hisse':'Futures',k==='exit'?`<span class="hx ${cls(v)||'z'}">${v>=0?'+':'−'}${U(Math.abs(v),2)}</span>`:`<span class="hx b">açıldı</span>`])}
+    const hd0=ut(t).replace(/^GERÇEK\s+/,'').split(' · ')[0],stk=isStk(hd0.split(' ')[1]),hm=/^(AÇ|KAPAT|EKLE|KADEME) ([^\s:]+):?(?: (UZUN|KISA)\b)?/.exec(hd0),
+      hw=hm?{'AÇ':'açıldı',EKLE:'eklendi',KADEME:'kademe satıldı',KAPAT:'kapandı'}[hm[1]]:'',hd=hm?`${hm[2]} ${hm[3]?hm[3]+' ':''}${hw}`:hd0;
+    fd.push([ts,stk?'h6':'h2',stk?'i-trend':'i-layers',hd,stk?'Hisse':'Futures',k==='exit'?`<span class="hx ${cls(v)||'z'}">${v>=0?'+':'−'}${U(Math.abs(v),2)}</span>`:`<span class="hx b">${hw==='eklendi'?hw:'açıldı'}</span>`])}
   {const G: any=(S as any).gspotr;for(const [ts,k,t] of ((G?.log)||[]).slice(0,40) as [number,string,string][]){if(k!=='buy'&&k!=='exit')continue;const v=notePnl(t);
     fd.push([ts,'h5','i-globe',t.split(' · ')[0].replace(/ (?:\$[\d.]+|[\d.,]+ USDT)$/,'').replace(/^AL /,'').replace(/^SAT /,'')+(k==='buy'?' alındı':' satıldı'),'Global',k==='exit'?`<span class="hx ${cls(v)||'z'}">${v>=0?'+':'−'}${U(Math.abs(v),2)}</span>`:`<span class="hx b">alındı</span>`])}}
   for(const t of ((S as any).memer?.trades||[]).slice(0,40)){const sell=t.side==='SAT',v=+t.pnl||0;

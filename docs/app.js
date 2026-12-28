@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.205.1';
+const APP_VERSION = '1.206.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -3433,8 +3433,8 @@ function renderHome() {
         if (k !== 'buy' && k !== 'exit')
             continue;
         const v = notePnl(t);
-        const hd0 = ut(t).replace(/^GERÇEK\s+/, '').split(' · ')[0], stk = isStk(hd0.split(' ')[1]), hm = /^(AÇ|KAPAT|EKLE) (\S+) (UZUN|KISA)\b/.exec(hd0), hd = hm ? `${hm[2]} ${hm[3]} ${hm[1] === 'AÇ' ? 'açıldı' : hm[1] === 'EKLE' ? 'eklendi' : 'kapandı'}` : hd0;
-        fd.push([ts, stk ? 'h6' : 'h2', stk ? 'i-trend' : 'i-layers', hd, stk ? 'Hisse' : 'Futures', k === 'exit' ? `<span class="hx ${cls(v) || 'z'}">${v >= 0 ? '+' : '−'}${U(Math.abs(v), 2)}</span>` : `<span class="hx b">açıldı</span>`]);
+        const hd0 = ut(t).replace(/^GERÇEK\s+/, '').split(' · ')[0], stk = isStk(hd0.split(' ')[1]), hm = /^(AÇ|KAPAT|EKLE|KADEME) ([^\s:]+):?(?: (UZUN|KISA)\b)?/.exec(hd0), hw = hm ? { 'AÇ': 'açıldı', EKLE: 'eklendi', KADEME: 'kademe satıldı', KAPAT: 'kapandı' }[hm[1]] : '', hd = hm ? `${hm[2]} ${hm[3] ? hm[3] + ' ' : ''}${hw}` : hd0;
+        fd.push([ts, stk ? 'h6' : 'h2', stk ? 'i-trend' : 'i-layers', hd, stk ? 'Hisse' : 'Futures', k === 'exit' ? `<span class="hx ${cls(v) || 'z'}">${v >= 0 ? '+' : '−'}${U(Math.abs(v), 2)}</span>` : `<span class="hx b">${hw === 'eklendi' ? hw : 'açıldı'}</span>`]);
     }
     {
         const G = S.gspotr;
