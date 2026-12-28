@@ -1,11 +1,17 @@
 {
-  "version": "1.208.6",
+  "version": "1.208.7",
   "date": "2026-12-28",
   "notes": [
-    "Atılım para gelmeden açılabilir; Simya'dan gelen para ona ayrılır, Futures almaz. En az bütçe 15 USDT",
-    "Aktarımlarda ve masalarda tek boş bakiye yanıtı doğrulanmadan kullanılmaz"
+    "Atılım kapanınca ya da durunca geri dönen para Global Fon hesabında kalır, Futures almaz"
   ],
   "history": [
+    {
+      "version": "1.208.7",
+      "date": "2026-12-28",
+      "notes": [
+        "Atılım kapanınca ya da durunca geri dönen para Global Fon hesabında kalır, Futures almaz"
+      ]
+    },
     {
       "version": "1.208.6",
       "date": "2026-12-28",
@@ -114,14 +120,6 @@
       "notes": [
         "OKX TR'den çıkan aktarımlar OKX'in yeni seyahat kuralı alanıyla gönderilir. Gelen para gönderici bilgisi beklerken kilitlenirse telefona haber gelir.",
         "OKX hisse vadelisi için onay isterse ne yapacağın düz Türkçe yazılır."
-      ]
-    },
-    {
-      "version": "1.204.1",
-      "date": "2026-12-28",
-      "notes": [
-        "Renk kuralı tamamlandı: yeşil yalnız kâr, kırmızı yalnız zarar, satış ve uyarı. Hisse masası mürdüm oldu.",
-        "Üst çubukta zil görününce Masal yazısı artık kesilmez. İngilizcede her masada aynı çıkan tutar ve sayılar düzeltildi."
       ]
     }
   ]

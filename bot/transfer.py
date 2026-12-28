@@ -96,6 +96,7 @@ def _pace(base, path):
 
 
 _FON = {}  # (borsa, para birimi) -> Fon hesabında son okunan bakiye (Ex.funding: boş yanıt doğrulansın diye)
+FON_SEEN = {}  # OKX Global Fon hesabı: para birimi -> (soru anı, bakiye)
 PASS = {"v": 0.0}  # bu ana kadar İşlem hesabından başkasının parası geçiyor (Simya'nın SOL satışı): Futures bakiyesini okumaz
 
 
@@ -160,12 +161,15 @@ class Ex:
     def funding(self, ccy, total=False):
         # OKX TR fon hesabında "availBal" çekilebilir parayı 0 gösterebiliyor (çekim yine de yapılabiliyor);
         # bu yüzden kullanılabilir = bakiye − dondurulan alınır
+        t0 = time.time()  # soru anı: o sırada gelen para "yok" sayılmasın
         d = self.req("GET", f"/api/v5/asset/balances?ccy={ccy}")
         if not d and _FON.get((self.base, ccy), 1.0) > 0.01:  # (oturumun ilk okuması da doğrulanır)
             # 1.208.6: az önce para vardı, yanıt boş: gerçekten bitmiş de olabilir, eksik gelmiş de olabilir. Bir kez daha sorulur
             time.sleep(0.7)
             d = self.req("GET", f"/api/v5/asset/balances?ccy={ccy}")
         _FON[(self.base, ccy)] = float(d[0].get("bal") or 0) if d else 0.0
+        if self.base == "https://www.okx.com":
+            FON_SEEN[ccy] = (t0, _FON[(self.base, ccy)])
         if not d:
             return 0.0
         return float(d[0].get("bal") or 0) - (0 if total else float(d[0].get("frozenBal") or 0))

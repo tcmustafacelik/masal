@@ -223,11 +223,12 @@ def _moved(R):
     m, R["mv"] = R["mv"], None
     if m["way"] == "in":
         R["funded"], R["filled"] = round(R["funded"] + m["amt"], 4), True
+        R["back"] = round(max(0.0, float(R.get("back") or 0.0) - m["amt"]), 2)
         _note(R, "info", f"{config.usdt(m['amt'])} Global fon hesabından Atılım masasına geçti")
     else:
         pnl = R["realized"]
-        R.update(funded=0.0, realized=0.0, filled=False)
-        _note(R, "info", f"{config.usdt(m['amt'])} Global fon hesabına döndü · bu çalışmanın sonucu {config.usdt(pnl, True)}")
+        R.update(funded=0.0, realized=0.0, filled=False, back=round(float(R.get("back") or 0.0) + m["amt"], 2), back_ts=time.time())
+        _note(R, "info", f"{config.usdt(m['amt'])} Global fon hesabına döndü, orada bekler · bu çalışmanın sonucu {config.usdt(pnl, True)}")
     _refresh(R)
 
 
@@ -594,7 +595,20 @@ def _wait(S):
     renew = cfg["start"] != R["start"]
     ok = cfg["on"] and (renew or (not R["dead"] and not R["filled"])) and (renew or (R["mv"] or {}).get("way") != "out")
     have = 0.0 if (R["mv"] or {}).get("way") == "out" else max(0.0, R["funded"] + (R["realized"] if renew else 0.0))  # dönen para Fon'a iner
-    WAIT["v"] = round(max(0.0, cfg["budget"] - have), 2) if ok else 0.0
+    # 1.208.7: masadan Fon'a dönen para (back) kullanıcı karar verene kadar orada kalır. Futures bütçesi ayarlarda değişirse
+    # (kullanıcı o parayı Futures'a vermek istiyor olabilir) serbest kalır; Fon'dan çıkarsa ayrılan tutar da düşer
+    if R.get("back"):
+        key = transfer._fkey(S)
+        if R.setdefault("back_key", key) != key:
+            R["back"] = 0.0
+        ts, bal = transfer.FON_SEEN.get("USDT", (0.0, 0.0))  # Global Fon'un son okunan bakiyesi (hangi masa / aktarım okuduysa)
+        if ts > float(R.get("back_ts") or 0.0) + 2:
+            R["back"] = round(min(R["back"], max(0.0, bal)), 2)  # öteki ayrılmış paralar düşülmez: o sayılar gecikebilir, tutarı kalıcı silerdi
+    else:
+        R.pop("back_key", None)
+    m = R["mv"] or {}
+    back = float(R.get("back") or 0.0) + (m["amt"] if m.get("way") == "out" else 0.0)  # yola çıkmadan önce de ayrılır
+    WAIT["v"] = round(max(back, max(0.0, cfg["budget"] - have) if ok else 0.0), 2)
 
 
 def prime(state, S=None):
@@ -617,6 +631,8 @@ def step(state, S, N=None):
     if not cfg["on"] and not active(R) and _W["t"] is None:
         if state.get("denr") is not None and state["denr"].get("on"):
             state["denr"]["on"] = R["on"] = False
+        if isinstance(state.get("denr"), dict) and state["denr"].get("back") != R.get("back"):
+            state["denr"]["back"] = R.get("back") or 0.0
         return  # hiç açılmadı ya da kapalı ve boş: iş parçacığı bile başlamaz
     if not transfer.Ex("https://www.okx.com", "OKXG").ok:
         return
