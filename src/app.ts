@@ -1,4 +1,4 @@
-const APP_VERSION='1.205.0';
+const APP_VERSION='1.205.1';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -2045,7 +2045,8 @@ function futPnlSplit(): [number, number] {const R: any = liveF((S as any)?.levr)
   const h = real + (R.positions || []).filter((p: any) => isStk(p.sym)).reduce((a: number, p: any) => a + (+p.pnl || 0), 0);
   return [(+R.pnl || 0) - h, h]}
 /** Bot notundaki kâr/zarar tutarı (sayı): yeni yazım "+0,32 USDT" / "−0,72 USDT", eski kayıt "+0.32$" / "-0.72$"; yoksa 0 */
-const notePnl = (t: string): number => {const m = /([+\-−]\d+[.,]\d+)\s?(?:\$|USDT)/.exec(String(t)); return m ? +m[1].replace('−', '-').replace(',', '.') || 0 : 0};
+const notePnl = (t: string): number => {const m = /([+\-−][\d.]*\d[.,]\d+)\s?(?:\$|USDT)/.exec(String(t)); if (!m) return 0;
+  const s = m[1].replace('−', '-'); return +(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s) || 0}; // "−1.240,55": nokta binlik ayırıcıdır
 /** Bot notundaki sayı ve tutar yazımı: "$1.52" → "1,52 USDT", "%-1,85" → "−%1,85" */
 const noteNum = (t: string): string => ut(String(t).replace(/(\d)\.(\d)/g, '$1,$2')).replace(/%-(\d[\d.,]*)/g, '−%$1').replace(/%\+(\d[\d.,]*)/g, '+%$1');
 function futSplit(): [number, number] {const R: any = liveF((S as any)?.levr); if (!R) return [0, 0];
@@ -2115,12 +2116,13 @@ function renderHome(){
   type F=[number,string,string,string,string,string];const fd: F[]=[];
   for(const t of (sp.recent||[]).slice(0,40)){const sell=t.side==='SAT';fd.push([t.ts,'h1','i-coins',`${sym(t.inst)} ${sell?'satıldı':'alındı'}`,`Spot · ${t.reason||''}`,sell?`<span class="hx ${cls(t.pnl)||'z'}">${sgn(t.pnl)} TL</span>`:`<span class="hx b">${tl(t.amount,0)}</span>`])}
   for(const [ts,k,t] of ((R?.log)||[]).slice(0,40) as [number,string,string][]){if(k!=='buy'&&k!=='exit')continue;const v=notePnl(t);
-    const hd=ut(t).replace(/^GERÇEK\s+/,'').split(' · ')[0],stk=isStk(hd.split(' ')[1]);
+    const hd0=ut(t).replace(/^GERÇEK\s+/,'').split(' · ')[0],stk=isStk(hd0.split(' ')[1]),hm=/^(AÇ|KAPAT|EKLE) (\S+) (UZUN|KISA)\b/.exec(hd0),
+      hd=hm?`${hm[2]} ${hm[3]} ${hm[1]==='AÇ'?'açıldı':hm[1]==='EKLE'?'eklendi':'kapandı'}`:hd0;
     fd.push([ts,stk?'h6':'h2',stk?'i-trend':'i-layers',hd,stk?'Hisse':'Futures',k==='exit'?`<span class="hx ${cls(v)||'z'}">${v>=0?'+':'−'}${U(Math.abs(v),2)}</span>`:`<span class="hx b">açıldı</span>`])}
   {const G: any=(S as any).gspotr;for(const [ts,k,t] of ((G?.log)||[]).slice(0,40) as [number,string,string][]){if(k!=='buy'&&k!=='exit')continue;const v=notePnl(t);
     fd.push([ts,'h5','i-globe',t.split(' · ')[0].replace(/ (?:\$[\d.]+|[\d.,]+ USDT)$/,'').replace(/^AL /,'').replace(/^SAT /,'')+(k==='buy'?' alındı':' satıldı'),'Global',k==='exit'?`<span class="hx ${cls(v)||'z'}">${v>=0?'+':'−'}${U(Math.abs(v),2)}</span>`:`<span class="hx b">alındı</span>`])}}
   for(const t of ((S as any).memer?.trades||[]).slice(0,40)){const sell=t.side==='SAT',v=+t.pnl||0;
-    fd.push([+t.ts,'h4','i-bolt',`${mmShort(String(t.sym||''))} ${sell?'satıldı':'alındı'}`,'Simya',sell?`<span class="hx ${cls(v)||'z'}">${v>=0?'+':'−'}${U(Math.abs(v),2)}</span>`:`<span class="hx b">${U(+t.usd||0,2)}</span>`])}
+    fd.push([+t.ts,'h4','i-bolt',`${String(t.sym||'').length>30?mmShort(String(t.sym)):String(t.sym||'?')} ${sell?'satıldı':'alındı'}`,'Simya',sell?`<span class="hx ${cls(v)||'z'}">${v>=0?'+':'−'}${U(Math.abs(v),2)}</span>`:`<span class="hx b">${U(+t.usd||0,2)}</span>`])}
   fd.sort((a,b)=>b[0]-a[0]);
   h+=`<h2 class="mh">${ic('i-list')}Son hareketler<span class="hsum">bütün masalar</span></h2><div class="card hfeed">${nBar('hom',fd.length)}${fd.length?nCut('hom',fd).map(([ts,c,i,t,sub,x])=>
     `<div class="hr"><span class="hk hi ${c}">${ic(i)}</span><div class="hm"><b>${String(t).replace(/</g,'&lt;')}</b><small>${ago(ts)} · ${hcut(String(sub)).replace(/</g,'&lt;')}</small></div>${x}</div>`).join(''):`<div class="empty">${ic('i-clock')}<div>Henüz hareket yok</div></div>`}</div>`;
@@ -2206,12 +2208,14 @@ function renderOverview(){
 const ICON_BAD = new Set<string>(), ICON_OK = new Set<string>();
 // Coinin hangi paritede alınıp satıldığını gösteren küçük etiket (TRY, USDT, USDC, EUR)
 function pq(inst: string): string {const q=String(inst).split('-')[1]||'';return q?`<span class="pq q-${q}">${q}</span>`:''}
+/** Simge kutusundaki yazı: 5 harfe kadar adın tamamı, uzun adda yalnız baş harf (ad yanında tam yazar; yarım ad yazılmaz) */
+function coinTag(s: string): string {const c=[...String(s||'').replace(/[^\p{L}\p{N}]/gu,'').toUpperCase()];return !c.length?'?':c.length<=5?c.join(''):c[0]}
 function cico(inst: string, side?: Side, loss?: boolean): string {
-  const raw=String(inst??''),b=sym(raw),t=escH(b.slice(0,4)),lc=b.toLowerCase().replace(/[^a-z0-9]/g,'');
+  const raw=String(inst??''),b=sym(raw),t=escH(coinTag(b)),lc=b.toLowerCase().replace(/[^a-z0-9]/g,'');
   // Simge adresi ve olayı yalnız harf/rakam: kara liste veya dış veri satır içi koda dönüşemez
   const img=!lc||ICON_BAD.has(lc)?'':`<img class="${ICON_OK.has(lc)?'ok':''}" src="https://static.okx.com/cdn/oksupport/asset/currency/icon/${lc}.png" alt="" data-ico="${lc}">`;
   const sd=side?`<i class="sd ${side==='SAT'?'sat'+(loss?' l':''):'al'}">${side}</i>`:'';
-  return `<div class="coin${b.length>3?' sm':''}" data-coin="${escH(raw)}">${t}${img}${sd}</div>`}
+  return `<div class="coin${coinTag(b).length>3?' sm':''}${coinTag(b).length>4?' c5':''}" data-coin="${escH(raw)}">${t}${img}${sd}</div>`}
 document.addEventListener('load',ev=>{const im=ev.target as HTMLImageElement;if(!im?.dataset?.ico)return;ICON_OK.add(im.dataset.ico);im.classList.add('ok')},true);
 document.addEventListener('error',ev=>{const im=ev.target as HTMLImageElement;if(!im?.dataset?.ico)return;ICON_BAD.add(im.dataset.ico);im.remove()},true);
 /** Spot favorileri: kapanan satışlarda en çok kâr getiren 5 coin (yalnız toplamda kârda olanlar) */
@@ -2261,7 +2265,7 @@ const swBusy=(t: HTMLElement)=>Date.now()-swJust<400||!!t.closest('#now,#gspotBo
 function swipeBox(box: HTMLElement, act: (b: HTMLElement)=>void){let sx=0,sy=0,el:HTMLElement=null,dx=0,lock='';
   if(!box)return;
   const strip=(w:HTMLElement)=>{const b=w.querySelector<HTMLElement>(':scope>.swb');if(!b||w.querySelector(':scope>.swst'))return;
-    const sy=(w.querySelector('.sy')?.textContent||'').trim().slice(0,14),d=document.createElement('div');d.className='swst'+(b.classList.contains('buy')?' buy':'');
+    const sy=(w.querySelector('.sy')?.textContent||'').trim(),d=document.createElement('div');d.className='swst'+(b.classList.contains('buy')?' buy':'');
     d.innerHTML=`<div><div class="swbar">${sy?`<span class="swq">${escH(sy)}</span>`:''}<button type="button" class="swx">${ic('i-back')}Vazgeç</button><button type="button" class="swgo">${b.innerHTML}</button></div></div>`;w.appendChild(d)};
   const all=()=>box.querySelectorAll<HTMLElement>('.swr').forEach(strip);
   all();new MutationObserver(()=>all()).observe(box,{childList:true,subtree:true});

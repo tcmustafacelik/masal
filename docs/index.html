@@ -2109,6 +2109,16 @@ main>div>.ctg.dbx:first-child,main .ctg.dbx{margin-top:10px}
 .ttl{min-width:0}.ttl b{overflow:visible;text-overflow:clip}
 @media (max-width:480px){header .bar:has(#bellBtn:not([hidden])){gap:5px}header .bar:has(#bellBtn:not([hidden])) :is(.ibtn,.mode,.ibtn.asst){width:34px;height:34px}header .bar:has(#bellBtn:not([hidden])) .ttl{margin:0 2px}}
 @media (max-width:374px){header .bar:has(#bellBtn:not([hidden])){gap:4px}header .bar:has(#bellBtn:not([hidden])) :is(.ibtn,.mode,.ibtn.asst,.logo){width:30px;height:30px}header .bar:has(#bellBtn:not([hidden])) .ttl b{font-size:14.5px;letter-spacing:-.4px}}
+
+/* ── 1.205.1 · Liste ölçüsü: tutar kutuları tek genişlikte ve sağa yaslı, coin adı kesilmez (sığmazsa alt satıra iner) ── */
+.hfeed .hr{min-height:52px;display:flex;align-items:center;gap:10px}.hfeed .hm{flex:1;min-width:0}.hfeed .hm b{overflow-wrap:anywhere;line-height:1.3}
+.hfeed .hx{min-width:104px;text-align:right;padding:4px 9px;box-sizing:border-box;white-space:nowrap}
+.card .row>.end{min-width:104px}.card .row>.end .pill{min-width:104px;box-sizing:border-box;justify-content:flex-end;text-align:right}
+.mmtr .mid b .sy,.row .mid b .sy{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;word-break:normal}
+.mmtr .fcs,.mmtr .mid .fcs{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}.mmtr .fcs .fc.fc-w{grid-column:1/-1}
+.mmtr .kd.lu{background:var(--blue-bg)!important;color:var(--blue)!important}.mmtr .kd.ls{background:var(--well)!important;color:var(--muted)!important}
+.coin.c5{font-size:8.5px;letter-spacing:-.3px}.hst .coin.c5{font-size:7.5px}.coin:not(.sm):not(.c5){font-size:11.5px}
+@media (max-width:379px){.mmtr>.end{min-width:88px!important}.mmtr .fcs .fc{padding:0 2px;font-size:10px;letter-spacing:-.2px}}
 </style>
 </head>
 <body>
@@ -2336,10 +2346,10 @@ main>div>.ctg.dbx:first-child,main .ctg.dbx{margin-top:10px}
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script src="hisse.js?v=1.205.0"></script>
-<script src="meme.js?v=1.205.0"></script>
-<script src="kurallar.js?v=1.205.0"></script>
-<script src="deneme.js?v=1.205.0"></script>
-<script src="app.js?v=1.205.0"></script>
+<script src="hisse.js?v=1.205.1"></script>
+<script src="meme.js?v=1.205.1"></script>
+<script src="kurallar.js?v=1.205.1"></script>
+<script src="deneme.js?v=1.205.1"></script>
+<script src="app.js?v=1.205.1"></script>
 </body>
 </html>

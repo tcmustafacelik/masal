@@ -25,11 +25,11 @@ const mmPct = (x: number): string => '%' + nf(x, Math.round(x * 10) % 10 ? 1 : 0
 const mmVal = (): number => {const R = mmR(); return R ? Math.max(0, +R.value || 0) : 0};
 const mmShort = (a: string) => a && a.length > 12 ? a.slice(0, 4) + '…' + a.slice(-4) : a || '—';
 /** Token sembolü: dışarıdan gelir, yalnız güvenli kısa ad */
-const mmSym = (s: any, m?: string) => escH(String(s || (m || '').slice(0, 4) || '?').slice(0, 14));
+const mmSym = (s: any, m?: string) => escH(String(s || (m || '').slice(0, 4) || '?').slice(0, 24));
 /** Akış notu: kullanıcıya iç ayrıntı gösterilmez (anahtar türetme yolu, gizli ayar adı); rozet zaten ENGEL yazar */
 const mmNote = (t: any): string => {const x = String(t).replace(/^GERÇEK /, '').replace(/^ENGEL /, '').replace(/ ?\((?:12 kelime[^)]*|özel anahtar)\)/g, '').replace(/\(?MEME_SOL_[A-Z]+\)?/g, '').replace(/\bmeme(coin)?\b/gi, 'Simya').replace(/\s+([;:,])/g, '$1').trim();
   return typeof noteNum === 'function' ? noteNum(x) : x};
-const mmTok = (s: string) => `<div class="coin mmc">${escH(String(s || '?').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 4).toUpperCase() || '?')}</div>`;
+const mmTok = (s: string) => `<div class="coin mmc${coinTag(s).length > 4 ? ' c5' : ''}">${escH(coinTag(s))}</div>`;
 
 /** Kâr hedefleri: [kâr %, o kârda ilk tutarın satılmış olacak toplam %'si] (bot/meme.py want_sold ile aynı hesap):
  *  kademeler (açıksa) + Kâr al kuralı; kademelerle zaten satılmış olan ikinci kez sayılmaz. */
@@ -334,7 +334,7 @@ async function mmCmdSend(c: any, why: string, msg: string): Promise<boolean> {
 function mmSell(mint: string) {
   if (!mint) return;
   const p = [...((mmR()?.positions) || []), ...((mmP()?.positions) || [])].find((x: any) => x.mint === mint);
-  mmCmdSend({desk: 'meme', act: 'sell', sym: mint}, 'Simya elle sat: ' + (p?.sym || mint.slice(0, 6)), `${p?.sym ? String(p.sym).slice(0, 14) : 'Token'} satılıyor; birkaç saniyede görünür`);
+  mmCmdSend({desk: 'meme', act: 'sell', sym: mint}, 'Simya elle sat: ' + (p?.sym || mint.slice(0, 6)), `${p?.sym ? String(p.sym) : 'Token'} satılıyor; birkaç saniyede görünür`);
 }
 
 /** Elle al / Ekle (Simya): token adı ya da mint adresi + tutar (USDT karşılığı SOL). Bot isteği Bekçi'nin aynı tuzak
@@ -351,7 +351,7 @@ function mmBuy(mint0: string) {
   if (mint0 && !held) {toast('Token artık elde değil'); return}
   const px = +R.solpx || 0, free = Math.max(0, Math.floor(((+R.sol || 0) - 0.02) * px * 100) / 100);
   const q = document.getElementById('qsh'); q.dataset.n = ''; qHead('i-bolt', 'Vazgeç');
-  document.getElementById('qTitle').textContent = held ? `${String(held.sym || '').slice(0, 14)} · ekle` : 'Simya elle al';
+  document.getElementById('qTitle').textContent = held ? `${String(held.sym || '')} · ekle` : 'Simya elle al';
   const full = !held && ((R.positions || []) as any[]).length >= (+v.max_pos || 0);
   const why = free < 1 ? 'Simya cüzdanında boşta SOL yok (ücret payı için 0,02 SOL ayrılır). Önce Para gönder.' : full ? `En fazla ${+v.max_pos || 0} token tutulur; önce birini sat.` : '';
   document.getElementById('qText').innerHTML = `<div class="xfs">
@@ -382,10 +382,10 @@ function mmBuy(mint0: string) {
     if (!(amt >= 1)) {toast('Tutarı yaz (en az 1 USDT)'); return}
     if (amt > free + 0.005) {toast(`En fazla ${U(free, 2)} alınabilir`); return}
     if (go.disabled) return; go.disabled = true;
-    const ok = await mmCmdSend({desk: 'meme', act: 'buy', sym, amt}, held ? 'Simya elle ekle' : 'Simya elle al', `${held ? String(held.sym || '').slice(0, 14) : sym.length > 12 ? mmShort(sym) : sym} isteği gönderildi; Bekçi kontrolünden geçerse birkaç saniyede alınır`);
+    const ok = await mmCmdSend({desk: 'meme', act: 'buy', sym, amt}, held ? 'Simya elle ekle' : 'Simya elle al', `${held ? String(held.sym || '') : sym.length > 12 ? mmShort(sym) : sym} isteği gönderildi; Bekçi kontrolünden geçerse birkaç saniyede alınır`);
     if (ok) {q.hidden = true; // o ana kadar görünen notlar bu isteğin sonucu sayılmaz (telefon saati botunkinden farklı olabilir: zaman yerine sıra)
       const last = [...(((mmP() || {}).log || []) as any[]), ...((mmR()?.log || []) as any[])].reduce((m: number, l: any) => Math.max(m, +l?.[0] || 0), 0);
-      MM_PEND = {ts: Date.now(), seen: last}; jobAdd({desk: 'meme', n: held ? String(held.sym || '').slice(0, 14) : sym.length > 12 ? mmShort(sym) : sym, ts: Date.now(), st: 0, seen: last, steps: [['İstek', 'bota gidiyor'], ['Bekçi kontrolü', 'havuz ve rapor okunuyor'], ['Alım', 'Simya cüzdanından alınıyor']]}); if (typeof fastWatch === 'function') fastWatch()} else go.disabled = false;
+      MM_PEND = {ts: Date.now(), seen: last}; jobAdd({desk: 'meme', n: held ? String(held.sym || '') : sym.length > 12 ? mmShort(sym) : sym, ts: Date.now(), st: 0, seen: last, steps: [['İstek', 'bota gidiyor'], ['Bekçi kontrolü', 'havuz ve rapor okunuyor'], ['Alım', 'Simya cüzdanından alınıyor']]}); if (typeof fastWatch === 'function') fastWatch()} else go.disabled = false;
   };
   q.hidden = false;
 }

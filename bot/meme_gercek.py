@@ -1048,13 +1048,72 @@ def _buy(key, R, ev, cfg):
 BUY_SETTLE = 600_000  # ms: alım / eklemeden sonra cüzdan okuması bu süre kısmi satış sayılmaz
 
 
+# 1.205.1: elle alınan tokenin adı alım anında fiyat görüntüsünde yoksa adresin ilk 4 harfi yazılıyor ve öyle kalıyordu ("Ffyv…").
+# Ad arka planda (emir yolunu bekletmeden) bulunur; pozisyona, işlem kaydına ve notlara işlenir. Yalnız yazı değişir.
+_NAMES, _NTRY = {}, {}
+_NTH = {"t": None}
+NAME_RETRY = 6 * 3600  # sn: adı bulunamayan token bu sıklıkla yeniden sorulur
+
+
+def _nameless(s, m):
+    return bool(m) and (not s or s in (m[:4], m[:4] + "…"))
+
+
+def _name_fetch(ms):
+    """Token adları: DexScreener, orada yoksa Jupiter. Bulunan ad temizlenip _NAMES'e yazılır."""
+    from . import meme
+    try:
+        best = {}
+        for p in meme._get(f"{meme.DS}/tokens/v1/solana/{','.join(ms)}") or []:
+            b, liq = p.get("baseToken") or {}, float((p.get("liquidity") or {}).get("usd") or 0)
+            if b.get("address") in ms and b.get("symbol") and liq >= best.get(b["address"], (-1, ""))[0]:
+                best[b["address"]] = (liq, b["symbol"])
+        for m, (_, s) in best.items():
+            _NAMES[m] = meme._sym(s, m)
+    except Exception as e:
+        print("Simya: token adı DexScreener'dan okunamadı,", str(e)[:80])
+    left = [m for m in ms if m not in _NAMES]
+    if left:
+        try:
+            for x in meme._get("https://lite-api.jup.ag/tokens/v2/search?query=" + ",".join(left)) or []:
+                if x.get("id") in left and x.get("symbol"):
+                    _NAMES[x["id"]] = meme._sym(x["symbol"], x["id"])
+        except Exception as e:
+            print("Simya: token adı Jupiter'den okunamadı,", str(e)[:80])
+
+
+def _name_fix(R, now=None):
+    """Adı adres parçası olarak kalmış kayıtlara bulunan adı yazar; bulunmayanları arka planda sordurur."""
+    now = now or time.time()
+    rows = [(m, p) for m, p in R["pos"].items()] + [(t.get("mint"), t) for t in R["trades"]]
+    bad = {m for m, r in rows if _nameless(r.get("sym"), m)}
+    for m in bad & set(_NAMES):
+        s = _NAMES[m]
+        if _nameless(s, m):
+            continue
+        for k, r in rows:
+            if k == m and _nameless(r.get("sym"), m):
+                r["sym"] = s
+        if len({k for k, _ in rows if k and k[:4] == m[:4]}) == 1:  # aynı dört harfle başlayan başka token yoksa notlar da düzelir
+            for ln in R["log"]:
+                if m[:4] + "…" in str(ln[2]):
+                    ln[2] = str(ln[2]).replace(m[:4] + "…", s)
+    todo = sorted(m for m in bad - set(_NAMES) if now - _NTRY.get(m, 0) >= NAME_RETRY)[:30]
+    if todo and (_NTH["t"] is None or not _NTH["t"].is_alive()):
+        _NTRY.update({m: now for m in todo})
+        _NTH["t"] = threading.Thread(target=_name_fetch, args=(todo,), daemon=True)
+        _NTH["t"].start()
+
+
 def _hand_sym(m):
+    if m in _NAMES:
+        return _NAMES[m]
     try:
         from . import meme
         with meme._LOCK:
             t = (((meme._SNAP.get("pairs") or {}).get(m) or {}).get("baseToken") or {}).get("symbol")
         if t:
-            return str(t)[:12]
+            return meme._sym(t, m)
     except Exception:
         pass
     return m[:4] + "…"
@@ -1208,7 +1267,7 @@ def _sync(R, cfg, prices, held_paper, key):
             if not px:
                 continue  # fiyat yokken maliyet 0 yazılmaz; sonraki eşitlemede yeniden bakılır
             bp.pop(m, None)
-            R["pos"][m] = {"sym": m[:4] + "…", "ts": int(time.time() * 1000), "sol_in": 0, "cost": h[m]["ui"] * px,
+            R["pos"][m] = {"sym": _hand_sym(m), "ts": int(time.time() * 1000), "sol_in": 0, "cost": h[m]["ui"] * px,
                            "raw": h[m]["raw"], "ui": h[m]["ui"], "px": px, "val": 0.0, "why": "cüzdanda bulundu"}
             _note(R, "info", f"{m[:6]}… tokeni cüzdanda bulundu; masa yönetimine alındı")
     _bases(R, h)
@@ -1410,6 +1469,7 @@ def _loop():
                     _sync(R, cfg, prices, held, key)
                     last = time.time()
                     R["sync"] = int(time.time() * 1000)
+                    _name_fix(R)
                     R["err"] = ""
         except Exception as e:
             with _LOCK:
