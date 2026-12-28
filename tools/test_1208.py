@@ -42,6 +42,8 @@ chk(".now .st>div{flex:1 1 0;min-width:0}" in CSS, "durum cümlesi karttan taşm
 chk("en.json" not in rd("docs/sw.js").split("const SHELL")[1].split("];")[0], "sözlük yalnız İngilizcede iner")
 chk("Math.max(0,450-" in A, "açılış ekranı veri hazırsa bekletmez")
 
+chk('Özet › Tümünü eşleştir' not in A, 'bütçeyi değiştirmeyen düğme bütçe için önerilmez')
+
 # sıradaki oturum: erken istek, tek kez; istek gitmezse iş akışı eskisi gibi ister
 from bot import loop
 import urllib.request
