@@ -1,4 +1,4 @@
-const APP_VERSION='1.206.0';
+const APP_VERSION='1.207.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -343,6 +343,7 @@ function render(){
   updLine();homeChecks();renderMasa();renderDeck();xfRefresh();
   try{kmTick()}catch(e){}
   try{dnTick()}catch(e){}
+  try{ofTick()}catch(e){}
   try{homeCmd()}catch(e){}
   fitGuard();
   const L=S.strategies.live;
@@ -2011,14 +2012,14 @@ function showView(v: string){
   VIEW=v;const m: Record<string,string>={home:'homev',spot:'mainv',gspot:'gspotv',fut:'futv',kasa:'kasav',viop:'viopv',meme:'memev'};
   for(const [k,id] of Object.entries(m))document.getElementById(id).hidden=k!==v;
   document.querySelectorAll<HTMLElement>('#deck button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  viewIn();scrollTo(0,0);if(S)render();navSave();
+  viewIn();scrollTo(0,0);if(S)render();navSave();ofBar();
 }
 /** Ekran değişince kısa giriş hareketi (stil: body.vin); veri yenilenmesinde oynamaz */
 let vinT: any=0;
 function viewIn(){const c=document.body.classList;c.remove('vin');void document.body.offsetWidth;c.add('vin');clearTimeout(vinT);vinT=setTimeout(()=>c.remove('vin'),700)}
 document.querySelectorAll<HTMLElement>('#deck button').forEach(b=>b.onclick=()=>{
   if(isGuest()){const r=document.querySelector<HTMLElement>(`#guestBody [data-gd="${b.dataset.v}"]`);(r||document.getElementById('guestv')).scrollIntoView({block:r?'center':'start'});return} // misafir: sekmeler durum kutusudur
-  showView(b.dataset.v)});
+  OF_RET=false;showView(b.dataset.v)}); // alt sekmeye dokunmak ofisten ayrılmaktır
 document.addEventListener('click',e=>{const g=(e.target as HTMLElement).closest<HTMLElement>('.pgo[data-v]');if(g)showView(g.dataset.v)}); // Futures › Hisse bağlantısı
 document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest?.('[data-sett]') as HTMLElement;if(b)openSettingsTab(b.dataset.sett)});
 function renderDeck(){
@@ -2110,7 +2111,7 @@ function renderHome(){
       return ['meme','h7','i-bolt','Simya',ok&&(val>=0.01||v.real)?uh(val):'—',ok&&R2.start?pill(pp,usd(Math.abs(pp))):'',
         !v.on?['','kapalı']:!v.wallet?['pp','cüzdanı bağla']:v.real&&ok&&R2.gate?['',`yeni alım kapalı · ${(R2.positions||[]).length} token`]:v.real&&ok?['on',`${(R2.positions||[]).length} token · ajanlar avda`]:['','gerçek masa kapalı']]})(),
     ['kasa','h4','i-vault','Kasalar',kAll!=null?uh(kAll):X?.kasa?.usd!=null?uh(+X.kasa.usd):'—','',['on',kAll!=null?`dört kasa birlikte · KASA ${usd(+X.kasa.usd)}`:X?.kasa?.usd!=null?'yalnız KASA':'aktarım']]];
-  let h=`<h2 class="mh">${ic('i-layers')}Masalar<span class="hsum">dokun, aç</span></h2><div class="hdesk">${desks.map(([v,c,i,n,val,p,[d,st]])=>
+  let h=`${ofEntry()}<h2 class="mh">${ic('i-layers')}Masalar<span class="hsum">dokun, aç</span></h2><div class="hdesk">${desks.map(([v,c,i,n,val,p,[d,st]])=>
     `<button type="button" data-goto="${v}"><span class="hi ${c}">${ic(i as string)}</span>${p}<span class="hn">${n}</span><span class="hv">${val}</span><span class="hs"><i class="${d}"></i>${st}</span></button>`).join('')}</div>${dnEntry(true)}`;
   // son hareketler: spot işlemleri + futures kayıtları, zamana göre
   type F=[number,string,string,string,string,string];const fd: F[]=[];
@@ -2496,7 +2497,7 @@ const LV: Record<string,{last:number,bid:number,mark:number}>={};
 let lvWs: WebSocket|null=null,lvSubs=new Set<string>(),lvTry=0,lvRe: ReturnType<typeof setTimeout>=null,lvPing: ReturnType<typeof setInterval>=null,lvConn: ReturnType<typeof setTimeout>=null;
 let lvMsg=0,lvTick=0,lvVer=0,lvDrawT: ReturnType<typeof setTimeout>=null,lvDrawAt=0,lvSlowAt=0,lvDownAt=0;
 /** Canlı fiyatı gösteren bir ekran açık mı: Global, Futures, Özet ya da Ajan masası (sayfa görünürken) */
-function lvWant(): boolean{if(!S||document.hidden)return false;if(masaOn)return true;
+function lvWant(): boolean{if(!S||document.hidden)return false;if(masaOn||OF_ON)return true;
   return !document.getElementById('deck')?.hidden&&(VIEW==='fut'||VIEW==='gspot'||VIEW==='home')}
 /** Abone olunacak pariteler: Global masasındaki coinler (SYM-USDT) ve Futures pozisyonları (SYM-USDT-SWAP; bot da böyle adlandırır) */
 function lvInsts(): string[]{const o: string[]=[];
@@ -2587,6 +2588,7 @@ function lvDraw(){if(!S||document.hidden)return;
     if(!q('.lvh')){renderDeck();return} // ekran henüz kurulmamış / kilitli: tam çizim
     morph(q('.ctg'),a[0]);morph(q('.lvh'),a[1]);if(a[3]&&q('.lvp')){morph(q('.lvs'),a[2]);morph(q('.lvp'),a[3])}};
   if(masaOn){if(slow){lvSlowAt=now;renderMasa()}return}
+  if(OF_ON){if(slow){lvSlowAt=now;ofTick()}return}
   if(document.getElementById('deck')?.hidden)return;
   if(VIEW==='fut')part('futBody',renderLevR(true));
   else if(VIEW==='gspot')part('gspotBody',renderGspot(true));
@@ -3655,7 +3657,7 @@ document.getElementById('closeHist').onclick=()=>showHist(false);
 function showSettings(on){overlayView(on);document.getElementById('mainv').hidden=on;document.getElementById('setv').hidden=!on;
   document.querySelector('header').hidden=on;scrollTo(0,0);if(on)loadSettings();else pollMarket();navSave()}
 document.getElementById('openSet').onclick=()=>showSettings(true);
-document.getElementById('kuralBtn').onclick=()=>showKural(true);document.getElementById('closeKural').onclick=()=>showKural(false);kmBind();dnBind();
+document.getElementById('kuralBtn').onclick=()=>showKural(true);document.getElementById('closeKural').onclick=()=>showKural(false);kmBind();dnBind();ofBind();
 document.getElementById('closeSet').onclick=()=>{if(draft&&JSON.stringify(orig)!==JSON.stringify(clean(draft))&&!confirmLeave())return;showSettings(false)};
 let leaveArm=0;function confirmLeave(){if(leaveArm)return true;leaveArm=1;toast('Kaydedilmemiş değişiklik var. Çıkmak için geri tuşuna tekrar dokun.');setTimeout(()=>leaveArm=0,3500);return false}
 
@@ -3835,6 +3837,8 @@ function backLayer(): boolean {
   if (!document.getElementById('kuralv').hidden) { showKural(false); return true; }
   if (!document.getElementById('denv').hidden) { showDen(false); return true; }
   if (!document.getElementById('masav').hidden) { showMasa(false); return true; }
+  if (!document.getElementById('ofisv').hidden) { showOfis(false); return true; }
+  if (ofBack()) return true;
   if (VIEW !== 'home') { showView('home'); return true; }
   return false;
 }

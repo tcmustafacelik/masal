@@ -31,6 +31,12 @@ function dnEntry(home) {
     return `${home ? '' : `<h2 class="mh">${ic('i-flag')}Ayrı masa<span class="hsum">kendi bütçesiyle</span></h2>`}<button type="button" class="card dnin" data-dn="open"><span class="kmi k-v">${ic('i-flag')}</span><span class="dnt"><b>Atılım masası</b><small>${b ? `<span>${U(+r.equity || 0, 2)}</span> · <span class="${cls(+r.pnl || 0)}">${sgnU(+r.pnl || 0)}</span>` : '<span>ayrı bütçe · videodaki giriş fikirleri</span>'}</small></span><em class="kst s-${c}"><i></i>${t}</em></button>`;
 }
 function showDen(on) {
+    if (!on && DN_ON && typeof ofBack === 'function' && OF_RET) {
+        DN_ON = false;
+        clearInterval(DN_T);
+        ofBack();
+        return;
+    }
     DN_ON = on;
     overlayView(on);
     document.getElementById('mainv').hidden = on;

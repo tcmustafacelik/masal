@@ -144,6 +144,11 @@ function kmStatus(who) {
     return last && Math.abs(last.t - rec.ts) < 3600 ? ['DEĞİŞTİRDİ', 'chg'] : ['İZLİYOR', 'ok'];
 }
 function showKural(on) {
+    if (!on && KM_ON && typeof ofBack === 'function' && OF_RET) {
+        KM_ON = false;
+        ofBack();
+        return;
+    }
     KM_ON = on;
     overlayView(on);
     document.getElementById('mainv').hidden = on;
