@@ -55,6 +55,36 @@ x = is_(dict(j), [eks]); chk(x["ok"] and "BTC" not in x["bal"], "Global: üç ok
 sat = {"act": "sell", "inst": "BTC-USDT", "lots": [{"qty": 1}], "cl": "x", "guard": None}
 x = is_(dict(sat), [r_(100)]); chk(not x["ok"] and not x.get("dust"), "Global: satışta coin görünmezse kayıt silinmez, yeniden denenir")
 
+# toplamın küçük bir parçası eksik gelirse (liste "tam" görünür) coin tek başına da sorulur
+kucuk, tek = r_(100, ("USDT", 90, 90)), [{"totalEq": "100", "details": [{"ccy": "BTC", "cashBal": "0.1", "availBal": "0.1"}]}]
+x = is_(dict(j), [kucuk, kucuk, kucuk, tek]); chk(x["ok"] and x["bal"].get("BTC") == 0.1, "Global: küçük coin eksik gelse de bulunur (Eşleştir düğmesi dahil)")
+class Api2(Api):
+    def _req(s, m, p, *a): return tek if "ccy=" in p else kucuk
+chk(L.spot_snapshot(Api2(0), [], "*", ["BTC"])["have"].get("BTC") == 0.1, "Spot: küçük coin eksik gelse de bulunur")
+class Api3(Api):
+    def _req(s, m, p, *a): return [] if "ccy=" in p else kucuk
+chk(L.spot_snapshot(Api3(0), [], "*", ["BTC"])["have"] is None, "Spot: ikinci soru boş dönerse karar verilmez")
+
+class Api4(Api):
+    def _req(s, m, p, *a):
+        if "ccy=" in p: raise OSError("zaman aşımı")
+        return kucuk
+chk(L.spot_snapshot(Api4(0), [], "*", ["BTC"])["have"] is None, "Spot: ikinci soru yanıtsız kalırsa karar verilmez")
+# Fon hesabı: para varken gelen tek boş yanıt 0 sayılmaz; gerçekten biterse sayılır
+from bot import transfer as TR, money as MN
+TR.time.sleep = lambda *_: None
+yan = []; TR.Ex.req = lambda s, *a, **k: yan.pop(0)
+e = TR.Ex("https://b", "OKXG"); yan[:] = [[{"bal": "30", "frozenBal": "0"}], [], [{"bal": "30", "frozenBal": "0"}], [], [], []]
+chk([e.funding("USDT") for _ in range(4)] == [30.0, 30.0, 0.0, 0.0] and not yan, "Fon: boş yanıt bir kez doğrulanır, bitmiş hesap yeniden sorulmaz")
+TR._FON.clear(); yan[:] = [[], [{"bal": "30", "frozenBal": "0"}]]
+chk(e.funding("USDT") == 30.0, "Fon: yeniden başlayınca ilk boş yanıt da doğrulanır")
+class TL:
+    def __init__(s, r): s.r = r
+    def _req(s, *a): return s.r.pop(0)
+    def available(s, c): return 0.0
+MN.time.sleep = lambda *_: None; a = TL([[{"bal": "5000"}], [], [{"bal": "5000"}]])
+chk(MN.balances(a)[0] == 5000 and MN.balances(a)[0] == 5000, "OKX TR: boş yanıt para çekildi bildirimi üretmez")
+
 # Simya: SOL ve token
 A, zin = "CUZDAN", {"post": 5_000_000_000, "tok": "7", "hata": False}
 def rpc(m, p):

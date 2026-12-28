@@ -207,7 +207,7 @@ class OkxPrivate:
         return o
 
 
-def spot_snapshot(api, algos, ccys=None):
+def spot_snapshot(api, algos, ccys=None, held=()):
     """Arka planda (yalnız okuma): borsadaki korumaların durumu ve istenirse coin bakiyeleri.
     algos: [(inst, algoId)]. Sonuç ana turda LivePortfolio.reconcile(snap=...) ile kayda işlenir; ana tur borsayı beklemez.
     Dönen kayıt: pending = bekleyen koruma kimlikleri (okunamadıysa None), algo = {algoId: (koruma, emir)} (yalnız
@@ -222,7 +222,16 @@ def spot_snapshot(api, algos, ccys=None):
                 raise RuntimeError("borsa bakiye yanıtı boş")  # 1.208.5: boş yanıt "bütün coinler satılmış" sayılmaz
             dl = okx.acct_rows(rows) if ccys == "*" else rows[0].get("details", [])
             snap["have"] = {d["ccy"]: float(d.get("cashBal") or d.get("eq") or 0) for d in dl}
+            lost = sorted(set(held) - set(snap["have"]))[:20] if ccys == "*" else []
+            if lost:  # 1.208.6: masanın coini listede yok: tek başına da sorulur, varsa "satılmış" sayılmaz
+                r2 = api._req("GET", "/api/v5/account/balance?ccy=" + ",".join(lost))
+                if not r2:
+                    snap["have"] = None
+                    raise RuntimeError("borsa bakiye yanıtı boş")
+                for d in r2[0].get("details", []):
+                    snap["have"][d["ccy"]] = float(d.get("cashBal") or d.get("eq") or 0)
         except Exception as e:
+            snap["have"] = None  # ikinci soru yanıtsız kaldıysa eksik listeyle karar verilmez
             print("Bakiye eşleştirme yapılamadı:", e)
     # Bekleyen korumalar kayıtta koruma olmasa da okunur: kayıtta karşılığı kalmayan (sahipsiz) koruma böyle bulunur
     try:

@@ -1697,6 +1697,8 @@ def _val(sample, v):
 
 
 for _s, _v in (
+    ("Atılım açıldı; Fon hesabındaki 19,20 USDT ile başlar", "Atılım is on; it starts with the 19,20 USDT in Funding"),
+    ("Bütçenin 19,20 USDT kadarı geldi; masa bu tutarla çalışıyor. Artırmak için kapatıp yeniden aç.", "19,20 USDT of the budget arrived; the desk works with that. To raise it, close and reopen."),
     # 1.208: örnek rakamlı cümleler buraya yazılır (sözlük bölümünde kalıba dönmez)
     ("En fazla kayıp bütçeden büyük; bot onun yerine masadaki paraya göre küçülen sınırı (12,50 USDT) kullanır.",
      "Max loss is larger than the budget; the bot uses the limit reduced to the money on the desk (12,50 USDT) instead."),
@@ -2481,6 +2483,11 @@ for _k, _v in {
     "Simya zarar kes ayarı bir kez {0}'e indirildi. Sonra Ayarlar'dan değiştirirsen senin değerin geçerli kalır.": "The Simya stop loss setting was lowered to {0} once. If you change it later in Settings, your value stays.",
     "Renk kuralı tamamlandı: yeşil yalnız kâr, kırmızı yalnız zarar, satış ve uyarı. Hisse masası mürdüm oldu.": "Colour rule completed: green only for profit, red only for losses, sales and warnings. The Stocks desk is now plum.",
     "Üst çubukta zil görününce Masal yazısı artık kesilmez. İngilizcede her masada aynı çıkan tutar ve sayılar düzeltildi.": "The Masal name is no longer cut when the bell shows in the top bar. Amounts and counts that looked the same on every desk in English are fixed.",
+    # 1.208.6
+    "Atılım açıldı; para Global Fon hesabına gelince başlar": "Atılım is on; it starts when money reaches the Global Funding account",
+    "Global Fon hesabında yeterli boş USDT yok. Para gelince kendiliğinden başlar; gelen para bu masaya ayrılır.": "Not enough free USDT in the Global Funding account. It starts by itself when money arrives; incoming money is kept for this desk.",
+    "Simya'dan getir: Kasalar'ı aç": "Bring from Simya: open Vaults",
+    "· önce masayı açabilirsin; gelen para ona ayrılır": "· you can open the desk first; incoming money is kept for it",
     # 1.208.3
     "Borsa hesabın bakiyesini göndermiyor: düzelene kadar yeni işlem açılmaz; açık pozisyonların stopu borsada, zarar sınırları çalışıyor": "The exchange is not sending the account balance: no new trades until it recovers; stops of open positions are on the exchange and loss limits work",
     # 1.208.0: videodan düzeltmeler

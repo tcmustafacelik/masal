@@ -1,11 +1,19 @@
 {
-  "version": "1.208.5",
+  "version": "1.208.6",
   "date": "2026-12-28",
   "notes": [
-    "Spot, Global ve Simya: borsadan ya da zincirden eksik gelen bakiye satılmış / çekilmiş sayılmaz, kayıtlar silinmez",
-    "Ayarlar › Futures: İngilizcede bozuk taşan açıklama düzeldi"
+    "Atılım para gelmeden açılabilir; Simya'dan gelen para ona ayrılır, Futures almaz. En az bütçe 15 USDT",
+    "Aktarımlarda ve masalarda tek boş bakiye yanıtı doğrulanmadan kullanılmaz"
   ],
   "history": [
+    {
+      "version": "1.208.6",
+      "date": "2026-12-28",
+      "notes": [
+        "Atılım para gelmeden açılabilir; Simya'dan gelen para ona ayrılır, Futures almaz. En az bütçe 15 USDT",
+        "Aktarımlarda ve masalarda tek boş bakiye yanıtı doğrulanmadan kullanılmaz"
+      ]
+    },
     {
       "version": "1.208.5",
       "date": "2026-12-28",
@@ -114,13 +122,6 @@
       "notes": [
         "Renk kuralı tamamlandı: yeşil yalnız kâr, kırmızı yalnız zarar, satış ve uyarı. Hisse masası mürdüm oldu.",
         "Üst çubukta zil görününce Masal yazısı artık kesilmez. İngilizcede her masada aynı çıkan tutar ve sayılar düzeltildi."
-      ]
-    },
-    {
-      "version": "1.204.0",
-      "date": "2026-12-27",
-      "notes": [
-        "Yeni görünüm: sakin gri zemin, düz beyaz kartlar, tek koyu ana renk, dolu simge kutuları, çentikli çubuklar ve büyük sade rakamlar. Koyu tema da yenilendi. Yalnız görünüm değişti; masalar ve kurallar aynı."
       ]
     }
   ]

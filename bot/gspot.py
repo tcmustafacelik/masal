@@ -775,6 +775,10 @@ def _work():
                     if need <= set(bal) or n == 2:
                         break
                     time.sleep(1)
+                for c in sorted(need - set(bal))[:20]:  # listede yok: tek başına da sorulur (toplamın küçük bir parçası eksik gelmiş olabilir)
+                    q = _coin(ex, c)[1]
+                    if q > 0:
+                        bal[c] = q
                 res.update(ok=True, bal=bal, fund=ex.funding("USDT"))
                 try:  # 1.183.2: elle satışın kanıtı borsanın satış dolumları (nakit farkı tek başına yetmez)
                     res["sfills"] = ex.req("GET", "/api/v5/trade/fills?instType=SPOT&limit=100") or []
