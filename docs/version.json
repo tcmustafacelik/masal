@@ -1,12 +1,19 @@
 {
-  "version": "1.209.1",
+  "version": "1.209.2",
   "date": "2026-12-28",
   "notes": [
-    "Atılım: VWAP'ın gerçek riski düğmenin yanında yazar, masa açıkken tek dokunuşla kapatılır; kaldıraç tablosu yeni ölçümle",
-    "Sinyal radarı işlem açılamayacak coini nedeniyle gösterir",
-    "Atılım'dan dönen paranın korunması sağlamlaştı"
+    "Atılım: kaldıraç ve risk rakamları seçtiğin kurallara göre, dokuz ayın gerçek fonlama kayıtlarıyla yeniden ölçüldü",
+    "Sinyal radarı kalan engelleri de yazar: en küçük işlem, Global spot'ta elde, stop tasfiyeye yakın"
   ],
   "history": [
+    {
+      "version": "1.209.2",
+      "date": "2026-12-28",
+      "notes": [
+        "Atılım: kaldıraç ve risk rakamları seçtiğin kurallara göre, dokuz ayın gerçek fonlama kayıtlarıyla yeniden ölçüldü",
+        "Sinyal radarı kalan engelleri de yazar: en küçük işlem, Global spot'ta elde, stop tasfiyeye yakın"
+      ]
+    },
     {
       "version": "1.209.1",
       "date": "2026-12-28",
@@ -116,14 +123,6 @@
       "notes": [
         "Yeni ekran: Canlı Ofis. Masalarını tek bakışta gör: çalışan, işlemde, molada, duran, kapalı ve kararını bekleyen. Özet'ten açılır.",
         "Ofis yalnız izlenir: oradan alım satım ya da aç / kapa yapılmaz. Masaya dokununca kendi ekranı açılır, geri dönünce ofise dönersin."
-      ]
-    },
-    {
-      "version": "1.206.0",
-      "date": "2026-12-28",
-      "notes": [
-        "Aktarımlar bağımsız denetimden geçti: kilitli para uyarısı, geç açılan para ve hata açıklamaları düzeltildi.",
-        "Simya'da adı sonradan düzelen satışların kâr/zararı iki kez sayılmaz."
       ]
     }
   ]

@@ -3,15 +3,20 @@
  * Bir videoda anlatılan giriş fikirlerinin yorumu (bot/deneme.py): kendi bütçesi, kendi kaldıracı, kendi aç / kapa düğmesi.
  * Ayar: buluttaki şifreli ayarlarda "deneme"; kayıt: şifreli kutudaki "denr". Kapalı ve bütçesiz gelir; yalnız "Kaydet ve aç" ile başlar. */
 const DN_DEF = {on: false, budget: 0, lev: 3, brk: true, vwap: false, fund: false, stop_pct: 50, start: 0}, DN_MIN = 15;
-/** Kaldıraç → [geçmiş testin sonucu %, 90 günde paranın yarısını kaybetme olasılığı %]; yalnız kırılım kuralı, 1.04–24.12.2026 */
-const DN_LEV: Record<number, [number, number]> = {1: [-15, 0], 2: [-25, 1], 3: [-39, 10], 5: [-64, 42], 10: [-100, 86], 20: [-100, 90]};
-/** Kırılım + VWAP birlikte: kaldıraç → [test kaybı %, 90 günde yarısını kaybetme olasılığı %] (28.12.2026 ölçümü; aynı dönem, tek yön %0,1 ücret + kayma) */
-const DN_TWO: Record<number, [number, number]> = {1: [42, 0], 2: [65, 12], 3: [80, 46], 5: [94, 80], 10: [100, 99], 20: [100, 100]};
+/** Geçmiş test (1.04–24.12.2026, 9 coin, gerçek fonlama, her alım ve satışta %0,1 ücret + kayma): seçili kurallar (b kırılım, v VWAP, f fonlama)
+ *  → DN_LV sırasıyla kaldıraca göre [kayıp %, 90 günde paranın yarısını kaybetme olasılığı %] */
+const DN_LV = [1, 2, 3, 5, 10, 20], DN_TEST: Record<string, [number, number][]> = {
+  b: [[15, 0], [24, 1], [37, 10], [63, 41], [100, 100], [100, 100]], v: [[34, 0], [57, 0], [73, 15], [88, 67], [100, 100], [100, 100]],
+  f: [[21, 0], [38, 0], [52, 2], [72, 30], [92, 70], [100, 100]], bv: [[41, 0], [64, 12], [80, 46], [94, 80], [100, 100], [100, 100]],
+  bf: [[25, 0], [41, 4], [58, 23], [82, 59], [100, 100], [100, 100]], vf: [[45, 0], [71, 10], [85, 53], [96, 88], [100, 100], [100, 100]],
+  bvf: [[45, 0], [69, 19], [84, 55], [96, 84], [100, 100], [100, 100]]};
+/** Listede olmayan kaldıraç, bottaki gibi alttaki değere iner; kural seçili değilse null */
+const dnTest = (d: any, lev: number): [number, number] | null => DN_TEST[(d.brk ? 'b' : '') + (d.vwap ? 'v' : '') + (d.fund ? 'f' : '')]?.[Math.max(0, DN_LV.filter(x => x <= lev).length - 1)] || null;
 /** Kural: [ayar anahtarı, ad, simge, renk, test sonucu %, açıklama] */
 const DN_RULE: [string, string, string, string, number, string][] = [
-  ['brk', 'Kırılım', 'i-bolt', 'v', -16, 'Fiyat son 24 saatin en yükseğini ya da en düşüğünü 6 kat hacimle aşınca girer.'],
+  ['brk', 'Kırılım', 'i-bolt', 'v', -15, 'Fiyat son 24 saatin en yükseğini ya da en düşüğünü 6 kat hacimle aşınca girer.'],
   ['fund', 'Fonlama', 'i-refresh', 't', -21, 'Fonlama oranı üst üste 3 kez aynı işarette kalıp dönünce, yeni işaretin tersine girer.'],
-  ['vwap', 'VWAP', 'i-chart', 'b', -32, 'Fiyat günün hacimli ortalamasını 2 kat hacimle öbür yana geçince girer; stop fiyatı izler.']];
+  ['vwap', 'VWAP', 'i-chart', 'b', -34, 'Fiyat günün hacimli ortalamasını 2 kat hacimle öbür yana geçince girer; stop fiyatı izler.']];
 let DN_ON = false, DN_D: any = null, DN_B = '', DN_BUSY = false, DN_ARM = 0, DN_T: any = 0;
 
 const dnPc = (v: number): string => `<span class="${v < 0 ? 'dn' : 'up'}">${v < 0 ? '−' : '+'}%${nf(Math.abs(v), 0)}</span>`;
@@ -112,47 +117,55 @@ async function dnCandles() {
 /* 1.209.0 · Sinyal radarı (YALNIZ EKRAN): botun izlediği coinler sinyale ne kadar yakın. Hesap bot/deneme.py calc + signals ile aynı tanım
    (test: tools/test_radar.py); burada oluşmakta olan mumla yapılır. Kararı bot, mum kapanınca kendi verisiyle verir. */
 const DN_COINS = ['BTC', 'ETH', 'SOL', 'HYPE', 'XRP', 'ZEC', 'DOGE', 'CL', 'BZ'], DN_CN: Record<string, string> = {CL: 'Petrol (CL)', BZ: 'Brent (BZ)'};
-type DnRad = {vr: number, up: number, dn: number, vw: number, turn: number};
+type DnRad = {vr: number, up: number, dn: number, vw: number, turn: number, px: number, atr: number};
+/** Sözleşme bilgisi (herkese açık; oturumda bir kez): en küçük işlem ve en yüksek kaldıraç */
+const DN_SP: Record<string, {ct: number, lot: number, min: number, lev: number}> = {};
 const DN_RD: {t: number, busy: boolean, v: Record<string, DnRad>} = {t: 0, busy: false, v: {}};
 let DN_VARM = 0;
 /** Mumlar [an, yüksek, düşük, kapanış, USDT hacmi] eskiden yeniye → hacim katı, zirveye / dibe uzaklık (oran; aşıldıysa ≤ 0), VWAP'a uzaklık, dönüş yönü (0: şartı yok) */
 function dnRadCalc(k: number[][]): DnRad | null {
   if (k.length < 98) return null;
   const l = k[k.length - 1], prev = k.slice(-97, -1), m = prev.reduce((a, x) => a + x[4], 0) / 96, day = Math.floor(l[0] / 864e5), side: boolean[] = [];
-  let pv = 0, v = 0, vw = l[3];
+  let pv = 0, v = 0, vw = l[3], atr = 0, pc = k[0][3];
+  k.forEach((x, i) => {const tr = Math.max(x[1] - x[2], Math.abs(x[1] - pc), Math.abs(x[2] - pc)); atr = i ? atr + 2 / 15 * (tr - atr) : tr; pc = x[3]});
   for (const x of k) if (Math.floor(x[0] / 864e5) === day) {pv += (x[1] + x[2] + x[3]) / 3 * x[4]; v += x[4]; vw = v > 0 ? pv / v : x[3]; side.push(x[3] > vw)}
   const old = side.slice(-13, -1), one = old.length === 12 && old.every(x => x === old[0]);
-  return {vr: m > 0 ? l[4] / m : 0, up: (Math.max(...prev.map(x => x[1])) - l[3]) / l[3], dn: (l[3] - Math.min(...prev.map(x => x[2]))) / l[3], vw: (l[3] - vw) / l[3], turn: one ? (old[0] ? -1 : 1) : 0};
+  return {vr: m > 0 ? l[4] / m : 0, up: (Math.max(...prev.map(x => x[1])) - l[3]) / l[3], dn: (l[3] - Math.min(...prev.map(x => x[2]))) / l[3], vw: (l[3] - vw) / l[3], turn: one ? (old[0] ? -1 : 1) : 0, px: l[3], atr};
 }
-/** Radar satırı: [yakınlık 0–1, ne eksik, hacim yazısı, tamam mı] */
-function dnRadRow(x: DnRad, s: any): [number, string, string, boolean] {
-  const pc = (v: number) => '%' + nf(Math.abs(v) * 100, 1), near = (d: number, w: number) => 1 - Math.min(1, Math.max(0, d) / w), out: [number, string, string, boolean][] = [];
-  if (s.brk) {const u = x.up <= x.dn, d = Math.min(x.up, x.dn); out.push([Math.min(1, x.vr / 6) * .5 + near(d, .03) * .5, d < 0 ? `${u ? 'zirveyi' : 'dibi'} aştı` : `${u ? 'zirveye' : 'dibe'} ${pc(d)}`, `${nf(x.vr, 1)} / 6 kat`, d < 0 && x.vr >= 6])}
-  if (s.vwap && x.turn) {const d = -x.turn * x.vw; out.push([Math.min(1, x.vr / 2) * .5 + near(d, .015) * .5, d < 0 ? 'VWAP\'ı geçti' : `VWAP\'a ${pc(d)}`, `${nf(x.vr, 1)} / 2 kat`, d < 0 && x.vr >= 2])}
-  return out.sort((a, b) => +b[3] - +a[3] || b[0] - a[0])[0] || [0, 'şart oluşmadı', `${nf(x.vr, 1)} kat`, false];
+/** Radar satırı: [yakınlık 0–1, ne eksik, hacim yazısı, tamam mı, yön] */
+function dnRadRow(x: DnRad, s: any): [number, string, string, boolean, number] {
+  const pc = (v: number) => '%' + nf(Math.abs(v) * 100, 1), near = (d: number, w: number) => 1 - Math.min(1, Math.max(0, d) / w), out: [number, string, string, boolean, number][] = [];
+  if (s.brk) {const u = x.up <= x.dn, d = Math.min(x.up, x.dn); out.push([Math.min(1, x.vr / 6) * .5 + near(d, .03) * .5, d < 0 ? `${u ? 'zirveyi' : 'dibi'} aştı` : `${u ? 'zirveye' : 'dibe'} ${pc(d)}`, `${nf(x.vr, 1)} / 6 kat`, d < 0 && x.vr >= 6, u ? 1 : -1])}
+  if (s.vwap && x.turn) {const d = -x.turn * x.vw; out.push([Math.min(1, x.vr / 2) * .5 + near(d, .015) * .5, d < 0 ? 'VWAP\'ı geçti' : `VWAP\'a ${pc(d)}`, `${nf(x.vr, 1)} / 2 kat`, d < 0 && x.vr >= 2, x.turn])}
+  return out.sort((a, b) => +b[3] - +a[3] || b[0] - a[0])[0] || [0, 'şart oluşmadı', `${nf(x.vr, 1)} kat`, false, 0];
 }
 /** Şart tamam olsa bile bu coinde işlem açılmaz mı? Botun bakacağı engellerin ekranda bilinenleri ('' yoksa) */
-function dnRadNo(c: string): string {
-  const A: any = S, H: any = A?.haber, P: any[] = dnR()?.positions || [];
+function dnRadNo(c: string, side: number, x: DnRad): string {
+  const A: any = S, H: any = A?.haber, r = dnR(), P: any[] = r?.positions || [], s = dnSet(), p = DN_SP[c];
   if ((A?.levr?.positions || []).some((p: any) => p.sym === c)) return 'Futures\'ta açık';
   if (banAll(kmSt()).includes(banKey(c))) return 'kara listede';
   if (H && H.mode !== 'uyari' && (H.bans || []).some((b: any) => b?.sym === c)) return 'haber yasağı';
-  return P.length >= 5 ? 'yer yok: 5 işlem açık' : '';
+  if (P.length >= 5) return 'yer yok: 5 işlem açık';
+  if (side < 0 && !(kmSt()?.lev?.cross_ok) && (A?.gspotr?.positions || []).some((g: any) => g.sym === c)) return 'Global spot\'ta elde, kısa açılmaz';
+  const lev = p?.lev ? Math.min(s.lev, Math.max(1, Math.floor(p.lev))) : s.lev, eq = +r?.equity || 0, free = Math.max(0, eq - P.reduce((a, q) => a + (+q.margin || 0) + (+q.pnl || 0), 0));
+  if (x.atr > 0 && 4 * x.atr / x.px >= .8 / lev) return 'stop, tasfiyeye çok yakın';
+  return p && eq > 0 && Math.floor(Math.min(eq / 5, free) * .97 * lev / x.px / p.ct / p.lot + 1e-9) * p.lot < p.min ? 'tutar çok küçük' : '';
 }
 function dnRadH(): string {
   const s = dnSet(); if (!s.brk && !s.vwap) return '';
   const P: any[] = dnR()?.positions || [], L = DN_COINS.filter(c => DN_RD.v[c]).map(c => ({c, r: dnRadRow(DN_RD.v[c], s)})).sort((a, b) => +b.r[3] - +a.r[3] || b.r[0] - a.r[0]);
-  const left = Math.max(1, Math.ceil((9e5 - Date.now() % 9e5) / 6e4)), [tot, half] = DN_TWO[s.lev] || DN_TWO[3], can = s.brk || s.fund;
-  return `<h2 class="mh">${ic('i-target')}Sinyal radarı<span class="hsum">karara ${left} dk</span></h2><div class="card dnrd">${L.length ? L.map(({c, r}) => {const o = P.some(p => p.sym === c), no = o ? '' : dnRadNo(c);
+  const left = Math.max(1, Math.ceil((9e5 - Date.now() % 9e5) / 6e4)), [tot, half] = dnTest({...s, vwap: true}, s.lev), can = s.brk || s.fund;
+  return `<h2 class="mh">${ic('i-target')}Sinyal radarı<span class="hsum">karara ${left} dk</span></h2><div class="card dnrd">${L.length ? L.map(({c, r}) => {const o = P.some(p => p.sym === c), no = o ? '' : dnRadNo(c, r[4], DN_RD.v[c]);
     return `<div class="dnrr${r[3] && !o && !no ? ' hot' : ''}${no ? ' no' : ''}"><b>${DN_CN[c] || c}</b><span>${o ? 'işlem açık' : no || (r[3] ? 'şart tamam, kapanış bekleniyor' : r[1])}</span><em>${r[2]}</em><i class="dnrb"><u style="width:${(r[0] * 100).toFixed(0)}%"></u></i></div>`}).join('') : DN_RD.t && !DN_RD.busy ? `<div class="empty">${ic('i-target')}<div>Fiyatlar alınamadı</div></div>` : skRows(4)}
     <p class="dnn">Sağdaki sayı, son mumun hacminin normale göre katı; mum yeni açıldıysa düşük görünür. Bot 15 dakikada bir, mum kapanınca karar verir; bu ekran emir vermez.</p>
-    ${s.vwap && !can ? '' : `<div class="dnvw"><span><b>${s.vwap ? 'VWAP açık' : 'VWAP kapalı'}</b><small>${s.brk ? `Kırılımla birlikte testte −%${tot}; 90 günde paranın yarısını kaybetme olasılığı %${half}` : 'Kırılım kapalı; VWAP tek başına testte kaldıraçsız −%32'}</small></span><button type="button" class="btn${DN_VARM ? ' kwarn' : ''}" data-dn="vwap"${DN_BUSY ? ' disabled' : ''}>${DN_VARM ? 'Onayla' : s.vwap ? 'VWAP\'ı kapat' : 'VWAP\'ı aç'}</button></div>`}</div>`;
+    ${s.vwap && !can ? '' : `<div class="dnvw"><span><b>${s.vwap ? 'VWAP açık' : 'VWAP kapalı'}</b><small>${s.vwap ? 'Bu kurallarla' : 'Açılırsa'} ${s.lev}× testte −%${tot}; 90 günde paranın yarısını kaybetme olasılığı %${half}</small></span><button type="button" class="btn${DN_VARM ? ' kwarn' : ''}" data-dn="vwap"${DN_BUSY ? ' disabled' : ''}>${DN_VARM ? 'Onayla' : s.vwap ? 'VWAP\'ı kapat' : 'VWAP\'ı aç'}</button></div>`}</div>`;
 }
 /** Radarın mumları: Atılım ekranı açıkken 30 sn'de bir, yalnız herkese açık fiyat */
 async function dnRadar() {
   const s = dnSet(); if (!DN_ON || document.hidden || !pw || DN_RD.busy || !s.on || (!s.brk && !s.vwap) || Date.now() - DN_RD.t < 30000) return;
   DN_RD.busy = true; const v: Record<string, DnRad> = {};
   await Promise.all(DN_COINS.map(async c => {try {
+    if (!DN_SP[c]) tfetch(`https://www.okx.com/api/v5/public/instruments?instType=SWAP&instId=${c}-USDT-SWAP`, {}, 8000).then(r => r.json()).then(j => {const z = j?.data?.[0]; if (z && +z.ctVal > 0 && +z.lotSz > 0) DN_SP[c] = {ct: +z.ctVal, lot: +z.lotSz, min: +z.minSz, lev: +z.lever || 0}}).catch(() => {});
     const j = await tfetch(`https://www.okx.com/api/v5/market/candles?instId=${c}-USDT-SWAP&bar=15m&limit=110`, {cache: 'no-store'}, 8000).then(r => r.json());
     const x = dnRadCalc((j?.data || []).map((r: any) => [+r[0], +r[2], +r[3], +r[4], +r[7]]).filter((r: number[]) => r.every(isFinite)).reverse()); if (x) v[c] = x} catch (e) {}}));
   DN_RD.t = Date.now(); DN_RD.busy = false; DN_RD.v = v;
@@ -191,11 +204,11 @@ const dnGetH = (): string => `<button type="button" class="btn dnget" data-dn="g
 function dnTestH(): string {
   return `<div class="card kmc dnte"><div class="kmh"><span class="kmi a">${ic('i-info')}</span><div class="kmt"><b>Geçmiş testte kazandırmadı</b><small>1 Nisan – 24 Aralık 2026 · 7 kripto ve petrol</small></div></div>
     <div class="kmng dng">${DN_RULE.map(([, n, , , v]) => `<span class="kmtl"><small>${n}</small>${dnPc(v)}</span>`).join('')}</div>
-    <p class="kmy">Ücret, kayma ve fonlama dahil, kaldıraçsız. Denenen 40 ayarın hepsi bu dönemde zarar etti. Yalnız kaybetmeyi göze aldığın parayla aç.</p></div>`;
+    <p class="kmy">Gerçek fonlama ve her alım satımda %0,1 maliyetle, kaldıraçsız. Denenen 40 ayarın hepsi bu dönemde zarar etti. Yalnız kaybetmeyi göze aldığın parayla aç.</p></div>`;
 }
 function dnFormH(): string {
-  const d = DN_D, X: any = (S as any)?.xfer || {}, [tot, half] = DN_LEV[d.lev] || DN_LEV[3], st = dnSt()[0];
-  const lv = Object.keys(DN_LEV).map(Number), on = DN_RULE.filter(x => d[x[0]]);
+  const d = DN_D, X: any = (S as any)?.xfer || {}, tst = dnTest(d, d.lev), st = dnSt()[0];
+  const lv = DN_LV, on = DN_RULE.filter(x => d[x[0]]);
   return `<h2 class="mh">${ic('i-gear')}Ayarlar<button class="mset" type="button" data-dn="def">${ic('i-refresh')}Varsayılan</button></h2><div class="card dnf">
     <div class="dnl"><b>Bütçe</b><span>Global Fon hesabından geçer; en fazla bunu kaybedersin</span></div>
     <div class="dna"><input class="inp" id="dnAmt" type="text" inputmode="decimal" autocomplete="off" maxlength="9" placeholder="en az ${DN_MIN}" aria-label="Bütçe"><em>USDT</em></div>
@@ -203,9 +216,9 @@ function dnFormH(): string {
     <div class="dnl"><b>Giriş kuralları</b><span>Birini ya da birkaçını seç; yüzde, geçmiş testin sonucu</span></div>
     <div class="lvt dnr">${DN_RULE.map(([k, n, i, c, v]) => `<button type="button" class="k-${c}${d[k] ? ' on' : ''}" data-dnr="${k}"><i>${ic(i)}</i><b>${n}</b><small>${dnPc(v)}</small></button>`).join('')}</div>
     ${on.map(x => `<p class="dnn"><b>${x[1]}:</b> <span>${x[5]}</span></p>`).join('')}
-    <div class="dnl"><b>Kaldıraç</b><span>Altındaki yüzde, yalnız kırılım açıkken testin sonucu</span></div>
-    <div class="lvt">${lv.map(v => `<button type="button" data-dnl="${v}" class="${v === d.lev ? 'on' : ''}${v > 3 ? ' hi' : ''}"><b>${v}×</b><small>${dnPc(DN_LEV[v][0])}</small></button>`).join('')}</div>
-    <p class="kmn${d.lev > 3 ? ' bad' : ''}">${ic('i-info')}<span>Testte ${d.lev}× ile masa ${tot < 0 ? '−' : ''}%${Math.abs(tot)} oldu; 90 günde paranın yarısını kaybetme olasılığı %${half} çıktı.</span></p>
+    <div class="dnl"><b>Kaldıraç</b><span>Altındaki yüzde, seçtiğin kurallarla testin sonucu</span></div>
+    <div class="lvt">${lv.map(v => `<button type="button" data-dnl="${v}" class="${v === d.lev ? 'on' : ''}${v > 3 ? ' hi' : ''}"><b>${v}×</b><small>${tst ? dnPc(-dnTest(d, v)[0]) : '—'}</small></button>`).join('')}</div>
+    ${tst ? `<p class="kmn${d.lev > 3 ? ' bad' : ''}">${ic('i-info')}<span>Testte ${d.lev}× ile masa −%${tst[0]} oldu; 90 günde paranın yarısını kaybetme olasılığı %${tst[1]} çıktı.</span></p>` : ''}
     <div class="dnl"><b>Zarar sınırı</b><span>Bütçenin bu kadarı gidince masa durur, kalan para geri döner</span></div>
     <div class="lvt dns">${[30, 50, 70, 100].map(v => `<button type="button" data-dns="${v}" class="${v === d.stop_pct ? 'on' : ''}${v > 50 ? ' hi' : ''}"><b>%${v}</b><small>${v === 50 ? 'varsayılan' : v === 100 ? 'tamamı' : v < 50 ? 'temkinli' : 'gevşek'}</small></button>`).join('')}</div>
     <div class="kmb"><button type="button" class="btn" data-dn="save"${DN_BUSY ? ' disabled' : ''}>${ic('i-check')}Kaydet</button><button type="button" class="btn primary" data-dn="go"${DN_BUSY ? ' disabled' : ''}>${ic('i-power')}${st === 'DURDU' ? 'Yeniden aç' : 'Kaydet ve aç'}</button></div>
