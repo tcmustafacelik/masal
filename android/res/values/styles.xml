@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <color name="bg">#EDEEEA</color><color name="fg">#1F2540</color><color name="muted">#5B6380</color><color name="acc">#5B5FD6</color>
+  <color name="bg">#EDEEEA</color><color name="fg">#14201D</color><color name="muted">#5B6763</color><color name="acc">#17565C</color>
   <style name="Masal" parent="@android:style/Theme.Material.Light.NoActionBar">
     <item name="android:windowBackground">@color/bg</item><item name="android:colorBackground">@color/bg</item>
     <item name="android:colorAccent">@color/acc</item>

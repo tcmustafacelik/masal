@@ -238,7 +238,7 @@ public class MainActivity extends Activity {
         coverBtn.setTypeface(Typeface.DEFAULT_BOLD);
         coverBtn.setStateListAnimator(null);
         GradientDrawable g = new GradientDrawable();
-        g.setColor(0xFF5B5FD6);
+        g.setColor(0xFF17565C);
         g.setCornerRadius(12 * d);
         coverBtn.setBackground(g);
         coverBtn.setOnClickListener(v -> { if (lockOn() && !unlocked) ask(); else { load(BASE); refresh(); } });

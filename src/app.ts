@@ -1,4 +1,4 @@
-const APP_VERSION='1.204.0';
+const APP_VERSION='1.204.1';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -37,6 +37,7 @@ const I18N_MISS = new Set<string>();
 const I18N_CAPS: Record<string, string> = {KAPAT: 'CLOSE', KISA: 'SHORT', UZUN: 'LONG'};
 function enNum(v: string): string {
   if (I18N_CAPS[v]) return I18N_CAPS[v];
+  if (/\d,$/.test(v)) return enNum(v.slice(0, -1)) + ','; // liste virgülü ("40, 60 ve 90") sayının parçası değil
   if (/^\d+\.$/.test(v)) return v.slice(0, -1); // sıra sayısı: "2." → "2"
   if (/\.(\d{1,2}|\d{4,})(?!\d)/.test(v)) return v; // nokta 3 haneyi ayırmıyorsa tarih (19.11), sayı değil
   if (!/\d/.test(v) || v.includes(':') || !/^[+−-]?%?[\d.,]+%?$/.test(v)) return v;
@@ -3064,7 +3065,7 @@ const SUMS={
  'Bekçi kontrolleri':()=>{const m=(draft as any).meme||{},a=[m.need_lp_lock!==false?'havuz kilidi':'',m.no_authority!==false?'yetkiler':'',+m.max_top10>0?`ilk 10 cüzdan ${mmPct(+m.max_top10)}`:''].filter(Boolean);return a.length?a.join(' · '):'Tuzak kontrolleri kapalı'},
  'Global spot':()=>{const g=(draft as any).gspot||{};return g.on===false?'Kapalı':`${gyHold(g)?'Yeni alım kapalı (yenileyici)':'Açık'} · bütçe ${U((+(g.budget??50)||0)+splitAdd('gs',g),0)} · kademe kârı ${pc(g.lot_tp_pct??3.5)} · ${g.max_coins??5} coin`},
  'Aktarım ve KASA':()=>{const x=(draft as any).xfer||{};return `Günde en çok ${U(x.daily_max||10000,0)} · ${+x.sweep_pct>0&&x.wd_on?`kârın ${pc(x.sweep_pct)}'i ${x.sweep_days} günde bir KASA'ya`:+x.sweep_pct>0?'çekim izni kapalı, kâr süpürülmez':'kâr süpürme kapalı'}${x.meme_on!==false&&+x.meme_pct>0?` · Simya payı ${pc(+x.meme_pct)}`:' · Simya payı kapalı'}`}};
-const SEC_C={'Global spot':'teal','Futures':'red','Simya':'amber','Kademeli kâr alma':'green','Bekçi kontrolleri':'red','Kasa':'teal','Kasadan ekleme':'teal','Koruma':'red','Kâr hedefi':'green','Aktarım ve KASA':'amber'};
+const SEC_C={'Global spot':'teal','Futures':'violet','Simya':'amber','Kademeli kâr alma':'green','Bekçi kontrolleri':'red','Kasa':'teal','Kasadan ekleme':'teal','Koruma':'red','Kâr hedefi':'green','Aktarım ve KASA':'amber'};
 /** Aday kutularının durum rengi (tüm masalarda aynı): hazır yeşil, elde mavi, aday nötr, engel amber */
 function stc(t: string): string {
   return /ŞART TAMAM|ALINIYOR/.test(t) ? 'ws-ok' : /KDM|ELDE/.test(t) ? 'ws-h' : t === 'ADAY' ? 'ws-c' : 'ws-b';
