@@ -43,6 +43,7 @@ SYNC = 10
 CL = "msld"            # açma emirlerinin kimlik öneki (Futures: mslf)
 TITLE = "Atılım"
 RULE = {"B": "kırılım", "A": "VWAP", "C": "fonlama dönüşü"}
+_KEEP = ("back", "back_ts", "back_key", "lack", "lost", "lost_key")  # dönen paranın kaydı: masa kapalıyken de yazılır
 FREE = {"v": 0.0}      # işlem hesabında bu masanın boş USDT'si: aktarımlar (transfer.g_buyable / g_trade_free) dokunmaz
 WAIT = {"v": 0.0}      # masa açıldı ama bütçesi Fon hesabına henüz gelmedi: bekleyen tutar. Futures bütçe tamamlarken almaz (Global spot yalnız kendi ayrılmış parasını, FUNDRES, kullanır)
 _W = {"t": None, "R": None, "cfg": None, "pub": "", "sync": 0.0, "try": 0.0, "orph": 0.0, "held": False}
@@ -589,6 +590,23 @@ def _loop():
 
 
 # ---------- ana tur ----------
+def _lack(R, k, v, ts, sec):
+    """Fon'daki para, dönen paradan (back) az görünüyor: tek okuma eksik gelmiş olabilir. En az üç ayrı okumada ve sec saniye boyunca
+    hep az kaldıysa ayrılan tutar o sürede görülen EN YÜKSEK bakiyeye iner; bir kez yeterli görünürse süre baştan başlar."""
+    L = R.setdefault("lack", {})
+    if v >= R["back"] - 0.01:
+        L.pop(k, None)
+        return
+    w = L.get(k)
+    if not w:
+        L[k] = [ts, max(0.0, v), 1, ts]
+    elif ts > w[3]:
+        w[1], w[2], w[3] = max(w[1], v), w[2] + 1, ts
+        if ts - w[0] >= sec and w[2] >= 3:
+            R["back"] = round(min(R["back"], w[1]), 2)
+            L.clear()
+
+
 def _wait(S):
     """Açılmış masanın henüz geçmemiş bütçesi. Elle aktarımlar buna bakmaz: kullanıcı parasını istediği yere gönderebilir."""
     R, cfg = _W["R"], cfg_of(S)
@@ -602,13 +620,23 @@ def _wait(S):
         if R.setdefault("back_key", key) != key:
             R["back"] = 0.0
         ts, bal = transfer.FON_SEEN.get("USDT", (0.0, 0.0))  # Global Fon'un son okunan bakiyesi (hangi masa / aktarım okuduysa)
-        if ts > float(R.get("back_ts") or 0.0) + 2:
-            R["back"] = round(min(R["back"], max(0.0, bal)), 2)  # öteki ayrılmış paralar düşülmez: o sayılar gecikebilir, tutarı kalıcı silerdi
-    else:
+        if R["back"] and ts > float(R.get("back_ts") or 0.0) + 2:
+            from . import gspot
+            _lack(R, "fon", bal, ts, 600)  # Fon'da o kadar para yok: kullanıcı götürmüş
+            _lack(R, "net", bal - gspot.FUNDRES["v"], ts, 6 * 3600)  # kalan yalnız Global spot'un parası (o sayı gecikebilir: uzun beklenir)
+    if not R.get("back"):
         R.pop("back_key", None)
+        R.pop("lack", None)
+    if R.get("lost"):
+        # kayıt açılamadı: masadan dönmüş para var mı bilinmiyor. Kullanıcı masayı yeniden açana ya da Futures bütçesini değiştirene kadar Futures Fon'dan tamamlamaz
+        key = transfer._fkey(S)
+        if "lost_key" not in R:
+            R["lost_key"], R["start"] = key, cfg["start"]  # şifre değişince masa kendiliğinden yeniden bütçe almaz: yeniden açmak kullanıcının
+        if R["lost_key"] != key or (cfg["on"] and cfg["start"] == R["start"] and not R["dead"]):
+            R.pop("lost"), R.pop("lost_key", None)
     m = R["mv"] or {}
     back = float(R.get("back") or 0.0) + (m["amt"] if m.get("way") == "out" else 0.0)  # yola çıkmadan önce de ayrılır
-    WAIT["v"] = round(max(back, max(0.0, cfg["budget"] - have) if ok else 0.0), 2)
+    WAIT["v"] = 1e12 if R.get("lost") else round(max(back, max(0.0, cfg["budget"] - have) if ok else 0.0), 2)
 
 
 def prime(state, S=None):
@@ -619,6 +647,7 @@ def prime(state, S=None):
         if (R.get("mv") or {}).get("st"):
             R["mv"].update(st="ask", ts=time.time())  # önceki süreç aktarımı yapmış olabilir: önce sorulur
         if (state.get("locked") or {}).get("denr") and not state.get("denr"):
+            R["lost"] = True
             R["dead"] = "kayıt açılamadı (şifre değişmiş olabilir); OKX'te açık işlemine ve bakiyene bak"
         _refresh(R)
     if S is not None:
@@ -631,8 +660,13 @@ def step(state, S, N=None):
     if not cfg["on"] and not active(R) and _W["t"] is None:
         if state.get("denr") is not None and state["denr"].get("on"):
             state["denr"]["on"] = R["on"] = False
-        if isinstance(state.get("denr"), dict) and state["denr"].get("back") != R.get("back"):
-            state["denr"]["back"] = R.get("back") or 0.0
+        if R.get("lost") and state.get("denr") is None:
+            state["denr"] = json.loads(json.dumps(R))  # her yeniden başlamada baştan kilitlenmesin (açılamayan eski kayıt state.locked'da durur)
+        if isinstance(state.get("denr"), dict):
+            state["denr"].update({k: copy.deepcopy(R[k]) for k in _KEEP if k in R})
+            for k in _KEEP:
+                if k not in R:
+                    state["denr"].pop(k, None)
         return  # hiç açılmadı ya da kapalı ve boş: iş parçacığı bile başlamaz
     if not transfer.Ex("https://www.okx.com", "OKXG").ok:
         return

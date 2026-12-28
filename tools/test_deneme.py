@@ -530,7 +530,9 @@ def don(degis=False, cek=False, yeniden=False):
     FR = G._new(FC); FR.update(funded=0.2, eq=0.2, sync=1, day=G._day(), day_eq=0.2, day_pl=0.0, trades=[{"ts": 1, "pnl": 0}])
     B["x"].t = 0.2
     if cek:
-        B["x"].f = 0.0; CLOCK["t"] += 5; D.ex.funding("USDT"); T.prime(st, kapa); B["x"].f = 12.0  # parayı başka yere gönderdi, sonra Futures için 12 geldi
+        B["x"].f = 0.0
+        for _ in range(5): CLOCK["t"] += 160; D.ex.funding("USDT"); T.prime(st, kapa)
+        B["x"].f = 12.0  # parayı başka yere gönderdi, sonra Futures için 12 geldi
     for _ in range(3): T.prime(st, kapa); G._sync(D, FR, FC); CLOCK["t"] += 10
     return FR["funded"], B["x"].f
 import json
@@ -538,6 +540,36 @@ a = don(); chk(a[0] < 1 and abs(a[1] - 30) < 1e-6, f"dönen para Fon'da kalır {
 a = don(yeniden=True); chk(a[0] < 1 and abs(a[1] - 30) < 1e-6, f"bot yeniden başlasa da kalır {a}")
 a = don(degis=True); chk(a[0] > 30, f"Futures bütçesi değişince Futures alabilir {a}")
 a = don(cek=True); chk(a[0] > 12 and a[1] < 1, f"kullanıcı parayı götürdüyse sonraki para engellenmez {a}")
+
+# 16) 1.209.1: ayrılan tutar tek / kısa süreli eksik okumayla silinmez; gerçekten gittiyse serbest kalır
+def oku(st, S, seri, ara=45):
+    for v in seri:
+        CLOCK["t"] += ara; transfer.FON_SEEN["USDT"] = (CLOCK["t"], v); T.prime(st, S)
+    return T.WAIT["v"]
+def bekle30():
+    st, S, D = fresh(fund=0.0); S = {**S, "deneme": {**S["deneme"], "on": False}}; T.prime(st, S)
+    T._W["R"].update(back=30.0, back_ts=CLOCK["t"]); T.prime(st, S); transfer.FON_SEEN.clear(); return st, S
+st, S = bekle30(); chk(oku(st, S, [0.0, 0.0]) == 30 and oku(st, S, [30.0, 0.0, 0.0, 30.0]) == 30, "art arda iki boş yanıt ayrılan parayı silmez")
+st, S = bekle30(); chk(oku(st, S, [0.0] * 12) == 30 and oku(st, S, [0.0] * 4) == 0, "para gerçekten gittiyse 10 dakikada serbest kalır")
+st, S = bekle30(); chk(oku(st, S, [0.0, 18.0, 0.0, 0.0], 210) == 18, "o sürede görülen en yüksek bakiye korunur")
+st, S = bekle30(); transfer.FON_SEEN["USDT"] = (CLOCK["t"] + 50, 0.0)
+for _ in range(9): CLOCK["t"] += 45; T.prime(st, S)
+chk(T.WAIT["v"] == 30, "aynı okuma yeniden sayılmaz")
+st, S = bekle30(); gspot.FUNDRES["v"] = 40.0; chk(oku(st, S, [40.0] * 5, 600) == 30, "geciken Global kaydı 6 saatten önce serbest bırakmaz")
+chk(oku(st, S, [40.0] * 40, 600) == 0, "yalnız Global'in parası kaldıysa 6 saat sonra serbest"); gspot.FUNDRES["v"] = 0.0
+st, S = bekle30(); st["denr"] = {"on": False}; oku(st, S, [0.0]); T.step(st, S); chk(st["denr"].get("back") == 30.0 and "lack" in st["denr"], "sayaç kayda geçer")
+st2 = json.loads(json.dumps(st)); T._W.update(R=None, t=None); chk(oku(st2, S, [0.0] * 3, 210) == 0, "bot yeniden başlasa da süre sürer")
+st, S, D = fresh(fund=30.0); S = {**S, "lev": {"real_budget": 65.0}, "deneme": {**S["deneme"], "on": False}}
+T._W.update(R=None, t=None); st = {"locked": {"denr": "x"}}; T.prime(st, S); chk(T.WAIT["v"] > 1e9, "kayıt açılamadıysa Futures Fon'dan tamamlamaz")
+T.prime(st, {**S, "lev": {"real_budget": 80.0}}); chk(T.WAIT["v"] == 0, "Futures bütçesi değişince serbest")
+T._W.update(R=None, t=None); st = {"locked": {"denr": "x"}}; T.step(st, S); T.step(st, {**S, "lev": {"real_budget": 80.0}})
+st = json.loads(json.dumps(st)); T._W.update(R=None, t=None); T.prime(st, {**S, "lev": {"real_budget": 80.0}}); chk(isinstance(st.get("denr"), dict) and T.WAIT["v"] == 0, "bot yeniden başlayınca baştan kilitlenmez")
+st, S, D = fresh(fund=60.0, budget=30.0); T._W.update(R=None, t=None); st = {"locked": {"denr": "x"}}; T.prime(st, S)
+for _ in range(4): run(st, S, D, sec=60)
+chk(T._W["R"]["funded"] == 0 and T._W["R"]["dead"] and T.WAIT["v"] > 1e9 and B["x"].f == 60.0, "kayıt açılamadıysa açık masa kendiliğinden yeniden bütçe almaz")
+S = {**S, "deneme": {**S["deneme"], "start": S["deneme"]["start"] + 1}}
+for _ in range(6): run(st, S, D, sec=60)
+chk(T._W["R"]["funded"] == 30.0 and not T._W["R"].get("lost") and T.WAIT["v"] == 0, "kullanıcı yeniden açınca çalışır"); transfer.FON_SEEN.clear()
 
 print(f"{ok} kontrol geçti" + (f", {len(bad)} KALDI:" if bad else ""))
 for b in bad:

@@ -44,10 +44,21 @@ chk(all(a[1] == b[1] for a, b in zip(out, B)), "VWAP sonucu bottan farklı")
 chk(all(abs(a[2] - b[2]) < 1e-9 for a, b in zip(out, B)), "hacim katı farklı")
 chk(sum(b[0] for b in B) > 30 and sum(b[1] for b in B) > 30, f"örneklerde yeterli sinyal yok: {sum(b[0] for b in B)} / {sum(b[1] for b in B)}")
 chk(tuple(re.search(r"DN_COINS = \[([^\]]+)", js)[1].replace("'", "").split(", ")) == T.COINS, "coin listesi bottan farklı")
-for ad in ("dnRadCalc", "dnRadRow", "dnRadH", "dnRadar"):
+for ad in ("dnRadCalc", "dnRadRow", "dnRadNo", "dnRadH", "dnRadar"):
     chk(not re.search(r"cloudPatch|cloudPut|localStore", fn(ad)), ad + " bir şey yazıyor")
 v = fn("dnVwap")
-chk(v.count("cloudPatch") == 1 and re.search(r"if \(d\?\.on === true\) \{\s*d\.vwap = true;\s*if \(cloud\)\s*was = true;\s*\}", v) and len(re.findall(r"\bd\.\w+ = ", v)) == 1 and "DN_VARM" in v, "VWAP düğmesi yalnız açık masada, iki dokunuşla, yalnız vwap yazmalı")
+chk(v.count("cloudPatch") == 1 and "if (on && !DN_VARM)" in v and re.search(r"if \(y\)\s*d\.vwap = on;", v) and len(re.findall(r"\bd\.\w+ = ", v)) == 1, "VWAP düğmesi yalnız vwap yazmalı; açmak iki dokunuş")
+kod = "let DN_VARM=1,DN_BUSY=false,DN_ON=false,S=null,SET,MSG;const dnSet=()=>SET,dnDraw=()=>{},toast=x=>{MSG=x},patchWhy=()=>'';let BUL,DENE;const cloudPatch=async f=>{for(let i=0;i<=DENE;i++)f({deneme:BUL[i]},true);return true};async " + v + """
+(async()=>{const o=[];for(const [s,b,d,a] of JSON.parse(process.argv[1])){SET=s;BUL=b;DENE=d;DN_VARM=a;MSG='';await dnVwap();o.push([BUL,MSG,DN_VARM])}console.log(JSON.stringify(o))})()"""
+on, off = {"on": True, "brk": True, "vwap": False, "start": 7, "budget": 20}, {"on": True, "brk": True, "vwap": True, "start": 7, "budget": 20}
+tek, kap = {"on": True, "brk": False, "fund": False, "vwap": True}, {"on": False, "brk": True, "vwap": False}
+q = json.loads(subprocess.run(["node", "-e", kod, json.dumps([[on, [on], 0, 0], [on, [on], 0, 1], [off, [off], 0, 0], [tek, [tek], 0, 0], [on, [kap], 0, 1], [on, [on, kap], 1, 1]])], capture_output=True, text=True, check=True).stdout)
+chk(q[0][0][0]["vwap"] is False and q[0][2] == 1, "ilk dokunuş yazmaz")
+chk(q[1][0][0] == {**on, "vwap": True} and "VWAP açık" in q[1][1], "ikinci dokunuş yalnız vwap açar")
+chk(q[2][0][0] == {**off, "vwap": False} and "VWAP kapalı" in q[2][1], "kapatmak tek dokunuş")
+chk(q[3][0][0] == tek, "tek kural VWAP ise kapatılmaz (masa kuralsız kalmaz)")
+chk(q[4][0][0] == kap and "Masa kapalı" in q[4][1], "masa kapanmışsa yazılmaz, doğru söylenir")
+chk(q[5][0][1] == kap and "Masa kapalı" in q[5][1], "kayıt çakışıp yinelenince de son hâl söylenir")
 h = rd("docs/hareket.js")
 chk(not re.search(r"cloudPatch|cloudPut|tfetch|fetch\(|localStor|S\.settings", h), "hareket katmanı veri okuyor / yazıyor")
 chk(re.search(r"function mvCount\(key, el\) \{\s*if \(LANG !== 'tr'\)\s*return;", h) and "n._s !== st.src" in h, "sayaç İngilizcede çalışmaz, yeni veride hemen bırakır")
