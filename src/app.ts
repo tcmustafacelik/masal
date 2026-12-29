@@ -1,4 +1,4 @@
-const APP_VERSION='1.210.5';
+const APP_VERSION='1.211.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -165,7 +165,7 @@ async function unsealLive(s: Summary, p: string): Promise<any> {
   return unseal(s.live_z,p)}
 /** Kutudaki gerçek hesap alanları. lev (sinyal çekirdeği) levr gibi şifrelidir; eski özette lev kutuda yoksa açık özet kalır. */
 function applyBox(s: Summary, o: any){
-  s.strategies.live=o.strategy;s.okx=o.okx;(s as any).xfer=o.xfer;(s as any).levr=o.levr;(s as any).gspotr=o.gspotr;(s as any).memer=o.memer;(s as any).denr=o.denr;
+  s.strategies.live=o.strategy;s.okx=o.okx;(s as any).xfer=o.xfer;(s as any).levr=o.levr;(s as any).gspotr=o.gspotr;(s as any).memer=o.memer;(s as any).denr=o.denr;(s as any).kiyas=o.kiyas;
   if(o.lev)(s as any).lev=o.lev;if(o.pnl)(s as any).pnl=o.pnl;if(o.port)(s as any).port=o.port;if(o.meme)(s as any).meme=o.meme;if(o.gspot)(s as any).gspot=o.gspot;(s as any).etkin=o.etkin;if(o.settings)s.settings=o.settings}
 
 // Bot kayıtları ayrı "data" dalında tutulur (site her turda yeniden yayınlanmasın diye)
@@ -517,7 +517,7 @@ function deskUnits(x: any, FR: any, GR: any, spOn: boolean): any[] {
   const ky: any = (S as any)?.kyen, fHold = typeof ky?.closed === 'boolean' ? ky.closed : (ky?.open === false || ky?.weak === true), fPause = !FR || FR.dead || FR.halt || fHold || !!hold;
   out.push(['fut', 'i-layers', 'Futures', 'OKX Global sürekli vadeli',
     st(!!FR && !fPause, 'AÇIK', fHold ? 'YENİLEYİCİ KAPATTI' : FR?.dead ? 'DURDU' : 'DURAKLADI'),
-    ln('Toplam', pnlL('fut')) + ln('Kazanma', wr('fut')) + ln('Durum', fPause ? (hold || (fHold ? ((typeof ky?.untested === 'boolean' ? ky.untested : /^(Elle uygulandı|Yedek|yedek|Geri)/.test(String(ky?.why || ''))) ? 'kural sınanmadı; kripto girişi yok' : 'testte eksi; kripto girişi yok') : 'yeni işlem yok')) : 'yeni işleme açık')]);
+    ln('Toplam', pnlL('fut')) + ln('Kazanma', wr('fut')) + ln('Durum', fPause ? (hold || (fHold ? ((typeof ky?.untested === 'boolean' ? ky.untested : /^(Elle uygulandı|Yedek|yedek|Geri)/.test(String(ky?.why || ''))) ? 'kural sınanmadı; kripto girişi yok' : ky?.trial ? 'kâğıt üstünde deneniyor' : ky?.weak === false ? 'deneme bekleniyor' : 'testte eksi; kripto girişi yok') : 'yeni işlem yok')) : 'yeni işleme açık')]);
   const hv = typeof hsSet === 'function' ? hsSet() : {on: false, list: []};
   out.push(['hisse', 'i-trend', 'Hisse', 'OKX hisse vadelisi · Futures kuralı',
     st(!!hv.on && hv.list?.length && !!FR && !FR.dead && !hold && !hsHold(), hsShut() ? 'HAFTA SONU' : 'AÇIK', !hv.on ? 'KAPALI' : hsHold() ? 'YENİLEYİCİ KAPATTI' : 'DURAKLADI'),
@@ -869,7 +869,7 @@ function renderLevR(part?: boolean): string {
   const pc = PS.filter((p: any) => !isS(p)), ph = PS.filter(isS), fsp = futSplit(), split = fsp[1] > 0 || ph.length > 0, cU = pc.reduce((a: number, p: any) => a + (+p.pnl || 0), 0);
   // Hisse pozisyonları kendi sekmesinde (tam satır, kapat/ekle orada); burada yalnız kripto + Hisse'ye bağlantı
   const fr = freshFx('lev', pc.map((p: any) => p.sym)), pos = pc.map((p: any) => levRow(p, fr(p.sym))).join(''); // Hisse pozisyonları yalnız Hisse sekmesinde (kullanıcı isteği: Futures'ta kısayol yok)
-  const st = R.dead ? `<b class="dn" data-al="1">Durdu: ${esc(R.dead)}. Ayarlar → Futures → Yeniden başlat.</b>` : R.halt ? `<b class="dn" data-al="1">Bugün durduruldu: günlük zarar sınırı.</b>` : !R.on ? '<b>Kapalı.</b> Ayarlar → Futures\'tan açılır.' : (S as any)?.kyen?.closed === true ? ((typeof (S as any)?.kyen?.untested === 'boolean' ? (S as any).kyen.untested : /^(Elle uygulandı|Yedek|yedek|Geri)/.test(String((S as any)?.kyen?.why || ''))) ? '<b>Yeni kripto girişi kapalı:</b> uygulanan kural henüz sınanmadı, bot şimdi sınıyor (birkaç saat); açık' : '<b>Yeni kripto girişi kapalı:</b> kural son 180 günlük testte eksi; açık')+' pozisyonlar kurallarıyla yönetilir, test artıya dönünce kendiliğinden açılır.'+(hsHold()?' Yeni hisse girişi de kapalı.':' Hisse açık.') : '';
+  const st = R.dead ? `<b class="dn" data-al="1">Durdu: ${esc(R.dead)}. Ayarlar → Futures → Yeniden başlat.</b>` : R.halt ? `<b class="dn" data-al="1">Bugün durduruldu: günlük zarar sınırı.</b>` : !R.on ? '<b>Kapalı.</b> Ayarlar → Futures\'tan açılır.' : (S as any)?.kyen?.closed === true ? ((typeof (S as any)?.kyen?.untested === 'boolean' ? (S as any).kyen.untested : /^(Elle uygulandı|Yedek|yedek|Geri)/.test(String((S as any)?.kyen?.why || ''))) ? '<b>Yeni kripto girişi kapalı:</b> uygulanan kural henüz sınanmadı, bot şimdi sınıyor (birkaç saat); açık' : (S as any)?.kyen?.trial?'<b>Yeni kripto girişi kapalı:</b> kural kâğıt üstünde deneniyor; açık':(S as any)?.kyen?.weak===false?'<b>Yeni kripto girişi kapalı:</b> kural testte sağlam, kâğıt üstünde deneme bekleniyor; açık':'<b>Yeni kripto girişi kapalı:</b> kural son 180 günlük testte eksi; açık')+' pozisyonlar kurallarıyla yönetilir, testi ve denemeyi geçince kendiliğinden açılır.'+(hsHold()?' Yeni hisse girişi de kapalı.':' Hisse açık.') : '';
   // hero/sum/pos: canlı fiyat geldikçe yalnız bu üç parça (ve üstteki kutucuklar) yerinde güncellenir (bkz. lvDraw)
   const hero = `
       ${split ? deskHero('Kripto masası', fsp[0], `kripto payı %${Math.round((1 - hp) * 100)} · ${lv.real_lev ?? 3}x izole<br>hisse ${usd(fsp[1])} ayrı · hesap ${usd(R.equity)}`, fpn[0], (+R.funded || 0) * (1 - hp), left, ml,
@@ -1298,7 +1298,7 @@ function renderNow(x: Strategy){NOWX=x;
   let h=`<div class="st ${st[0]}"><span class="si">${ic(st[1])}</span><div><b>${st[2]}</b><p>${st[3]}</p></div></div>`;
   // Spot yenileyici seçili parite türünü kapalı tutuyorsa kısa bilgi (masa silinmez / durmaz: yalnız yeni alım bekler)
   if(syHold()&&!x.halted){const Y: any=(S as any)?.syen,kd=syKind(),ot=kd==='tl'?'usdt':'tl';
-    h+=`<p class="kmn bad synote">${ic('i-lock')}<span><b>Yenileyici yeni alımı kapalı tutuyor:</b> ${Y?.ts?`${kd==='tl'?'TL':'USDT'} çiftlerinde son test şartları sağlamadı`:'ilk test sürüyor'}; eldeki coinler kurallarıyla satılır. Haftada bir yeniden sınar.${Y?.[ot]?.open?` ${ot==='tl'?'TL':'USDT'} çiftleri şartları sağlıyor: pariteyi Ayarlar'dan değiştirirsen açılır.`:''}</span></p>`}
+    h+=`<p class="kmn bad synote">${ic('i-lock')}<span><b>Yenileyici yeni alımı kapalı tutuyor:</b> ${Y?.ts?`${kd==='tl'?'TL':'USDT'} çiftlerinde ${Y[kd]?.trial?'yeni ayar kâğıt üstünde deneniyor':'son test şartları sağlamadı'}`:'ilk test sürüyor'}; eldeki coinler kurallarıyla satılır. Haftada bir yeniden sınar.${Y?.[ot]?.open?` ${ot==='tl'?'TL':'USDT'} çiftleri şartları sağlıyor: pariteyi Ayarlar'dan değiştirirsen açılır.`:''}</span></p>`}
   if(w&&w.items.length){
     const items=w.items.map(it=>{const cur=livePrice(it.i,it.p);return {...it,cur,gap:(cur/it.t-1)*100}}).sort((a,b)=>(a.f?1:0)-(b.f?1:0)||a.gap-b.gap);
     const show=nowAll?items:items.slice(0,6);
@@ -2194,6 +2194,13 @@ keepUp(noteWrap,{childList:true,subtree:true});
 let OV_CUR=localStore('masal-ovcur')||'usd',OV_HIDE=localStore('masal-ovhide')==='1';
 document.addEventListener('click',e=>{const t=(e.target as HTMLElement).closest?.('[data-ovc],[data-ovh]') as HTMLElement;if(!t)return;
   if(t.dataset.ovc){OV_CUR=t.dataset.ovc;localStore('masal-ovcur',OV_CUR)}else{OV_HIDE=!OV_HIDE;localStore('masal-ovhide',OV_HIDE?'1':'0')}renderOverview()});
+/** 1.211.0: "Hiç dokunmasaydım" — masalardaki para kaydın başından beri USDT'de ya da BTC'de dursaydı (botun hesabı: bot/kiyas.py; ekranda ayrıca hesaplama) */
+function kiyH(cv: (v: number,d?: number)=>string,hide: boolean,isTl: boolean): string{
+  const K: any=(S as any)?.kiyas;if(!K||!K.t0)return '';
+  const f=(v: number)=>hide?'••••':(Math.abs(v)<0.005?'':v>0?'+':'−')+cv(Math.abs(v),isTl?0:undefined),c=(v: number)=>hide?'':cls(Math.abs(v)<0.005?0:v);
+  const n=+K.net||0,b=+K.btc||0,best=Math.max(n,b,0),t=(l: string,v: number,w: boolean)=>`<span class="kyt${w&&!hide&&best>0.005?' w':''}"><small>${l}</small><b class="${c(v)}">${f(v)}</b></span>`;
+  return `<div class="kyk"><div class="kyh"><b>Hiç dokunmasaydım</b><small>masalardaki para · ${dt(+K.t0).split(' ')[0]} sonrası</small></div>
+    <div class="kyg">${t('Masal',n,n===best)}${t('USDT dursa',0,false)}${t('BTC alsam',b,b===best&&b!==n)}</div></div>`}
 function renderOverview(){
   const el=document.getElementById('ovw');if(!el||!S)return;
   const X: any=(S as any).xfer,sp=S.strategies?.live,R0: any=(S as any).levr,R: any=liveF(R0),r=+(X?.usdtry||USDTTRY||0);
@@ -2240,6 +2247,7 @@ function renderOverview(){
       <span class="ov2p ${OV_HIDE?'':cls(all)}">${OV_HIDE?'••••':(Math.abs(all)<0.005?'':all>0?'▲ ':'▼ ')+cv(Math.abs(all),cur==='try'?0:undefined)}<small>kayıtlı kâr/zarar</small></span></div>
     <div class="kvbar">${(()=>{const D=kvData();return KVS.map(k=>`<i class="c-${k}" style="flex:${Math.max(0,D[k].tot||0).toFixed(2)} 1 0"></i>`).join('')})()}</div>
     ${kvCards('',OV_HIDE)}
+    ${kiyH(cv,OV_HIDE,cur==='try')}
     ${syncAllH()}</div>`);
   {const b=document.getElementById('syncAll');if(b)b.onclick=()=>syncAll()}
   el.hidden=false;

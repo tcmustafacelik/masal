@@ -470,7 +470,7 @@ from bot import report
 chk("deneme" not in str(report.public_settings({**settings.DEFAULTS, "deneme": {"on": True, "budget": 77.0}})), "bütçe açık özete yazılmaz")
 chk("denr" in RUN.SEALED and T.public({}) is None and T.public({"denr": T.blank()})["positions"] == [], "kayıt şifreli, özet güvenli")
 src = open(os.path.join(os.path.dirname(__file__), "..", "bot", "report.py"), encoding="utf-8").read()
-chk(src.count("_denr(state)") == 2 and '"denr": _denr(state)}, z=True' in src, "özet yalnız şifreli kutuya yazılır")
+chk(src.count("_denr(state)") == 2 and '"denr": denr_}, z=True' in src and src.count("denr_") == 3, "özet yalnız şifreli kutuya yazılır")
 
 # 14) 1.208.6: masa açık, para henüz gelmedi: gelen para bu masaya ayrılır; Futures ve Global spot bütçe tamamlarken almaz
 def sira(once):

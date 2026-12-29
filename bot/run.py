@@ -17,7 +17,7 @@ from .report import tr
 STATE_FILE = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "state.json")
 
 
-SEALED = ("live", "okx", "xfer", "lev", "levr", "denr", "gspotr", "money", "memer", "krl", "meme", "gspot", "port", "pnl")  # 1.183.2: port (portföy toplamı) ve pnl (net defter) da  # herkese açık depoda bakiye ve cüzdan bilgisi şifreli durur
+SEALED = ("live", "okx", "xfer", "lev", "levr", "denr", "gspotr", "money", "memer", "krl", "meme", "gspot", "port", "pnl", "kiyas")  # 1.183.2: port (portföy toplamı) ve pnl (net defter) da  # herkese açık depoda bakiye ve cüzdan bilgisi şifreli durur
 # lev: sinyal çekirdeği (kasa, pozisyon, işlem). levr gibi şifreli; açık özette yalnız tarama sayacı kalır (report.build)
 # meme (Simya sinyal kaydı: token adresi + saat → sıcak cüzdan bulunur) ve gspot (aday listesi: gerçek masanın lot sayısı,
 # son alım fiyatı) da şifreli: güvenlik taraması F4/F5/F6

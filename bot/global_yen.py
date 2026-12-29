@@ -33,6 +33,8 @@ import tempfile
 import threading
 import time
 
+from . import kagit
+
 EVERY = 7 * 86400       # sn: test aralığı (haftada bir; açık masa %10 eridiyse günde bir)
 URGENT_DD = 0.10
 URGENT_GAP = 86400
@@ -54,7 +56,7 @@ BAR, BPH = 900_000, 4
 BASE_KEYS = ("lot_pct", "lot2_pct", "lot3_pct", "step3_pct", "max_lots", "use_pct", "sma_hours", "trend_filter_pct", "vol_filter")
 
 ST = {"open": False, "cfg": None}   # her tur apply() doldurur; settings.apply ve gspot.cfg_of okur
-_TH = {"t": None, "res": None, "man": None}   # man: süren tarama elle istendiyse isteğin kimliği (bot.kurallar)
+_TH = {"t": None, "res": None, "man": None, "cur": None}   # man: süren tarama elle istendiyse isteğin kimliği (bot.kurallar)
 _T0 = time.time()                   # oturumun (sürecin) başlangıcı
 
 
@@ -85,6 +87,11 @@ def _clean(c):
             and 5 <= v["uni"] <= 60 and v["coins"] == int(v["coins"]) and v["uni"] == int(v["uni"])):
         return None
     return {"step": v["step"], "tp": v["tp"], "stop": v["stop"], "coins": int(v["coins"]), "uni": int(v["uni"])}
+
+
+def _same(a, b):
+    """Aynı kural mı (izlenen coin sayısı kullanıcının ayarından gelir: kuralı değiştirmez)."""
+    return bool(a and b) and all(a[x] == b[x] for x in ("step", "tp", "stop", "coins"))
 
 
 def _rec(state):
@@ -173,8 +180,9 @@ def tick(state, S, N=None):
         if man:     # elle test: bot kendisi uygulamaz, öneri olarak bekler (yönetim kapatıldıysa öneri de yazılmaz)
             from . import kurallar
             kurallar.proposal(state, "gyen", man, res if managing(g) else None, N)
-        elif managing(g):
+        elif managing(g) and _TH.get("cur") in (None, _now(state)):
             _record(state, res, N)
+        # tarama sürerken kural elle değiştiyse sonuç eskisinindir: yazılmaz, sıradaki test yenisini sınar
         # yönetim bu arada kapatıldıysa sonuç yazılmaz: yeniden açılınca taze test yapılır
     now = time.time()
     k = _rec(state)
@@ -201,8 +209,14 @@ def tick(state, S, N=None):
         return
     inp = _input(state, g)   # küçük kasada en küçük emir (5 USDT) kademeyi büyütür: gerçek tabanla sınanır
     state["gyen"] = {**k, "try": int(now)}
+    _TH["cur"] = _now(state)
     _TH["t"] = threading.Thread(target=_run, args=(inp,), daemon=True)
     _TH["t"].start()
+
+
+def _now(state):
+    k = _rec(state)
+    return [k.get("open") is True, _clean(k.get("cfg"))]
 
 
 def _input(state, g):
@@ -219,7 +233,7 @@ def _input(state, g):
         uni = 0
     return {"g": {x: g.get(x) for x in BASE_KEYS if x in g}, "uni": max(UNI[0], min(UNI[1], uni)),
             "base": base if 20 <= base <= 1e6 else 1000.0,
-            "cur": _clean(k.get("cfg")) if k.get("open") is True else None}
+            "cur": _clean(k.get("cfg")) if k.get("open") is True else None, "trial": kagit.clean(k.get("trial"), _clean)}
 
 
 def test_now(state, S, rid):
@@ -252,7 +266,7 @@ def set_manual(state, open_, cfg, res=None, ts=None, why=""):
     now = int(time.time())
     k = dict(prev)
     k.update(open=open_, cfg=c or old, res=_nums(res, 6) if open_ else None, why=str(why)[:400], changed=now, man=True,
-             act="open" if open_ and not was else "switch" if open_ else "close" if was else "hold")
+             act="open" if open_ and not was else "switch" if open_ else "close" if was else "hold", trial=None)
     if open_ and ts is not None:
         try:
             t = float(ts)
@@ -320,7 +334,17 @@ def _record(state, res, N):
     now = int(time.time())
     why = str(res.get("why") or "")[:400]
     best = res.get("best") if isinstance(res.get("best"), dict) else {}
-    k = {"ts": now, "days": DAYS, "open": bool(pick), "cfg": pick or old, "res": r if pick else None,
+    tr0 = kagit.clean(prev.get("trial"), _clean)
+    need = bool(pick) and not (was and _same(pick, old))
+    # 1.211.0: yeni ayar gerçek parayla hemen açılmaz; önce kagit.DAYS gün kâğıt üstünde denenir
+    passed, trial = kagit.step(tr0, pick if need else None, res.get("fwd"), _same, now, res.get("names"))
+    if need:
+        why = (why + "\n" + (kagit.text(trial, now) if not passed else "Kâğıt üstündeki denemeyi de geçti: " + kagit._p(trial["pct"]) + "."))[:400]
+        if passed:
+            trial = None
+        else:
+            pick = None
+    k = {"ts": now, "days": DAYS, "open": bool(pick), "cfg": pick or old, "res": r if pick else None, "trial": trial,
          "best": {"cfg": _clean(best.get("cfg")), "res": _nums(best.get("res"), 4)} if _clean(best.get("cfg")) else None,
          "n": res.get("n"), "ok": res.get("ok"), "coins": res.get("coins"), "why": why,
          "changed": prev.get("changed"), "act": "keep" if pick else "hold"}
@@ -362,6 +386,7 @@ def public(state):
         return None
     out = {x: k.get(x) for x in ("ts", "days", "res", "best", "n", "ok", "coins", "why", "changed", "act")}
     out["cfg"] = _clean(k.get("cfg"))
+    out["trial"] = kagit.public(kagit.clean(k.get("trial"), _clean))
     out["open"] = bool(k.get("open") is True and out["cfg"] and 0 < _ts(k) and time.time() - _ts(k) <= STALE)
     return out
 
@@ -607,7 +632,7 @@ def fails(R, H, k):
     return out
 
 
-def scan(raw, g=None, uni=None, base=1000.0, cur=None):
+def scan(raw, g=None, uni=None, base=1000.0, cur=None, trial=None):
     """Izgarayı sınar. raw: {inst: mumlar}; g: kullanıcının Global ayarından BASE_KEYS; cur: masa açıksa şimdiki seçim."""
     from . import gspot
     D, n = _load(raw)
@@ -638,12 +663,21 @@ def scan(raw, g=None, uni=None, base=1000.0, cur=None):
                     H[k] = round((e2[-1] / base - 1) * 100, 1)
     ck = (cur["step"], cur["tp"], cur["stop"], cur["coins"]) if cur else None
     pick, good, n_ok = choose(R, H, ck)
+    tk = (trial["cfg"]["step"], trial["cfg"]["tp"], trial["cfg"]["stop"], trial["cfg"]["coins"]) if trial else None
+    if tk in good and ck not in good:
+        pick = tk   # denemedeki ayar hâlâ şartları sağlıyor: deneme yarıda başka ayara geçmez
     best = max(R, key=lambda k: (R[k][0], k))
     n_uni = len(names)
     as_cfg = lambda k: {"step": k[0], "tp": k[1], "stop": k[2], "coins": k[3], "uni": max(5, min(60, int(uni or n_uni)))}
     out = {"pick": None, "res": None, "why": "", "n": len(R), "ok": n_ok, "pass": len(good), "coins": n_uni, "days": DAYS,
-           "best": {"cfg": as_cfg(best), "res": list(R[best][:4])},
+           "best": {"cfg": as_cfg(best), "res": list(R[best][:4])}, "names": names,
            "grid": [[*k, *R[k], H[k]] for k in sorted(R)]}
+    if tk in R:     # deneme: yalnız başladığından beri oluşan mumlar (seçimi etkilemeyen veri)
+        end = min(x[-1][0] for i, x in raw.items() if isinstance(x, list) and len(x) >= 2000)
+        i1 = max(i0, n - max(0, int((end - trial["ts"] * 1000) // BAR)))
+        if n - i1 >= 96:
+            e, s = _sim(D, MK, cfg(tk), i1, n, [x for x in names if x in trial["u"]] if trial.get("u") else names, base)
+            out["fwd"] = {"cfg": trial["cfg"], "ts": trial["ts"], "pct": round((e[-1] / base - 1) * 100, 2), "n": s["tp"] + s["stop"]}
     ca = pick or min(R, key=lambda k: (-min(R[k][1], R[k][2]), -R[k][0], k))   # elle test için aday (seçimi etkilemez)
     out["cand"] = {"cfg": as_cfg(ca), "res": [*R[ca][:4], H[ca], R[ca][4]], "fails": fails(R, H, ca)}
     if pick:
@@ -738,6 +772,7 @@ if __name__ == "__main__" and len(sys.argv) >= 4 and sys.argv[1] == "tarama":
         _raw = _raw.get("data", _raw)
     else:
         _raw = fetch(DAYS, int(_inp.get("uni") or UNI[1]))
-    _res = scan(_raw, _inp.get("g"), _inp.get("uni"), float(_inp.get("base") or 1000.0), _clean(_inp.get("cur")))
+    _res = scan(_raw, _inp.get("g"), _inp.get("uni"), float(_inp.get("base") or 1000.0), _clean(_inp.get("cur")),
+                kagit.clean(_inp.get("trial"), _clean))
     with open(sys.argv[3], "w") as f:
         json.dump(_res, f, ensure_ascii=False)

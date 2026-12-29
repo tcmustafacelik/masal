@@ -22,6 +22,8 @@ import tempfile
 import threading
 import time
 
+from . import kagit
+
 EVERY = 7 * 86400   # haftada bir (kural ancak açıkça iyiyse değişir)
 URGENT_DD = 0.10   # acil tetik: Futures gerçek masa bütçesinin %10'u kadar eridiyse haftayı beklemeden test
 URGENT_GAP = 86400  # acil test en çok günde bir
@@ -91,7 +93,7 @@ def set_core(state, core, why="", ok=False):
     # 1.183.8: testte iki yarıda artı olan öneri (ok) kapıyı açar; şartları sağlamayan (zorla) uygulama ve yedekten
     # geri dönüş kapıyı KAPALI tutar: o kuralın sağlamlığı bilinmiyor, bir sonraki haftalık tarama karar verir
     k.update(core=new, prev=prev, changed=int(time.time()), why=str(why)[:400], weak=not ok, open=bool(ok),
-             recheck=not ok, untested=not ok)  # 1.183.10: sınanmamış kural hemen sınanır; untested: uygulama "kural sınanmadı" yazar
+             recheck=not ok, untested=not ok, trial=None)  # 1.183.10: sınanmamış kural hemen sınanır; untested: uygulama "kural sınanmadı" yazar
     state["kyen"] = k
     apply(state)
     return True
@@ -154,9 +156,12 @@ def tick(state, S, N=None):
                 # 1.183.9: kapı ŞİMDİKİ kuralın kendi sonucuna göre (aday bulunsa da; aday ancak onaylanınca uygulanır).
                 # Tarama sürerken kural değiştiyse (geri dönüş, uygulama) sonuç eski kuralındır: kapıya dokunulmaz.
                 ok = cu[1] > 0 and cu[2] > 0
-                k.update(cur=list(cu), curh=res.get("cur_hard"), weak=not ok, open=ok, untested=False,
+                # kullanıcının seçtiği, henüz sınanmamış kural (yedekten dönüş, zorla uygulama) test sağlamsa beklemeden açılır
+                was = ST["open"] is True or k.get("untested") is True    # 1.211.0: kapalı masayı elle test açmaz; haftalık test kâğıt üstünde deneyip açar
+                k.update(cur=list(cu), curh=res.get("cur_hard"), weak=not ok, open=ok and was, untested=False,
                          why=(f"Elle test: şimdiki kural {DAYS} günde {_p(cu[0])} (yarılar {_p(cu[1])} / {_p(cu[2])}); "
-                              + ("sağlam, yeni giriş açık." if ok else "zayıf, yeni kripto girişi kapalı.")))
+                              + ("zayıf, yeni kripto girişi kapalı." if not ok else "sağlam, yeni giriş açık." if was
+                                 else "sağlam; yeni giriş kâğıt üstündeki denemeden sonra açılır.")))
                 apply(state)
         elif same:
             _record(state, res, N)
@@ -178,17 +183,17 @@ def tick(state, S, N=None):
     cur = {k: kaldirac.CORE[k] for k in KEYS}
     _TH["try"] = now
     _TH["cur"] = dict(cur)  # 1.183.9: sınanan kural (sonuç gelince hâlâ aynı mı)
-    _TH["t"] = threading.Thread(target=_run, args=(coins, cur), daemon=True)
+    _TH["t"] = threading.Thread(target=_run, args=(coins, cur, kagit.clean((state.get("kyen") or {}).get("trial"), clean)), daemon=True)
     _TH["t"].start()
 
 
-def _run(coins, cur):
+def _run(coins, cur, trial=None):
     from . import kurallar
     rid = _TH.get("man")  # elle test kimliği: durdurulursa sonuç yazılmaz (kurallar.put_res)
     try:
         with tempfile.NamedTemporaryFile("w+", suffix=".json", delete=False) as f:
             out = f.name
-        r = kurallar.run_scan(_TH, [sys.executable, "-m", "bot.kural_yen", "tarama", ",".join(coins), json.dumps(cur), out],
+        r = kurallar.run_scan(_TH, [sys.executable, "-m", "bot.kural_yen", "tarama", ",".join(coins), json.dumps(cur), out, json.dumps(trial)],
                            cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))), timeout=3 * 3600,
                            capture_output=True, text=True)
         if r.returncode != 0:
@@ -203,27 +208,56 @@ def _run(coins, cur):
 def _record(state, res, N):
     from . import kaldirac
     prev = {k: kaldirac.CORE[k] for k in KEYS}
-    new = res.get("pick")
-    k = {"ts": int(time.time()), "days": DAYS, "cur": res.get("cur"), "best": res.get("best"), "why": res.get("why", ""),
-         "core": (state.get("kyen") or {}).get("core") or prev, "curh": res.get("cur_hard"),
-         "weak": bool(res.get("weak")), "open": not bool(res.get("weak")), "untested": False, "lad": kaldirac.LAD_VER}
-    if new and {kk: new[kk] for kk in KEYS} != prev:
+    new = clean(res.get("pick"))
+    old = state.get("kyen") if isinstance(state.get("kyen"), dict) else {}
+    was = ST["open"] is True
+    kapali = not was        # bildirim için gerçek önceki durum
+    now, why = int(time.time()), res.get("why", "")
+    weak, open_ = bool(res.get("weak")), not bool(res.get("weak"))
+    cu = res.get("cur")
+    cur_ok = not weak and isinstance(cu, (list, tuple)) and len(cu) >= 3 and cu[1] > 0 and cu[2] > 0
+    tr0 = kagit.clean(old.get("trial"), clean)
+    aday = new if new and new != prev else clean(prev) if not weak and not was else None
+    if not was and tr0 and res.get("trial_ok") is True:
+        aday = tr0["cfg"]       # denemedeki ayar hâlâ sağlam: aday her hafta değişip denemeyi sıfırlamasın
+        new = aday if aday != prev else None
+    if old.get("untested") is True and cur_ok and not was:
+        aday, was = (new if new and new != prev else None), True    # kullanıcının seçtiği kural testte sağlam çıktı: beklemeden açılır
+    passed, trial = kagit.step(tr0, aday, res.get("fwd"), lambda a, b: a == b, now)
+    if aday:
+        # 1.211.0: yeni kural (ya da kapalıyken yeniden sağlam çıkan şimdiki kural) gerçek parayla hemen kullanılmaz;
+        # önce kagit.DAYS gün kâğıt üstünde denenir. Açık masada şimdiki kural hâlâ sağlamsa o sürer
+        if passed:
+            why, trial = f"{why}\nKâğıt üstündeki denemeyi de geçti: {kagit._p(trial['pct'])}.", None
+        else:
+            why, new, open_ = f"{why}\n{kagit.text(trial, now)}", None, was and cur_ok
+    k = {"ts": now, "days": DAYS, "cur": cu, "best": res.get("best"), "why": why,
+         "core": (state.get("kyen") or {}).get("core") or prev, "curh": res.get("cur_hard"), "trial": trial,
+         "weak": weak, "open": open_, "untested": False, "lad": kaldirac.LAD_VER}
+    if new and new != prev:
         from . import kurallar
         kurallar.auto_backup(state, "kyen")    # değişmeden hemen önce eski hâl yedeklenir
         k["core"], k["prev"], k["changed"] = {kk: new[kk] for kk in KEYS}, prev, k["ts"]
-        k["pick"] = kurallar.nums_kyen(res.get("cand"))   # yeni kuralın test rakamları (cur: eski kuralınkiler)
+        k["pick"] = kurallar.nums_kyen(res.get("cand")) if clean((res.get("cand") or {}).get("core")) in (None, k["core"]) else None   # yeni kuralın test rakamları (cur: eski kuralınkiler)
         state["kyen"] = k
-        kurallar.log(state, "kyen", "change", prev, k["core"], res=kurallar.nums_kyen(res.get("cand")), why=res.get("why", ""))
+        kurallar.log(state, "kyen", "change", prev, k["core"], res=kurallar.nums_kyen(res.get("cand")), why=why)
         apply(state)
         msg = (f"Futures kuralı yenilendi: kırılım {prev['brk_h']}→{new['brk_h']} sa, stop {prev['sl_atr']:g}→{new['sl_atr']:g} ATR, "
-               f"kâr al {prev['tp_atr']:g}→{new['tp_atr']:g} ATR. {res.get('why', '')}")
+               f"kâr al {prev['tp_atr']:g}→{new['tp_atr']:g} ATR. {why}")
         print(msg)
         if N:
             N.add("rules", "Kural yenileyici · kural değişti", msg, 3, ["arrows_counterclockwise"])
     else:
         state["kyen"] = k
-        print("Kural yenileyici: kural değişmedi.", res.get("why", ""))
+        print("Kural yenileyici: kural değişmedi.", why)
         apply(state)
+        if N and not weak and open_ and kapali:
+            N.add("rules", "Kural yenileyici · yeni giriş açıldı", why, 3, ["white_check_mark"])
+        elif N and was and not weak and not open_:
+            N.add("rules", "Kural yenileyici · yeni giriş kapalı",
+                  why + "\nŞimdiki kural zayıfladı: yeni Futures girişi durdu; açık pozisyonlar kurallarıyla yönetilir.", 4, ["warning"])
+        elif N and trial and trial["ts"] == now:
+            N.add("rules", "Kural yenileyici · kâğıt üstünde deneme", why, 2, ["memo"])
         if res.get("weak") and N:
             N.add("rules", "Kural yenileyici · yeni giriş kapalı",
                   (res.get("why", "") + " Yeni Futures girişi durdu; açık pozisyonlar kurallarıyla yönetilir."), 4, ["warning"])
@@ -233,7 +267,7 @@ def _record(state, res, N):
 
 # ---------------- tarama (ayrı süreçte) ----------------
 
-def _scan(coins, cur):
+def _scan(coins, cur, trial=None):
     from . import kaldirac as K
     S = {}
     for c in coins:
@@ -278,7 +312,13 @@ def _scan(coins, cur):
     cu = R[ck]
     cur_ok = cu[1] > 0 and cu[2] > 0
     pick, why, weak = None, "", False
-    for k in cands[:5]:
+    tk = (trial["cfg"]["brk_h"], trial["cfg"]["sl_atr"], trial["cfg"]["tp_atr"]) if trial else None
+    first5 = cands[:5]
+    if tk in cands and tk != ck:    # denemedeki ayar hâlâ şartları sağlıyorsa önce o: deneme yarıda başka ayara geçmez
+        v = R[tk]
+        if (not cur_ok) or (min(v[1], v[2]) >= min(cu[1], cu[2]) + 3 and v[0] >= cu[0] and v[3] <= cu[3] + 10):
+            first5 = [tk] + [k for k in first5 if k != tk]
+    for k in first5:
         v = R[k]
         better = (not cur_ok) or (min(v[1], v[2]) >= min(cu[1], cu[2]) + 3 and v[0] >= cu[0] and v[3] <= cu[3] + 10)
         if not better:
@@ -298,7 +338,14 @@ def _scan(coins, cur):
                    "daha iyi bir ayar bulunamadı; kural değiştirilmedi. Yeni giriş kapalı, açık pozisyonlar yönetilir.")
     best = R[cands[0]] if cands else None
     hard_of = lambda k: round(K.replay(S, {**base, "brk_h": k[0], "sl_atr": k[1], "tp_atr": k[2], "fee_pct": base["fee_pct"] * 1.5}, DAYS)["pnl_pct"], 1)
-    return {"pick": pick, "why": why, "weak": weak, "cur": cu, "best": best, "n": len(R), "coins": len(S),
+    fwd, trial_ok = None, False
+    if trial:       # deneme: yalnız başladığından beri oluşan mumlar (seçimi etkilemeyen veri)
+        d = min(DAYS, int((max(s[-1][0] for s in S.values()) / 1000 - trial["ts"]) // 86400))
+        if d >= 1:
+            t = K.replay(S, {**base, **trial["cfg"]}, d)
+            trial_ok = cur_ok if tk == ck else tk in cands and hard_of(tk) > 0
+            fwd = {"cfg": trial["cfg"], "ts": trial["ts"], "pct": round(t["pnl_pct"], 2), "n": int(t["trades"])}
+    return {"pick": pick, "why": why, "weak": weak, "fwd": fwd, "trial_ok": trial_ok, "cur": cu, "best": best, "n": len(R), "coins": len(S),
             "cand": candidate(R, ck, cands, pick, hard_of), "cur_hard": hard_of(ck)}
 
 
@@ -330,6 +377,6 @@ def candidate(R, ck, cands, pick, hard_of):
 
 
 if __name__ == "__main__" and len(sys.argv) >= 5 and sys.argv[1] == "tarama":
-    res = _scan(sys.argv[2].split(","), json.loads(sys.argv[3]))
+    res = _scan(sys.argv[2].split(","), json.loads(sys.argv[3]), kagit.clean(json.loads(sys.argv[5]), clean) if len(sys.argv) > 5 else None)
     with open(sys.argv[4], "w") as f:
         json.dump(res, f, ensure_ascii=False)

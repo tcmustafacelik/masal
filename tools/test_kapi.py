@@ -61,7 +61,7 @@ try:
     KY.tick(st, {}, None)
 finally:
     KR.proposal = _p
-chk(KY.allow({}) is True, "elle test şimdiki kuralı sağlam bulursa kapı açılır")
+chk(KY.allow({}) is True, "kullanıcının uyguladığı, sınanmamış kural elle testte sağlam çıkarsa kapı açılır")
 M.EDGE_V9 = int(now)
 mix = [T(i, -1, bts=1) for i in range(12)] + [{"side": "SAT", "ts": (now - 3600) * 1000, "mint": f"m{i}", "pnl": -1} for i in range(12)]
 r = M._edge_bad({"trades": mix})
@@ -82,7 +82,7 @@ try:
     chk(KY.allow({}) is False, "tarama sürerken kural değiştiyse sonuç kapıyı açmaz")
     KY._TH["res"], KY._TH["man"], KY._TH["cur"] = {"cur": [6, 3, 3, 10, 50], "weak": False}, {"x": 1}, dict(core)
     KY.tick(st, {}, None)
-    chk(KY.allow({}) is True and "Elle test" in st["kyen"]["why"], "aynı kural sağlam: kapı açılır, neden yazılır")
+    chk(KY.allow({}) is False and "Elle test" in st["kyen"]["why"], "aynı kural sağlam: kapalı masa açılmaz, neden yazılır")
 finally:
     KR.proposal = _p
 hs = [{"side": "SAT", "ts": (now - 3600) * 1000, "mint": f"m{i}", "pnl": -1, "hand": True, "reason": "elle satış"} for i in range(6)]

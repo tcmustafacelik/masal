@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.210.5';
+const APP_VERSION = '1.211.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -345,6 +345,7 @@ function applyBox(s, o) {
     s.gspotr = o.gspotr;
     s.memer = o.memer;
     s.denr = o.denr;
+    s.kiyas = o.kiyas;
     if (o.lev)
         s.lev = o.lev;
     if (o.pnl)
@@ -939,7 +940,7 @@ function deskUnits(x, FR, GR, spOn) {
     const ky = S?.kyen, fHold = typeof ky?.closed === 'boolean' ? ky.closed : (ky?.open === false || ky?.weak === true), fPause = !FR || FR.dead || FR.halt || fHold || !!hold;
     out.push(['fut', 'i-layers', 'Futures', 'OKX Global sürekli vadeli',
         st(!!FR && !fPause, 'AÇIK', fHold ? 'YENİLEYİCİ KAPATTI' : FR?.dead ? 'DURDU' : 'DURAKLADI'),
-        ln('Toplam', pnlL('fut')) + ln('Kazanma', wr('fut')) + ln('Durum', fPause ? (hold || (fHold ? ((typeof ky?.untested === 'boolean' ? ky.untested : /^(Elle uygulandı|Yedek|yedek|Geri)/.test(String(ky?.why || ''))) ? 'kural sınanmadı; kripto girişi yok' : 'testte eksi; kripto girişi yok') : 'yeni işlem yok')) : 'yeni işleme açık')]);
+        ln('Toplam', pnlL('fut')) + ln('Kazanma', wr('fut')) + ln('Durum', fPause ? (hold || (fHold ? ((typeof ky?.untested === 'boolean' ? ky.untested : /^(Elle uygulandı|Yedek|yedek|Geri)/.test(String(ky?.why || ''))) ? 'kural sınanmadı; kripto girişi yok' : ky?.trial ? 'kâğıt üstünde deneniyor' : ky?.weak === false ? 'deneme bekleniyor' : 'testte eksi; kripto girişi yok') : 'yeni işlem yok')) : 'yeni işleme açık')]);
     const hv = typeof hsSet === 'function' ? hsSet() : { on: false, list: [] };
     out.push(['hisse', 'i-trend', 'Hisse', 'OKX hisse vadelisi · Futures kuralı',
         st(!!hv.on && hv.list?.length && !!FR && !FR.dead && !hold && !hsHold(), hsShut() ? 'HAFTA SONU' : 'AÇIK', !hv.on ? 'KAPALI' : hsHold() ? 'YENİLEYİCİ KAPATTI' : 'DURAKLADI'),
@@ -1380,7 +1381,7 @@ function renderLevR(part) {
     const cc = (R.coins || []).filter((c) => !isStk(String(c.inst || '').split('-')[0])), cN = cc.reduce((a, c) => a + (+c.sells || 0), 0), cW = cc.reduce((a, c) => a + (+c.w || 0), 0);
     const pc = PS.filter((p) => !isS(p)), ph = PS.filter(isS), fsp = futSplit(), split = fsp[1] > 0 || ph.length > 0, cU = pc.reduce((a, p) => a + (+p.pnl || 0), 0);
     const fr = freshFx('lev', pc.map((p) => p.sym)), pos = pc.map((p) => levRow(p, fr(p.sym))).join('');
-    const st = R.dead ? `<b class="dn" data-al="1">Durdu: ${esc(R.dead)}. Ayarlar → Futures → Yeniden başlat.</b>` : R.halt ? `<b class="dn" data-al="1">Bugün durduruldu: günlük zarar sınırı.</b>` : !R.on ? '<b>Kapalı.</b> Ayarlar → Futures\'tan açılır.' : S?.kyen?.closed === true ? ((typeof S?.kyen?.untested === 'boolean' ? S.kyen.untested : /^(Elle uygulandı|Yedek|yedek|Geri)/.test(String(S?.kyen?.why || ''))) ? '<b>Yeni kripto girişi kapalı:</b> uygulanan kural henüz sınanmadı, bot şimdi sınıyor (birkaç saat); açık' : '<b>Yeni kripto girişi kapalı:</b> kural son 180 günlük testte eksi; açık') + ' pozisyonlar kurallarıyla yönetilir, test artıya dönünce kendiliğinden açılır.' + (hsHold() ? ' Yeni hisse girişi de kapalı.' : ' Hisse açık.') : '';
+    const st = R.dead ? `<b class="dn" data-al="1">Durdu: ${esc(R.dead)}. Ayarlar → Futures → Yeniden başlat.</b>` : R.halt ? `<b class="dn" data-al="1">Bugün durduruldu: günlük zarar sınırı.</b>` : !R.on ? '<b>Kapalı.</b> Ayarlar → Futures\'tan açılır.' : S?.kyen?.closed === true ? ((typeof S?.kyen?.untested === 'boolean' ? S.kyen.untested : /^(Elle uygulandı|Yedek|yedek|Geri)/.test(String(S?.kyen?.why || ''))) ? '<b>Yeni kripto girişi kapalı:</b> uygulanan kural henüz sınanmadı, bot şimdi sınıyor (birkaç saat); açık' : S?.kyen?.trial ? '<b>Yeni kripto girişi kapalı:</b> kural kâğıt üstünde deneniyor; açık' : S?.kyen?.weak === false ? '<b>Yeni kripto girişi kapalı:</b> kural testte sağlam, kâğıt üstünde deneme bekleniyor; açık' : '<b>Yeni kripto girişi kapalı:</b> kural son 180 günlük testte eksi; açık') + ' pozisyonlar kurallarıyla yönetilir, testi ve denemeyi geçince kendiliğinden açılır.' + (hsHold() ? ' Yeni hisse girişi de kapalı.' : ' Hisse açık.') : '';
     const hero = `
       ${split ? deskHero('Kripto masası', fsp[0], `kripto payı %${Math.round((1 - hp) * 100)} · ${lv.real_lev ?? 3}x izole<br>hisse ${usd(fsp[1])} ayrı · hesap ${usd(R.equity)}`, fpn[0], (+R.funded || 0) * (1 - hp), left, ml, [['Pozisyon', String(pc.length)], ['İşlem', String(cN)], ['Kazanma', cN ? '%' + Math.round(cW / cN * 100) : '—'], ...(R.harvest ? [['Fona alınan', usd(R.harvest)]] : [])])
         : deskHero('Masa', R.equity, `bütçe ${usd(R.funded)} · ${lv.real_lev ?? 3}x izole`, fpn[0] + fpn[1], R.funded, left, ml, [['Pozisyon', String(pc.length)], ['İşlem', String(R.closed ?? (R.trades || []).length)], ['Kazanma', R.win_rate == null ? '—' : '%' + R.win_rate], ...(R.harvest ? [['Fona alınan', usd(R.harvest)]] : [])])}
@@ -2062,7 +2063,7 @@ function renderNow(x) {
     let h = `<div class="st ${st[0]}"><span class="si">${ic(st[1])}</span><div><b>${st[2]}</b><p>${st[3]}</p></div></div>`;
     if (syHold() && !x.halted) {
         const Y = S?.syen, kd = syKind(), ot = kd === 'tl' ? 'usdt' : 'tl';
-        h += `<p class="kmn bad synote">${ic('i-lock')}<span><b>Yenileyici yeni alımı kapalı tutuyor:</b> ${Y?.ts ? `${kd === 'tl' ? 'TL' : 'USDT'} çiftlerinde son test şartları sağlamadı` : 'ilk test sürüyor'}; eldeki coinler kurallarıyla satılır. Haftada bir yeniden sınar.${Y?.[ot]?.open ? ` ${ot === 'tl' ? 'TL' : 'USDT'} çiftleri şartları sağlıyor: pariteyi Ayarlar'dan değiştirirsen açılır.` : ''}</span></p>`;
+        h += `<p class="kmn bad synote">${ic('i-lock')}<span><b>Yenileyici yeni alımı kapalı tutuyor:</b> ${Y?.ts ? `${kd === 'tl' ? 'TL' : 'USDT'} çiftlerinde ${Y[kd]?.trial ? 'yeni ayar kâğıt üstünde deneniyor' : 'son test şartları sağlamadı'}` : 'ilk test sürüyor'}; eldeki coinler kurallarıyla satılır. Haftada bir yeniden sınar.${Y?.[ot]?.open ? ` ${ot === 'tl' ? 'TL' : 'USDT'} çiftleri şartları sağlıyor: pariteyi Ayarlar'dan değiştirirsen açılır.` : ''}</span></p>`;
     }
     if (w && w.items.length) {
         const items = w.items.map(it => { const cur = livePrice(it.i, it.p); return { ...it, cur, gap: (cur / it.t - 1) * 100 }; }).sort((a, b) => (a.f ? 1 : 0) - (b.f ? 1 : 0) || a.gap - b.gap);
@@ -3607,6 +3608,15 @@ document.addEventListener('click', e => {
     }
     renderOverview();
 });
+function kiyH(cv, hide, isTl) {
+    const K = S?.kiyas;
+    if (!K || !K.t0)
+        return '';
+    const f = (v) => hide ? '••••' : (Math.abs(v) < 0.005 ? '' : v > 0 ? '+' : '−') + cv(Math.abs(v), isTl ? 0 : undefined), c = (v) => hide ? '' : cls(Math.abs(v) < 0.005 ? 0 : v);
+    const n = +K.net || 0, b = +K.btc || 0, best = Math.max(n, b, 0), t = (l, v, w) => `<span class="kyt${w && !hide && best > 0.005 ? ' w' : ''}"><small>${l}</small><b class="${c(v)}">${f(v)}</b></span>`;
+    return `<div class="kyk"><div class="kyh"><b>Hiç dokunmasaydım</b><small>masalardaki para · ${dt(+K.t0).split(' ')[0]} sonrası</small></div>
+    <div class="kyg">${t('Masal', n, n === best)}${t('USDT dursa', 0, false)}${t('BTC alsam', b, b === best && b !== n)}</div></div>`;
+}
 function renderOverview() {
     const el = document.getElementById('ovw');
     if (!el || !S)
@@ -3658,6 +3668,7 @@ function renderOverview() {
       <span class="ov2p ${OV_HIDE ? '' : cls(all)}">${OV_HIDE ? '••••' : (Math.abs(all) < 0.005 ? '' : all > 0 ? '▲ ' : '▼ ') + cv(Math.abs(all), cur === 'try' ? 0 : undefined)}<small>kayıtlı kâr/zarar</small></span></div>
     <div class="kvbar">${(() => { const D = kvData(); return KVS.map(k => `<i class="c-${k}" style="flex:${Math.max(0, D[k].tot || 0).toFixed(2)} 1 0"></i>`).join(''); })()}</div>
     ${kvCards('', OV_HIDE)}
+    ${kiyH(cv, OV_HIDE, cur === 'try')}
     ${syncAllH()}</div>`);
     {
         const b = document.getElementById('syncAll');

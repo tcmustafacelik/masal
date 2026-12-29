@@ -2680,6 +2680,47 @@ for _s, _v in (
 
 EN["Elle uygulandı. {0} çiftleri: {1} günlük testte ({2} coin) {3} ayarın hiçbiri şartları sağlamadı (iki yarıda artı: {4}). En iyisi {5} (yarılar {6} / {7}): adım {8} · kâr {9} · stop {10} · {11} coin. {12} çiftleri: {13} günlük testte ({14} coin) {15} ayarın hiçbiri şartları sağlamadı (iki yarıda artı: {16}). En iyisi {17} (yarılar {18} / {19}): adım {20} · kâr {21} · stop {22} · {23} coin."] = "Applied by hand. {0} pairs: in the {1}-day test ({2} coins) none of the {3} settings met the conditions (positive in both halves: {4}). Best {5} (halves {6} / {7}): step {8} · profit {9} · stop {10} · {11} coins. {12} pairs: in the {13}-day test ({14} coins) none of the {15} settings met the conditions (positive in both halves: {16}). Best {17} (halves {18} / {19}): step {20} · profit {21} · stop {22} · {23} coins."
 
+for _s, _v in (
+    # 1.211.0: hiç dokunmasaydım + kâğıt üstünde deneme
+    ("Ayar şimdi 30 gün kâğıt üstünde deneniyor; artıda biterse gerçek parayla kullanılır.", "The setting is now on a 30 day paper trial; if it ends positive it is used with real money."),
+    ("Kâğıt üstünde deneniyor: 12 / 30 gün, şimdiye dek +%1,2, 9 satış.", "On paper trial: 12 / 30 days, so far +%1,2, 9 sells."),
+    ("Kâğıt üstünde deneniyor: 12 / 30 gün, şimdiye dek −%1,2, 9 satış.", "On paper trial: 12 / 30 days, so far −%1,2, 9 sells."),
+    ("Kâğıt üstündeki deneme zararda bitti: −%1,2. Yeni 30 günlük deneme başladı.", "The paper trial ended at a loss: −%1,2. A new 30 day trial has started."),
+    ("Kâğıt üstündeki deneme uzadı: 5 satış karar için az. Şimdiye dek +%1,2.", "The paper trial was extended: 5 sells are too few to decide. So far +%1,2."),
+    ("Kâğıt üstündeki deneme uzadı: 5 satış karar için az. Şimdiye dek −%1,2.", "The paper trial was extended: 5 sells are too few to decide. So far −%1,2."),
+    ("Kâğıt üstündeki denemeyi de geçti: +%1,2.", "It also passed the paper trial: +%1,2."),
+    ("Şimdiki kural zayıfladı: yeni Futures girişi durdu; açık pozisyonlar kurallarıyla yönetilir.", "The current rule weakened: new Futures entries stopped; open positions are managed by their rules."),
+    ("kâğıt üstünde deneniyor", "on paper trial"), ("deneme bekleniyor", "trial pending"),
+    ("kural testte sağlam, kâğıt üstünde deneme bekleniyor; açık pozisyonlar kurallarıyla yönetilir, testi ve denemeyi geçince kendiliğinden açılır.", "the rule passed the test, paper trial pending; open positions are managed by their rules and it reopens by itself after passing the test and the trial."),
+    ("kural testte sağlam, kâğıt üstünde deneme bekleniyor; açık pozisyonlar kurallarıyla yönetilir, testi ve denemeyi geçince kendiliğinden açılır. Hisse açık.", "the rule passed the test, paper trial pending; open positions are managed by their rules and it reopens by itself after passing the test and the trial. Stocks are open."),
+    ("kural testte sağlam, kâğıt üstünde deneme bekleniyor; açık pozisyonlar kurallarıyla yönetilir, testi ve denemeyi geçince kendiliğinden açılır. Yeni hisse girişi de kapalı.", "the rule passed the test, paper trial pending; open positions are managed by their rules and it reopens by itself after passing the test and the trial. New stock entries are off too."),
+    ("kural son 180 günlük testte eksi; açık pozisyonlar kurallarıyla yönetilir, testi ve denemeyi geçince kendiliğinden açılır.", "the rule is negative in the last 180 day test; open positions are managed by their rules and it reopens by itself after passing the test and the trial."),
+    ("kural son 180 günlük testte eksi; açık pozisyonlar kurallarıyla yönetilir, testi ve denemeyi geçince kendiliğinden açılır. Hisse açık.", "the rule is negative in the last 180 day test; open positions are managed by their rules and it reopens by itself after passing the test and the trial. Stocks are open."),
+    ("kural son 180 günlük testte eksi; açık pozisyonlar kurallarıyla yönetilir, testi ve denemeyi geçince kendiliğinden açılır. Yeni hisse girişi de kapalı.", "the rule is negative in the last 180 day test; open positions are managed by their rules and it reopens by itself after passing the test and the trial. New stock entries are off too."),
+    ("uygulanan kural henüz sınanmadı, bot şimdi sınıyor (birkaç saat); açık pozisyonlar kurallarıyla yönetilir, testi ve denemeyi geçince kendiliğinden açılır.", "the applied rule is not tested yet, the bot is testing it now (a few hours); open positions are managed by their rules and it reopens by itself after passing the test and the trial."),
+    ("uygulanan kural henüz sınanmadı, bot şimdi sınıyor (birkaç saat); açık pozisyonlar kurallarıyla yönetilir, testi ve denemeyi geçince kendiliğinden açılır. Hisse açık.", "the applied rule is not tested yet, the bot is testing it now (a few hours); open positions are managed by their rules and it reopens by itself after passing the test and the trial. Stocks are open."),
+    ("uygulanan kural henüz sınanmadı, bot şimdi sınıyor (birkaç saat); açık pozisyonlar kurallarıyla yönetilir, testi ve denemeyi geçince kendiliğinden açılır. Yeni hisse girişi de kapalı.", "the applied rule is not tested yet, the bot is testing it now (a few hours); open positions are managed by their rules and it reopens by itself after passing the test and the trial. New stock entries are off too."),
+    ("Hiç dokunmasaydım", "If I had done nothing"), ("USDT dursa", "Kept in USDT"), ("BTC alsam", "Bought BTC"), ("masalardaki para · 7.12 sonrası", "money in the desks · since 7.12"),
+    ("Kâğıt üstünde deneme", "Paper trial"), ("Kâğıt üstünde deneme · TL", "Paper trial · TL"), ("Kâğıt üstünde deneme · USDT", "Paper trial · USDT"),
+    ("7 / 30 gün · ilk sonuç haftalık testte", "7 / 30 days · first result at the weekly test"),
+    ("7 / 30 gün · şimdiye dek +%1,2 · 9 satış", "7 / 30 days · so far +%1,2 · 9 sells"),
+    ("7 / 30 gün · şimdiye dek −%1,2 · 9 satış", "7 / 30 days · so far −%1,2 · 9 sells"),
+    ("7 / 30 gün · şimdiye dek +%1,2 · 9 işlem", "7 / 30 days · so far +%1,2 · 9 trades"),
+    ("7 / 30 gün · şimdiye dek −%1,2 · 9 işlem", "7 / 30 days · so far −%1,2 · 9 trades"),
+    ("en iyi ayar; şartları sağlayan ayar aşağıda deneniyor", "best setting; the one that meets the conditions is on trial below"),
+    ("en iyi ayarlar; şartları sağlayan ayar aşağıda deneniyor", "best settings; the one that meets the conditions is on trial below"),
+    ("Haftalık otomatik test şartları sağlayan kuralı önce 30 gün kâğıt üstünde dener; artıda biterse kendisi uygular. Elle testte bot uygulamaz: sonucu gösterir, kararı sen verirsin. Şartlar: iki yarı artı · komşular artı · 1,5 kat ücretle artı.",
+     "The weekly automatic test first tries a rule that meets the conditions on paper for 30 days; if it ends positive it applies it. In a manual test the bot does not apply anything: it shows the result and you decide. Conditions: both halves positive · neighbours positive · positive with 1,5 times the fees."),
+    ("Uygularsan kâğıt üstündeki deneme beklenmez, hemen gerçek parayla kullanılır.", "If you apply it, the paper trial is skipped and it is used with real money right away."),
+    ("kural kâğıt üstünde deneniyor; açık pozisyonlar kurallarıyla yönetilir, testi ve denemeyi geçince kendiliğinden açılır.", "the rule is on paper trial; open positions are managed by their rules and it reopens by itself after passing the test and the trial."),
+    ("kural kâğıt üstünde deneniyor; açık pozisyonlar kurallarıyla yönetilir, testi ve denemeyi geçince kendiliğinden açılır. Hisse açık.", "the rule is on paper trial; open positions are managed by their rules and it reopens by itself after passing the test and the trial. Stocks are open."),
+    ("kural kâğıt üstünde deneniyor; açık pozisyonlar kurallarıyla yönetilir, testi ve denemeyi geçince kendiliğinden açılır. Yeni hisse girişi de kapalı.", "the rule is on paper trial; open positions are managed by their rules and it reopens by itself after passing the test and the trial. New stock entries are off too."),
+    ("TL çiftlerinde yeni ayar kâğıt üstünde deneniyor; eldeki coinler kurallarıyla satılır. Haftada bir yeniden sınar.", "the new setting for TL pairs is on paper trial; coins held are sold by their rules. Tested again weekly."),
+    ("USDT çiftlerinde yeni ayar kâğıt üstünde deneniyor; eldeki coinler kurallarıyla satılır. Haftada bir yeniden sınar.", "the new setting for USDT pairs is on paper trial; coins held are sold by their rules. Tested again weekly."),
+    ("Kural yenileyici · yeni giriş açıldı", "Rule renewer · new entries on"), ("Kural yenileyici · kâğıt üstünde deneme", "Rule renewer · paper trial"),
+):
+    EN.setdefault(_key(_s), _val(_s, _v))
+
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     bad = [k for k in EN if _re.fullmatch(r"[\s{}0-9·/:()\-]*", k)]  # yalnız yer tutucudan oluşan anahtar her şeyi çevirir

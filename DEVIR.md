@@ -4,6 +4,7 @@ Son güncelleme: 29.12.2026 · sürüm 1.210.5. İşi bırakan bu dosyayı günc
 Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 
 ## İş günlüğü (en yeni üstte; her iş biter bitmez yazılır, son 20 kayıt kalır)
+- 29.12 20:16 · BİTTİ · 1.211.0: (1) Yenileyicinin bulduğu yeni ayar önce 30 gün kâğıt üstünde denenir (`bot/kagit.py`). (2) Özet'te 'Hiç dokunmasaydım' satırı (`bot/kiyas.py`). Sınandı: bütün testler, `test_kagit` 62 senaryo, üç tarama gerçek OKX mumuyla, ekran 360/393 Türkçe ve İngilizce, bağımsız denetim iki tur (15 bulgu giderildi). Denenmeyen: gerçek 30 günlük deneme (zaman ister). Mustafa'nın kararı: masalar, yenileyiciler ve Canlı Ofis kalır (ona kolaylık sağlıyor), aylık karne istemiyor.
 - 29.12 19:33 · KARAR (Mustafa) · Atılım'da VWAP açık kalır, Simya'nın toplam zarar sınırı olduğu gibi kalır. Risk kendisine anlatıldı; kapatma / düşürme önerisi yeniden yapılmaz.
 - 29.12 19:30 · BİTTİ · Hesaplar arası devir sistemi: `tools/devir.py` + `CLAUDE.md` başındaki kural; Masal, 18-veri, yazdera, mizan depolarına kondu.
 - 29.12 19:20 · BİTTİ · 1.210.5: Simya'da (ve Futures'ta) cüzdan / borsa listesi gecikince yanlış stop, fazla satış, çift maliyet ve sahte yatırma önlendi. `tools/test_gecikme.py`: eski kod 17 denemenin 13'ünde yanlıştı. Dört turda bağımsız denetlendi (son tur temiz). Gerçek işlemde henüz görülmedi.

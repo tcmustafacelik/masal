@@ -1,10 +1,17 @@
 {
-  "version": "1.210.5",
+  "version": "1.211.0",
   "date": "2026-12-29",
   "notes": [
-    "Simya ve Futures'ta cüzdan geç güncellenince olabilecek yanlış satış ve yanlış sayım önlendi."
+    "Özet'te 'Hiç dokunmasaydım': aynı para USDT'de ya da BTC'de dursaydı. Haftalık testin bulduğu yeni ayar gerçek parayla açılmadan önce 30 gün kâğıt üstünde denenir."
   ],
   "history": [
+    {
+      "version": "1.211.0",
+      "date": "2026-12-29",
+      "notes": [
+        "Özet'te 'Hiç dokunmasaydım': aynı para USDT'de ya da BTC'de dursaydı. Haftalık testin bulduğu yeni ayar gerçek parayla açılmadan önce 30 gün kâğıt üstünde denenir."
+      ]
+    },
     {
       "version": "1.210.5",
       "date": "2026-12-29",
@@ -111,14 +118,6 @@
       "notes": [
         "Spot, Global ve Simya: borsadan ya da zincirden eksik gelen bakiye satılmış / çekilmiş sayılmaz, kayıtlar silinmez",
         "Ayarlar › Futures: İngilizcede bozuk taşan açıklama düzeldi"
-      ]
-    },
-    {
-      "version": "1.208.4",
-      "date": "2026-12-28",
-      "notes": [
-        "Futures: borsa bakiyeyi eksik gönderirse para çekildi sayılmaz, zarar sınırları çalışmaya devam eder",
-        "Boş masada zarar sınırı 0,01 yerine ayardaki tutarı gösterir"
       ]
     }
   ]

@@ -40,6 +40,8 @@ import tempfile
 import threading
 import time
 
+from . import kagit
+
 EVERY = 7 * 86400       # sn: test aralığı (haftada bir; açık masa %10 eridiyse günde bir)
 URGENT_DD = 0.10
 URGENT_GAP = 86400
@@ -70,7 +72,7 @@ BASE_KEYS = ("lot_pct", "lot2_pct", "lot3_pct", "step3_pct", "max_lots", "use_pc
 RISK_KEYS = ("trade_pct", "max_positions", "stop_pct", "daily_loss_pct", "kill_pct")
 
 ST = {k: {"open": False, "cfg": None} for k in KINDS}   # her tur apply() doldurur; allow / over okur
-_TH = {"t": None, "res": None, "man": None}   # man: süren tarama elle istendiyse isteğin kimliği (bot.kurallar)
+_TH = {"t": None, "res": None, "man": None, "cur": None}   # man: süren tarama elle istendiyse isteğin kimliği (bot.kurallar)
 _T0 = time.time()                   # oturumun (sürecin) başlangıcı
 
 
@@ -210,8 +212,9 @@ def tick(state, S, N=None):
         if man:     # elle test: bot kendisi uygulamaz, öneri olarak bekler (yönetim kapatıldıysa öneri de yazılmaz)
             from . import kurallar
             kurallar.proposal(state, "syen", man, res if managing(S) else None, N)
-        elif managing(S):
+        elif managing(S) and _TH.get("cur") in (None, current(state)):
             _record(state, res, S, N)
+        # tarama sürerken kural elle değiştiyse sonuç eskisinindir: yazılmaz, sıradaki test yenisini sınar
         # yönetim bu arada kapatıldıysa sonuç yazılmaz: yeniden açılınca taze test yapılır
     now = time.time()
     k = _rec(state)
@@ -239,6 +242,7 @@ def tick(state, S, N=None):
         return
     inp = _input(state, S)
     state["syen"] = {**k, "try": int(now)}
+    _TH["cur"] = current(state)
     _TH["t"] = threading.Thread(target=_run, args=(inp,), daemon=True)
     _TH["t"].start()
 
@@ -249,7 +253,9 @@ def _input(state, S):
     g = S.get("grid") if isinstance(S.get("grid"), dict) else {}
     r = S.get("risk") if isinstance(S.get("risk"), dict) else {}
     return {"g": {x: g.get(x) for x in BASE_KEYS if x in g}, "risk": {x: r.get(x) for x in RISK_KEYS if x in r},
-            "cur": {kind: _clean(_kd(k, kind).get("cfg")) if _kd(k, kind).get("open") is True else None for kind in KINDS}}
+            "cur": {kind: _clean(_kd(k, kind).get("cfg")) if _kd(k, kind).get("open") is True or _kd(k, kind).get("ara") is True else None
+                    for kind in KINDS},
+            "trial": {kind: kagit.clean(_kd(k, kind).get("trial"), _clean) for kind in KINDS}}
 
 
 def test_now(state, S, rid):
@@ -323,7 +329,7 @@ def set_manual(state, new, res=None, ts=None, why=""):
         r = _nums((res or {}).get(kind), 6) if isinstance(res, dict) else None
         d = dict(d0)
         d.update(open=o, cfg=c or old, res=r if o else None, why=str(why)[:400], changed=now, man=True,
-                 act="open" if o and not was else "switch" if o else "close" if was else "hold")
+                 act="open" if o and not was else "switch" if o else "close" if was else "hold", trial=None, ara=False)
         k[kind] = d
     state["syen"] = k
     apply(state)
@@ -398,7 +404,27 @@ def _record(state, res, S, N):
         pick, n = checked_pick(r)
         why = str(r.get("why") or r.get("err") or "Test sonuç vermedi; tür yeni alıma kapalı.")[:400]
         best = r.get("best") if isinstance(r.get("best"), dict) else {}
-        d = {"open": bool(pick), "cfg": pick or old, "res": n,
+        if not isinstance(res.get(kind), dict) or r.get("err"):
+            # veri hatası: tür bu hafta yeni alıma kapanır ama deneme ve eski ayar kaybolmaz ("ara": sıradaki sağlam testte aynı
+            # ayar yeniden denenmeden açılır)
+            k[kind] = {**d0, "open": False, "cfg": old, "why": why, "ara": was or d0.get("ara") is True, "act": "close" if was else "hold",
+                       "changed": now if was else d0.get("changed")}
+            acts[kind] = k[kind]["act"]
+            continue
+        var = was or (d0.get("ara") is True and old is not None)
+        need = bool(pick) and not (var and pick == old)
+        passed, trial = kagit.step(kagit.clean(d0.get("trial"), _clean), pick if need else None, r.get("fwd"), lambda a, b: a == b, now,
+                                   r.get("names"))
+        if need:
+            # 1.211.0: yeni ayar gerçek parayla hemen açılmaz; önce kagit.DAYS gün kâğıt üstünde denenir. Açık türde şimdiki
+            # ayar hâlâ sağlamsa o sürer, yenisi yanında denenir
+            if passed:
+                why, trial = (why + "\nKâğıt üstündeki denemeyi de geçti: " + kagit._p(trial["pct"]) + ".")[:400], None
+            else:
+                keep = var and r.get("cur_ok") is True
+                why = (why + "\n" + kagit.text(trial, now))[:400]
+                pick, n = (old, _nums(d0.get("res"), 6)) if keep else (None, None)
+        d = {"open": bool(pick), "cfg": pick or old, "res": n, "trial": trial,
              "best": {"cfg": _clean(best.get("cfg")), "res": _nums(best.get("res"), 4)} if _clean(best.get("cfg")) else None,
              "n": r.get("n"), "ok": r.get("ok"), "coins": r.get("coins"), "why": why,
              "changed": d0.get("changed"), "act": "keep" if pick else "hold"}
@@ -425,7 +451,7 @@ def _record(state, res, S, N):
         if sel in changed:
             act = acts[sel]
         kurallar.log(state, "syen", act, before, current(state),
-                     res={kind: kurallar.nums_gyen(k[kind]["res"]) for kind in KINDS if k[kind]["res"]} or None, why=text)
+                     res={kind: kurallar.nums_gyen(k[kind].get("res")) for kind in KINDS if k[kind].get("res")} or None, why=text)
     print("Spot yenileyici:", " · ".join(f"{kind} {acts[kind]}" for kind in KINDS), "·", text.replace("\n", " "))
     if not N:
         return
@@ -457,6 +483,7 @@ def public(state):
         d = _kd(k, kind)
         o = {x: d.get(x) for x in ("res", "best", "n", "ok", "coins", "why", "changed", "act")}
         o["cfg"] = _clean(d.get("cfg"))
+        o["trial"] = kagit.public(kagit.clean(d.get("trial"), _clean))
         o["open"] = bool(d.get("open") is True and o["cfg"] and fresh)
         out[kind] = o
     return out
@@ -696,7 +723,7 @@ def _as_cfg(k):
     return {"step": k[0], "tp": k[1], "stop": k[2], "coins": k[3]}
 
 
-def scan_kind(kind, rows, mkt_rows, g=None, risk=None, cur=None, log=None):
+def scan_kind(kind, rows, mkt_rows, g=None, risk=None, cur=None, log=None, trial=None):
     """Bir parite türünün ızgarasını sınar. rows: {inst: [(ts, kapanış, hacim)]}; g / risk: kullanıcının Kademeli ve risk
     yüzdeleri; cur: tür açıksa şimdiki seçim. Dönen: global_yen.scan ile aynı biçim (pick, res, why, best, cand, grid…)."""
     from . import config, settings
@@ -739,11 +766,20 @@ def scan_kind(kind, rows, mkt_rows, g=None, risk=None, cur=None, log=None):
     ck = (cur["step"], cur["tp"], cur["stop"], cur["coins"]) if cur else None
     ck = ck if ck in R else None
     pick, good, n_ok = choose(R, H, ck)
+    tk = (trial["cfg"]["step"], trial["cfg"]["tp"], trial["cfg"]["stop"], trial["cfg"]["coins"]) if trial else None
+    if tk in good and (ck not in good or (tk != ck and better(R[tk], R[ck]))):
+        pick = tk   # denemedeki ayar hâlâ şartları sağlıyor: deneme yarıda başka ayara geçmez
     best = max(R, key=lambda k: (R[k][0], k))
     n_uni = len(D)
     out = {"pick": None, "res": None, "why": "", "n": len(R), "ok": n_ok, "pass": len(good), "coins": n_uni, "days": DAYS,
-           "best": {"cfg": _as_cfg(best), "res": list(R[best][:4])},
+           "best": {"cfg": _as_cfg(best), "res": list(R[best][:4])}, "names": sorted(D),
            "grid": [[*k, *R[k], H.get(k)] for k in sorted(R)]}
+    out["cur_ok"] = ck is not None and ck in good
+    if tk in R:     # deneme: yalnız başladığından beri oluşan mumlar (seçimi etkilemeyen veri)
+        i1 = max(i0, min(n, (trial["ts"] * 1000 - t0) // BAR + 1))
+        if n - i1 >= BPD:
+            e, s = _sim({x: v for x, v in D.items() if not trial.get("u") or x in trial["u"]}, n, t0, MK, cfg(tk), rk, i1, ref)
+            out["fwd"] = {"cfg": trial["cfg"], "ts": trial["ts"], "pct": round((e[-1] / base - 1) * 100, 2), "n": s}
     ca = pick or min(R, key=lambda k: (-min(R[k][1], R[k][2]), -R[k][0], k))   # elle test için aday (seçimi etkilemez)
     fl = fails(R, {**H, ca: hard(ca)}, ca)
     if not pick and ck in good and ca != ck:
@@ -761,15 +797,17 @@ def scan_kind(kind, rows, mkt_rows, g=None, risk=None, cur=None, log=None):
     return out
 
 
-def scan(raw, g=None, risk=None, cur=None, log=None):
+def scan(raw, g=None, risk=None, cur=None, log=None, trial=None):
     """İki türü AYRI AYRI sınar. raw: {"tl": {inst: mumlar}, "usdt": {...}, "mkt": BTC-USDT mumları}. Bir türün verisi
     yetmezse o türe {"err": …} yazılır (kapalı sayılır); diğer tür etkilenmez."""
     out = {"days": DAYS}
     cur = cur if isinstance(cur, dict) else {}
+    trial = trial if isinstance(trial, dict) else {}
     mkt = raw.get("mkt") or (raw.get("usdt") or {}).get("BTC-USDT")
     for kind in KINDS:
         try:
-            out[kind] = scan_kind(kind, raw.get(kind) or {}, mkt, g, risk, _clean(cur.get(kind)), log)
+            out[kind] = scan_kind(kind, raw.get(kind) or {}, mkt, g, risk, _clean(cur.get(kind)), log,
+                                  kagit.clean(trial.get(kind), _clean))
         except Exception as e:
             out[kind] = {"err": f"Test edilemedi ({str(e)[:80]}); yeni alıma kapalı."}
             print("Spot yenileyici:", kind, "sınanamadı:", str(e)[:120], flush=True)
@@ -833,6 +871,6 @@ if __name__ == "__main__" and len(sys.argv) >= 4 and sys.argv[1] == "tarama":
     else:
         _raw = fetch()
     _res = scan(_raw, _inp.get("g"), _inp.get("risk"), _inp.get("cur"),
-                log=(lambda s: print(s, flush=True)) if os.environ.get("SPOT_YEN_LOG") else None)
+                log=(lambda s: print(s, flush=True)) if os.environ.get("SPOT_YEN_LOG") else None, trial=_inp.get("trial"))
     with open(sys.argv[3], "w") as f:
         json.dump(_res, f, ensure_ascii=False)

@@ -82,14 +82,22 @@ function kmLast(who: string): [any, string] {
     return [Array.isArray(K.cur) ? {tot: K.cur[0], h1: K.cur[1], h2: K.cur[2], dd: K.cur[3], fee: K.curh} : null, '']}
   if (who === 'gyen') {const Y = s.gyen; if (!Y?.ts) return [null, ''];
     if (Y.open && Array.isArray(Y.res)) return [{tot: Y.res[0], h1: Y.res[1], h2: Y.res[2], dd: Y.res[3], fee: Y.res[4]}, ''];
-    const b = Y.best?.res; return [Array.isArray(b) ? {tot: b[0], h1: b[1], h2: b[2], dd: b[3]} : null, Array.isArray(b) ? 'en iyi ayar; şartları sağlayan yok' : '']}
+    const b = Y.best?.res; return [Array.isArray(b) ? {tot: b[0], h1: b[1], h2: b[2], dd: b[3]} : null, Array.isArray(b) ? (Y.trial ? 'en iyi ayar; şartları sağlayan ayar aşağıda deneniyor' : 'en iyi ayar; şartları sağlayan yok') : '']}
   if (who === 'syen') {const Y = s.syen; if (!Y?.ts) return [null, ''];
     const o: any = {}; let none = 0;
     for (const [k] of KM_KINDS) {const d = Y[k] || {}, r = d.open && Array.isArray(d.res) ? d.res : null, b = d.best?.res;
       if (r) o[k] = {tot: r[0], h1: r[1], h2: r[2], dd: r[3], fee: r[4]}; else if (Array.isArray(b)) {o[k] = {tot: b[0], h1: b[1], h2: b[2], dd: b[3]}; none++}}
-    return [o.tl || o.usdt ? o : null, none ? (none === 2 ? 'en iyi ayarlar; şartları sağlayan yok' : 'kapalı türde en iyi ayar; şartları sağlayan yok') : '']}
+    return [o.tl || o.usdt ? o : null, Y.tl?.trial || Y.usdt?.trial ? 'en iyi ayarlar; şartları sağlayan ayar aşağıda deneniyor' : none ? (none === 2 ? 'en iyi ayarlar; şartları sağlayan yok' : 'kapalı türde en iyi ayar; şartları sağlayan yok') : '']}
   const H = s.hsec; if (!H?.ts) return [null, ''];
   return [null, `${(H.pick || []).length} / ${Object.keys(H.r || {}).length} hisse şartları sağladı · ${(S as any)?.hsec?.fwd ? 'ileriye dönük test ' + hsFwd() : 'ileriye dönük ilk test sürüyor'}`];
+}
+/** 1.211.0: kâğıt üstünde deneme (bot/kagit.py): yeni ayar gerçek parayla açılmadan önce geçen gün, sonuç ve ilerleme çubuğu */
+function kmTrialH(who: string): string {
+  const s: any = (S as any)?.[who]; if (!s) return '';
+  const L: [string, any][] = who === 'syen' ? KM_KINDS.map(([k, n]) => [n, s[k]?.trial] as [string, any]) : [['', s.trial]];
+  return L.filter(x => x[1]?.ts).map(([n, t]) => {const D = +t.days || 30, d = Math.min(D, Math.max(0, Math.floor((Date.now() / 1000 - t.ts) / 86400)));
+    return `<div class="kmd kmdb kmtr"><span>Kâğıt üstünde deneme${n ? ` · ${n}` : ''}</span><b>${who === 'kyen' ? kmRule('kyen', t.cfg) : `<span>${kmCfg(t.cfg)}</span>`}</b>
+      <div class="kmtb"><i style="width:${(d / D * 100).toFixed(0)}%"></i></div><small>${d} / ${D} gün${t.pct == null ? ' · ilk sonuç haftalık testte' : ` · şimdiye dek ${kmPc(+t.pct)}`}${t.n == null ? '' : ` · ${t.n} ${who === 'kyen' ? 'işlem' : 'satış'}`}</small></div>`}).join('');
 }
 /** Durum rozeti: [yazı, sınıf] — izliyor / değiştirdi / kapalı tutuyor / test sürüyor / kapalı */
 function kmStatus(who: string): [string, string] {
@@ -168,7 +176,7 @@ function kmPendH(who: string, p: any): string {
     ${none ? '' : `<div class="kmd"><span>Şimdiki</span><b>${kmRule(who, p.old)}</b></div><div class="kmd"><span>Öneri</span><b>${kmRule(who, p.new)}</b></div>`}
     ${p.res ? `<div class="kmd kmdb"><span>${none ? 'En iyi aday' : 'Önerinin testi'}</span>${kmTiles(p.res)}</div>` : ''}
     ${p.cur ? `<div class="kmd kmdb"><span>Şimdikinin testi</span>${kmTiles(p.cur)}</div>` : ''}
-    ${none ? '' : p.ok ? `<div class="kmk ok">${ic('i-check')}<span>Şartları sağlıyor</span></div>`
+    ${none ? '' : p.ok ? `<div class="kmk ok">${ic('i-check')}<div><b>Şartları sağlıyor</b><span class="kmw">Uygularsan kâğıt üstündeki deneme beklenmez, hemen gerçek parayla kullanılır.</span></div></div>`
       : `<div class="kmk bad">${ic('i-info')}<div><b>Şartları sağlamıyor</b>${(p.fails || []).map((f: string) => `<span>${KM_FAIL[f] || escH(f)}</span>`).join('')}<span class="kmw">Bot bu ayarı kendisi seçmezdi. Uygularsan karar senin; haftalık otomatik test izlemeye devam eder.</span></div></div>`}
     ${p.why ? `<p class="kmy">${kmWhy(p.why)}</p>` : ''}
     <div class="kmb">${none ? `<button type="button" class="btn" data-km="reject" data-w="${who}">${ic('i-check')}Tamam</button>`
@@ -186,6 +194,7 @@ function kmRulesH(): string {
     h += `<div class="card kmc k-${col}"><div class="kmh"><span class="kmi">${ic(icn)}</span><div class="kmt"><b>${name}</b><small>${sub}</small></div><em class="kst s-${stc}"><i></i>${stt}</em></div>
       <div class="kmd"><span>Şu anki kural</span><b>${kmRule(who, kmCur(who))}</b></div>
       ${res || note ? `<div class="kmd kmdb"><span>Test sonucu</span>${note ? `<small>${note}</small>` : ''}${res ? kmTiles(res) : ''}</div>` : ''}
+      ${on ? kmTrialH(who) : ''}
       <div class="kmd kmd2"><span>Test</span><b><span class="kmdl"><small>son</small>${rec?.ts ? kmDT(rec.ts) : '<span>henüz yok</span>'}</span><span class="kmdl"><small>sonraki</small>${!on ? '<span>kapalı</span>' : next ? (next * 1000 < Date.now() ? '<span>sırası geldi</span>' : kmDT(next)) : '<span>ilk test bekleniyor</span>'}</span></b></div>
       ${!on ? `<p class="kmn">${ic('i-info')}<span>${who === 'kyen' ? 'Futures kendi ayarınla çalışıyor; otomatik kural kapalı.' : who === 'gyen' ? 'Global yenileyici kapalı (masa kapalı ya da kendi yönetiminde).' : who === 'syen' ? 'Spot yenileyici kapalı (kendi yönetiminde, başka strateji ya da sınanmayan parite).' : 'Hisseler elle seçiliyor; otomatik seçim kapalı.'}</span></p>` : ''}
       ${m && !p && !q && Date.now() / 1000 - (+m.t || 0) < 86400 ? (() => {const nt = m.tone ? m.tone === 'info' : m.ok && /uygulanmadı|değişiklik önerisi yok|aynı kaldı/i.test(String(m.txt)); // bot işareti (tone); eski kayıtta metinden
@@ -199,7 +208,7 @@ function kmRulesH(): string {
   }
   const nq = KM_WHO.filter(w => k.q?.[w]).length, allStop = nq > 1 && KM_WHO.every(w => !k.q?.[w] || KM_STOP[w]);
   if (nq > 1) h = `<div class="kmall"><span>${ic('i-clock')}${nq} elle test sırada / sürüyor</span><button type="button" class="btn sm kstop" data-km="stopall"${allStop ? ' disabled' : ''}>${ic('i-minus')}${allStop ? 'Durduruluyor…' : 'Hepsini durdur'}</button></div>` + h;
-  return h + kmSmyH() + kmEglH() + `<p class="hint kmhint">Haftalık otomatik test şartları sağlayan kuralı kendisi uygular. Elle testte bot uygulamaz: sonucu gösterir, kararı sen verirsin. Şartlar: iki yarı artı · komşular artı · 1,5 kat ücretle artı.</p>`;
+  return h + kmSmyH() + kmEglH() + `<p class="hint kmhint">Haftalık otomatik test şartları sağlayan kuralı önce 30 gün kâğıt üstünde dener; artıda biterse kendisi uygular. Elle testte bot uygulamaz: sonucu gösterir, kararı sen verirsin. Şartlar: iki yarı artı · komşular artı · 1,5 kat ücretle artı.</p>`;
 }
 /** 1.203.0 · Eğilim izleme (bot/egilim.py): parasız kâğıt kaydı; düğmesi yok, hiçbir masayı etkilemez */
 const KM_EGL_DAYS = 90;
