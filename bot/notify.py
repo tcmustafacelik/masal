@@ -22,6 +22,8 @@ def _en_num(v):
         return _CAPS[v]
     if re.fullmatch(r"\d+\.", v):  # sıra sayısı: "2." → "2" (İngilizcede "step 2")
         return v[:-1]
+    if re.search(r"\d[.,]$", v):  # cümle sonu noktası / liste virgülü ("+%2,0.") sayının parçası değil (uygulamadaki enNum ile aynı)
+        return _en_num(v[:-1]) + v[-1]
     if re.search(r"\.(\d{1,2}|\d{4,})(?!\d)", v):  # tarih (19.11), sayı değil
         return v
     if not re.fullmatch(r"[+−-]?%?[\d.,]+%?", v) or ":" in v:

@@ -112,7 +112,7 @@ function kmLast(who) {
                 none++;
             }
         }
-        return [o.tl || o.usdt ? o : null, Y.tl?.trial || Y.usdt?.trial ? 'en iyi ayarlar; şartları sağlayan ayar aşağıda deneniyor' : none ? (none === 2 ? 'en iyi ayarlar; şartları sağlayan yok' : 'kapalı türde en iyi ayar; şartları sağlayan yok') : ''];
+        return [o.tl || o.usdt ? o : null, none && KM_KINDS.some(([k]) => Y[k]?.trial && !Y[k]?.open) ? 'en iyi ayarlar; şartları sağlayan ayar aşağıda deneniyor' : none ? (none === 2 ? 'en iyi ayarlar; şartları sağlayan yok' : 'kapalı türde en iyi ayar; şartları sağlayan yok') : ''];
     }
     const H = s.hsec;
     if (!H?.ts)
@@ -701,6 +701,10 @@ function kmAfterLoad() {
             d[k] = { ...d[k], ...JSON.parse(JSON.stringify(o[k])) };
         else if (typeof o[k] === typeof d[k] && Array.isArray(o[k]) === Array.isArray(d[k]))
             d[k] = JSON.parse(JSON.stringify(o[k]));
+    }
+    if (d.risk && o.risk && !(+o.risk.port_fix >= 1)) {
+        delete d.risk.port_fix;
+        riskSafe(d);
     }
     renderForm();
     toast('Yedekteki ayarlar taslağa yüklendi · gözden geçir, geçerli olması için Kaydet\'e bas');

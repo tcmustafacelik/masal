@@ -654,7 +654,9 @@ def public(state):
             out["busy"][who] = bool(m._TH["t"] is not None and m._TH["t"].is_alive())
             rec = state.get(who) if isinstance(state.get(who), dict) else {}
             ts = float(rec.get("ts") or 0)
-            out["next"][who] = int(ts + m.EVERY) if ts > 0 else 0
+            # masa eridiyse test günde birdir (acil test): ekranda bir hafta sonrası yazmasın
+            acil = hasattr(m, "urgent") and m.urgent(state)
+            out["next"][who] = int(ts + (m.URGENT_GAP if acil else m.EVERY)) if ts > 0 else 0
         except Exception:
             pass
     try:  # Simya bekçisi (meme_gercek._guard): giriş payını küçülttü mü (yalnız yüzde / sayı)

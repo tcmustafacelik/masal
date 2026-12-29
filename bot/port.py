@@ -173,13 +173,27 @@ def tick(state, S=None, now=None):
     return P
 
 
-def tell(state, N):
+CALM = 600      # sn: fren bu kadar kalkık kalmadan "kalktı" denmez (düşüş sınırın iki yanında gidip gelirse bildirim yağmasın)
+
+
+def tell(state, N, now=None):
     """Düşüş freni devreye girince ve kalkınca telefona bir kez bildirir ("Hepsini durdur" kullanıcının kendi işi: bildirilmez)."""
     P = _desk(state, "port")
     on, stop = P.get("hold") is True, P.get("stop") is True
     if stop or on == bool(P.get("told")):
+        P.pop("calm", None)
         return
+    if not on:
+        now = now or time.time()
+        t = P.get("calm")
+        if not isinstance(t, (int, float)) or t > now:
+            P["calm"] = int(now)
+            return
+        if now - t < CALM:
+            return
+    P.pop("calm", None)
     P["told"] = on
+    print("Portföy freni", "devrede" if on else "kalktı")  # herkese açık günlük: yüzde / tutar yok
     if on:
         N.add("alerts", "Portföy freni devrede", f"{P.get('why')}. Bütün masalarda yeni alım durdu; açık pozisyonlar kurallarıyla sürer.",
               5, ["warning"])

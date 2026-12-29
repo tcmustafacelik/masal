@@ -258,7 +258,9 @@ def _record(state, res, N):
                   why + "\nŞimdiki kural zayıfladı: yeni Futures girişi durdu; açık pozisyonlar kurallarıyla yönetilir.", 4, ["warning"])
         elif N and trial and trial["ts"] == now:
             N.add("rules", "Kural yenileyici · kâğıt üstünde deneme", why, 2, ["memo"])
-        if res.get("weak") and N:
+        if res.get("weak") and N and kapali:    # zaten kapalıydı: her testte "durdu" diye uyarmaz (Global / Spot ile aynı)
+            N.add("rules", "Kural yenileyici · kapalı tutuyor", why, 2, ["lock"])
+        elif res.get("weak") and N:
             N.add("rules", "Kural yenileyici · yeni giriş kapalı",
                   (res.get("why", "") + " Yeni Futures girişi durdu; açık pozisyonlar kurallarıyla yönetilir."), 4, ["warning"])
         elif res.get("weak"):

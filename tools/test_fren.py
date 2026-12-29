@@ -95,8 +95,16 @@ for i in range(3):
     port.tick(s, S, now=CAR + 5 + i); port.tell(s, N())
 chk(len(N.q) == 1 and "devrede" in N.q[0][1], f"fren bildirimi {N.q}")
 s["levr"]["eq"] = 55
-port.tick(s, S, now=CAR + 20); port.tell(s, N())
-chk(len(N.q) == 2 and "kalktı" in N.q[1][1], "fren kalktı bildirimi")
+port.tick(s, S, now=CAR + 20); port.tell(s, N(), now=CAR + 20)
+chk(len(N.q) == 1 and s["port"]["hold"] is False, "fren kalkar ama bildirimi 10 dk sakin kalınca gelir")
+for i in range(20):    # 1.211.1: düşüş sınırın iki yanında gidip gelince bildirim yağmaz
+    s["levr"]["eq"] = 30 if i % 2 else 55
+    port.tick(s, S, now=CAR + 30 + 10 * i); port.tell(s, N(), now=CAR + 30 + 10 * i)
+chk(len(N.q) == 1, f"sınırda titreme: {len(N.q)} bildirim")
+s["levr"]["eq"] = 55
+for t in (300, 600, 901):
+    port.tick(s, S, now=CAR + t); port.tell(s, N(), now=CAR + t)
+chk(len(N.q) == 2 and "kalktı" in N.q[1][1] and s["port"].get("told") is False and "calm" not in s["port"], "fren kalktı bildirimi")
 chk(notify.to_en(N.q[0][2]).startswith("daily portfolio drop") and "New entries stopped" in notify.to_en(N.q[0][2]), notify.to_en(N.q[0][2]))
 
 # 8. nabız yedeği

@@ -1,9 +1,10 @@
 # Masal · Devir notu
 
-Son güncelleme: 29.12.2026 · sürüm 1.210.5. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
+Son güncelleme: 29.12.2026 · sürüm 1.211.1. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
 Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 
 ## İş günlüğü (en yeni üstte; her iş biter bitmez yazılır, son 20 kayıt kalır)
+- 29.12 20:58 · BİTTİ · 1.211.1 (Mustafa: "ne gerekliyse yap düzelt hepsini yayınla", "frenler falan her şeyi düzelt"): (1) Portföy freni bir kez günlük %50'den %8'e, haftalık %80'den %15'e; Spot günlük kayıp sınırı %50'den %10'a indi (`settings.risk_fix`, işaret `risk.port_fix`). Yalnız yeni alımı durdurur, satış başlatmaz; sonra ne yazarsa o geçerli. (2) Kâğıt denemesi günlük testte iki günde düşüyordu, artık gün sayılır. (3) Fren sınırda gidip gelince bildirim yağmaz. (4) Yanlış cümleler, "sonraki test" günü, 'Hiç dokunmasaydım' kur farkı, 360 genişlikte kesilen tutar, eksik İngilizce. Sınandı: bütün testler, yeni `tools/test_risk.py`, 26–29 Aralık bot günlükleri (87 oturum, çökme yok), uydurma hesapla 360/393 ekranlar (taşma ve hata raporu), bağımsız denetim bir tur. Denenmeyen: gerçek telefonda gerçek hesapla görünüm, gerçek 30 günlük deneme. Dokunulmadı (öneri): acil fren (%90, her şeyi satar) ve Spot stopu (%47,5).
 - 29.12 20:16 · BİTTİ · 1.211.0: (1) Yenileyicinin bulduğu yeni ayar önce 30 gün kâğıt üstünde denenir (`bot/kagit.py`). (2) Özet'te 'Hiç dokunmasaydım' satırı (`bot/kiyas.py`). Sınandı: bütün testler, `test_kagit` 62 senaryo, üç tarama gerçek OKX mumuyla, ekran 360/393 Türkçe ve İngilizce, bağımsız denetim iki tur (15 bulgu giderildi). Denenmeyen: gerçek 30 günlük deneme (zaman ister). Mustafa'nın kararı: masalar, yenileyiciler ve Canlı Ofis kalır (ona kolaylık sağlıyor), aylık karne istemiyor.
 - 29.12 19:33 · KARAR (Mustafa) · Atılım'da VWAP açık kalır, Simya'nın toplam zarar sınırı olduğu gibi kalır. Risk kendisine anlatıldı; kapatma / düşürme önerisi yeniden yapılmaz.
 - 29.12 19:30 · BİTTİ · Hesaplar arası devir sistemi: `tools/devir.py` + `CLAUDE.md` başındaki kural; Masal, 18-veri, yazdera, mizan depolarına kondu.
@@ -17,7 +18,7 @@ Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 - 29.12 18:35 · BİTTİ · 1.210.1: ilk denetimin 8 bulgusu; eğilim kuralının 5 yıllık testi (KALDI).
 
 ## Nerede kaldık
-- 1.210.5 yayında. Mustafa'nın 28.12 tarihli ekran videosundan çıkan tutarsızlıklar bitti; yarım kalan kod yok.
+- 1.211.1 yayında; yarım kalan kod yok. Kâğıt denemeleri sürüyor: yenileyiciler kendileri karar verir, elle iş gerekmez. Futures testi masa erimişken günde bir, Spot ve Global haftada bir çalışır.
 - Açık dal, bekleyen birleştirme isteği yok; kalıcı dallar yalnız `main` ve `data`dır, ikisi de silinmez (`yarim` varsa geçici yarım iş kaydıdır).
 
 ## 1.210.3'te yapılanlar

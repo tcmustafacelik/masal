@@ -41,7 +41,14 @@ chk(kagit.step(t, c, f(t, float("nan"), 20), eq)[0] is False, "bozuk ölçüm ge
 p, t2 = kagit.step(t, c, f(t, -1, 20), eq)
 chk(not p and t2["ts"] > t["ts"] and t2["k"] == 2 and "zararda bitti" in kagit.text(t2), "eksi: deneme baştan başlar")
 p, t3 = kagit.step(t, {**c, "tp": 5.0}, f(t, 5, 20), eq)
-chk(not p and t3["ts"] == t["ts"] and t3["miss"] == 1, "aday bir hafta değişirse deneme sürer ama o hafta geçmez")
+chk(not p and t3["ts"] == t["ts"] and t3["miss"] == int(clock[0]), "aday bir hafta değişirse deneme sürer ama o hafta geçmez")
+gun = lambda t, g, c=None, w=None: kagit.step(kagit.clean(t, GY._clean), c, w, eq, clock[0] + g * D)[1]
+g = t3
+for i in range(1, 6):   # 1.211.1: masa eriyince test günde bir yapılır (acil test)
+    g = gun(g, i)
+chk(g and g["ts"] == t["ts"] and gun(g, 6) is None, "günlük testte iki günlük kaçırma denemeyi düşürmez; 6 gün sürerse düşer")
+chk("miss" not in gun(gun(t3, 1), 2, c, f(t3, 5, 7)), "arada bir kez tutan ayarın sayacı sıfırlanır")
+clock[0] += 7 * D
 p, t4 = kagit.step(t3, {**c, "tp": 5.0}, None, eq)
 chk(not p and t4["ts"] == int(clock[0]) and t4["cfg"]["tp"] == 5.0, "iki hafta üst üste değişirse yeni ayar sıfırdan")
 chk(kagit.step(t3, c, f(t3, 5, 20), eq)[0] is True and kagit.step(t3, None, None, eq) == (False, None), "geri dönen ayar geçebilir; iki hafta boş: deneme düşer")
@@ -70,7 +77,8 @@ GY._record(st, G(c2), n)
 chk(st["gyen"]["open"] is False and st["gyen"]["act"] == "close" and st["gyen"]["trial"]["cfg"] == c2 and st["gyen"]["cfg"]["stop"] == 8.0,
     "şimdiki ayar bozulup başkası geçerse masa kapanır, yenisi denenir; eldekiler eski kuralla satılır")
 GY._record(st, G(None), n)
-chk(st["gyen"]["trial"]["miss"] == 1 and not st["gyen"]["open"], "tek kötü hafta denemeyi silmez, masa kapalı kalır")
+chk(st["gyen"]["trial"]["miss"] and not st["gyen"]["open"], "tek kötü hafta denemeyi silmez, masa kapalı kalır")
+clock[0] += 7 * D
 GY._record(st, G(None), n)
 chk(st["gyen"]["trial"] is None and not st["gyen"]["open"], "iki hafta üst üste bozulursa deneme düşer")
 GY.set_manual(st, True, c, [10, 4, 5, 9, 6, 60], clock[0], "elle")
@@ -134,7 +142,7 @@ chk(st["kyen"]["open"] is True and {k: kaldirac.CORE[k] for k in KY.KEYS} == new
 n.q.clear()
 KY._record(st, R(cur, [-5, 2, -3, 10, 9]), n)
 chk(st["kyen"]["open"] is False and any("kapalı" in q[0] for q in n.q), "şimdiki zayıfladı: kapanır ve bildirir")
-KY._record(st, R(None, [-5, 2, -3, 10, 9], weak=True), n)
+KY._record(st, R(None, [-5, 2, -3, 10, 9], weak=True), n); clock[0] += 7 * D
 KY._record(st, R(None, [5, 2, 3, 10, 9]), n)
 chk(st["kyen"]["open"] is False and st["kyen"]["trial"]["cfg"] == new, "kapalıyken şimdiki kural düzelirse o da önce denenir")
 KY.set_core(st, cur, "elle", True)
@@ -158,6 +166,14 @@ chk(st["kyen"]["open"] is True, "yedekten dönülen kural testte sağlam çıkar
 KY.set_core(st, cur, "Yedekten", False)
 KY._record(st, R(None, [-5, -2, 3, 9, 9], weak=True), n)
 chk(st["kyen"]["open"] is False, "yedekten dönülen kural zayıfsa kapalı kalır")
+n.q.clear(); KY._record(st, R(None, [-5, -2, 3, 9, 9], weak=True), n)
+chk([q[0] for q in n.q] == ["Kural yenileyici · kapalı tutuyor"] and "durdu" not in n.q[0][1], "zaten kapalı masa her testte 'yeni giriş durdu' diye uyarmaz")
+st = {}; KY.apply(st); n.q.clear(); KY._record(st, R(None, [-5, -2, 3, 9, 9], weak=True), n)
+chk([q[0] for q in n.q] == ["Kural yenileyici · yeni giriş kapalı"], "açık masa kapanınca uyarır")
+from bot import kurallar
+st = {"krl": {}, "kyen": {"ts": 1000}, "levr": {"funded": 100, "eq": 95}}
+a = kurallar.public(st)["next"]["kyen"]; st["levr"]["eq"] = 80; b = kurallar.public(st)["next"]["kyen"]
+chk(a == 1000 + 7 * D and b == 1000 + D, "masa eridiyse 'sonraki test' bir gün sonrası yazar (acil test)")
 st = {}; KY.apply(st); KY._record(st, R(None, [5, 2, 3, 10, 9]), n)
 chk(st["kyen"]["open"] is True and st["kyen"]["trial"] is None, "açık masa ve sağlam kural: hiçbir şey değişmez")
 
@@ -204,6 +220,10 @@ st = {}
 a = {**q, "spot": {"equity": 4000, "positions": [{"cost": 4000, "pnl": 0}]}}; b2 = {**q, "spot": {"equity": 4400, "positions": [{"cost": 4000, "pnl": 400}]}}
 u(a, 100000, 40.0); r = u(b2, 100000, 44.0)
 chk(abs(r["net"]) < .01, "dolar değeri değişmeyen coin kur artınca kâr yazmaz")
+st = {}
+a = {**q, "spot": {"equity": 5000, "positions": [{"cost": 4000, "pnl": 1000}]}}; b2 = {**q, "spot": {"equity": 5500, "positions": [{"cost": 4000, "pnl": 1500}]}}
+u(a, 100000, 40.0); r = u(b2, 100000, 44.0)
+chk(abs(r["net"]) < .01, "kârdaki coin de kur artınca kâr yazmaz (kur farkı maliyete değil değere)")
 from bot import run
 chk("kiyas" in run.SEALED, "tutarlar kayıtta şifreli")
 

@@ -9,7 +9,7 @@ hareketidir. Bir okuma eksik gelirse sonraki okumada tersi yazılır, sonuç boz
 atlanır (eski noktadan sürer). Simya'nın boştaki SOL'unun fiyat değişimi Masal'ın sonucuna sayılır (para o masada SOL durur).
 Spot'un lirası dolara karşı değer yitirirse
 o kayıp da Masal'ın sonucuna yazılır (para USDT'de dursaydı olmayacaktı). Spot USDT paritesindeyse boştaki para zaten
-USDT'dir: kur farkı yalnız eldeki coinlerin lira maliyetine uygulanır.
+USDT'dir: kur farkı yalnız eldeki coinlerin lira değerine uygulanır.
 
 Kayıt: state["kiyas"] (run.SEALED) {t0, cap, net, btc, flow, last}; tutarlar USDT."""
 import math
@@ -62,7 +62,7 @@ def update(state, o, rate, btc, now=None):
         sol, spx = _n(M.get("sol") or 0), _n(M.get("solpx") or 0)
         sp = o.get("spot") or {}
         # kur farkının uygulanacağı lira tutarı
-        fx = cur["spot"][0] if o.get("quote", "TRY") == "TRY" else sum(_n(p.get("cost") or 0) for p in sp.get("positions") or [])
+        fx = cur["spot"][0] if o.get("quote", "TRY") == "TRY" else sum(_n(p.get("cost") or 0) + _n(p.get("pnl") or 0) for p in sp.get("positions") or [])
         last = {"t": int(now), "fx": fx, "btc": btc, "rate": rate, "d": cur, "sol": sol, "spx": spx}
         usd = lambda k, v: v / rate if k == "spot" else v
         if not K or not isinstance(K.get("last"), dict):

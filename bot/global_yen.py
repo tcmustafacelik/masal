@@ -374,7 +374,7 @@ def _record(state, res, N):
               ["arrows_counterclockwise"])
     elif k["act"] == "close":
         N.add("rules", "Global yenileyici · Global kapandı",
-              f"Global yeniden yeni alıma kapatıldı. {why} Eldeki coinler kurallarıyla satılır.", 4, ["warning"])
+              f"Global yeniden yeni alıma kapatıldı. {why}" + ("\n" if "\n" in why else " ") + "Eldeki coinler kurallarıyla satılır.", 4, ["warning"])
     elif k["act"] == "hold":
         N.add("rules", "Global yenileyici · kapalı tutuyor", why, 2, ["lock"])
 

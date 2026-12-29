@@ -1647,7 +1647,7 @@ for _k, _v in {
     "Elle uygulandı (şartları sağlamıyordu). Şimdiki kural hâlâ sağlam ({0} gün {1} yarılar {2} / {3}).": "Applied manually (it did not meet the conditions). The current rule is still sound ({0} days {1} halves {2} / {3}).",
     "{0} günlük test ({1} coin): {2} (yarılar {3} / {4} · en büyük düşüş {5} · {6} satış); {7} kat ücretle {8}; komşu ayarlar da iki yarıda artı.":
         "{0}-day test ({1} coins): {2} (halves {3} / {4} · max drawdown {5} · {6} sells); {8} with {7}x fees; neighbouring settings are also up in both halves.",
-    "{0} günlük test: yeni {1} (yarılar {2} / {3} en büyük düşüş {4}), eski {5} (yarılar {6} / {7}); {8} kat ücretle {9}": "{0}-day test: new {1} (halves {2} / {3} max drawdown {4}), old {5} (halves {6} / {7}); {9} with {8}x fees",
+    "{0} günlük test: yeni {1} (yarılar {2} / {3} en büyük düşüş {4}), eski {5} (yarılar {6} / {7}); {8} kat ücretle {9}": "{0}-day test: new {1} (halves {2} / {3} max drawdown {4}), old {5} (halves {6} / {7}); with {8}x fees {9}",
 }.items():
     EN.setdefault(_k, _v)
 for _d in ("Futures", "Global", "Hisse", "Spot"):
@@ -2717,9 +2717,57 @@ for _s, _v in (
     ("kural kâğıt üstünde deneniyor; açık pozisyonlar kurallarıyla yönetilir, testi ve denemeyi geçince kendiliğinden açılır. Yeni hisse girişi de kapalı.", "the rule is on paper trial; open positions are managed by their rules and it reopens by itself after passing the test and the trial. New stock entries are off too."),
     ("TL çiftlerinde yeni ayar kâğıt üstünde deneniyor; eldeki coinler kurallarıyla satılır. Haftada bir yeniden sınar.", "the new setting for TL pairs is on paper trial; coins held are sold by their rules. Tested again weekly."),
     ("USDT çiftlerinde yeni ayar kâğıt üstünde deneniyor; eldeki coinler kurallarıyla satılır. Haftada bir yeniden sınar.", "the new setting for USDT pairs is on paper trial; coins held are sold by their rules. Tested again weekly."),
-    ("Kural yenileyici · yeni giriş açıldı", "Rule renewer · new entries on"), ("Kural yenileyici · kâğıt üstünde deneme", "Rule renewer · paper trial"),
+    ("Kural yenileyici · yeni giriş açıldı", "Rule refresher · new entries on"), ("Kural yenileyici · kâğıt üstünde deneme", "Rule refresher · paper trial"),
 ):
     EN.setdefault(_key(_s), _val(_s, _v))
+
+for _s, _v in (
+    # 1.211.1: Global'de kâğıt üstünde deneme cümlesi, zaten kapalı Futures bildirimi
+    ("ilk test sürüyor; yeni alım yok, eldeki coinler kurallarıyla satılır. Haftada bir yeniden sınar; sağlam ayar bulursa önce 30 gün kâğıt üstünde dener, artıda biterse kendisi açar.",
+     "the first test is running; no new buys, coins held are sold by their rules. It re-tests weekly; a sturdy setting first goes on a 30 day paper trial and opens the desk by itself if it ends positive."),
+    ("son test şartları sağlamadı; yeni alım yok, eldeki coinler kurallarıyla satılır. Haftada bir yeniden sınar; sağlam ayar bulursa önce 30 gün kâğıt üstünde dener, artıda biterse kendisi açar.",
+     "the last test did not meet the conditions; no new buys, coins held are sold by their rules. It re-tests weekly; a sturdy setting first goes on a 30 day paper trial and opens the desk by itself if it ends positive."),
+    ("yeni ayar kâğıt üstünde deneniyor; yeni alım yok, eldeki coinler kurallarıyla satılır. Haftada bir yeniden sınar; deneme 30 günün sonunda artıdaysa kendisi açar.",
+     "the new setting is on paper trial; no new buys, coins held are sold by their rules. It re-tests weekly and opens the desk by itself if the trial is positive after 30 days."),
+    ("Kural yenileyici · kapalı tutuyor", "Rule refresher · keeping closed"),
+    ("Portföy freni: yeni alım yok", "Portfolio brake: no new buys"),
+    ("Frenler daraltıldı: portföy günlük %8", "Brakes tightened: portfolio daily %8"),
+    ("Frenler daraltıldı: portföy haftalık %15", "Brakes tightened: portfolio weekly %15"),
+    ("Frenler daraltıldı: portföy günlük %8 · portföy haftalık %15", "Brakes tightened: portfolio daily %8 · portfolio weekly %15"),
+    ("Frenler daraltıldı: Spot günlük kayıp %10", "Brakes tightened: Spot daily loss %10"),
+    ("Frenler daraltıldı: portföy günlük %8 · Spot günlük kayıp %10", "Brakes tightened: portfolio daily %8 · Spot daily loss %10"),
+    ("Frenler daraltıldı: portföy haftalık %15 · Spot günlük kayıp %10", "Brakes tightened: portfolio weekly %15 · Spot daily loss %10"),
+    ("Frenler daraltıldı: portföy günlük %8 · portföy haftalık %15 · Spot günlük kayıp %10", "Brakes tightened: portfolio daily %8 · portfolio weekly %15 · Spot daily loss %10"),
+    ("Kâğıt üstündeki deneme uzadı: ayar son testte şartları kaçırdı. Şimdiye dek +%1,2.", "The paper trial was extended: the setting missed the conditions in the last test. So far +%1,2."),
+    ("Kâğıt üstündeki deneme uzadı: son testte ölçülemedi. Şimdiye dek +%1,2.", "The paper trial was extended: it could not be measured in the last test. So far +%1,2."),
+    ("TL çiftlerinde yeni ayar kâğıt üstünde deneniyor; eldeki coinler kurallarıyla satılır. Haftada bir yeniden sınar. USDT çiftleri şartları sağlıyor: pariteyi Ayarlar'dan değiştirirsen açılır.",
+     "the new setting for {0} pairs is on paper trial; coins held are sold by their rules. Tested again weekly. {1} pairs meet the conditions: it opens if you change the pair in Settings."),
+    ("Global yeniden yeni alıma kapatıldı. 180 günlük test (60 coin): +%12,0 (yarılar +%5,0 / +%6,0 · en büyük düşüş %9 · 60 satış); 1,5 kat ücretle +%4,0; komşu ayarlar da iki yarıda artı.",
+     "Global was closed for new buys again. {0}-day test ({1} coins): {2} (halves {3} / {4} · max drawdown {5} · {6} sells); {8} with {7}x fees; neighbouring settings are also up in both halves."),
+    ("Eldeki coinler kurallarıyla satılır.", "Coins held are sold by their rules."),
+    ("Kâğıt üstündeki denemeyi de geçti: +%2,0. Masa zarar sınırında durmuş: Ayarlar › Global spot › Yeniden başlat gerekir.",
+     "It also passed the paper trial: +%2,0. The desk is stopped at its loss limit: Settings › Global spot › Restart is needed."),
+    ("Kural yenileyici · yeni giriş kapalı", "Rule refresher · new entries off"),
+    ("Hisse yeni girişi açıldı", "Stocks: new entries on"), ("Hisse yeni girişi kapandı", "Stocks: new entries off"),
+    ("Simya yeni alımı açıldı", "Simya: new buys on"), ("Simya yeni alımı durdu", "Simya: new buys stopped"),
+    ("26 haftalık ileriye dönük test −%37,1 (düşüş %43, 212 işlem). Yeni hisse girişi kapalı, açık pozisyonlar yönetilir.",
+     "{0}-week forward test {1} (drawdown {2} {3} trades). New stock entries are off, open positions are managed."),
+    ("26 haftalık ileriye dönük test −%37,1 (düşüş %43, 212 işlem). Yeni hisse girişi açık.", "{0}-week forward test {1} (drawdown {2} {3} trades). New stock entries are on."),
+    ("· Bot çalışıyor · son tur 5 sn önce", "· Bot running · last check 5 s ago"), ("· Bot çalışıyor · son tur 5 dk önce", "· Bot running · last check 5 min ago"),
+    ("Test kapısını sen kapattın. Eldeki tokenler kurallarıyla yönetilir.", "You turned the test gate off. Tokens held are managed by their rules."),
+    ("Denemelerin ortalaması artıya döndü. Eldeki tokenler kurallarıyla yönetilir.", "The average of the trials turned positive. Tokens held are managed by their rules."),
+    ("son denemeler okunamadı; yeni otomatik alım durdu. Eldeki tokenler kurallarıyla yönetilir.", "recent trials could not be read; new automatic buys stopped. Tokens held are managed by their rules."),
+    ("son 7 günde 40 denemenin ortalaması −%3,1; yeni otomatik alım durdu, ortalama %2'yi geçince kendiliğinden açılır. Eldeki tokenler kurallarıyla yönetilir.",
+     "average of {1} trials in the last {0} days is {2}; new automatic buys stopped, they reopen by themselves when the average passes {3}. Tokens held are managed by their rules."),
+    ("son 7 günde 40 denemenin ortalaması −%3,1; yeni ayar ölçülüyor (12/30); yeni otomatik alım durdu, ortalama %2'yi geçince kendiliğinden açılır. Eldeki tokenler kurallarıyla yönetilir.",
+     "average of {1} trials in the last {0} days is {2}; the new setting is being measured ({3}/{4}); new automatic buys stopped, they reopen by themselves when the average passes {5}. Tokens held are managed by their rules."),
+    ("Elle test: şimdiki kural 180 günde +%5,0 (yarılar +%2,0 / +%3,0); sağlam, yeni giriş açık.", "Manual test: the current rule made +%5,0 in 180 days (halves +%2,0 / +%3,0); sound, new entries are on."),
+    ("Elle test: şimdiki kural 180 günde +%5,0 (yarılar +%2,0 / +%3,0); sağlam; yeni giriş kâğıt üstündeki denemeden sonra açılır.",
+     "Manual test: the current rule made +%5,0 in 180 days (halves +%2,0 / +%3,0); sound; new entries open after the paper trial."),
+):
+    EN.setdefault(_key(_s), _val(_s, _v))
+
+EN["Futures kuralı yenilendi: kırılım {0}→{1} sa, stop {2}→{3} {4}, kâr al {5}→{6} {7}. {8} günlük test: yeni {9} (yarılar {10} / {11} en büyük düşüş {12}), eski {13} (yarılar {14} / {15}); {16} kat ücretle {17}"] = "Futures rule refreshed: breakout {0}→{1} h, stop {2}→{3} {4}, take profit {5}→{6} {7}. {8}-day test: new {9} (halves {10} / {11} max drawdown {12}), old {13} (halves {14} / {15}); with {16}x fees {17}"
 
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

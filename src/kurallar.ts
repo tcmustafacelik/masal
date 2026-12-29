@@ -87,7 +87,7 @@ function kmLast(who: string): [any, string] {
     const o: any = {}; let none = 0;
     for (const [k] of KM_KINDS) {const d = Y[k] || {}, r = d.open && Array.isArray(d.res) ? d.res : null, b = d.best?.res;
       if (r) o[k] = {tot: r[0], h1: r[1], h2: r[2], dd: r[3], fee: r[4]}; else if (Array.isArray(b)) {o[k] = {tot: b[0], h1: b[1], h2: b[2], dd: b[3]}; none++}}
-    return [o.tl || o.usdt ? o : null, Y.tl?.trial || Y.usdt?.trial ? 'en iyi ayarlar; şartları sağlayan ayar aşağıda deneniyor' : none ? (none === 2 ? 'en iyi ayarlar; şartları sağlayan yok' : 'kapalı türde en iyi ayar; şartları sağlayan yok') : '']}
+    return [o.tl || o.usdt ? o : null, none && KM_KINDS.some(([k]) => Y[k]?.trial && !Y[k]?.open) ? 'en iyi ayarlar; şartları sağlayan ayar aşağıda deneniyor' : none ? (none === 2 ? 'en iyi ayarlar; şartları sağlayan yok' : 'kapalı türde en iyi ayar; şartları sağlayan yok') : '']}
   const H = s.hsec; if (!H?.ts) return [null, ''];
   return [null, `${(H.pick || []).length} / ${Object.keys(H.r || {}).length} hisse şartları sağladı · ${(S as any)?.hsec?.fwd ? 'ileriye dönük test ' + hsFwd() : 'ileriye dönük ilk test sürüyor'}`];
 }
@@ -425,5 +425,6 @@ function kmAfterLoad() {
     else if (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) && d[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) d[k] = {...d[k], ...JSON.parse(JSON.stringify(o[k]))};
     else if (typeof o[k] === typeof d[k] && Array.isArray(o[k]) === Array.isArray(d[k])) d[k] = JSON.parse(JSON.stringify(o[k]));
   }
+  if (d.risk && o.risk && !(+o.risk.port_fix >= 1)) {delete d.risk.port_fix; riskSafe(d)} // 1.211.1'den önceki yedek: geniş frenler geri gelmesin
   renderForm(); toast('Yedekteki ayarlar taslağa yüklendi · gözden geçir, geçerli olması için Kaydet\'e bas');
 }

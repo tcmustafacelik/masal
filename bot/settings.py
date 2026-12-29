@@ -67,7 +67,8 @@ DEFAULTS = {
     "kasa": 10000,          # hesaptaki toplam kasa (TL)
     "topup": {"amount": 250, "profit_pct": 5, "days": 7},
     "risk": {"trade_pct": 10, "max_positions": 5, "stop_pct": 5, "daily_loss_pct": 3, "kill_pct": 15,
-             "port_day_pct": 8, "port_week_pct": 15},  # portföy düşüş freni (%); 0 = o ufuk kapalı
+             "port_day_pct": 8, "port_week_pct": 15,  # portföy düşüş freni (%); 0 = o ufuk kapalı
+             "port_fix": 0},  # 1.211.1 frenlerin bir kerelik düzeltmesi yapıldı mı (RISK_FIX; uygulama yazar)
     "grid": {"step_pct": 3, "lot_pct": 4, "lot_tp_pct": 4, "max_lots": 3, "max_coins": 3, "stop_pct": 7, "use_pct": 40, "trend_filter_pct": 1, "instant": True, "step3_pct": 4, "lot2_pct": 100, "lot3_pct": 100, "sma_hours": 20, "vol_filter": 2, "pos_tp_pct": 0, "trail": True},
     "dip": {"dip_pct": 3, "rsi_max": 35, "take_profit_pct": 4, "max_hold_hours": 48},
     "trend": {"trailing_pct": 4},
@@ -137,7 +138,7 @@ MEME_GUARD_NUM = {"be_pct": (1, 1000), "tp1_pct": (1, 1000), "tp1_part": (1, 100
 # Bozuk gelirse varsayılanı zararsız olan alanlar (görünüm, bildirim, tek seferlik istek listeleri)
 _SOFT = {"deneme", "spot", "hisse", "meme", "avci", "clear_all", "ban", "haber_mode", "lang", "theme", "accent", "notify", "dust", "buy", "desk_cmd", "kural_req", "xfer_cancel", "xfer_req", "sell", "convert", "clear", "liquidate", "kural"}
 # ("kural" bozuk gelirse bot durmaz: strateji "grid"e düşer, bkz. kural_rules · "haber_mode" bozuk gelirse temkinli olan "yasak" geçerlidir)
-_SOFT_PATHS = ("lev.kural", "lev.kural_on", "xfer.auto_split", "xfer.meme_on", "xfer.meme_pct", "lev.add_fold", "gspot.add_fold", "gspot.yen", "gspot.reset", "lev.lad_on")  # Futures kendi kuralım: türü bozuk gelirse bot durmaz, kural kullanılmaz
+_SOFT_PATHS = ("lev.kural", "lev.kural_on", "xfer.auto_split", "xfer.meme_on", "xfer.meme_pct", "lev.add_fold", "gspot.add_fold", "gspot.yen", "gspot.reset", "lev.lad_on", "risk.port_fix")  # Futures kendi kuralım: türü bozuk gelirse bot durmaz, kural kullanılmaz
 
 
 def _soft(path):
@@ -315,6 +316,32 @@ LEV_PRESET = (1, {"real_lev": 5})  # kaldıraç en fazla 5x
 GSPOT_MAX_LOSS = 0.30  # Global spot: yeni alımı durduran toplam zarar en az bütçenin bu oranı (varsayılan 15/50 ile aynı oran)
 
 
+# 1.211.1 (Mustafa'nın isteği, 29.12.2026): çok genişletilmiş frenler bir kez daraltılır: portföy freni fabrika değerlerine, Spot
+# günlük kayıp sınırı Futures'ınkiyle aynı orana. Üçü de yalnız YENİ alımı durdurur (port.py, engine._can_open): satış başlatmaz,
+# stop oynatmaz. Daha sıkı değere dokunulmaz; kapalı (0) portföy freni açılır. Uygulama aynı değerleri ayara yazıp "port_fix"
+# koyar (src/app.ts: riskSafe); ondan sonra kullanıcının yazdığı geçerlidir, gizli üst sınır yoktur.
+RISK_FIX = (1, {"port_day_pct": 8.0, "port_week_pct": 15.0, "daily_loss_pct": 10.0})
+
+
+def risk_fix(r):
+    """Ayarların "risk" bölümünü yerinde düzeltir (port_fix yazılmışsa hiçbir şey yapmaz). Dönen: düzeltme uygulandı mı."""
+    if not isinstance(r, dict):
+        return False
+    try:
+        if int(float(r.get("port_fix") or 0)) >= RISK_FIX[0]:
+            return False
+    except (TypeError, ValueError, OverflowError):
+        pass
+    for k, lim in RISK_FIX[1].items():
+        try:
+            v = float(r.get(k))
+        except (TypeError, ValueError):
+            v = 0.0
+        if not 0 < v <= lim:
+            r[k] = lim
+    return True
+
+
 def scale(s):
     """Kasaya göre ölçeklenen kurallar (kullanıcı para ekledikçe elle ayar gerekmesin):
       - Futures "auto" açıksa geçmiş testle seçilen çekirdek kurallar (kaldirac.CORE) ayarların üstüne yazılır;
@@ -336,6 +363,7 @@ def scale(s):
             lv["max_loss"] = round(max(float(lv.get("max_loss") or 0), kaldirac.CORE_MAX_LOSS * float(lv.get("real_budget") or 0)), 2)
         except (TypeError, ValueError):
             pass
+    risk_fix(s.get("risk"))
     m = s.get("meme")
     if isinstance(m, dict) and int(float(m.get("safe_fix") or 0)) < 2:
         # 1.192.2 (Mustafa'nın isteği): zarar kes en çok %25, toplam zarar freni kapalıysa 10 USDT. Uygulama aynı değerleri bir kez

@@ -1,10 +1,21 @@
 {
-  "version": "1.211.0",
+  "version": "1.211.1",
   "date": "2026-12-29",
   "notes": [
-    "Özet'te 'Hiç dokunmasaydım': aynı para USDT'de ya da BTC'de dursaydı. Haftalık testin bulduğu yeni ayar gerçek parayla açılmadan önce 30 gün kâğıt üstünde denenir."
+    "Portföy freni günlük %8, haftalık %15 oldu; Spot'un günlük kayıp sınırı %10. Fren yalnız yeni alımı durdurur, satış yapmaz; Ayarlar'dan değiştirebilirsin.",
+    "Yeni ayarın 30 günlük kâğıt denemesi artık erken düşmüyor; kapalı Futures her testte yeniden uyarmıyor.",
+    "360 genişlikte kesilen tutarlar, yanlış cümleler ve eksik İngilizce düzeldi."
   ],
   "history": [
+    {
+      "version": "1.211.1",
+      "date": "2026-12-29",
+      "notes": [
+        "Portföy freni günlük %8, haftalık %15 oldu; Spot'un günlük kayıp sınırı %10. Fren yalnız yeni alımı durdurur, satış yapmaz; Ayarlar'dan değiştirebilirsin.",
+        "Yeni ayarın 30 günlük kâğıt denemesi artık erken düşmüyor; kapalı Futures her testte yeniden uyarmıyor.",
+        "360 genişlikte kesilen tutarlar, yanlış cümleler ve eksik İngilizce düzeldi."
+      ]
+    },
     {
       "version": "1.211.0",
       "date": "2026-12-29",
@@ -110,14 +121,6 @@
       "notes": [
         "Atılım para gelmeden açılabilir; Simya'dan gelen para ona ayrılır, Futures almaz. En az bütçe 15 USDT",
         "Aktarımlarda ve masalarda tek boş bakiye yanıtı doğrulanmadan kullanılmaz"
-      ]
-    },
-    {
-      "version": "1.208.5",
-      "date": "2026-12-28",
-      "notes": [
-        "Spot, Global ve Simya: borsadan ya da zincirden eksik gelen bakiye satılmış / çekilmiş sayılmaz, kayıtlar silinmez",
-        "Ayarlar › Futures: İngilizcede bozuk taşan açıklama düzeldi"
       ]
     }
   ]
