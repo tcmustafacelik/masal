@@ -21,7 +21,7 @@ Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 - 29.12 18:35 · BİTTİ · 1.210.1: ilk denetimin 8 bulgusu; eğilim kuralının 5 yıllık testi (KALDI).
 
 ## Nerede kaldık
-- 1.212.0 kodu hazır; birleştirme ve yayın Mustafa'nın. Yarım kod yok. Canlı bot hâlâ 1.211.2 çalıştırır, birleşene kadar.
+- 1.212.0 birleştirme isteği açık: https://github.com/tcmustafacelik/masal/pull/31 . Birleştirme ve yayın Mustafa'nın. Yarım kod yok. Canlı bot hâlâ 1.211.2 çalıştırır, birleşene kadar.
 - Al-kaç (`bot/alkac.py`, ayar `alkac`, işaret `fix`): kilit ve ortak açık işlem sınırı var. Yenileyici, Simya kazanç kapısı ve Hisse test kapısı açılmadı. Mustafa kapıların açılmasını ve hızlı al-sat istedi; ölçüm eksi çıktığı için kapı açılmadı. Açarsa kayıp büyüyebilir; bu onun kararı, ölçüm artı olmadan kapı açma.
 - Süren kâğıt denemesi yok (29.12 23:12). Sıradaki yenileyici testleri: Futures 30.12, Hisse ve Spot 4 Ocak, Global 5 Ocak.
 - Spot günlük kayıp sınırı (%10) Spot haftalık testinde de kullanılır (`spot_yen.RISK_KEYS`). Hata değil.
