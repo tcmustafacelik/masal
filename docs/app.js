@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.210.2';
+const APP_VERSION = '1.210.3';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -90,7 +90,7 @@ function tx(s, ctx = '') {
         return s;
     }
     const lead = s.match(/^\s*/)[0], tail = s.match(/\s*$/)[0];
-    const out = e.replace(/\{(\d+)\}/g, (_, i) => enNum(vals[+i] ?? ''));
+    const out = e.replace(/\{(\d+)\}/g, (_, i) => enNum(vals[+i] ?? '')).replace(/(?<![\d.,%])1 (day|coin|item|trade|close|token|stock|step|signal|position|row|sell|buy|trial|setting|run|desk)s\b/g, '1 $1');
     return lead + (/\S\n\S/.test(s) && !out.includes('\n') ? out.replace(/ (?=\S+$)/, '\n') : out) + tail;
 }
 const I18N_DONE = new WeakMap();
@@ -978,13 +978,13 @@ function nobetRows(x, sc = 'all') {
     const kil = [(x?.drift || []).length ? `Spot ${x.drift.map(sym).join(', ')} eşitleme` : '', GR?.drift ? 'Global eşitleme' : '', x?.key_wait ? 'strateji bekliyor' : ''].filter(Boolean);
     const rows = [
         ['rj', 'i-chart', 'Piyasa', !PY || PY.down ? 'kapı kapalı' : 'sakin',
-            !PY || PY.stale ? 'BTC verisi yok ya da eski; gelene kadar temkinli: yeni kademe yok' : PY.down ? `BTC ${nf(PY.px, 0)} · 5 günlük ortalama ${nf(PY.ma, 0)}: altında: Spot ve Global'de yeni kademe yok` : `BTC ${nf(PY.px, 0)} · 5 günlük ortalamanın (${nf(PY.ma, 0)}) üstünde: alım serbest`],
+            !PY || PY.stale ? 'BTC verisi yok ya da eski; gelene kadar temkinli: yeni kademe yok' : PY.down ? `BTC ${nf(PY.px, 0)} · 5 günlük ortalamanın (${nf(PY.ma, 0)}) altında: Spot ve Global'de yeni kademe yok` : `BTC ${nf(PY.px, 0)} · 5 günlük ortalamanın (${nf(PY.ma, 0)}) üstünde: alım serbest`],
         ['md', 'i-layers', 'Merdiven', half ? 'yarım lot' : lots ? 'kademede' : 'sakin',
             `${pos.length} coinde ${lots} kademe${half ? ' · dün ücret kârı geçti, bugün lot yarı' : ''}${kc('hacim') ? ` · ${kc('hacim')} coinde hacim kuru` : ''}`],
         ['bc', 'i-stop', 'Bıçak', it.some(i => i.f) ? 'al demez' : 'sakin',
             it.some(i => i.f) ? `${it.filter(i => i.f).length} coinde düşen bıçak / hacim patlaması: alım bekliyor` : 'Sert düşüş ya da panik hacmi yok'],
         ['hb', 'i-info', 'Haber', bans.length ? (HB?.mode === 'uyari' ? 'uyarı var' : 'yasak var') : 'sakin',
-            bans.length ? bans.slice(0, 4).map(b => `${escH(b.sym)} (${escH(b.why)}${b.src ? ' · ' + (String(b.src).startsWith('OKX duyurusu') ? 'duyuru' : 'çekim listesi') : ''})`).join(' · ') + (HB?.mode === 'uyari' ? ' · yalnız uyarı, alım engellenmez' : ' · 24 saat yeni alım yok') : HB?.err ? 'Duyurular okunamadı; eldeki yasaklar sürer' : 'OKX duyurularında hack, delist ya da çekim durması yok'],
+            bans.length ? bans.slice(0, 4).map(b => `${escH(b.sym)} (<span>${escH(b.why)}</span>${b.src ? ` · <span>${String(b.src).startsWith('OKX duyurusu') ? 'duyuru' : 'çekim listesi'}</span>` : ''})`).join(' · ') + (HB?.mode === 'uyari' ? ' <span>· yalnız uyarı, alım engellenmez</span>' : ' <span>· 24 saat yeni alım yok</span>') : HB?.err ? 'Duyurular okunamadı; eldeki yasaklar sürer' : 'OKX duyurularında hack, delist ya da çekim durması yok'],
         ['fr', 'i-power', 'Fren', fren.length ? 'devrede' : 'sakin', fren.length ? fren.join(' · ') : 'Zarar sınırlarına uzak'],
         ['kl', 'i-lock', 'Kilit', kil.length ? 'eşitleme bekler' : 'sakin', kil.length ? kil.join(' · ') + ': yeni alım yok' : 'Borsadaki adetler kayıtla aynı; elle alım hedefin üstünde kilitli'],
     ];
@@ -2067,7 +2067,7 @@ function renderNow(x) {
     if (w && w.items.length) {
         const items = w.items.map(it => { const cur = livePrice(it.i, it.p); return { ...it, cur, gap: (cur / it.t - 1) * 100 }; }).sort((a, b) => (a.f ? 1 : 0) - (b.f ? 1 : 0) || a.gap - b.gap);
         const show = nowAll ? items : items.slice(0, 6);
-        const why = (it) => x.halted ? 'acil fren' : x.paused ? 'beklemede' : stopAll() || S?.port?.hold ? 'alım durduruldu' : spotLow(x) || (!it.h && (+x.cash || 0) < 50) ? 'para yetersiz' : syHold() ? 'yenileyici' : x.blocked_today && !spotEmpty(x) ? 'bugünlük durdu' : !w.room ? 'bütçe dolu' : (!it.h && w.coins >= w.max_coins) ? 'coin sınırı dolu' : GATE_TR[it.k || ''] || (it.k ? 'kapı kapalı' : '');
+        const why = (it) => x.halted ? 'acil fren' : x.paused ? 'beklemede' : stopAll() || S?.port?.hold ? 'alım durduruldu' : spotLow(x) || (+x.cash || 0) < (it.h ? 10 : 50) ? 'para yetersiz' : syHold() ? 'yenileyici' : x.blocked_today && !spotEmpty(x) ? 'bugünlük durdu' : !w.room ? 'bütçe dolu' : (!it.h && w.coins >= w.max_coins) ? 'coin sınırı dolu' : GATE_TR[it.k || ''] || (it.k ? 'kapı kapalı' : '');
         h += `<div class="wh">${ic('i-list')}Alıma en yakın coinler<button class="qm" data-q="yakin" aria-label="Açıklama">?</button></div><div class="wgrid swg">`;
         h += show.map(it => {
             const r = it.gap <= 0 && !it.f ? why(it) : '', bz = BUYING[it.i], ok = it.gap <= 0 && !it.f && !r;
@@ -2103,7 +2103,9 @@ function updLine() {
 function volTxt(inst) { const v = LP[inst]?.vol; return v == null ? '' : v >= 1e9 ? nf(v / 1e9, 1) + '\u00a0Mr\u00a0TL' : v >= 1e6 ? nf(v / 1e6, 1) + '\u00a0Mn\u00a0TL' : nf(v / 1e3, 0) + '\u00a0B\u00a0TL'; }
 function livePrice(inst, fallback) { return LP[inst]?.last ?? fallback; }
 function sellPrice(inst, fallback) { return LP[inst]?.bid || LP[inst]?.last || fallback; }
-function liveEquity(x) { return x.cash + x.positions.reduce((a, p) => a + p.qty * sellPrice(p.inst, p.price), 0); }
+const spotMove = (x) => (x?.positions || []).reduce((a, p) => a + (+p.qty || 0) * (sellPrice(p.inst, p.price) - (+p.price || 0)), 0) || 0;
+const mmPl = (p) => (+p.val || +p.value || (p.np ? +p.cost : 0) || 0) - (+p.cost || 0);
+function liveEquity(x) { return (+x.cash || 0) + (x.positions || []).reduce((a, p) => a + p.qty * sellPrice(p.inst, p.price), 0); }
 const spotGap = (x) => Math.max(0, +x?.cash_gap || 0);
 const spotBase = (x) => Math.max(0, (+x?.start_cash || 0) - spotGap(x));
 const splitMode = () => { const m = S?.xfer?.split?.mode ?? (S?.settings?.xfer?.auto_split ?? 'split'); return m === 'simya' || m === 'off' ? m : 'split'; };
@@ -2112,7 +2114,7 @@ const spotEmpty = (x) => !!x && !x.locked && !!x.armed && !(x.positions || []).l
 const spotNext = () => splitMode() === 'simya' ? 'Yeni yatırdığın para Simya\'ya gider.' : splitOn() ? 'Yeni yatırdığın para otomatik bölüştürmeyle Futures ve Global spota gider.' : 'Para gelince kendiliğinden başlar.';
 const spotLow = (x) => !!x && !x.locked && !!x.armed && !(x.positions || []).length && (+x.cash || 0) < 50;
 function renderMetrics(x) {
-    const eq = liveEquity(x), base = spotBase(x), gap = spotGap(x), pnl = eq - base, pct = base > 0 ? (eq / base - 1) * 100 : 0, today = x.today_pnl + (eq - x.equity);
+    const eq = liveEquity(x), base = spotBase(x), gap = spotGap(x), pnl = eq - base, pct = base > 0 ? (eq / base - 1) * 100 : 0, today = x.today_pnl + spotMove(x);
     const stx = `başlangıç ${tl(base, 0)}` + (gap >= 1 ? ` · bütçenin ${tl(gap, 0)}'si borsada yok` : '');
     const inCoins = eq - x.cash, live = sel === 'live';
     const hero = document.getElementById('hero');
@@ -3355,7 +3357,7 @@ function deskNet(k) {
         const L = ledR('spot'), eq = liveEquity(x);
         if (!L)
             return eq - spotBase(x);
-        return +L.pnl + sumPl(x.positions) + (eq - (+x.equity || eq));
+        return +L.pnl + sumPl(x.positions) + spotMove(x);
     }
     if (k === 'global') {
         const G = liveG(S?.gspotr);
@@ -3374,7 +3376,7 @@ function deskNet(k) {
         if (!M)
             return null;
         const L = ledR('simya');
-        return (L ? +L.pnl : (M.coins || []).reduce((a, c) => a + (+c.realized || 0), 0)) + (M.positions || []).reduce((a, p) => a + (+p.val || +p.value || (p.np ? +p.cost : 0) || 0) - (+p.cost || 0), 0);
+        return (L ? +L.pnl : (M.coins || []).reduce((a, c) => a + (+c.realized || 0), 0)) + (M.positions || []).reduce((a, p) => a + mmPl(p), 0);
     }
     if (k === 'trend') {
         const P = S?.pnl || {}, r = +(S?.xfer?.usdtry || USDTTRY || 0) || 0;
@@ -6344,7 +6346,7 @@ async function openHistory() {
     const body = document.getElementById('histBody');
     body.innerHTML = `<div class="card">${skRows(6)}</div>`;
     const x = S.strategies[sel];
-    document.getElementById('histTitle').textContent = 'İşlem geçmişi · ' + (x?.name || '');
+    document.getElementById('histTitle').textContent = 'İşlem geçmişi' + (x?.name ? ' · ' + x.name : '');
     try {
         const d = await getData('trades.json');
         let list = d.strategies?.[sel];
@@ -6564,7 +6566,7 @@ catch (e) { } applyTheme(); }
 darkMQ.addEventListener?.('change', applyTheme);
 applyTheme();
 function installSection() {
-    const tmn = { light: 'Açık', dark: 'Koyu', auto: 'Otomatik' }[themeMode()];
+    const tmn = { light: LANG === 'en' ? 'Light' : 'Açık', dark: 'Koyu', auto: 'Otomatik' }[themeMode()];
     let h = accOpen('app', 'Görünüm', 'i-phone', 'gray', `Tema ${tmn} · cihaz ${{ auto: 'otomatik', phone: 'telefon', tablet: 'tablet', desktop: 'bilgisayar' }[devMode()]} · sürüm ${APP_VERSION} · ${LANG === 'en' ? 'English' : 'Türkçe'}${remoteVer && vcmp(remoteVer.version, APP_VERSION) > 0 ? ' · yeni sürüm var' : ''}`, false) + `<div class="card">`;
     if (APK) {
         const lk = APK.lock();
@@ -6579,7 +6581,7 @@ function installSection() {
     else
         h += `<ol class="steps" style="margin-top:0"><li><b>Android (Chrome):</b> sağ üstteki ⋮ → <b>Ana ekrana ekle</b></li><li><b>iPhone (Safari):</b> Paylaş → <b>Ana Ekrana Ekle</b></li><li><b>Bilgisayar (Chrome/Edge):</b> adres çubuğundaki <b>Yükle</b> simgesi</li></ol>`;
     const tm = themeMode();
-    h += `<div class="prf prs"><b>Tema</b><div class="seg mini" id="themeTiles">${[['light', 'i-sun', 'Açık'], ['dark', 'i-moon', 'Koyu'], ['auto', 'i-auto', 'Otomatik']].map(([k, i, n]) => `<button type="button" class="${tm === k ? 'on' : ''}" data-th="${k}">${ic(i)}${n}</button>`).join('')}</div></div>`;
+    h += `<div class="prf prs"><b>Tema</b><div class="seg mini" id="themeTiles">${[['light', 'i-sun', LANG === 'en' ? 'Light' : 'Açık'], ['dark', 'i-moon', 'Koyu'], ['auto', 'i-auto', 'Otomatik']].map(([k, i, n]) => `<button type="button" class="${tm === k ? 'on' : ''}" data-th="${k}">${ic(i)}${n}</button>`).join('')}</div></div>`;
     {
         const dm = devMode();
         h += `<div class="prf prs"><b>Cihaz</b><div class="seg mini" id="devTiles">${[['auto', 'i-auto', 'Otomatik'], ['phone', 'i-phone', 'Telefon'], ['tablet', 'i-tablet', 'Tablet'], ['desktop', 'i-desktop', 'Bilgisayar']].map(([k, i, n]) => `<button type="button" class="${dm === k ? 'on' : ''}" data-dv="${k}">${ic(i)}${n}</button>`).join('')}</div></div>`;
@@ -7119,7 +7121,7 @@ function deskData(sc) {
             return null;
         const eq = liveEquity(x), sells = (x.recent || []).filter((t) => t?.side === 'SAT');
         const tr = (x.dlog || []).length ? x.dlog.map((d) => [new Date(d.day + 'T12:00:00').getTime(), +d.net || 0]) : day(x.recent, (t) => t.side === 'SAT');
-        return { k: 'sp', n: 'Spot', i: 'i-coins', val: eq, cur: 'tl', today: (+x.today_pnl || 0) + (eq - (+x.equity || eq)), total: deskNet('spot') || 0, inPos: (x.positions || []).reduce((a, p) => a + (+p.value || 0), 0),
+        return { k: 'sp', n: 'Spot', i: 'i-coins', val: eq, cur: 'tl', today: (+x.today_pnl || 0) + spotMove(x), total: deskNet('spot') || 0, inPos: (x.positions || []).reduce((a, p) => a + (+p.value || 0), 0),
             pos: (x.positions || []).map((p) => +p.pnl || 0), tr, st: x.halted ? 'durdu' : x.paused ? 'beklemede' : spotEmpty(x) ? 'para yok' : spotLow(x) ? 'para yetersiz' : syHold() ? 'yeni alım kapalı' : 'çalışıyor', on: !x.halted && !x.paused && !spotLow(x) && !syHold(),
             ...cntW('spot', Math.max(+x.trades || 0, sells.length), x.win_rate ?? win(day(x.recent, (t) => t.side === 'SAT')), +x.realized || 0), n7: sells.filter((t) => +t.ts >= d7).length + ((x.recent || []).length >= 40 && x.recent.every((t) => +t.ts >= d7) ? '+' : '') };
     }
@@ -7154,7 +7156,7 @@ function deskData(sc) {
             return null;
         const tr = day(R.trades, (t) => t.side === 'SAT'), d0 = new Date().setHours(0, 0, 0, 0), P = R.positions || [], PM = byPos((R.trades || []).filter((t) => t.side === 'SAT'));
         return { k: 'mm', n: 'Simya', i: 'i-bolt', val: +R.value || 0, cur: 'usd', today: tr.filter(t => t[0] >= d0).reduce((a, t) => a + t[1], 0), total: deskNet('simya') || 0,
-            inPos: P.reduce((a, p) => a + (+p.val || +p.value || 0), 0), pos: P.map((p) => (+p.val || +p.value || 0) - (+p.cost || 0)), tr, n7: wk((R.trades || []).filter((t) => t.side === 'SAT'), R.trades), ...cntW('simya', R.npos ?? PM.length, R.npos != null ? R.win_rate : winP(PM), (R.coins || []).reduce((a, c) => a + (+c.realized || 0), 0)),
+            inPos: P.reduce((a, p) => a + (+p.val || +p.value || 0), 0), pos: P.map(mmPl), tr, n7: wk((R.trades || []).filter((t) => t.side === 'SAT'), R.trades), ...cntW('simya', R.npos ?? PM.length, R.npos != null ? R.win_rate : winP(PM), (R.coins || []).reduce((a, c) => a + (+c.realized || 0), 0)),
             st: !v.on ? 'kapalı' : !v.wallet ? 'cüzdanı bağla' : !v.real ? 'gerçek masa kapalı' : R.dead ? 'durdu' : R.gate ? 'yeni alım kapalı' : 'ajanlar avda',
             on: !!(v.on && v.wallet && v.real && !R.gate && !R.dead) };
     }
@@ -7257,7 +7259,7 @@ function cmdScoped(sc, only) {
     const x0 = S?.strategies?.live, x = x0 && !x0.locked ? x0 : null;
     if (sc === 'sp' && !x)
         return '';
-    const eq = x ? liveEquity(x) : 0, today = x ? x.today_pnl + (eq - x.equity) : 0, dk = { sp: 'Spot', gl: 'Global', ft: 'Futures', hs: 'Hisse' }[sc];
+    const eq = x ? liveEquity(x) : 0, today = x ? x.today_pnl + spotMove(x) : 0, dk = { sp: 'Spot', gl: 'Global', ft: 'Futures', hs: 'Hisse' }[sc];
     if (only)
         return cmdH(x || {}, eq, today, [], sc, true);
     const feed = tradeEvents().filter(e => !dk || e.dk === dk).map(e => [e.ts, e.k === 'al' ? 'al' : e.k === 'kar' ? 'sat' : 'zar', '', '']);

@@ -61,7 +61,15 @@ def add(state, desk, trade):
         return False  # 1.210.1: aynı kapanış; sembolün hisse sayılıp sayılmaması sonradan değişse de iki masaya yazılmaz
     seen.append(fp)
     if len(seen) > KEEP_SEEN:
-        P["seen"] = seen[-KEEP_SEEN:]
+        # 1.210.3: masa başına son 600 iz kalır (listeler en çok 300 işlem): az işlem yapan masanın izi, çok işlem yapan yüzünden
+        # düşüp listede duran satışı ikinci kez saydırmasın
+        say, kal = {}, []
+        for x in reversed(seen):
+            k = x.split("|", 1)[0]
+            say[k] = say.get(k, 0) + 1
+            if say[k] <= 600:
+                kal.append(x)
+        P["seen"] = kal[::-1]
     row = P["d"][desk]
     row["pnl"] = round(row["pnl"] + pnl, 4)
     row["n"] = int(row["n"]) + 1

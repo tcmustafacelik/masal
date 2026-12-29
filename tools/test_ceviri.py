@@ -15,7 +15,7 @@ def chk(c, n):
 
 
 chk(EN["pozisyonda {0} {1}"] == "in positions {0} {1}" and EN["boşta {0} {1}"] == "idle {0} {1}", "tutar yer tutucu")
-chk(EN["{0} kârda · {1} zararda"] == "{0} in profit · {1} at a loss" and EN["{0} kapanış"] == "{0} close", "sayı yer tutucu")
+chk(EN["{0} kârda · {1} zararda"] == "{0} in profit · {1} at a loss" and EN["{0} kapanış"] == "{0} closes", "sayı yer tutucu")
 chk(E._val("3 hareket daha", "3 more moves") == "{0} more moves" and E._val("a {0} b", "{0} x") == "{0} x", "_val")
 # karşılıkta, anahtarın yer tutucusuna denk gelen sabit rakam kalmasın
 SABIT = {"Kapalı ({0}): masa hiç durmaz"}

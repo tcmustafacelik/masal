@@ -57,7 +57,7 @@ function mmWhyMk(why: any): any {
 function mmRow(p: any, real: boolean, fx = ''): string {
   const v = mmSet(), M = mmP() || {};
   const pp: any = real ? ((M.positions || []) as any[]).find((x: any) => x.mint === p.mint) || {} : p; // sinyal kaydı: stop yeri, canlı piyasa ölçüleri
-  const cost = +p.cost || 0, nowV = real ? +p.val || 0 : +p.value || 0, g = nowV - cost, gp = cost ? g / cost * 100 : 0;
+  const cost = +p.cost || 0, nowV = real ? +p.val || (p.np ? cost : 0) : +p.value || 0, g = nowV - cost, gp = cost ? g / cost * 100 : 0;
   const sold = Math.max(0, Math.min(100, +(p.sold ?? pp.sold) || 0));
   const T = mmTargets(v), next = T.find(t => t[1] > sold + 0.01);
   const sg = typeof pp.sg === 'number' && isFinite(pp.sg) ? +pp.sg : -(+v.sl_pct || 15), sk = String(pp.sk || 'sl');
@@ -186,7 +186,7 @@ function mmCmd(only?: boolean, raw?: boolean): string {
   const tile = (k: string, i: string, n: string, big: string, d: string, dots: string) => `<div class="ct ct-${k}"><div class="cth"><span class="cti">${ic(i)}</span><span>${n}</span>${d}</div><b>${big}</b>${dots}</div>`;
   const pn = tr.filter((t: any) => t.side === 'SAT').slice(0, 14).map((t: any) => +t.pnl || 0).reverse();
   const tiles = tile('mm', 'i-bolt', 'Simya', R && !lk ? U(mmVal(), 2) : '—', arrow(dP), dotsH(pn))
-    + tile('ps', 'i-layers', 'Elde token', String(pos.length) + kzd(pos.map((p: any) => (+p.val || +p.value || 0) - (+p.cost || 0))), '', dotsH(pos.map((p: any) => (+p.val || +p.value || 0) - (+p.cost || 0))));
+    + tile('ps', 'i-layers', 'Elde token', String(pos.length) + kzd(pos.map(mmPl)), '', dotsH(pos.map(mmPl)));
   if (raw) return tiles;
   const bento = typeof deskBento === 'function' ? deskBento('mm') : '';
   if (only) return bento || tiles;

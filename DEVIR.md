@@ -1,11 +1,22 @@
 # Masal · Devir notu
 
-Son güncelleme: 29.12.2026 · sürüm 1.210.2. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
+Son güncelleme: 29.12.2026 · sürüm 1.210.3. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
 Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 
+## İş günlüğü (en yeni üstte; her iş biter bitmez yazılır, son 20 kayıt kalır)
+- 29.12 18:50 · BİTTİ · Devir notu kuralı: her iş anında buraya yazılacak.
+- 29.12 18:48 · BİTTİ · 1.210.3: ikinci bağımsız denetimin 3 ekran hatası (Spot canlı fark, yeni token zararı, kademe için az para) düzeldi; defterde eski satışın ikinci kez sayılması önlendi.
+- 29.12 18:46 · BİTTİ · İngilizce: ana ekranlar, Kurallar, Canlı Ofis, Atılım ve Ayarlar'ın bütün sekmeleri gerçekten İngilizce açılıp tarandı; yaklaşık 40 karşılık eklendi. Önceki "bakıldı" kaydı yanlıştı, ekran Türkçe açılıyordu.
+- 29.12 18:38 · BİTTİ · 1.210.2: eğilim notunun çevirisi. 1.210.1 bir çeviri testi takılıyken yayınlanmıştı.
+- 29.12 18:35 · BİTTİ · 1.210.1: ilk denetimin 8 bulgusu; eğilim kuralının 5 yıllık testi (KALDI).
+
 ## Nerede kaldık
-- 1.210.2 yayında. Mustafa'nın 28.12 tarihli ekran videosundan çıkan tutarsızlıklar bitti; yarım kalan kod yok.
+- 1.210.3 yayında. Mustafa'nın 28.12 tarihli ekran videosundan çıkan tutarsızlıklar bitti; yarım kalan kod yok.
 - Açık dal, bekleyen birleştirme isteği yok; yalnız `main` ve `data` dalları vardır, ikisi de silinmez.
+
+## 1.210.3'te yapılanlar
+- Son değişiklikler ikinci kez bağımsız denetlendi; üç ekran hatası düzeldi. Emir ve aktarım kodunda hata çıkmadı.
+- İngilizce ekranların hepsi açılıp tarandı, eksik çeviriler eklendi.
 
 ## 1.210.1'de yapılanlar
 - Bağımsız denetimin 8 bulgusu düzeltildi (hepsi sayım / ekran; ayrıntı `CLAUDE.md` 1.210.1).

@@ -1,10 +1,17 @@
 {
-  "version": "1.210.2",
+  "version": "1.210.3",
   "date": "2026-12-29",
   "notes": [
-    "Kurallar'daki eğilim sonucunun İngilizcesi düzeldi."
+    "İngilizce ekranlardaki eksikler tamamlandı; Spot ve Simya toplamında iki küçük sayım hatası düzeldi."
   ],
   "history": [
+    {
+      "version": "1.210.3",
+      "date": "2026-12-29",
+      "notes": [
+        "İngilizce ekranlardaki eksikler tamamlandı; Spot ve Simya toplamında iki küçük sayım hatası düzeldi."
+      ]
+    },
     {
       "version": "1.210.2",
       "date": "2026-12-29",
@@ -113,13 +120,6 @@
       "date": "2026-12-28",
       "notes": [
         "Futures: para masadan çekilince zarar sınırı masada kalan paraya göre küçülür"
-      ]
-    },
-    {
-      "version": "1.208.1",
-      "date": "2026-12-28",
-      "notes": [
-        "Bütçe yazıları doğru düğmeyi gösterir: bütçe masanın kendi Eşleştir düğmesiyle güncellenir"
       ]
     }
   ]

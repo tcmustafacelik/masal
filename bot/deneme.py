@@ -714,7 +714,7 @@ def _cut(R, L):
     """Listeden düşen işlemlerin toplamı saklanır: geçmiş silinince masanın toplam kâr/zararı değişmez (yalnız ekran)."""
     if L:
         q = R.get("cut") or {"pnl": 0.0, "n": 0, "win": 0}
-        R["cut"] = {"pnl": round(q["pnl"] + sum(t["pnl"] for t in L), 4), "n": q["n"] + len(L), "win": q["win"] + sum(1 for t in L if t["pnl"] > 0)}
+        R["cut"] = {"pnl": round(q["pnl"] + sum(t.get("pnl") or 0 for t in L), 4), "n": q["n"] + len(L), "win": q["win"] + sum(1 for t in L if (t.get("pnl") or 0) > 0)}
 
 
 def trim_log(trades=False):

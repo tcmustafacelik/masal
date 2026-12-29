@@ -2079,7 +2079,7 @@ for _s, _v in (
 for _s, _v in (
     ("Son 7 gün", "Last 7 days"), ("Günlük", "Daily"), ("pozisyonda 1.190 TL", "in positions 1.190 TL"), ("boşta 2.400 TL", "idle 2.400 TL"),
     ("1 kârda", "1 in profit"), ("1 zararda", "1 at a loss"), ("1 kârda · 2 zararda", "1 in profit · 2 at a loss"), ("başa baş", "break-even"),
-    ("şu an yok", "none right now"), ("1 kapanış", "1 close"), ("henüz kapanış yok", "no closes yet"), ("3 hareket daha", "3 more moves"),
+    ("şu an yok", "none right now"), ("1 kapanış", "1 closes"), ("henüz kapanış yok", "no closes yet"), ("3 hareket daha", "3 more moves"),
     ("Daha az göster", "Show less"), ("çalışıyor", "running"), ("yeni alım kapalı", "new buys off"), ("yeni giriş kapalı", "new entries off"), ("para yok", "no money"),
     ("cüzdanı bağla", "connect wallet"), ("ajanlar avda", "agents hunting"), ("gerçek masa kapalı", "live desk off"), ("beklemede", "paused"),
     ("Pz", "Su"), ("Pt", "Mo"), ("Sa", "Tu"), ("Ça", "We"), ("Pe", "Th"), ("Cu", "Fr"), ("Ct", "Sa"),
@@ -2629,6 +2629,21 @@ for _s, _v in (
     ('3× testte sonuç: %100 kayıp (gerçek ücret – temkinli hesap); yolda en büyük düşüş %100; 90 günde paranın yarısını kaybetme olasılığı %100', '3× backtest result: %100 loss (real fee – cautious figure); deepest drop on the way %100; chance to lose half the money in 90 days %100'),
     ("12+ kapanış", "12+ closes"),
     ("2020–2025 verisinde kaldı: yılda −%7,4 · en büyük düşüş %79 · gerçek paraya geçirilmeyecek; kayıt yalnız bilgi için sürüyor.", "Failed on 2020–2025 data: −%7,4 a year · largest drawdown %79 · will not be used with real money; the record continues for information only."),
+    # 1.210.3: İngilizce ekran taraması
+    ("AL DEMEZ", "WON'T BUY"), ("YASAK VAR", "BAN ACTIVE"), ("UYARI VAR", "WARNING"), ("EŞİTLEME BEKLER", "WAITING FOR SYNC"), ("YARIM LOT", "HALF LOT"), ("KADEMEDE", "IN STEPS"), ("DEVREDE", "ACTIVE"),
+    ("FİLTRE", "FILTER"), ("SINIR DOLU", "LIMIT FULL"), ("FUTURES KISA", "FUTURES SHORT"), ("hedefe", "to target"), ("hedefin altında", "below target"),
+    ("çekim durdu", "withdrawals halted"), ("çekim listesi", "withdrawal list"), ("duyuru", "announcement"),
+    ("· 24 saat yeni alım yok", "· no new buys for 24 hours"), ("· yalnız uyarı, alım engellenmez", "· warning only, buys not blocked"),
+    ("BTC 48.668 · 5 günlük ortalamanın (49.051) altında: Spot ve Global'de yeni kademe yok", "BTC 48.668 · below the 5-day average (49.051): no new steps in Spot and Global"),
+    ("3 gün önce · elle kapatıldı", "3 days ago · closed manually"), ("3 dk önce · elle kapatıldı", "3 min ago · closed manually"),
+    ("SOL: bütçe dolu", "SOL: budget full"), ("25k USDT · otomatik", "25k USDT · auto"), ("25k USDT · kilitli", "25k USDT · locked"),
+    ("Bütçe cüzdandaki gerçek para; kâr masada kalır. Yatırdığın her paranın %100 kadarı buraya gelir.", "The budget is the real money in the wallet; profit stays on the desk. %100 of every deposit comes here."),
+    ("12 kapanış", "12 closes"),
+    ("ÖNERİLER", "SUGGESTIONS"), ("3 sa önce · Spot · ilk alım", "3 h ago · Spot · first buy"),
+    ("Gerçek masanın kullanacağı en fazla para; alım anında Global fon hesabından işlem hesabına geçer · masada şu an 12,00 USDT var; bot bu kadarıyla çalışır", "The most money the real desk may use; at buy time it moves from the Global funding account to the trading account · the desk holds 12,00 USDT now; the bot works with this much"),
+    ("Global fon hesabından futures'a geçecek para · masada şu an 12,00 USDT var; bot bu kadarıyla çalışır", "Money to move from the Global funding account to futures · the desk holds 12,00 USDT now; the bot works with this much"),
+    ("Şu an 12,00 USDT: sınır masadaki paraya göre küçülür", "Now 12,00 USDT: the limit shrinks with the money on the desk"),
+    ("Gerçek masa açık · yeni otomatik alım kapalı (kapı) · giriş %15 · en fazla 10 token · kâr al %100", "Real desk on · new automatic buys closed (gate) · entry %15 · up to 10 tokens · take profit %100"),
     ("ALIM DURDURULDU", "BUYING STOPPED"), ("HACİM DÜŞÜK", "LOW VOLUME"), ("ÜCRET YÜKSEK", "FEE TOO HIGH"), ("HABER YASAĞI", "NEWS BAN"), ("EŞİTLEME", "SYNCING"), ("STRATEJİ", "STRATEGY"), ("KAPI KAPALI", "GATE CLOSED"),
     ("para yetersiz", "not enough money"), ("Masadaki para yetersiz", "Not enough money on the desk"), ("27.12 tarihinden beri", "since 27.12"),
     ("Masada 30 TL var; Spot 50 TL'nin altında yeni alım açmaz. Hata ya da zarar değildir. Para gelince kendiliğinden başlar.", 'The desk has 30 TL; Spot opens no new buys below 50 TL. Not an error or a loss. It starts by itself when money arrives.'),
@@ -2659,6 +2674,8 @@ for _s, _v in (
 ):
     EN.setdefault(_key(_s), _val(_s, _v))
 
+
+EN["Elle uygulandı. {0} çiftleri: {1} günlük testte ({2} coin) {3} ayarın hiçbiri şartları sağlamadı (iki yarıda artı: {4}). En iyisi {5} (yarılar {6} / {7}): adım {8} · kâr {9} · stop {10} · {11} coin. {12} çiftleri: {13} günlük testte ({14} coin) {15} ayarın hiçbiri şartları sağlamadı (iki yarıda artı: {16}). En iyisi {17} (yarılar {18} / {19}): adım {20} · kâr {21} · stop {22} · {23} coin."] = "Applied by hand. {0} pairs: in the {1}-day test ({2} coins) none of the {3} settings met the conditions (positive in both halves: {4}). Best {5} (halves {6} / {7}): step {8} · profit {9} · stop {10} · {11} coins. {12} pairs: in the {13}-day test ({14} coins) none of the {15} settings met the conditions (positive in both halves: {16}). Best {17} (halves {18} / {19}): step {20} · profit {21} · stop {22} · {23} coins."
 
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
