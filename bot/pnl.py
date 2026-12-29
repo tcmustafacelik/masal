@@ -3,7 +3,7 @@
 Her kapanan satış / kapanış bir kez yazılır (parmak izi: masa + zaman + sembol + kâr). Eski kayıttan
 yüklenince eksik alanlar sıfırdan başlar; mevcut işlem listesi bir kez taranıp tohumlanır (çift sayılmaz).
 """
-DESKS = ("spot", "global", "fut", "hisse", "simya", "trend")
+DESKS = ("spot", "global", "fut", "hisse", "simya", "trend_tr", "trend_gl")  # 1.210.1: trend avcısının Spot (TL) ve Global (USDT) satışları ayrı; toplanmaz
 KEEP_SEEN = 4000  # parmak izi tavanı: bellek şişmesin; toplamlar silinmez
 
 
@@ -30,6 +30,9 @@ def box(state):
     if not isinstance(P.get("seen"), list):
         P["seen"] = []
     P.setdefault("seeded", False)
+    if "tsp" not in P:  # 1.210.1: eski ortak "trend" kaydı birim ayırmıyordu; listede duran satışlar kendi satırına bir kez yeniden yazılır
+        P["tsp"] = True
+        P["seen"] = [x for x in P["seen"] if not str(x).startswith("trend|")]
     return P
 
 
@@ -54,6 +57,8 @@ def add(state, desk, trade):
     seen = P["seen"]
     if fp in seen:
         return False
+    if desk in ("fut", "hisse") and _fp("fut" if desk == "hisse" else "hisse", trade) in seen:
+        return False  # 1.210.1: aynı kapanış; sembolün hisse sayılıp sayılmaması sonradan değişse de iki masaya yazılmaz
     seen.append(fp)
     if len(seen) > KEEP_SEEN:
         P["seen"] = seen[-KEEP_SEEN:]
@@ -123,14 +128,14 @@ def ingest(state):
     live = state.get("live") if isinstance(state.get("live"), dict) else {}
     for t in live.get("trades") or []:
         if t.get("side") == "SAT":
-            add(state, "trend" if _is_trend(t) else "spot", t)
+            add(state, "trend_tr" if _is_trend(t) else "spot", t)
     for key, desk in (("gspot", "global"), ("gspotr", "global")):
         if key == "gspot" and isinstance(state.get("gspotr"), dict):
             continue  # 1.183.2: gerçek masa varken deneme (aday) masasının işlemleri gerçek deftere yazılmaz
         G = state.get(key) if isinstance(state.get(key), dict) else {}
         for t in G.get("trades") or []:
             if t.get("side") == "SAT":
-                add(state, "trend" if _is_trend(t) else desk, t)
+                add(state, "trend_gl" if _is_trend(t) else desk, t)
     R = state.get("levr") if isinstance(state.get("levr"), dict) else {}
     for t in R.get("trades") or []:
         add(state, "hisse" if t.get("sym") in hs else "fut", t)
@@ -140,8 +145,8 @@ def ingest(state):
             add(state, "hisse" if t.get("sym") in hs else "fut", t)
     for key in ("memer", "meme"):
         M = state.get(key) if isinstance(state.get(key), dict) else {}
-        if key == "meme" and isinstance(state.get("memer"), dict) and (state["memer"].get("trades") or []):
-            continue  # gerçek masa varsa sinyal masası ikinci kez sayılmaz
+        if key == "meme" and isinstance(state.get("memer"), dict):
+            continue  # gerçek masa varsa sinyal masasının sanal satışları yazılmaz (1.210.1: listesi boşken de)
         for t in M.get("trades") or []:
             if t.get("side") == "SAT":
                 add(state, "simya", t)
@@ -161,10 +166,9 @@ def public(state):
                   "gp": round(float(r["gp"]), 2), "gl": round(float(r["gl"]), 2),
                   "exp": round(float(r["pnl"]) / n, 4) if n else None,
                   "fee": round(float(r["fee"]), 2)}
-    tot_n = sum(out[k]["n"] for k in DESKS)
-    tot_pnl = sum(out[k]["pnl"] for k in DESKS)
-    tot_win = sum(out[k]["win"] for k in DESKS)
-    out["all"] = {"pnl": round(tot_pnl, 2), "n": tot_n, "win": tot_win,
-                  "wr": round(tot_win / tot_n * 100, 1) if tot_n else None,
-                  "exp": round(tot_pnl / tot_n, 4) if tot_n else None}
+    a, b = out["trend_tr"], out["trend_gl"]
+    n, w = a["n"] + b["n"], a["win"] + b["win"]
+    out["trend"] = {"n": n, "win": w, "wr": round(w / n * 100, 1) if n else None}  # tutar iki satırda (TL ve USDT); uygulama kurla toplar
+    n, w = sum(out[k]["n"] for k in DESKS), sum(out[k]["win"] for k in DESKS)
+    out["all"] = {"n": n, "win": w, "wr": round(w / n * 100, 1) if n else None}
     return out

@@ -2628,6 +2628,8 @@ for _s, _v in (
     ('3× testte sonuç: %100 kayıp (gerçek ücret – temkinli hesap); yolda en büyük düşüş %100; 90 günde paranın yarısını kaybetme olasılığı %20 ile %46 arası', '3× backtest result: %100 loss (real fee – cautious figure); deepest drop on the way %100; chance to lose half the money in 90 days %20 to %46'),
     ('3× testte sonuç: %100 kayıp (gerçek ücret – temkinli hesap); yolda en büyük düşüş %100; 90 günde paranın yarısını kaybetme olasılığı %100', '3× backtest result: %100 loss (real fee – cautious figure); deepest drop on the way %100; chance to lose half the money in 90 days %100'),
     ("12+ kapanış", "12+ closes"),
+    ("2020–2025 verisinde kaldı: yılda −%7,4, en büyük düşüş %79. Gerçek paraya geçirilmeyecek; kayıt yalnız bilgi için sürüyor.", "Failed on 2020–2025 data: −%7.4 a year, largest drawdown %79. It will not be used with real money; the record continues for information only."),
+    ("ALIM DURDURULDU", "BUYING STOPPED"), ("HACİM DÜŞÜK", "LOW VOLUME"), ("ÜCRET YÜKSEK", "FEE TOO HIGH"), ("HABER YASAĞI", "NEWS BAN"), ("EŞİTLEME", "SYNCING"), ("STRATEJİ", "STRATEGY"), ("KAPI KAPALI", "GATE CLOSED"),
     ("para yetersiz", "not enough money"), ("Masadaki para yetersiz", "Not enough money on the desk"), ("27.12 tarihinden beri", "since 27.12"),
     ("Masada 30 TL var; Spot 50 TL'nin altında yeni alım açmaz. Hata ya da zarar değildir. Para gelince kendiliğinden başlar.", 'The desk has 30 TL; Spot opens no new buys below 50 TL. Not an error or a loss. It starts by itself when money arrives.'),
     ("Masada 30 TL var; Spot 50 TL'nin altında yeni alım açmaz. Hata ya da zarar değildir. Yeni yatırdığın para Simya'ya gider.", 'The desk has 30 TL; Spot opens no new buys below 50 TL. Not an error or a loss. New deposits go to Simya.'),
@@ -2645,13 +2647,15 @@ for _s, _v in (
     ("VWAP'ı aç", "Turn on VWAP"), ("Onayla", "Confirm"), ("Kaydedildi: VWAP açık; bot sonraki mumda bakar", "Saved: VWAP is on; the bot checks at the next candle"),
     ("Kopyalandı", "Copied"), ("Masa kapalı olduğu için VWAP değişmedi", "The desk is off, so VWAP was not changed"),
     # 1.210.0: tek toplam
+    ("kayıtlı kâr/zarar", "recorded profit/loss"), ("kayıtlı bütün işlemler", "all recorded trades"), ("son 5 kapanış", "last 5 closes"), ("%60 · son 5 kapanış", "%60 · last 5 closes"),
+    ("para yetersiz", "not enough money"), ("PARA YETERSİZ", "NOT ENOUGH MONEY"), ("piyasa kapalı", "market gate closed"), ("PİYASA KAPALI", "MARKET CLOSED"),
     ("Toplam", "Total"), ("Toplam kâr/zarar", "Total profit/loss"), ("Masaların toplamı", "Desk totals"), ("BTC başlangıcı 7 December", "BTC since 7 December"),
     ("toplam, kazanma, durum", "total, win rate, status"), ("Cüzdan farkı · 27.12 sonrası", "Wallet change · since 27.12"), ("şu an 12,50 USDT", "now 12,50 USDT"),
     ("Kesikli çizgi bütçe (20,00 USDT). Para giriş çıkışı da çizgiyi oynatır; kâr/zarar üstteki kutuda.", "Dashed line: budget (20,00 USDT). Deposits and withdrawals also move the line; profit/loss is in the box above."),
     ("%50 · 12 kapanış", "%50 · 12 closes"), ("gün %2,0 · hafta %3,0", "day %2,0 · week %3,0"), ("12 işlem · %50 kârlı", "12 trades · %50 profitable"),
     ("Cüzdan farkı yalnız son sıfırlamadan beri sayılır, giren çıkan parayı da içerebilir. Botun gerçek sonucu Toplam kâr/zarar satırında.", "Wallet change counts only since the last reset and can include deposits and withdrawals. The bot's real result is in the Total profit/loss row."),
-    ("Kapanan işlemler ve açık pozisyonlar; tutarlar masaların kendi sekmesindekiyle aynı. Testteki beklenti: Spot ve Global BTC yükselirken kârda, sert düşüşte küçük zarar (eski kurallardaki zararın üçte biri); BTC 5 günlük ortalamanın altındayken işlem olmaması normaldir. Futures (1 saatlik mod) iki yönde de kâr edebilir ama ara düşüşleri %15–20'ye varabilir.",
-     "Closed trades and open positions; amounts match each desk's own tab. Expected from the backtest: Spot and Global profit when BTC rises, small losses in sharp drops (a third of the old rules' loss); no trades while BTC is below its 5-day average is normal. Futures (1-hour mode) can profit both ways, but drawdowns can reach %15–20."),
+    ("Kapanan işlemler ve açık pozisyonlar; tutarlar masaların kendi sekmesindekiyle aynı. Trend satırı Spot ve Global'in içindedir. BTC satırı yalnız yazan tarihten beri; masalarla kıyaslama. Testteki beklenti: Spot ve Global BTC yükselirken kârda, sert düşüşte küçük zarar (eski kurallardaki zararın üçte biri); BTC 5 günlük ortalamanın altındayken işlem olmaması normaldir. Futures (1 saatlik mod) iki yönde de kâr edebilir ama ara düşüşleri %15–20'ye varabilir.",
+     "Closed trades and open positions; amounts match each desk's own tab. The Trend row is already inside Spot and Global. The BTC row counts only from the date shown; do not compare it with the desks. Expected from the backtest: Spot and Global profit when BTC rises, small losses in sharp drops (a third of the old rules' loss); no trades while BTC is below its 5-day average is normal. Futures (1-hour mode) can profit both ways, but drawdowns can reach %15–20."),
 ):
     EN.setdefault(_key(_s), _val(_s, _v))
 

@@ -362,6 +362,7 @@ def _closed(D, R, c):
     R["realized"] = round(R["realized"] + pnl, 6)
     pct = pnl / p["margin"] * 100 if p.get("margin") else 0
     side = "UZUN" if p["side"] > 0 else "KISA"
+    _cut(R, R["trades"][:-299])
     R["trades"] = (R["trades"] + [{"ts": int(time.time() * 1000), "sym": c, "side": side, "pnl": round(pnl, 4), "pct": round(pct, 1), "reason": why,
                                    "open": p["ts"], "real": True, "rule": RULE[p["rule"]], "lev": p["lev"]}])[-300:]
     _note(R, "exit", f"KAPAT {c} {side} · {config.usdt(pnl, True)} (teminata göre {config.pct_s(pct)}) · {why}")
@@ -709,6 +710,13 @@ def step(state, S, N=None):
         K._LOCK.release()
 
 
+def _cut(R, L):
+    """Listeden düşen işlemlerin toplamı saklanır: geçmiş silinince masanın toplam kâr/zararı değişmez (yalnız ekran)."""
+    if L:
+        q = R.get("cut") or {"pnl": 0.0, "n": 0, "win": 0}
+        R["cut"] = {"pnl": round(q["pnl"] + sum(t["pnl"] for t in L), 4), "n": q["n"] + len(L), "win": q["win"] + sum(1 for t in L if t["pnl"] > 0)}
+
+
 def trim_log(trades=False):
     R = _W["R"]
     if R and K._LOCK.acquire(timeout=1):
@@ -716,6 +724,7 @@ def trim_log(trades=False):
             R["log"] = [] if trades else R["log"][-5:]
             if trades:
                 lim = (time.time() - 2 * 86400) * 1000
+                _cut(R, [t for t in R["trades"] if t["ts"] < lim])
                 R["trades"] = [t for t in R["trades"] if t["ts"] >= lim]
         finally:
             K._LOCK.release()
@@ -743,7 +752,8 @@ def public(state):
     if not isinstance(R, dict):
         return None
     done = R["trades"]
-    win = sum(1 for t in done if t["pnl"] > 0)
+    q = R.get("cut") or {"pnl": 0.0, "n": 0, "win": 0}
+    n, win = len(done) + q["n"], sum(1 for t in done if t["pnl"] > 0) + q["win"]
     m = R.get("mv") or {}
     return {"on": R.get("on"), "equity": round(R.get("eq") or 0, 2), "funded": R["funded"], "pnl": round((R.get("eq") or 0) - R["funded"], 2) if R["funded"] else 0,
             "upl": round(sum(p.get("upl", 0) for p in R["pos"].values()), 2), "dead": R["dead"], "err": R["err"], "sync": R["sync"], "filled": R["filled"],
@@ -751,5 +761,5 @@ def public(state):
             "positions": [{"sym": c, "side": "UZUN" if p["side"] > 0 else "KISA", "ts": p["ts"], "entry": p["entry"], "now": p["now"], "stop": p["stop"],
                            "tp": p["tp"] if p["rule"] != "A" else None, "liq": p["liq"], "margin": round(p["margin"], 4), "pnl": round(p.get("upl", 0), 4),
                            "why": p["why"], "lev": p["lev"], "closing": bool(p.get("closing"))} for c, p in R["pos"].items()],
-            "trades": done[-40:][::-1], "log": R["log"][-40:][::-1], "equity_series": R["equity"][-200:], "closed": len(done),
-            "total": round(sum(t["pnl"] for t in done), 2), "win_rate": round(win / len(done) * 100) if done else None, "fee": R.get("fee")}
+            "trades": done[-40:][::-1], "log": R["log"][-40:][::-1], "equity_series": R["equity"][-200:], "closed": n,
+            "total": round(sum(t["pnl"] for t in done) + q["pnl"], 2), "win_rate": round(win / n * 100) if n else None, "fee": R.get("fee")}

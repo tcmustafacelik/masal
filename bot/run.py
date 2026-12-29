@@ -385,6 +385,9 @@ def clear_old(state, S):
                 if k in ("gspot", "gspotr") and "rpnl" in state[k]:  # silinen satışların sonucu toplamda ayrı görünsün
                     cut = sum(t.get("pnl") or 0 for t in rows if t.get("side") == "SAT" and t not in kept)
                     state[k]["rp_cut"] = round(float(state[k].get("rp_cut") or 0.0) + cut, 6)
+                if k == "denr":  # Atılım'ın toplamı geçmiş silinince değişmesin
+                    from . import deneme
+                    deneme._cut(state[k], [t for t in rows if t not in kept])
                 state[k]["trades"] = kept
         try:  # Kurallar menüsü: kalıcı kural geçmişi silinir (kurallar, açık öneriler ve yedekler korunur: geri dönüş için)
             from . import kurallar

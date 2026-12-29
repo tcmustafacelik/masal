@@ -10,7 +10,7 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "summary.jso
 
 # Herkese açık özette gösterilmeyen ayarlar (para tutarları, cüzdan, kara liste, istekler): uygulama kilidi açınca
 # şifreli kutudaki tam ayarları kullanır
-BOT_VER = "1.210.0"
+BOT_VER = "1.210.1"
 _PRIVATE = {"deneme", "budget", "kasa", "real_total", "target", "xfer", "ban", "fav", "notify", "sell", "buy", "convert", "liquidate",
             "xfer_req", "xfer_cancel", "dust", "desk_cmd", "kural_req", "test_req", "clear", "clear_all", "topup"}
 _PRIVATE_SUB = {"lev": ("real_budget", "max_loss", "real", "real_reset", "cross_ok", "ret", "add_fold"),
@@ -47,7 +47,7 @@ def _design(state):
         from . import pnl
         led = pnl.public(state)
         out["ledger"] = led  # 300 satır tavanından bağımsız kalıcı net defter
-        for src, dst in (("spot", "spot"), ("global", "gs"), ("fut", "fut"), ("simya", "simya"), ("trend", "trend"), ("hisse", "hisse")):
+        for src, dst in (("spot", "spot"), ("global", "gs"), ("fut", "fut"), ("simya", "simya"), ("hisse", "hisse")):
             if led.get(src) and led[src]["n"] >= (out.get(dst) or {}).get("n", 0):
                 out[dst] = {**(out.get(dst) or {}), "pnl": led[src]["pnl"], "n": led[src]["n"], "win": led[src]["win"],
                             "exp": led[src]["exp"], "gp": led[src]["gp"], "gl": led[src]["gl"]}

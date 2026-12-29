@@ -24,8 +24,8 @@ i = js.index("const ledR")
 j = js.index("function futPnlSplit")
 kod = "let S=null;const liveEquity=x=>x.equity,spotBase=x=>x.start_cash,liveG=x=>x,liveF=x=>x,isStk=s=>s==='NVDA',mmR=()=>S.memer,mmLocked=()=>false;" + js[i:j]
 kod += """
-const D={strategies:{live:{equity:100,start_cash:100,positions:[],recent:[]}},gspotr:{pnl:-9},levr:{pnl:2,coins:[{inst:'NVDA-USDT',realized:-1}],trades:[],positions:[{sym:'BTC',pnl:0.5},{sym:'NVDA',pnl:-0.25}]},
- memer:{start:1,pnl:0.01,coins:[],positions:[{val:3,cost:2}]},denr:{total:1,upl:-0.5},
+const USDTTRY=50;const D={strategies:{live:{equity:100,start_cash:100,positions:[],recent:[]}},gspotr:{pnl:-9},levr:{pnl:2,coins:[{inst:'NVDA-USDT',realized:-1}],trades:[],positions:[{sym:'BTC',pnl:0.5},{sym:'NVDA',pnl:-0.25}]},
+ memer:{start:1,pnl:0.01,coins:[],positions:[{val:3,cost:2},{val:0,cost:9,np:true}]},denr:{total:1,upl:-0.5},
  pnl:{spot:{n:4,pnl:-70},global:{n:5,pnl:0.07},fut:{n:10,pnl:1.5},hisse:{n:13,pnl:0.5},simya:{n:68,pnl:-40}}};
 const K=['spot','global','fut','hisse','simya','atilim'],o=[];S=D;o.push(K.map(deskNet));
 S={...D,pnl:{}};o.push(K.map(deskNet));S={strategies:{}};o.push(K.map(deskNet));console.log(JSON.stringify(o));"""
@@ -37,5 +37,28 @@ ok(not re.search(r"R2\.pnl|MR\.pnl|\+GS\.pnl|fpS\[0\]=|liveEquity\(sp\)-spotBase
 ok(app.count("deskNet(") >= 12 and "deskNet('simya')" in mm, "ekranlar deskNet kullanmıyor")
 ok("tarihinden beri" not in app and "since: R.start" not in app, "Simya toplamı sıfırlama tarihinden sayılıyor")
 ok("Masada 16 TL" not in rd("tools/en_src.py"), "çeviri örneğinde gerçek bakiye")
+# 1.210.1: defter (bot) — kurgu rakamlar
+sys.path.insert(0, R)
+from bot import deneme, pnl  # noqa: E402
+t = lambda s, v, ts=1, **k: {"ts": ts, "side": "SAT", "sym": s, "pnl": v, **k}
+st = {"memer": {"trades": []}, "meme": {"trades": [t("SANAL", -25)]}, "live": {"trades": [t("AAA", -100, reason="Trend avcısı · stop"), t("BBB", 7, 2)]},
+      "gspotr": {"trades": [t("CCC", -3, reason="Trend avcısı · stop")]}, "levr": {"trades": [{"ts": 5, "side": "UZUN", "sym": "ZZZ", "pnl": -2}]}, "hsec": {"all": ["ZZZ"]}}
+L = pnl.public(st)
+ok(L["simya"]["n"] == 0, "sanal Simya satışı gerçek deftere girdi")
+ok(L["trend_tr"]["pnl"] == -100 and L["trend_gl"]["pnl"] == -3 and "pnl" not in L["trend"] and "pnl" not in L["all"], "TL ile USDT toplandı")
+st["hsec"]["all"] = []
+L = pnl.public(st)
+ok(L["hisse"]["pnl"] == -2 and L["fut"]["n"] == 0, "hisse listeden çıkınca aynı işlem iki masaya yazıldı")
+st["pnl"].pop("tsp")
+st["pnl"]["d"].update(trend={"pnl": -103, "n": 2}, trend_tr=None, trend_gl=None)
+st["pnl"]["seen"] = [x.replace("trend_tr|", "trend|").replace("trend_gl|", "trend|") for x in st["pnl"]["seen"]]
+L = pnl.public(st)
+ok(L["trend_tr"]["pnl"] == -100 and L["trend_gl"]["n"] == 1 and L["spot"]["n"] == 1, "eski trend kaydı ayrılmadı")
+D = {**deneme.blank(), "trades": [{"ts": 1, "pnl": -4.0}, {"ts": 2, "pnl": 1.0}]}
+a = deneme.public({"denr": D})
+deneme._cut(D, D["trades"][:1])
+D["trades"] = D["trades"][1:]
+b = deneme.public({"denr": D})
+ok((a["total"], a["closed"], a["win_rate"]) == (b["total"], b["closed"], b["win_rate"]) == (-3.0, 2, 50), f"Atılım toplamı geçmiş silinince değişti: {a['total']} → {b['total']}")
 print("KALDI: " + " · ".join(bad) if bad else f"{n} kontrol geçti")
 sys.exit(1 if bad else 0)

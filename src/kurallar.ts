@@ -214,7 +214,8 @@ function kmEglH(): string {
       ${e ? `<div class="kmng dng"><span class="kmtl"><small>Sonuç</small>${pc(r)}</span><span class="kmtl"><small>En büyük düşüş</small><span>%${nf(+e.dd || 0, 1)}</span></span><span class="kmtl"><small>Gün</small><span>${d} / ${KM_EGL_DAYS}</span></span></div>${g}
       <div class="kmd"><span>Yükseliş yönünde</span><b>${l(e.up)}</b></div><div class="kmd"><span>Düşüş yönünde</span><b>${l(e.dn)}</b></div>
       <div class="kmd"><span>Başlangıç</span><b>${kmDT(+e.since / 1000 + 86400)}</b></div>` : `<p class="kmn">${ic('i-clock')}<span>Bot ilk günlük veriyi okuyor.</span></p>`}
-      <p class="kmy">${d >= KM_EGL_DAYS ? 'İzleme süresi doldu: sonucu değerlendirme zamanı.' : '18 kripto · 40, 60 ve 90 günlük yön · günde bir güncellenir. Ücret ve fonlama dahil, kaldıraçsız.'}</p></div>`;
+      <p class="kmy">${d >= KM_EGL_DAYS ? 'İzleme süresi doldu: sonucu değerlendirme zamanı.' : '18 kripto · 40, 60 ve 90 günlük yön · günde bir güncellenir. Ücret ve fonlama dahil, kaldıraçsız.'}</p>
+      <p class="kmn bad">${ic('i-info')}<span>2020–2025 verisinde kaldı: yılda −%7,4, en büyük düşüş %79. Gerçek paraya geçirilmeyecek; kayıt yalnız bilgi için sürüyor.</span></p></div>`;
 }
 /** Simya bekçisi kartı (rozeti "kgs": yenileyici rozetlerinden "kst" ayrı sayılır): test düğmesi yok (masanın geçmiş testi yapılamıyor); canlı satışlara bakar, giriş payını geçici küçültür */
 function kmSmyH(): string {

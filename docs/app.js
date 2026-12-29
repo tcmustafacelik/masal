@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.210.0';
+const APP_VERSION = '1.210.1';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -925,7 +925,7 @@ function deskUnits(x, FR, GR, spOn) {
         return `<span class="${cls(n)}">${tl ? sgn(n) + ' TL' : sgn(n) + ' USDT'}</span>${tl && r > 1 && Math.abs(n) >= .5 ? `<small class="mtl"> ≈ ${U(Math.abs(n) / r, 2)}</small>` : ''}`;
     };
     const wr = (k) => { const d = DD[k] ? deskData(DD[k]) : null, v = row(k); if (d)
-        return d.cnt ? `%${nf(d.win || 0, 0)} · ${d.cnt} kapanış` : 'henüz kapanış yok'; return v.n ? `%${nf(v.wr != null ? v.wr : (v.win / v.n * 100), 0)} · ${v.n} işlem` : 'henüz kapanış yok'; };
+        return d.cnt ? `%${nf(d.win || 0, 0)} · ${k === 'global' && cntOld(k) ? 'son ' : ''}${d.cnt} kapanış` : 'henüz kapanış yok'; return v.n ? `%${nf(v.wr != null ? v.wr : (v.win / v.n * 100), 0)} · ${v.n} işlem` : 'henüz kapanış yok'; };
     const hold = stopAll() ? 'hepsini durdurdun' : port.hold ? 'portföy freni' : '';
     const out = [];
     const spotPause = !spOn || x?.halted || x?.paused || x?.yen_hold || !!hold;
@@ -1036,11 +1036,11 @@ function designH(x) {
     const tot = (sc, k, v) => { const d = deskData(sc), n = deskNet(k); return d && n != null ? { n: d.cnt || 0, win: Math.round((d.win || 0) * (d.cnt || 0) / 100), pnl: n } : v; };
     const row = (d, n, v, k) => `<div class="dg"><i class="dk ${d}">${{ mm: 'SM', tv: 'TA' }[d] || d.toUpperCase()}</i><b>${n}</b>
     <span>${v?.n || 0} işlem${v?.n ? ` · %${nf(v.win / v.n * 100, 0)} kârlı` : ''}</span><em class="${cls(v?.pnl || 0)}">${sgn((v?.pnl || 0) / k)}</em></div>`;
-    return `<div class="rsh">${ic('i-chart')}Masaların toplamı<small>BTC başlangıcı ${day}</small></div>
+    return `<div class="rsh">${ic('i-chart')}Masaların toplamı<small>kayıtlı bütün işlemler</small></div>
     <div class="dgc">
-      <div class="dgb"><span>BTC</span><b class="${bc == null ? '' : cls(bc)}">${bc == null ? '—' : (bc >= 0 ? '+' : '−') + '%' + nf(Math.abs(bc), 1)}</b><small>${nf(D.btc0, 0)} → ${D.btc ? nf(D.btc, 0) : '—'}</small></div>
-      ${row('tr', 'Spot', tot('sp', 'spot', D.spot), r)}${row('gl', 'Global', tot('gl', 'global', D.gs), 1)}${row('ft', 'Futures', tot('ft', 'fut', D.fut), 1)}${row('hs', 'Hisse', tot('hs', 'hisse', D.hisse), 1)}${row('mm', 'Simya', tot('mm', 'simya', D.simya), 1)}${row('at', 'Atılım', { ...atRow(0), pnl: deskNet('atilim') || 0 }, 1)}${row('tv', 'Trend', D.trend, 1)}
-      <p class="hint">Kapanan işlemler ve açık pozisyonlar; tutarlar masaların kendi sekmesindekiyle aynı. Testteki beklenti: Spot ve Global BTC yükselirken kârda, sert düşüşte küçük zarar (eski kurallardaki zararın üçte biri); BTC 5 günlük ortalamanın altındayken işlem olmaması normaldir. Futures (1 saatlik mod) iki yönde de kâr edebilir ama ara düşüşleri %15–20'ye varabilir.</p></div>`;
+      <div class="dgb"><span>BTC</span><b class="${bc == null ? '' : cls(bc)}">${bc == null ? '—' : (bc >= 0 ? '+' : '−') + '%' + nf(Math.abs(bc), 1)}</b><small>${day} · ${nf(D.btc0, 0)} → ${D.btc ? nf(D.btc, 0) : '—'}</small></div>
+      ${row('tr', 'Spot', tot('sp', 'spot', D.spot), r)}${row('gl', 'Global', tot('gl', 'global', D.gs), 1)}${row('ft', 'Futures', tot('ft', 'fut', D.fut), 1)}${row('hs', 'Hisse', tot('hs', 'hisse', D.hisse), 1)}${row('mm', 'Simya', tot('mm', 'simya', D.simya), 1)}${row('at', 'Atılım', { ...atRow(0), pnl: deskNet('atilim') || 0 }, 1)}${row('tv', 'Trend', { ...(S?.pnl?.trend || D.trend), pnl: deskNet('trend') || 0 }, 1)}
+      <p class="hint">Kapanan işlemler ve açık pozisyonlar; tutarlar masaların kendi sekmesindekiyle aynı. Trend satırı Spot ve Global'in içindedir. BTC satırı yalnız yazan tarihten beri; masalarla kıyaslama. Testteki beklenti: Spot ve Global BTC yükselirken kârda, sert düşüşte küçük zarar (eski kurallardaki zararın üçte biri); BTC 5 günlük ortalamanın altındayken işlem olmaması normaldir. Futures (1 saatlik mod) iki yönde de kâr edebilir ama ara düşüşleri %15–20'ye varabilir.</p></div>`;
 }
 function dayH(x) {
     const GR = S?.gspotr, r = +(S?.xfer?.usdtry || USDTTRY || 0) || 1;
@@ -2067,7 +2067,7 @@ function renderNow(x) {
     if (w && w.items.length) {
         const items = w.items.map(it => { const cur = livePrice(it.i, it.p); return { ...it, cur, gap: (cur / it.t - 1) * 100 }; }).sort((a, b) => (a.f ? 1 : 0) - (b.f ? 1 : 0) || a.gap - b.gap);
         const show = nowAll ? items : items.slice(0, 6);
-        const why = (it) => x.halted ? 'acil fren' : x.paused ? 'beklemede' : spotLow(x) ? 'para yetersiz' : syHold() ? 'yenileyici' : x.blocked_today && !spotEmpty(x) ? 'bugünlük durdu' : !w.room ? 'bütçe dolu' : (!it.h && w.coins >= w.max_coins) ? 'coin sınırı dolu' : S?.piyasa?.down && !S.piyasa.stale ? 'piyasa kapalı' : '';
+        const why = (it) => x.halted ? 'acil fren' : x.paused ? 'beklemede' : stopAll() || S?.port?.hold ? 'alım durduruldu' : spotLow(x) || (!it.h && (+x.cash || 0) < 50) ? 'para yetersiz' : syHold() ? 'yenileyici' : x.blocked_today && !spotEmpty(x) ? 'bugünlük durdu' : !w.room ? 'bütçe dolu' : (!it.h && w.coins >= w.max_coins) ? 'coin sınırı dolu' : GATE_TR[it.k || ''] || (it.k ? 'kapı kapalı' : '');
         h += `<div class="wh">${ic('i-list')}Alıma en yakın coinler<button class="qm" data-q="yakin" aria-label="Açıklama">?</button></div><div class="wgrid swg">`;
         h += show.map(it => {
             const r = it.gap <= 0 && !it.f ? why(it) : '', bz = BUYING[it.i], ok = it.gap <= 0 && !it.f && !r;
@@ -3337,8 +3337,15 @@ function renderDeck() {
 }
 let OV_ALL = NaN;
 const isStk = (s) => typeof hsIsStock === 'function' && hsIsStock(String(s || ''));
+const GATE_TR = { piyasa: 'piyasa kapalı', hacim: 'hacim düşük', ucret: 'ücret yüksek', haber: 'haber yasağı', esitleme: 'eşitleme', strateji: 'strateji' };
 const ftDk = (s) => isStk(s) ? '<i class="dk hs">HS</i>' : '<i class="dk fu">FT</i>';
-const ledR = (k) => { const v = S?.pnl?.[k]; return v && +v.n > 0 ? v : null; };
+const ledR = (k) => {
+    const P = S?.pnl || {}, v = P[k], t = P[k === 'spot' ? 'trend_tr' : k === 'global' ? 'trend_gl' : ''];
+    if (!(+t?.n > 0))
+        return v && +v.n > 0 ? v : null;
+    const f = (q) => (+v?.[q] || 0) + (+t[q] || 0);
+    return { n: f('n'), win: f('win'), pnl: f('pnl') };
+};
 const sumPl = (a) => (a || []).reduce((t, p) => t + (+p.pnl || 0), 0);
 function deskNet(k) {
     if (k === 'spot') {
@@ -3348,7 +3355,7 @@ function deskNet(k) {
         const L = ledR('spot'), eq = liveEquity(x);
         if (!L)
             return eq - spotBase(x);
-        return +L.pnl + sumPl(x.positions) + sumPl((x.recent || []).filter((t) => t.side === 'SAT' && /^Trend avcısı/.test(String(t.reason || ''))));
+        return +L.pnl + sumPl(x.positions) + (eq - (+x.equity || eq));
     }
     if (k === 'global') {
         const G = liveG(S?.gspotr);
@@ -3367,7 +3374,11 @@ function deskNet(k) {
         if (!M)
             return null;
         const L = ledR('simya');
-        return (L ? +L.pnl : (M.coins || []).reduce((a, c) => a + (+c.realized || 0), 0)) + (M.positions || []).reduce((a, p) => a + (+p.val || +p.value || 0) - (+p.cost || 0), 0);
+        return (L ? +L.pnl : (M.coins || []).reduce((a, c) => a + (+c.realized || 0), 0)) + (M.positions || []).reduce((a, p) => a + (+p.val || +p.value || (p.np ? +p.cost : 0) || 0) - (+p.cost || 0), 0);
+    }
+    if (k === 'trend') {
+        const P = S?.pnl || {}, r = +(S?.xfer?.usdtry || USDTTRY || 0) || 0;
+        return (+P.trend_gl?.pnl || 0) + (r ? (+P.trend_tr?.pnl || 0) / r : 0);
     }
     if (k === 'atilim') {
         const D = S?.denr;
@@ -3642,7 +3653,7 @@ function renderOverview() {
         <span>%${nf(rk, 0)}<small>pozisyonda</small></span></div></div>
     <div class="dbp">
       <span class="ov2p ${OV_HIDE ? '' : cls(today)}">${OV_HIDE ? '••••' : (Math.abs(today) < 0.005 ? '' : today > 0 ? '▲ ' : '▼ ') + cv(Math.abs(today), cur === 'try' ? 0 : undefined)}<small>bugün</small></span>
-      <span class="ov2p ${OV_HIDE ? '' : cls(all)}">${OV_HIDE ? '••••' : (Math.abs(all) < 0.005 ? '' : all > 0 ? '▲ ' : '▼ ') + cv(Math.abs(all), cur === 'try' ? 0 : undefined)}<small>toplam kâr/zarar</small></span></div>
+      <span class="ov2p ${OV_HIDE ? '' : cls(all)}">${OV_HIDE ? '••••' : (Math.abs(all) < 0.005 ? '' : all > 0 ? '▲ ' : '▼ ') + cv(Math.abs(all), cur === 'try' ? 0 : undefined)}<small>kayıtlı kâr/zarar</small></span></div>
     <div class="kvbar">${(() => { const D = kvData(); return KVS.map(k => `<i class="c-${k}" style="flex:${Math.max(0, D[k].tot || 0).toFixed(2)} 1 0"></i>`).join(''); })()}</div>
     ${kvCards('', OV_HIDE)}
     ${syncAllH()}</div>`);
@@ -6847,7 +6858,7 @@ function asCtx() {
         piyasa: s.piyasa, haber_yasaklari: s.haber?.bans,
         spot_tr: L && !L.locked ? { para_tl: liveEquity(L), bugun_tl: L.today_pnl, acil_fren: L.halted, beklemede: L.paused, gunluk_sinir: L.blocked_today,
             pozisyonlar: L.positions, son_islemler: cut(L.recent, 10), kayit: cut(L.log, 12), izleme: cut(L.watch?.items, 12) } : 'kilitli ya da yok',
-        futures: F ? { acik: F.on, gunluk_sinir: F.halt, durdu: F.dead, para_usdt: F.equity, kz_usdt: F.pnl, kalan_zarar_payi: F.loss_left,
+        futures: F ? { acik: F.on, gunluk_sinir: F.halt, durdu: F.dead, para_usdt: F.equity, kz_usdt: deskNet('fut'), hisse_kz_usdt: deskNet('hisse'), kalan_zarar_payi: F.loss_left,
             pozisyonlar: F.positions, son_islemler: cut(F.trades, 10), kayit: cut(F.log, 15) } : 'kilitli ya da yok',
         futures_sinyal: cut(s.lev?.watch, 10),
         global_spot: G ? { durdu: G.halt, nakit: G.cash, pozisyonlar: G.positions, son_islemler: cut(G.trades, 10) } : 'kilitli ya da yok',
@@ -7096,7 +7107,8 @@ const byPos = (a) => {
     return [...m.values()];
 };
 const winP = (a) => a.length ? a.filter(v => v > 0).length / a.length * 100 : null;
-const cntW = (k, n, w) => { const L = ledR(k); return L && +L.n > n ? { cnt: +L.n, win: +L.win / +L.n * 100 } : { cnt: n, win: w }; };
+const cntOld = (k) => { const L = ledR(k), G = k === 'global' && L ? S?.gspotr : null; return !!G && Math.abs((+G.pnl || 0) - (+G.rp_adj || 0) - sumPl(G.positions) - +L.pnl) >= .1; };
+const cntW = (k, n, w, known = 0) => { const L = ledR(k); return L && +L.n > n && (!n || Math.abs(+L.pnl - known) >= .1) ? { cnt: +L.n, win: +L.win / +L.n * 100 } : { cnt: n, win: n ? w : null }; };
 function deskData(sc) {
     const d7 = new Date().setHours(0, 0, 0, 0) - 6 * 864e5, wk = (a, all) => { const n = byPos((a || []).filter((t) => +t?.ts >= d7)).length; return (all || []).length >= 40 && all.every((t) => +t?.ts >= d7) ? n + '+' : n; };
     const day = (a, f = () => true) => (a || []).filter((t) => t && isFinite(+t.pnl) && f(t)).map((t) => [+t.ts || 0, +t.pnl || 0]);
@@ -7108,8 +7120,8 @@ function deskData(sc) {
         const eq = liveEquity(x), sells = (x.recent || []).filter((t) => t?.side === 'SAT');
         const tr = (x.dlog || []).length ? x.dlog.map((d) => [new Date(d.day + 'T12:00:00').getTime(), +d.net || 0]) : day(x.recent, (t) => t.side === 'SAT');
         return { k: 'sp', n: 'Spot', i: 'i-coins', val: eq, cur: 'tl', today: (+x.today_pnl || 0) + (eq - (+x.equity || eq)), total: deskNet('spot') || 0, inPos: (x.positions || []).reduce((a, p) => a + (+p.value || 0), 0),
-            pos: (x.positions || []).map((p) => +p.pnl || 0), tr, win: x.win_rate ?? win(day(x.recent, (t) => t.side === 'SAT')), st: x.halted ? 'durdu' : x.paused ? 'beklemede' : spotEmpty(x) ? 'para yok' : spotLow(x) ? 'para yetersiz' : syHold() ? 'yeni alım kapalı' : 'çalışıyor', on: !x.halted && !x.paused && !spotLow(x) && !syHold(),
-            cnt: Math.max(+x.trades || 0, sells.length), n7: sells.filter((t) => +t.ts >= d7).length + ((x.recent || []).length >= 40 && x.recent.every((t) => +t.ts >= d7) ? '+' : '') };
+            pos: (x.positions || []).map((p) => +p.pnl || 0), tr, st: x.halted ? 'durdu' : x.paused ? 'beklemede' : spotEmpty(x) ? 'para yok' : spotLow(x) ? 'para yetersiz' : syHold() ? 'yeni alım kapalı' : 'çalışıyor', on: !x.halted && !x.paused && !spotLow(x) && !syHold(),
+            ...cntW('spot', Math.max(+x.trades || 0, sells.length), x.win_rate ?? win(day(x.recent, (t) => t.side === 'SAT')), +x.realized || 0), n7: sells.filter((t) => +t.ts >= d7).length + ((x.recent || []).length >= 40 && x.recent.every((t) => +t.ts >= d7) ? '+' : '') };
     }
     if (sc === 'gl') {
         const G = liveG(S?.gspotr), gs = S?.settings?.gspot || {};
@@ -7117,7 +7129,7 @@ function deskData(sc) {
             return null;
         const tr = day(G.trades, (t) => t.side === 'SAT'), d0 = new Date().setHours(0, 0, 0, 0);
         return { k: 'gl', n: 'Global', i: 'i-globe', val: Math.max(0, gReal(G)), cur: 'usd', today: tr.filter(t => t[0] >= d0).reduce((a, t) => a + t[1], 0), total: deskNet('global') || 0,
-            inPos: (G.positions || []).reduce((a, p) => a + (+p.val || 0), 0), pos: (G.positions || []).map((p) => +p.pnl || 0), tr, ...cntW('global', +G.sells || tr.length, G.win_rate ?? win(tr)),
+            inPos: (G.positions || []).reduce((a, p) => a + (+p.val || 0), 0), pos: (G.positions || []).map((p) => +p.pnl || 0), tr, ...cntW('global', +G.sells || tr.length, G.win_rate ?? win(tr), +G.realized || 0),
             st: gs.on === false ? 'kapalı' : gyHold() ? 'yeni alım kapalı' : 'çalışıyor', on: gs.on !== false && !gyHold() };
     }
     if (sc === 'ft' || sc === 'hs') {
@@ -7130,7 +7142,7 @@ function deskData(sc) {
         if (hs && !hsOn && !P.length && !(typeof hsSet === 'function' && hsSet().on))
             return null;
         return { k: sc, n: hs ? 'Hisse' : 'Futures', i: hs ? 'i-trend' : 'i-layers', val: hs ? fs[1] : hsOn ? fs[0] : +F.equity || 0, cur: 'usd', today: tr.filter(t => t[0] >= d0).reduce((a, t) => a + t[1], 0),
-            total: hs ? fp[1] : fp[0], inPos: P.reduce((a, p) => a + (+p.margin || 0) + (+p.pnl || 0), 0), pos: P.map((p) => +p.pnl || 0), tr, n7: wk((F.trades || []).filter((t) => f(t.sym)), F.trades), ...cntW(hs ? 'hisse' : 'fut', cn, cn ? cw / cn * 100 : null),
+            total: hs ? fp[1] : fp[0], inPos: P.reduce((a, p) => a + (+p.margin || 0) + (+p.pnl || 0), 0), pos: P.map((p) => +p.pnl || 0), tr, n7: wk((F.trades || []).filter((t) => f(t.sym)), F.trades), ...cntW(hs ? 'hisse' : 'fut', cn, cn ? cw / cn * 100 : null, CS.reduce((a, c) => a + (+c.realized || 0), 0)),
             st: F.dead ? 'durdu' : !F.on ? 'kapalı' : (hs ? hsHold() : S?.kyen?.closed === true) ? 'yeni giriş kapalı' : 'çalışıyor',
             on: !!F.on && !F.dead && (hs ? !hsHold() : S?.kyen?.closed !== true) };
     }
@@ -7142,7 +7154,7 @@ function deskData(sc) {
             return null;
         const tr = day(R.trades, (t) => t.side === 'SAT'), d0 = new Date().setHours(0, 0, 0, 0), P = R.positions || [], PM = byPos((R.trades || []).filter((t) => t.side === 'SAT'));
         return { k: 'mm', n: 'Simya', i: 'i-bolt', val: +R.value || 0, cur: 'usd', today: tr.filter(t => t[0] >= d0).reduce((a, t) => a + t[1], 0), total: deskNet('simya') || 0,
-            inPos: P.reduce((a, p) => a + (+p.val || +p.value || 0), 0), pos: P.map((p) => (+p.val || +p.value || 0) - (+p.cost || 0)), tr, n7: wk((R.trades || []).filter((t) => t.side === 'SAT'), R.trades), cnt: R.npos ?? PM.length, win: R.npos != null ? R.win_rate : winP(PM),
+            inPos: P.reduce((a, p) => a + (+p.val || +p.value || 0), 0), pos: P.map((p) => (+p.val || +p.value || 0) - (+p.cost || 0)), tr, n7: wk((R.trades || []).filter((t) => t.side === 'SAT'), R.trades), ...cntW('simya', R.npos ?? PM.length, R.npos != null ? R.win_rate : winP(PM), (R.coins || []).reduce((a, c) => a + (+c.realized || 0), 0)),
             st: !v.on ? 'kapalı' : !v.wallet ? 'cüzdanı bağla' : !v.real ? 'gerçek masa kapalı' : R.dead ? 'durdu' : R.gate ? 'yeni alım kapalı' : 'ajanlar avda',
             on: !!(v.on && v.wallet && v.real && !R.gate && !R.dead) };
     }
@@ -7178,7 +7190,7 @@ function deskBento(sc) {
     <div class="dbbar" title="nakit / pozisyonda"><i class="np" style="flex:${rk.toFixed(1)} 1 0"></i><i class="nc" style="flex:${(100 - rk).toFixed(1)} 1 0"></i></div>
     <div class="dbl"><span><i class="np"></i>pozisyonda ${fm(d.inPos)}</span><span><i class="nc"></i>boşta ${fm(Math.max(0, d.val - d.inPos))}</span></div></div>
   <div class="dbg">${mini('a', 'i-target', 'Açık pozisyon', String(d.pos.length), d.pos.length ? [up ? up + ' kârda' : '', dn ? dn + ' zararda' : ''].filter(Boolean).join(' · ') || 'başa baş' : 'şu an yok')}
-    ${mini('b', 'i-check', 'Kazanma', d.win == null ? '—' : '%' + nf(d.win, 0), (d.cnt ?? d.tr.length) ? (d.cnt ?? d.tr.length) + ' kapanış' : 'henüz kapanış yok')}
+    ${mini('b', 'i-check', 'Kazanma', d.win == null ? '—' : '%' + nf(d.win, 0), (d.cnt ?? d.tr.length) ? (d.k === 'gl' && cntOld('global') ? 'son ' : '') + (d.cnt ?? d.tr.length) + ' kapanış' : 'henüz kapanış yok')}
     ${mini('c', 'i-clock', 'Son 7 gün', `<span class="${cls(ws)}">${(ws > 0.004 ? '+' : ws < -0.004 ? '−' : '') + fm(Math.abs(ws))}</span>`, (d.n7 ?? n7) + ' kapanış')}
     <div class="dbm dbm-d"><span class="dbh"><i>${ic('i-chart')}</i>Günlük</span>${wk}</div></div>`;
 }

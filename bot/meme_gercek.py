@@ -1766,7 +1766,7 @@ def public(state):
     return {"on": R.get("on"), "gate": gate_text(state), "addr": R.get("addr"), "addrs": R.get("addrs") or [], "sol": round(R["sol"], 4), "solpx": R["solpx"], "value": R["value"],
             "start": R["start"], "start_ts": R.get("start_ts") or 0, "pnl": round(R["value"] - R["start"], 2) if R["start"] else 0, "dead": R["dead"], "err": R["err"],
             "sync": R.get("sync"), "positions": [{"mint": m, "sym": p["sym"], "ts": p["ts"], "cost": round(p["cost"], 2),
-                                                  "val": p.get("val", 0), "why": p["why"], "part": bool(p.get("part")),
+                                                  "val": p.get("val", 0), "np": not p.get("px"), "why": p["why"], "part": bool(p.get("part")),
                                                   "sold": round(_sold(p), 1), "man": bool(p.get("man")), "hand": bool(p.get("hand")),
             "est": bool(p.get("hand") or p.get("est"))} for m, p in R["pos"].items()],
             "trades": R["trades"][-40:][::-1], "log": R["log"][-40:][::-1], "equity_series": R["equity"][-200:], "fav": config.top_earners(R["trades"]),

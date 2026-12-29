@@ -1,10 +1,17 @@
 {
-  "version": "1.210.0",
+  "version": "1.210.1",
   "date": "2026-12-29",
   "notes": [
-    "Masaların toplam kâr/zararı bütün ekranlarda aynı; Özet toplamı Simya'nın eski zararını da içerir. Tutarlar artık saydırılmaz. Spot alım yapamıyorsa ŞART TAMAM yerine sebebi yazar."
+    "Masaların toplamı daha sağlam sayılıyor; Spot neden almadığını yazıyor. Eğilim kuralı 5 yıllık testte kaldı."
   ],
   "history": [
+    {
+      "version": "1.210.1",
+      "date": "2026-12-29",
+      "notes": [
+        "Masaların toplamı daha sağlam sayılıyor; Spot neden almadığını yazıyor. Eğilim kuralı 5 yıllık testte kaldı."
+      ]
+    },
     {
       "version": "1.210.0",
       "date": "2026-12-29",
@@ -114,14 +121,6 @@
       "notes": [
         "Videodaki hatalar düzeltildi: taşan yazı, kesilen kutucuklar, çelişen zarar sınırı ve kademe tutarları, tarihsiz kayıtlar",
         "Açılış ve sekme geçişleri hızlandı; botun 50 dakikada bir oturum değişimindeki beklemesi kısaltıldı"
-      ]
-    },
-    {
-      "version": "1.207.3",
-      "date": "2026-12-28",
-      "notes": [
-        "Yeni yatırılan para Simya'ya giderken Simya alıma kapalıysa artık ekranda uyarı var: para SOL olarak bekler.",
-        "İngilizcede Türkçe kalan yazılar tamamlandı."
       ]
     }
   ]
