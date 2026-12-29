@@ -4,6 +4,7 @@ Son güncelleme: 29.12.2026 · sürüm 1.210.5. İşi bırakan bu dosyayı günc
 Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 
 ## İş günlüğü (en yeni üstte; her iş biter bitmez yazılır, son 20 kayıt kalır)
+- 29.12 19:33 · KARAR (Mustafa) · Atılım'da VWAP açık kalır, Simya'nın toplam zarar sınırı olduğu gibi kalır. Risk kendisine anlatıldı; kapatma / düşürme önerisi yeniden yapılmaz.
 - 29.12 19:30 · BİTTİ · Hesaplar arası devir sistemi: `tools/devir.py` + `CLAUDE.md` başındaki kural; Masal, 18-veri, yazdera, mizan depolarına kondu.
 - 29.12 19:20 · BİTTİ · 1.210.5: Simya'da (ve Futures'ta) cüzdan / borsa listesi gecikince yanlış stop, fazla satış, çift maliyet ve sahte yatırma önlendi. `tools/test_gecikme.py`: eski kod 17 denemenin 13'ünde yanlıştı. Dört turda bağımsız denetlendi (son tur temiz). Gerçek işlemde henüz görülmedi.
 - 29.12 19:06 · BİTTİ · 1.210.4: Simya'da eldeki tokene uygulamadan ekleme yapılınca cüzdan okuması gecikirse tokenin yanlışlıkla satılması önlendi (emir tarafında, küçük; testte önce hata gösterildi, sonra düzeldi). İkinci göz denetimi yapılmadı.
