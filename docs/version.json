@@ -1,12 +1,17 @@
 {
-  "version": "1.209.4",
-  "date": "2026-12-28",
+  "version": "1.210.0",
+  "date": "2026-12-29",
   "notes": [
-    "Ekran tutarlılığı: parası yetmeyen Spot \"para yetersiz\" yazar, kapanış sayıları aynı hesapla, Hisse sekmesi kuruşlu",
-    "Atılım: test sonucu gerçek ücret ve temkinli hesap aralığıyla, en büyük düşüşle birlikte",
-    "Simya toplamı hangi tarihten beri sayıldığını yazar"
+    "Masaların toplam kâr/zararı bütün ekranlarda aynı; Özet toplamı Simya'nın eski zararını da içerir. Tutarlar artık saydırılmaz. Spot alım yapamıyorsa ŞART TAMAM yerine sebebi yazar."
   ],
   "history": [
+    {
+      "version": "1.210.0",
+      "date": "2026-12-29",
+      "notes": [
+        "Masaların toplam kâr/zararı bütün ekranlarda aynı; Özet toplamı Simya'nın eski zararını da içerir. Tutarlar artık saydırılmaz. Spot alım yapamıyorsa ŞART TAMAM yerine sebebi yazar."
+      ]
+    },
     {
       "version": "1.209.4",
       "date": "2026-12-28",
@@ -117,14 +122,6 @@
       "notes": [
         "Yeni yatırılan para Simya'ya giderken Simya alıma kapalıysa artık ekranda uyarı var: para SOL olarak bekler.",
         "İngilizcede Türkçe kalan yazılar tamamlandı."
-      ]
-    },
-    {
-      "version": "1.207.2",
-      "date": "2026-12-28",
-      "notes": [
-        "Menüde bir yere dokununca ekranın iki kez açılmış gibi yanıp sönmesi düzeltildi.",
-        "Özet ile Asistan, Spot ile çalışma modu artık aynı simgeyi kullanmıyor."
       ]
     }
   ]

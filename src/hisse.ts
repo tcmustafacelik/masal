@@ -86,7 +86,7 @@ function renderHisse(): string {
 
 function hsTile(s: string, on: boolean): string {
   const t = HS_TEST[s], l = hsLev(s);
-  const sub = [l ? l + 'x' : '', t ? (t[0] >= 0 ? '+' : '') + nf(t[0], 0) + '%' : ''].filter(Boolean).join(' · ');
+  const sub = [l ? l + 'x' : '', t ? (t[0] >= 0 ? '+' : '−') + '%' + nf(Math.abs(t[0]), 0) : ''].filter(Boolean).join(' · ');
   return `<button type="button" class="hst${on ? ' on' : ''}${t ? (t[0] > 0 && t[1] > 0 ? ' up' : t[0] < 0 ? ' dn' : '') : ''}" data-s="${escH(s)}">${cico(s + '-USDT')}<b>${escH(s)}</b><small>${sub || '—'}</small></button>`;
 }
 

@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""1.210.0: her masanın toplam kâr/zararı bütün ekranlarda tek yerden (deskNet) gelir. Kaynak denetimi + node'da hesap (kurgu rakamlar)."""
+import json
+import os
+import re
+import subprocess
+import sys
+
+R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+rd = lambda p: open(os.path.join(R, p), encoding="utf-8").read()
+app, mm = rd("src/app.ts"), rd("src/meme.ts")
+bad, n = [], 0
+
+
+def ok(c, t):
+    global n
+    n += 1
+    if not c:
+        bad.append(t)
+
+
+js = rd("docs/app.js")
+i = js.index("const ledR")
+j = js.index("function futPnlSplit")
+kod = "let S=null;const liveEquity=x=>x.equity,spotBase=x=>x.start_cash,liveG=x=>x,liveF=x=>x,isStk=s=>s==='NVDA',mmR=()=>S.memer,mmLocked=()=>false;" + js[i:j]
+kod += """
+const D={strategies:{live:{equity:100,start_cash:100,positions:[],recent:[]}},gspotr:{pnl:-9},levr:{pnl:2,coins:[{inst:'NVDA-USDT',realized:-1}],trades:[],positions:[{sym:'BTC',pnl:0.5},{sym:'NVDA',pnl:-0.25}]},
+ memer:{start:1,pnl:0.01,coins:[],positions:[{val:3,cost:2}]},denr:{total:1,upl:-0.5},
+ pnl:{spot:{n:4,pnl:-70},global:{n:5,pnl:0.07},fut:{n:10,pnl:1.5},hisse:{n:13,pnl:0.5},simya:{n:68,pnl:-40}}};
+const K=['spot','global','fut','hisse','simya','atilim'],o=[];S=D;o.push(K.map(deskNet));
+S={...D,pnl:{}};o.push(K.map(deskNet));S={strategies:{}};o.push(K.map(deskNet));console.log(JSON.stringify(o));"""
+o = json.loads(subprocess.run(["node", "-e", kod], capture_output=True, text=True, check=True).stdout)
+ok(o[0] == [-70, -9, 2, 0.25, -39, 0.5], f"defterli toplamlar: {o[0]}")
+ok(o[1] == [0, -9, 0.5, -1.25, 1, 0.5], f"defter yokken masanın listesi: {o[1]}")
+ok(all(v is None for v in o[2]), f"veri yoksa boş: {o[2]}")
+ok(not re.search(r"R2\.pnl|MR\.pnl|\+GS\.pnl|fpS\[0\]=|liveEquity\(sp\)-spotBase\(sp\)", app), "ekran kendi toplamını hesaplıyor (deskNet kullan)")
+ok(app.count("deskNet(") >= 12 and "deskNet('simya')" in mm, "ekranlar deskNet kullanmıyor")
+ok("tarihinden beri" not in app and "since: R.start" not in app, "Simya toplamı sıfırlama tarihinden sayılıyor")
+ok("Masada 16 TL" not in rd("tools/en_src.py"), "çeviri örneğinde gerçek bakiye")
+print("KALDI: " + " · ".join(bad) if bad else f"{n} kontrol geçti")
+sys.exit(1 if bad else 0)

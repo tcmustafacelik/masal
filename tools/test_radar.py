@@ -83,7 +83,7 @@ chk(q[4][0][0] == kap and "Masa kapalı" in q[4][1], "masa kapanmışsa yazılma
 chk(q[5][0][1] == kap and "Masa kapalı" in q[5][1], "kayıt çakışıp yinelenince de son hâl söylenir")
 h = rd("docs/hareket.js")
 chk(not re.search(r"cloudPatch|cloudPut|tfetch|fetch\(|localStor|S\.settings", h), "hareket katmanı veri okuyor / yazıyor")
-chk(re.search(r"function mvCount\(key, el\) \{\s*if \(LANG !== 'tr'\)\s*return;", h) and "n._s !== st.src" in h, "sayaç İngilizcede çalışmaz, yeni veride hemen bırakır")
+chk("mvCount" not in h and "mvNum" not in h, "para tutarı saydırılmaz (yarı yolda yanlış tutar görünür)")
 chk("prefers-reduced-motion" in h and "mvLess.matches" in h, "hareketi azalt ayarı")
 c = rd("docs/index.html")
 chk(c.index('src="hareket.js') < c.index('src="app.js') and "hareket.js" in rd("docs/sw.js") and "hareket" in rd("tools/surum.py") and "docs/hareket.js" in rd(".github/workflows/denetim.yml"), "hareket.js yayın listelerinde")

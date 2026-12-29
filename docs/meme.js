@@ -212,16 +212,16 @@ function renderMeme() {
         : miss ? `<div class="mmbind bad"><span class="mbi">${ic('i-stop')}</span><div class="mbx"><b>Ayardaki adres cüzdanla tutmuyor</b>
       <small>Kayıtlı adres: <code>${escH(mmShort(String(v.wallet)))}</code>. Gizli ayardaki anahtar bu adresin değil; bot işlem yapmaz. Bağlantıyı kaldırınca bot doğru adresleri gösterir.</small></div>
       <button type="button" class="btn" id="mmUnbind">${ic('i-del')}Bağlantıyı kaldır</button></div>` : '';
-    const trd = real ? (R.coins || []).reduce((a, c) => a + (+c.realized || 0), 0) + (R.positions || []).reduce((a, p) => a + (+p.val || 0) - (+p.cost || 0), 0) : 0;
+    const trd = real ? deskNet('simya') || 0 : 0, sinc = real && R.start_ts ? dt(+R.start_ts).split(' ')[0] : '';
     const rst = real && R.dead ? `<p class="mnote" data-al="1">${ic('i-info')}Yeniden başlatınca masa yeniden alım yapar ve bugünden itibaren ${U(+v.max_loss || 0, 0)} daha kaybedebilir.</p>
       <button type="button" class="btn${MM_RST ? ' kwarn' : ' primary'}" id="mmRst">${ic('i-refresh')}${MM_RST ? 'Emin misin? Tekrar dokun' : 'Yeniden başlat'}</button>`
-        : real && R.start && Math.abs(pnl - trd) >= 2 ? `<p class="mnote">${ic('i-info')}Cüzdan farkı, cüzdana giren çıkan parayı da içerebilir. Botun alım satım sonucu ayrı satırda.</p>
+        : real && R.start && Math.abs(pnl - trd) >= 2 ? `<p class="mnote">${ic('i-info')}Cüzdan farkı yalnız son sıfırlamadan beri sayılır, giren çıkan parayı da içerebilir. Botun gerçek sonucu Toplam kâr/zarar satırında.</p>
       <button type="button" class="btn${MM_RST ? ' kwarn' : ''}" id="mmRst">${ic('i-refresh')}${MM_RST ? 'Emin misin? Tekrar dokun' : 'Cüzdan farkını bugünden say'}</button>` : '';
     const steps = `<button type="button" class="hson mmon${v.real ? ' on' : ''}" id="mmReal"><span>${ic('i-power')}</span><div><b>Gerçek masa ${v.real ? 'AÇIK' : 'KAPALI'}</b><small>${v.real ? (real && R.dead ? 'masa durdu; Yeniden başlat ile açılır' : real && R.gate ? 'yeni otomatik alım kapalı; satışlar sürer' : 'sinyal gelince Simya cüzdanından alır') : 'sinyaller izlenir, para kullanılmaz'}</small></div><i class="track"><i></i></i></button>`;
     const info = `<div class="xfs"><div class="xinfo mminfo">
       <div>${ic('i-wallet')}<span>Cüzdan</span><b>${real ? U(val, 2) : lk ? 'kilitli' : '—'}${real ? tlx(val) : ''}</b></div>
-      <div>${ic('i-pnl')}<span>Cüzdan farkı</span><b class="${cls(pnl)}">${real && R.start ? sgn(pnl) + ' USDT' : '—'}</b></div>
-      ${real && R.start ? `<div>${ic('i-chart')}<span>Alım satımdan</span><b class="${cls(trd)}">${sgn(trd)} USDT</b></div>` : ''}
+      ${real && R.start ? `<div>${ic('i-chart')}<span>Toplam kâr/zarar</span><b class="${cls(trd)}">${sgn(trd)} USDT</b></div>` : ''}
+      <div>${ic('i-pnl')}<span>Cüzdan farkı${sinc ? ` · ${sinc} sonrası` : ''}</span><b class="${cls(pnl)}">${real && R.start ? sgn(pnl) + ' USDT' : '—'}</b></div>
       <div>${ic('i-coins')}<span>SOL</span><b>${real ? nf(+R.sol || 0, 4) + ' SOL' : '—'}</b></div>
       <div class="mmadrow" id="mmAdr" role="button">${ic(MM_ULK ? 'i-link' : 'i-lock')}<span>Adres</span><b>${real && R.addr ? mmShort(String(R.addr)) : '—'}</b></div>
       ${MM_ULK && v.wallet ? `<div class="mmulk"><code class="adr1">${escH(String(v.wallet))}</code><div class="mmub"><button type="button" class="btn" id="mmCp">${ic('i-copy')}Kopyala</button><button type="button" class="btn" id="mmUnbind2">${ic('i-del')}Değiştir</button></div><small>Kilit açık: 60 saniye sonra kendiliğinden kapanır.</small></div>` : ''}
@@ -239,7 +239,7 @@ function renderMeme() {
     const trA = ((real ? R.trades : M.trades) || []).slice(0, 40), tr = nCut('mmtr', trA, (t) => t.side === 'SAT' ? +t.pnl || 0 : null);
     const trow = tr.map((t) => {
         const sell = t.side === 'SAT';
-        const why = String(t.reason || '').replace(/%(\d+)'i satıldı.*$/, '%$1 satıldı').replace(/\s*\(([^)]*)\)?\s*$/, ' · $1').replace(/%([-+−])(\d)/g, (_, k, d) => (k === '+' ? '+' : '−') + '%' + d);
+        const why = String(t.reason || '').replace(/%(\d+)'i satıldı.*$/, '%$1 satıldı').replace(/\s*\(([^)]*)\)?\s*$/, ' · $1').replace(/%([-+−])(\d)/g, (_, k, d) => (k === '+' ? '+' : '−') + '%' + d).replace(/(\d)\.(\d)/g, '$1,$2');
         return `<div class="row mmtr">${mmTok(t.sym)}<div class="mid"><b><span class="sy">${mmSym(t.sym, t.mint)}</span><i class="kd ${sell ? 'ls' : 'lu'}">${sell ? 'SAT' : 'AL'}</i></b>${fChips(escH(ago(+t.ts) + (why ? ' · ' + why : '')))}</div>
       <div class="end"><b>${U(+t.usd || 0, 2)}</b>${sell ? `<span class="est ${cls(+t.pnl || 0)}">${sgn(+t.pnl || 0)} · ${spc(+t.pct || 0, 1)}</span>` : ''}</div></div>`;
     }).join('');

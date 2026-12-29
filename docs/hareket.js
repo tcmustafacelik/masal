@@ -30,50 +30,6 @@ function mvKeep(key, el, wait = 0) {
     }
     return true;
 }
-function mvNum(s) {
-    const m = /^([^\d]*)(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d+))?([^\d]*)$/.exec(s);
-    if (!m)
-        return null;
-    return [m[1], +(m[2].replace(/\./g, '') + '.' + (m[3] || '0')), (m[3] || '').length, m[4]];
-}
-const MV_CNT = new Map();
-function mvCount(key, el) {
-    if (LANG !== 'tr')
-        return;
-    const n = el.firstChild;
-    if (!n || n.nodeType !== 3)
-        return;
-    const run = n._mv;
-    if (run && run.last === n.nodeValue)
-        return;
-    const s = n.nodeValue || '', old = MV_VAL.get(key);
-    if (old === s)
-        return;
-    MV_VAL.set(key, s);
-    const b = mvNum(s), a = old == null ? null : mvNum(old), now = performance.now();
-    if (!b || !b[1] || (old != null && (!a || a[0] !== b[0] || a[3] !== b[3] || a[2] !== b[2])))
-        return;
-    if (now - (MV_CNT.get(key) ?? -1e9) < 3000)
-        return;
-    MV_CNT.set(key, now);
-    const from = a ? a[1] : 0, d = 350, st = { last: s, src: n._s };
-    n._mv = st;
-    const step = (t) => {
-        if (!n.isConnected || n.nodeValue !== st.last || n._s !== st.src || n._mv !== st) {
-            if (n._mv === st)
-                delete n._mv;
-            return;
-        }
-        const k = Math.min(1, Math.max(0, (t - now) / d)), e = 1 - Math.pow(1 - k, 3);
-        st.last = k < 1 ? b[0] + nf(from + (b[1] - from) * e, b[2]) + b[3] : s;
-        n.nodeValue = st.last;
-        if (k < 1)
-            requestAnimationFrame(step);
-        else
-            delete n._mv;
-    };
-    step(now);
-}
 function mvTab(key, g) {
     const bs = [...g.children].filter(b => b.tagName === 'BUTTON'), i = bs.findIndex(b => b.classList.contains('on')), old = MV_VAL.get(key);
     if (i < 0) {
@@ -115,7 +71,6 @@ function mvScan() {
         root.querySelectorAll('.deck,.stabs,.seg,.nseg,.ocur').forEach((g, i) => mvTab(`${kb}t${i}${g.className}`, g));
         if (id === 'dnav' || id === 'qsh')
             return;
-        root.querySelectorAll('.obig strong,.dbv strong,.dngv strong,.kvht b').forEach((e, i) => mvCount(`${kb}n${i}`, e));
         const first = (k) => { const nk = k + '#' + o.n; if (MV_SEEN.has(nk))
             return false; MV_SEEN.add(nk); if (MV_SEEN.has(k) && now - o.t > 1200)
             return false; MV_SEEN.add(k); return true; };

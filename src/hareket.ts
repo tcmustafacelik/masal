@@ -1,5 +1,5 @@
-/* Küçük hareketler (1.209.0, iki temada): dolan halka, sayaç, büyüyen çubuk, sekme geçişi, "Kopyalandı" onayı, iskelet ekran.
-   YALNIZ görünüm: ayar / emir / aktarım okumaz, yazmaz. Hareketler element.animate ile çalışır; sayfanın yapısını değiştirmez,
+/* Küçük hareketler (1.209.0, iki temada): dolan halka, büyüyen çubuk, sekme geçişi, "Kopyalandı" onayı, iskelet ekran.
+   YALNIZ görünüm: ayar / emir / aktarım okumaz, yazmaz. Para tutarı SAYDIRILMAZ (1.210.0: yarı yolda yanlış tutar okunuyordu). Hareketler element.animate ile çalışır; sayfanın yapısını değiştirmez,
    bu yüzden canlı veri kartı yeniden kurunca hareket baştan oynamaz: kaldığı yerden sürer (MV kaydı). "Hareketi azalt" açıksa hiçbiri oynamaz.
    Ayrı dosya (docs/hareket.js): app.js'teki yardımcıları yalnız çalışırken kullanır; mvKur() app.js sonunda çağrılır. */
 type MvRec = {el: Element, t: number, d: number, kf: Keyframe[], ps?: string};
@@ -21,33 +21,6 @@ function mvKeep(key: string, el: Element, wait = 0): boolean {
   return true;
 }
 
-/** Yazıdaki tek sayı: [ön, değer, ondalık, son]; sayı yoksa ya da birden çoksa null */
-function mvNum(s: string): [string, number, number, string] | null {
-  const m = /^([^\d]*)(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d+))?([^\d]*)$/.exec(s); if (!m) return null;
-  return [m[1], +(m[2].replace(/\./g, '') + '.' + (m[3] || '0')), (m[3] || '').length, m[4]];
-}
-const MV_CNT = new Map<string, number>();
-/** Sayaç: rakam eski değerden yenisine sayar. Yazıya başkası dokunursa (yeni veri, gizle) hemen bırakır */
-function mvCount(key: string, el: Element) {
-  if (LANG !== 'tr') return; // İngilizcede yazı sonradan çevrilir (1.234 → 1,234): sayaç araya girerse tutar yanlış okunur
-  const n = el.firstChild as Text; if (!n || n.nodeType !== 3) return;
-  const run = (n as any)._mv; if (run && run.last === n.nodeValue) return; // zaten sayıyor
-  const s = n.nodeValue || '', old = MV_VAL.get(key); if (old === s) return;
-  MV_VAL.set(key, s);
-  const b = mvNum(s), a = old == null ? null : mvNum(old), now = performance.now();
-  if (!b || !b[1] || (old != null && (!a || a[0] !== b[0] || a[3] !== b[3] || a[2] !== b[2]))) return;
-  if (now - (MV_CNT.get(key) ?? -1e9) < 3000) return; // canlı fiyat saniyede birkaç kez değişebilir: telefonu yorma
-  MV_CNT.set(key, now);
-  const from = a ? a[1] : 0, d = 350, st = {last: s, src: (n as any)._s}; (n as any)._mv = st;
-  const step = (t: number) => {
-    if (!n.isConnected || n.nodeValue !== st.last || (n as any)._s !== st.src || (n as any)._mv !== st) {if ((n as any)._mv === st) delete (n as any)._mv; return}
-    const k = Math.min(1, Math.max(0, (t - now) / d)), e = 1 - Math.pow(1 - k, 3);
-    st.last = k < 1 ? b[0] + nf(from + (b[1] - from) * e, b[2]) + b[3] : s; n.nodeValue = st.last;
-    if (k < 1) requestAnimationFrame(step); else delete (n as any)._mv;
-  };
-  step(now);
-}
-
 /** Seçili sekme / kutucuk: ışıklı zemin eski yerinden yenisine kayar (yalnız geçiş sürerken görünen ::before) */
 function mvTab(key: string, g: Element) {
   const bs = [...g.children].filter(b => b.tagName === 'BUTTON'), i = bs.findIndex(b => b.classList.contains('on')), old = MV_VAL.get(key);
@@ -65,7 +38,7 @@ const MV_BARS: [string, (i: number) => Keyframe[], number][] = [
   ['.wkb i', () => [{transform: 'scaleY(0)', transformOrigin: '50% 100%'}, {transform: 'none', transformOrigin: '50% 100%'}], 35],
   ['.kvb i,.bar2 i,.rb i,.dnb u,.dnrb u', () => [{transform: 'scaleX(0)', transformOrigin: '0 50%'}, {transform: 'none', transformOrigin: '0 50%'}], 25],
   ['.kvbar,.dbbar', () => [{clipPath: 'inset(0 100% 0 0)'}, {clipPath: 'inset(0 0 0 0)'}], 0]];
-/** Her çizimden sonra: yalnız görünen ekran taranır. Çubuk ve halka ekran açılınca bir kez oynar; sonraki veri yenilemesinde yalnız değişen halka / rakam kayar */
+/** Her çizimden sonra: yalnız görünen ekran taranır. Çubuk ve halka ekran açılınca bir kez oynar; sonraki veri yenilemesinde yalnız değişen halka kayar */
 function mvScan() {
   if (mvOff()) return;
   const now = performance.now(), live = new Set<string>();
@@ -75,7 +48,6 @@ function mvScan() {
     const kb = id + v;
     root.querySelectorAll('.deck,.stabs,.seg,.nseg,.ocur').forEach((g, i) => mvTab(`${kb}t${i}${g.className}`, g));
     if (id === 'dnav' || id === 'qsh') return;
-    root.querySelectorAll('.obig strong,.dbv strong,.dngv strong,.kvht b').forEach((e, i) => mvCount(`${kb}n${i}`, e));
     const first = (k: string) => {const nk = k + '#' + o.n; if (MV_SEEN.has(nk)) return false; MV_SEEN.add(nk); if (MV_SEEN.has(k) && now - o.t > 1200) return false; MV_SEEN.add(k); return true};
     root.querySelectorAll('.ring .fg').forEach((e, i) => {
       const k = `${kb}r${i}`, val = e.getAttribute('stroke-dasharray') || '', old = MV_VAL.get(k), f = first(k); MV_VAL.set(k, val);
