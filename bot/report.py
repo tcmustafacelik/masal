@@ -10,7 +10,7 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "summary.jso
 
 # Herkese açık özette gösterilmeyen ayarlar (para tutarları, cüzdan, kara liste, istekler): uygulama kilidi açınca
 # şifreli kutudaki tam ayarları kullanır
-BOT_VER = "1.211.2"
+BOT_VER = "1.212.0"
 _PRIVATE = {"deneme", "budget", "kasa", "real_total", "target", "xfer", "ban", "fav", "notify", "sell", "buy", "convert", "liquidate",
             "xfer_req", "xfer_cancel", "dust", "desk_cmd", "kural_req", "test_req", "clear", "clear_all", "topup"}
 _PRIVATE_SUB = {"lev": ("real_budget", "max_loss", "real", "real_reset", "cross_ok", "ret", "add_fold"),
@@ -370,6 +370,7 @@ def build(state, S=None):
             "recent": s["trades"][-40:][::-1],
             "equity_series": equity_series(s),
             "halted": s["halted"], "halt_reason": s["halt_reason"], "blocked_today": s["blocked_today"],
+            "yen_hold": bool(s.get("yen_hold")),  # Spot yenileyici yeni alımı kapalı tutuyor (Ajan masası da bunu okur)
             "watch": s.get("watch") if live else None,
             # emir günlüğü (9) ve Ajan nöbeti (7): engellenen alımlar, günlük sayım, lot çarpanı, bekleyen kilitler
             "blk": (s.get("blk") or [])[-60:][::-1] if live else None,
@@ -387,7 +388,7 @@ def build(state, S=None):
         "risk": config.RISK, "fee": config.FEE_RATE, "slippage": config.SLIPPAGE,
         "universe": state.get("universe", []), "strategies": strategies, "settings": _no_viop_secret(S), "okx": state.get("okx"), "perf": state.get("perf"), "bot_ver": BOT_VER, "hsec": _hsec(state), "kyen": _kyen(state, S), "gyen": _gyen(state), "syen": _syen(state), "krl": _krl(state), "egl": _egl(state), "bkt": _bkt(state), "lev": _lev(state), "xfer": _xfer(state, S), "levr": _levr(state), "meme": _meme(state, S), "memer": _memer(state),
         "gspot": _gs(state, "gspot"), "gspotr": _gs(state, "gspotr"), "haber": _haber(), "piyasa": _piyasa(),
-        "pnl": _pnl(state), "port": _port(state),
+        "pnl": _pnl(state), "port": _port(state), "alkac": __import__("bot.alkac", fromlist=["public"]).public(state),
     }
     if "live" in strategies:  # şifre yoksa kutu boş kalır (vault.seal None): gerçek hesap bilgisi açıkta yazılmaz
         # Gerçek hesap bilgileri herkese açık sayfada şifreli durur; uygulama OKX şifresiyle çözer
@@ -401,6 +402,7 @@ def build(state, S=None):
         # sayacı kalır; kilit açılınca uygulama kutudaki tam lev'i kullanır (eski özet: lev zaten açıktaysa kutu boş, ekran bozulmaz)
         lev_ = out.pop("lev", None)
         pnl_, port_ = out.pop("pnl", None), out.pop("port", None)  # 1.183.2: net defter ve portföy (bakiye) yalnız kutuda
+        alk_ = state.get("alkac") if isinstance(state.get("alkac"), dict) else None
         if isinstance(mm_, dict):
             out["meme"] = {"stats": mm_.get("stats"), "golge": mm_.get("golge"), "liq": mm_.get("liq"), "yas": mm_.get("yas"), "kay": mm_.get("kay")}  # deneme sayacı: yalnız sayılar, token adı yok
         if isinstance(gs_, dict):
@@ -410,7 +412,7 @@ def build(state, S=None):
         # Sıkıştırılıp şifrelenen tam kutu (uygulama 1.82+ bunu okur): şifreli veri sıkışmadığı için önce sıkıştırılır
         denr_ = _denr(state)
         out["live_z"] = vault.seal({"kiyas": _kiyas(state, S, lv, gsr_, levr_, memr_, denr_, pnl_), "strategy": lv, "okx": okx_, "xfer": xfer_, "lev": lev_, "levr": levr_, "gspotr": gsr_, "memer": memr_, "meme": mm_, "gspot": gs_,
-                                    "settings": _no_viop_secret(S), "etkin": _etkin(state, S), "pnl": pnl_, "port": port_, "denr": denr_}, z=True, level=1)  # her turda yazılır: en hızlı sıkıştırma
+                                    "settings": _no_viop_secret(S), "etkin": _etkin(state, S), "pnl": pnl_, "port": port_, "denr": denr_, "alkac": alk_}, z=True, level=1)  # her turda yazılır: en hızlı sıkıştırma
         out["settings"] = public_settings(S)  # tam ayarlar şifreli kutuda; açıkta yalnız gizli olmayan alanlar
         # Eski biçimdeki yedek kutu (live_enc) artık yazılmıyor: uygulama 1.82'den beri sıkıştırılmış kutuyu okuyor; özet ~%30 küçüldü
         from .transfer import ADDR_SRC  # adres değil, yalnız nereden okunduğu ("gizli" / "kod")

@@ -983,7 +983,16 @@ def _loss_floor(R, cfg, loss):
         # 1.208.2: çekilen para kayıttaki başlangıç + kârı aşmış, kayıt sıfıra inmiş: eskiden ayardaki büyük sınır aynen
         # kalıyordu. Masada gerçekten duran paraya göre küçülür. 1 USDT'nin altında işlem açılamaz: durma da tetiklenmez.
         eq, dd = max(0.0, float(R.get("eq") or 0)), R["peak"] - loss
-        limit = min(ml, kaldirac.CORE_MAX_LOSS * (eq + dd) if eq >= 1 else dd + max(0.01, kaldirac.CORE_MAX_LOSS * eq))  # eskisinden gevşek olmaz
+        # 1 USDT altında işlem açılamaz: durma tetiklenmesin diye sınır çekilmenin hemen üstünde kalır.
+        # 1 USDT ve üstünde sınır, zirvedeki paranın %70'i. İki kural 1 USDT'de aynı sayıya yaklaşır (kopukluk yok).
+        raw = kaldirac.CORE_MAX_LOSS * (eq + dd)
+        limit = min(ml, raw if eq >= 1 else max(raw, dd + max(0.01, kaldirac.CORE_MAX_LOSS * eq)))
+        if eq < 1:
+            limit = min(ml, dd + max(0.01, kaldirac.CORE_MAX_LOSS * eq))
+            # kopukluk: 1 USDT'nin hemen altında sınır, 1 USDT'deki sınırdan birden gevşemesin
+            at1 = min(ml, kaldirac.CORE_MAX_LOSS * (1 + dd))
+            if dd < at1:
+                limit = min(limit, at1)
         return R["peak"] - limit, limit
     limit = max(loss_cap(ml, base), kaldirac.CORE_MAX_LOSS * base)
     return R["peak"] - limit, limit

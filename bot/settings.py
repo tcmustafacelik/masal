@@ -84,6 +84,8 @@ DEFAULTS = {
     "spot": {"yen": True, "hand_sync": True},
     "kural": {"long_in": [], "long_out": []},  # kendi kuralım (şema: config.STRATEGIES["kural"]); boş liste = varsayılan örnek
     "notify": {"enabled": False, "topic": "", "trades": True, "alerts": True, "daily": True, "money": True, "rules": True, "daily_hour": 21, "cleared": 0},
+    # Al-kaç: kilitli kâr ve ortak açık işlem sınırı. Kapıları açmaz (90 günlük test eksi). fix 1 olunca kullanıcının anahtarı geçerli.
+    "alkac": {"on": True, "fix": 0, "lock_pct": 40, "cap_pct": 70},
 }
 
 
@@ -136,7 +138,7 @@ _FILE = {"key": None, "data": None}  # açılmış ayar dosyası: mtime/boyut de
 MEME_GUARD_SW = ("gate", "ladder_on", "need_lp_lock", "no_authority")
 MEME_GUARD_NUM = {"be_pct": (1, 1000), "tp1_pct": (1, 1000), "tp1_part": (1, 100), "tp2_pct": (1, 1000), "tp2_part": (1, 100), "tp3_pct": (1, 1000), "tp3_part": (1, 100), "max_top10": (0, 100), "min_age_min": (5, 1440)}
 # Bozuk gelirse varsayılanı zararsız olan alanlar (görünüm, bildirim, tek seferlik istek listeleri)
-_SOFT = {"deneme", "spot", "hisse", "meme", "avci", "clear_all", "ban", "haber_mode", "lang", "theme", "accent", "notify", "dust", "buy", "desk_cmd", "kural_req", "xfer_cancel", "xfer_req", "sell", "convert", "clear", "liquidate", "kural"}
+_SOFT = {"deneme", "spot", "hisse", "meme", "avci", "alkac", "clear_all", "ban", "haber_mode", "lang", "theme", "accent", "notify", "dust", "buy", "desk_cmd", "kural_req", "xfer_cancel", "xfer_req", "sell", "convert", "clear", "liquidate", "kural"}
 # ("kural" bozuk gelirse bot durmaz: strateji "grid"e düşer, bkz. kural_rules · "haber_mode" bozuk gelirse temkinli olan "yasak" geçerlidir)
 _SOFT_PATHS = ("lev.kural", "lev.kural_on", "xfer.auto_split", "xfer.meme_on", "xfer.meme_pct", "lev.add_fold", "gspot.add_fold", "gspot.yen", "gspot.reset", "lev.lad_on", "risk.port_fix")  # Futures kendi kuralım: türü bozuk gelirse bot durmaz, kural kullanılmaz
 
@@ -364,6 +366,11 @@ def scale(s):
         except (TypeError, ValueError):
             pass
     risk_fix(s.get("risk"))
+    try:
+        from . import alkac
+        alkac.fix(s)
+    except Exception:
+        pass
     m = s.get("meme")
     if isinstance(m, dict) and int(float(m.get("safe_fix") or 0)) < 2:
         # 1.192.2 (Mustafa'nın isteği): zarar kes en çok %25, toplam zarar freni kapalıysa 10 USDT. Uygulama aynı değerleri bir kez

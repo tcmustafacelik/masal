@@ -1,11 +1,21 @@
 {
-  "version": "1.211.2",
+  "version": "1.212.0",
   "date": "2026-12-29",
   "notes": [
-    "Hepsini durdur açıkken nöbetçi artık 'Fren devrede' diyor (eskiden 'sakin' yazıyordu).",
-    "Dar telefonlarda masa tutarları kesilmiyor; fren bildirimi ve eksik İngilizce düzeldi. Alım satım ve fren kuralları aynı."
+    "Ekranlar masaların gerçek durumunu yazar: Spot yenileyicisi, Atılım, kilit ve İngilizce.",
+    "Al-kaç açılır: kârın bir kısmı kilitlenir, açık işlem sınırı yeni alımı durdurur. 90 günlük test eksi olduğu için kapılar açılmadı.",
+    "Atılım eksik parayla başlayınca kalan bütçe ona ayrılır; Simya bakiyesi ve Futures zarar sınırı düzeltildi."
   ],
   "history": [
+    {
+      "version": "1.212.0",
+      "date": "2026-12-29",
+      "notes": [
+        "Ekranlar masaların gerçek durumunu yazar: Spot yenileyicisi, Atılım, kilit ve İngilizce.",
+        "Al-kaç açılır: kârın bir kısmı kilitlenir, açık işlem sınırı yeni alımı durdurur. 90 günlük test eksi olduğu için kapılar açılmadı.",
+        "Atılım eksik parayla başlayınca kalan bütçe ona ayrılır; Simya bakiyesi ve Futures zarar sınırı düzeltildi."
+      ]
+    },
     {
       "version": "1.211.2",
       "date": "2026-12-29",
@@ -113,13 +123,6 @@
         "Koyu tema yenilendi: lacivert zemin, eşit kutular, ince kenarlık; seçili kutu hafif ışıklı",
         "Küçük hareketler: iskelet ekran, dolan halka, sayaç, büyüyen çubuklar, kayan sekme, Kopyalandı ve Kaydedildi onayı",
         "Atılım'da Sinyal radarı: hangi coin sinyale ne kadar yakın, canlı görünür; VWAP kuralı masa açıkken iki dokunuşla açılır"
-      ]
-    },
-    {
-      "version": "1.208.7",
-      "date": "2026-12-28",
-      "notes": [
-        "Atılım kapanınca ya da durunca geri dönen para Global Fon hesabında kalır, Futures almaz"
       ]
     }
   ]

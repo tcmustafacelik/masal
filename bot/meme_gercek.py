@@ -593,12 +593,16 @@ def _tx_flow(tx, addr):
     return signed, d, {m: v for m, v in tok.items() if abs(v) > 1e-9}
 
 
+_SOL0 = {}  # adres -> [ilk 0 okuma anı, sayı]: zincir dolu derken süren 0 okuma
+
+
 def _sol_ok(addr, prev):
     """1.208.5: SOL bakiyesi. Dolu cüzdan birden 0 okunursa zincirdeki son işlemin sonrasındaki bakiyeye bakılır (her çıkış bir
     işlemdir): o da 0 diyorsa gerçektir. Demiyorsa ya da okunamıyorsa önceki bakiye kullanılır: toplam zarar freni yanlış
     okumayla satmaz, ama eşitleme de durmaz (elle alınan tokenlerin zarar kesi buradan çalışır)."""
     v = _sol(addr)
     if v > 1e-9 or (prev or 0) < 0.003:
+        _SOL0.pop(addr, None)
         return v
     try:
         s = _rpc("getSignaturesForAddress", [addr, {"limit": 1, "commitment": "confirmed"}])
@@ -609,6 +613,17 @@ def _sol_ok(addr, prev):
                 return v
     except Exception:
         pass
+    # Zincir "dolu" dese de bakiye iki kez üst üste 0 geldiyse ve aradan 90 sn geçtiyse eski bakiye bırakılır:
+    # tek bir 0 okuma hâlâ yok sayılır (fren yanlış satmaz), kalıcı 0 ise fren ve satış eski bakiyeyle beklemez.
+    z = _SOL0.get(addr)
+    now = time.time()
+    if not z or now - z[0] > 180:
+        _SOL0[addr] = [now, 1]
+        return prev
+    z[1] += 1
+    if z[1] >= 3 and now - z[0] >= 90:
+        _SOL0.pop(addr, None)
+        return v
     return prev
 
 

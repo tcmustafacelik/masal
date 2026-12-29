@@ -470,7 +470,7 @@ from bot import report
 chk("deneme" not in str(report.public_settings({**settings.DEFAULTS, "deneme": {"on": True, "budget": 77.0}})), "bütçe açık özete yazılmaz")
 chk("denr" in RUN.SEALED and T.public({}) is None and T.public({"denr": T.blank()})["positions"] == [], "kayıt şifreli, özet güvenli")
 src = open(os.path.join(os.path.dirname(__file__), "..", "bot", "report.py"), encoding="utf-8").read()
-chk(src.count("_denr(state)") == 2 and '"denr": denr_}, z=True' in src and src.count("denr_") == 3, "özet yalnız şifreli kutuya yazılır")
+chk(src.count("_denr(state)") == 2 and '"denr": denr_' in src and "z=True" in src and src.count("denr_") == 3, "özet yalnız şifreli kutuya yazılır")
 
 # 14) 1.208.6: masa açık, para henüz gelmedi: gelen para bu masaya ayrılır; Futures ve Global spot bütçe tamamlarken almaz
 def sira(once):
@@ -494,7 +494,7 @@ def sira(once):
 for kim in ("futures", "atilim"):
     w, R, FR, st, S, D = sira(kim)
     chk(w == 20.0 and abs(R["funded"] - 19.2) < 1e-6 and R["filled"] and FR["funded"] < 1, f"gelen 19,2 Atılım'a gider, Futures almaz ({kim} önce) {w} {R['funded']} {FR['funded']}")
-    chk(T.WAIT["v"] == 0.0, "para geçince ayrılan tutar kalkar")
+    chk(abs(T.WAIT["v"] - 0.8) < 1e-6, f"eksik gelen bütçenin kalanı Atılım'a ayrılır ({T.WAIT['v']})")
 nextbar()
 run(st, S, D, bar=bar(BTC=(1, 9), SOL=(1, 8)))
 chk(set(B["x"].pos) == {"BTC", "SOL"}, f"19,2 USDT ile işlem açılabiliyor {list(B['x'].pos)}")

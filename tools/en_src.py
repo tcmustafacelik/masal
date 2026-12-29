@@ -2776,6 +2776,39 @@ for _s, _v in (
 
 EN["Futures kuralı yenilendi: kırılım {0}→{1} sa, stop {2}→{3} {4}, kâr al {5}→{6} {7}. {8} günlük test: yeni {9} (yarılar {10} / {11} en büyük düşüş {12}), eski {13} (yarılar {14} / {15}); {16} kat ücretle {17}"] = "Futures rule refreshed: breakout {0}→{1} h, stop {2}→{3} {4}, take profit {5}→{6} {7}. {8}-day test: new {9} (halves {10} / {11} max drawdown {12}), old {13} (halves {14} / {15}); with {16}x fees {17}"
 
+# 1.212.0
+for _s, _v in (
+    ("Kilidi aç", "Unlock"),
+    ("Veriler şifreli", "Data is locked"),
+    ("Bakiye ve işlemlerin herkese açık sayfada şifreli duruyor. Görmek için veri şifreni gir (veri şifresi tanımlamadıysan OKX şifren). Şifre sadece bu cihazda saklanır.",
+     "Balance and trades stay locked on the public page. Enter your data password to see them (your OKX password if you have not set a data password). The password stays on this device only."),
+    ("BTC 5 günlük ortalamasının altında: Spot ve Global yeni kademe almaz", "BTC is below its 5-day average: Spot and Global do not buy a new step"),
+    ("BTC 5 günlük ortalamasının altında: Spot yeni kademe almaz", "BTC is below its 5-day average: Spot does not buy a new step"),
+    ("Al-kaç", "Quick exit"),
+    ("Kilitlenen kâr", "Locked profit"),
+    ("Gerçekleşmiş kârın yeni işleme ayrılmayan payı", "Share of realized profit kept out of new trades"),
+    ("Açık işlem sınırı", "Open-trade limit"),
+    ("Bütün masalar birlikte paranın bu kadarını aşınca yeni alım durur", "New buys stop when all desks together exceed this share of the money"),
+    ("Açık: gerçekleşmiş kârın bir kısmı kilitlenir, açık işlemler ortak sınıra gelince yeni alım durur. Kapılar açılmaz: son 90 günün hızlı kuralları ücretten sonra eksi. Kapatınca kilit ve sınır kalkar",
+     "On: part of realized profit is locked, and new buys stop when open trades reach the shared limit. Gates stay closed: the last 90 days of quick rules lost money after fees. Turning this off removes the lock and the limit"),
+    ("kilitli", "locked"),
+    ("{0} YASAK", "{0} BAN"),
+    ("YASAK", "BAN"),
+    ("TATİL", "HOLIDAY"),
+    ("TEST KAPATTI", "TEST CLOSED"),
+    ("BEKLİYOR", "WAITING"),
+    ("KAPI KAPALI", "GATE CLOSED"),
+    ("Al-kaç açıldı: kârın bir kısmı kilitlenir. Kapılar test eksi olduğu için kapalı kalır.", "Quick exit is on: part of profit is locked. Gates stay closed because the test was negative."),
+    ("Al-kaç: açık işlem sınırı doldu", "Quick exit: open-trade limit reached"),
+    ("Al-kaç: kilitli kâr yeni işleme ayrılmaz", "Quick exit: locked profit is not used for new trades"),
+    ("test artı ama masalar yeni alıma kapalı", "test is positive but desks are closed to new buys"),
+    ("geçmiş test artı; canlı alım açık", "past test is positive; live buys are on"),
+    ("Asistan botun verisini okuyup sorularını açıklar. Google AI Studio (Gemini) anahtarını bir kez yapıştır; yalnız bu telefonda saklanır, hiçbir yere yazılmaz.",
+     "The assistant reads the bot data and explains it. Paste your Google AI Studio (Gemini) key once; it stays only on this phone and is not written anywhere."),
+    ("Kayıttaki en iyi sonuç {0}", "Best result on record {0}"),
+):
+    EN.setdefault(_s, _v)
+
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     bad = [k for k in EN if _re.fullmatch(r"[\s{}0-9·/:()\-]*", k)]  # yalnız yer tutucudan oluşan anahtar her şeyi çevirir

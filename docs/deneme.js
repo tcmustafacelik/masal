@@ -12,7 +12,10 @@ const DN_RULE = [
     ['fund', 'Fonlama', 'i-refresh', 't', -21, 'Fonlama oranı üst üste 3 kez aynı işarette kalıp dönünce, yeni işaretin tersine girer.'],
     ['vwap', 'VWAP', 'i-chart', 'b', -34, 'Fiyat günün hacimli ortalamasını 2 kat hacimle öbür yana geçince girer; stop fiyatı izler.']
 ];
-const dnRng = (t) => t[2] === -t[0] ? `%${t[0]} kayıp` : t[2] < 0 ? `%${-t[2]} ile %${t[0]} arası kayıp` : `+%${t[2]} ile −%${t[0]} arası`;
+const dnRng = (t) => { const a = t[2], b = -t[0], lo = Math.min(a, b), hi = Math.max(a, b); if (lo === hi)
+    return lo < 0 ? `%${-lo} kayıp` : `+%${lo}`; if (hi <= 0)
+    return `%${-hi} ile %${-lo} arası kayıp`; if (lo >= 0)
+    return `+%${lo} ile +%${hi} arası`; return `+%${hi} ile −%${-lo} arası`; };
 const dnTwo = (a, b) => a === b ? `%${b}` : `%${a} ile %${b} arası`, dnOdd = (t) => dnTwo(t[3], t[1]);
 let DN_ON = false, DN_D = null, DN_B = '', DN_BUSY = false, DN_ARM = 0, DN_T = 0;
 const dnPc = (v) => `<span class="${v < 0 ? 'dn' : 'up'}">${v < 0 ? '−' : '+'}%${nf(Math.abs(v), 0)}</span>`;
@@ -274,7 +277,7 @@ async function dnVwap() {
 }
 function dnTopH(ed) {
     const s = dnSet(), r = dnR(), [t, c] = dnSt(), b = dnBusy(r), hold = typeof stopAll === 'function' && stopAll() ? 'Hepsini durdurdun: bu masa da yeni işlem açmaz.' : S?.port?.hold ? 'Portföy freni devrede: bu masa da yeni işlem açmaz. Açık işlemler kurallarıyla sürer.' : '';
-    const lim = (+r?.funded || 0) * s.stop_pct / 100, left = Math.max(0, lim + Math.min(0, +r?.pnl || 0));
+    const lim = (+r?.funded || 0) * s.stop_pct / 100, left = Math.max(0, lim + (+r?.pnl || 0));
     let h = `<div class="card kmc k-e"><div class="kmh"><span class="kmi">${ic('i-flag')}</span><div class="kmt"><b>Atılım masası</b><small>OKX Global vadeli · ayrı bütçe, ayrı kaldıraç</small></div><em class="kst s-${c}"><i></i>${t}</em></div>`;
     h += dnGaugeH(b ? +r.equity || 0 : 0, b ? +r.funded || 0 : 0, lim, b ? +r.pnl || 0 : 0) + dnTilesH(r);
     if (b && lim > 0)
@@ -367,7 +370,7 @@ async function dnSave(open) {
     DN_BUSY = false;
     if (ok)
         DN_D = null;
-    toast(ok ? open ? X.g_fund != null && +X.g_fund < DN_MIN ? 'Atılım açıldı; para Global Fon hesabına gelince başlar' : X.g_fund != null && b > +X.g_fund + 0.005 ? `Atılım açıldı; Fon hesabındaki ${U(+X.g_fund, 2)} ile başlar` : 'Atılım masası açıldı; bot birkaç saniyede başlar' : 'Kaydedildi. Masa kapalı' : 'Kaydedilemedi, tekrar dene', ok ? '' : patchWhy());
+    toast(ok ? open ? X.g_fund != null && +X.g_fund < DN_MIN ? 'Atılım açıldı; para Global Fon hesabına gelince başlar' : X.g_fund != null && b > +X.g_fund + 0.005 ? `Atılım açıldı; başlangıç en çok ${U(Math.min(b, +X.g_fund), 2)}, kalanı para gelince tamamlanır` : 'Atılım masası açıldı; bot birkaç saniyede başlar' : 'Kaydedildi. Masa kapalı' : 'Kaydedilemedi, tekrar dene', ok ? '' : patchWhy());
     dnDraw();
     if (S)
         render();

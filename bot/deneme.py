@@ -472,7 +472,7 @@ def sync(D, R, cfg):
                 _refresh(R)
             else:
                 _once(R, "noout", "risk", "Kalan para İşlem hesabında bulunamadı (elle çekilmiş olabilir); OKX'te Fon ve İşlem bakiyene bak")
-        elif cfg["on"] and not R["dead"] and not R["filled"]:
+        elif cfg["on"] and not R["dead"] and (not R["filled"] or (flat and R["funded"] + 0.5 < cfg["budget"])):
             need = cfg["budget"] - R["funded"]
             amt = math.floor(min(need, _fund_free(D)) * 100) / 100 if need >= 0.01 else 0.0
             if R["funded"] + amt >= MIN_BUDGET and amt >= 0.01:
@@ -629,7 +629,8 @@ def _wait(S):
     """Açılmış masanın henüz geçmemiş bütçesi. Elle aktarımlar buna bakmaz: kullanıcı parasını istediği yere gönderebilir."""
     R, cfg = _W["R"], cfg_of(S)
     renew = cfg["start"] != R["start"]
-    ok = cfg["on"] and (renew or (not R["dead"] and not R["filled"])) and (renew or (R["mv"] or {}).get("way") != "out")
+    short = R["funded"] + 0.5 < cfg["budget"]
+    ok = cfg["on"] and (renew or (not R["dead"] and (not R["filled"] or short))) and (renew or (R["mv"] or {}).get("way") != "out")
     have = 0.0 if (R["mv"] or {}).get("way") == "out" else max(0.0, R["funded"] + (R["realized"] if renew else 0.0))  # dönen para Fon'a iner
     # 1.208.7: masadan Fon'a dönen para (back) kullanıcı karar verene kadar orada kalır. Futures bütçesi ayarlarda değişirse
     # (kullanıcı o parayı Futures'a vermek istiyor olabilir) serbest kalır; Fon'dan çıkarsa ayrılan tutar da düşer

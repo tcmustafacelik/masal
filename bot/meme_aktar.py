@@ -504,7 +504,7 @@ def _m2g(g, job, X, N, note):
                         job["msg"] = "SOL satışı bekleniyor"
                         return
                     usd = job["usd"]
-                    if time.time() - job.setdefault("pass_ts", time.time()) < 600:  # taşıma yinelenirse süre de yenilenir, en çok 10 dk
+                    if time.time() - job.setdefault("pass_ts", time.time()) < 1800:  # taşıma bitene kadar; takılı iş 30 dk sonra Futures bakiyesini yine okutur
                         transfer.PASS["v"] = time.time() + 30
                     _move_once(g, job, "u", "USDT", math.floor(usd * 100) / 100, transfer.TRADING, transfer.FUNDING)
                     transfer.PASS["v"] = time.time() + 3  # az önce okunmuş ara bakiye de kullanılmasın

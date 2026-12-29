@@ -117,7 +117,8 @@ function mmState() {
 }
 function mmAgents() {
     const v = mmSet(), M = mmP() || {}, R = mmR(), ag = M.agents || {}, st0 = M.stats || {};
-    const on = !!v.on, real = on && !!v.real && !!R && !R.dead && !!v.wallet && v.wallet === R.addr;
+    const gate = typeof R?.gate === 'string' && R.gate ? R.gate : '';
+    const on = !!v.on, real = on && !!v.real && !!R && !R.dead && !!v.wallet && v.wallet === R.addr && !gate;
     const st = (ok, a, b) => `<em class="ast ${ok ? 'on' : 'off'}"><i></i>${ok ? a : b}</em>`;
     const ln = (k, x) => `<div class="al"><span>${k}</span><b>${x}</b></div>`;
     const pos = (R && !mmLocked() ? R.positions : M.positions) || [], tr = ((R && !mmLocked() ? R.trades : M.trades) || []);
@@ -131,10 +132,10 @@ function mmAgents() {
             ln('Engellenen', `${nf(+st0.blocked || 0, 0)}`) + ln('En az likidite', nf((+(M.liq?.val ?? v.min_liq) || 0) / 1000, 0) + 'k USDT' + (M.liq?.auto ? ' · otomatik' : M.liq ? ' · kilitli' : '')) +
                 (M.golge ? ln('Deneme 15k / 10k', `${nf(+M.golge.e15?.n || 0, 0)} / ${nf(+M.golge.e10?.n || 0, 0)} token`) : '') +
                 ln('Son engel', lastBlock ? escH(String(lastBlock[2]).replace(/^(GERÇEK )?ENGEL /, '').split(':')[0]) : (ag.guard?.sym ? mmSym(ag.guard.sym) : '—'))],
-        ['mpump', 'i-bolt', 'Pump avcısı', 'Hacim patlaması ve alıcı baskısında erken biner', st(on, 'AV BEKLİYOR', 'KAPALI'),
+        ['mpump', 'i-bolt', 'Pump avcısı', 'Hacim patlaması ve alıcı baskısında erken biner', st(on && !gate, 'AV BEKLİYOR', gate ? 'KAPI KAPALI' : 'KAPALI'),
             ln('Hacim', '≥ 2× ortalama') + ln('Alıcı/satıcı', `≥ ${nf(+v.min_ratio || 1.3, 1)}×`) +
                 ln('Son av', buys[0] ? `${mmSym(buys[0].sym, buys[0].mint)} · ${ago(buys[0].ts)}` : (ag.pump?.sym ? `${mmSym(ag.pump.sym)} · ${ago(+ag.pump.last)}` : '—'))],
-        ['msize', 'i-wallet', 'Ölçücü', 'Cüzdandaki boş paranın payıyla girer; kâr masada büyür', st(real, 'GERÇEK PARA', on ? 'PARA KULLANMIYOR' : 'KAPALI'),
+        ['msize', 'i-wallet', 'Ölçücü', 'Cüzdandaki boş paranın payıyla girer; kâr masada büyür', st(real, 'GERÇEK PARA', gate ? 'KAPI KAPALI' : on ? 'PARA KULLANMIYOR' : 'KAPALI'),
             ln('Giriş payı', gd?.on ? `${mmPct(mmSize())} <span class="dn">yarım</span>` : mmPct(+v.size_pct || 0)) + ln('Sıradaki giriş', real && free ? U(free >= 1 ? Math.max(free * mmSize() / 100, 1) : free * mmSize() / 100, 2) : '—') + ln('En fazla', `${+v.max_pos || 0} token`) +
                 ln('Simya bekçisi', !gd ? '—' : gd.on ? `<span class="dn">payı küçülttü</span>` : 'izliyor') +
                 (gd?.on ? `<small class="arole">Son ${+gd.n || 10} satışın toplamı cüzdanın −${mmPct(+gd.loss || 0)} kadarı (eşik −${mmPct(+gd.lim || 0)}). Sonraki ${+gd.ok_n || 5} satış artıya dönünce pay ${mmPct(+v.size_pct || 0)} olur; ayarın değişmedi.</small>` : '')],
@@ -547,7 +548,7 @@ function mmDraw() {
         return;
     mmWatch();
     const t = document.getElementById('dkMeme'), v = mmSet(), R = mmR();
-    const s = dkTxt(!v.on ? 'kapalı' : R && !mmLocked() && mmVal() >= 0.01 ? U(mmVal(), mmVal() < 10 ? 2 : 0) : U(0, 0));
+    const s = dkTxt(mmLocked() ? 'kilitli' : !v.on ? 'kapalı' : R && mmVal() >= 0.01 ? U(mmVal(), mmVal() < 10 ? 2 : 0) : U(0, 0));
     if (t && t._t !== s) {
         t.textContent = s;
         t._t = s;
