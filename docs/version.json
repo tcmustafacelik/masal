@@ -1,12 +1,19 @@
 {
-  "version": "1.211.1",
+  "version": "1.211.2",
   "date": "2026-12-29",
   "notes": [
-    "Portföy freni günlük %8, haftalık %15 oldu; Spot'un günlük kayıp sınırı %10. Fren yalnız yeni alımı durdurur, satış yapmaz; Ayarlar'dan değiştirebilirsin.",
-    "Yeni ayarın 30 günlük kâğıt denemesi artık erken düşmüyor; kapalı Futures her testte yeniden uyarmıyor.",
-    "360 genişlikte kesilen tutarlar, yanlış cümleler ve eksik İngilizce düzeldi."
+    "Hepsini durdur açıkken nöbetçi artık 'Fren devrede' diyor (eskiden 'sakin' yazıyordu).",
+    "Dar telefonlarda masa tutarları kesilmiyor; fren bildirimi ve eksik İngilizce düzeldi. Alım satım ve fren kuralları aynı."
   ],
   "history": [
+    {
+      "version": "1.211.2",
+      "date": "2026-12-29",
+      "notes": [
+        "Hepsini durdur açıkken nöbetçi artık 'Fren devrede' diyor (eskiden 'sakin' yazıyordu).",
+        "Dar telefonlarda masa tutarları kesilmiyor; fren bildirimi ve eksik İngilizce düzeldi. Alım satım ve fren kuralları aynı."
+      ]
+    },
     {
       "version": "1.211.1",
       "date": "2026-12-29",
@@ -113,14 +120,6 @@
       "date": "2026-12-28",
       "notes": [
         "Atılım kapanınca ya da durunca geri dönen para Global Fon hesabında kalır, Futures almaz"
-      ]
-    },
-    {
-      "version": "1.208.6",
-      "date": "2026-12-28",
-      "notes": [
-        "Atılım para gelmeden açılabilir; Simya'dan gelen para ona ayrılır, Futures almaz. En az bütçe 15 USDT",
-        "Aktarımlarda ve masalarda tek boş bakiye yanıtı doğrulanmadan kullanılmaz"
       ]
     }
   ]

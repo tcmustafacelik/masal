@@ -270,7 +270,7 @@ def scan(hb=HB_DEF):
         # ölçülen kural = bundan sonra işlem yapacak kural: kırılım testinin az önce seçtiği saat
         out["fwd"] = forward(LONG, {**cfg, "brk_h": _brk(out)})
     except Exception as e:
-        out["fwd"] = {"err": str(e)[:80] or "hata", "ts": int(time.time()), "why": f"ileriye dönük test yapılamadı ({str(e)[:80]})"}
+        out["fwd"] = {"err": str(e)[:80] or "hata", "ts": int(time.time()), "why": f"ileriye dönük test yapılamadı ({str(e)[:80] or 'hata'})"}
     return out
 
 

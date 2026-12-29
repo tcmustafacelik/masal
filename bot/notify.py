@@ -12,6 +12,7 @@ from . import vault
 
 _TOK = re.compile(r"[+−-]?%?\d[\d.,:]*%?|\b[A-Z][A-Z0-9]{1,11}\b")
 _EN = None
+_ONE = re.compile(r"(?<![\d.,%])1 (day|coin|item|trade|close|token|stock|step|signal|position|row|sell|buy|trial|setting|run|desk)s\b")
 
 
 _CAPS = {"KAPAT": "CLOSE", "KISA": "SHORT", "UZUN": "LONG"}
@@ -54,6 +55,8 @@ def to_en(text):
             vals[0] = "BUY" if vals[0] == "AL" else "SELL"
         e = (_EN.get(key + "#ord") if any(re.fullmatch(r"\d+\.", v) for v in vals) else None) or _EN.get(key)
         out.append(re.sub(r"\{(\d+)\}", lambda m: _en_num(vals[int(m.group(1))]), e) if e is not None else line)
+        if e is not None:   # "1 sells" → "1 sell" (uygulamadaki tx ile aynı)
+            out[-1] = _ONE.sub(r"1 \1", out[-1])
     return "\n".join(out)
 
 

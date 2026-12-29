@@ -1,9 +1,10 @@
 # Masal · Devir notu
 
-Son güncelleme: 29.12.2026 · sürüm 1.211.1. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
+Son güncelleme: 29.12.2026 · sürüm 1.211.2. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
 Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 
 ## İş günlüğü (en yeni üstte; her iş biter bitmez yazılır, son 20 kayıt kalır)
+- 29.12 23:33 · BİTTİ · 1.211.2 (Mustafa: "Onları da denetle"): 1.211.1'in denetlenmemiş düzeltmeleri bağımsız denetlendi. Fren, bildirim beklemesi, yedekten dönüş ve çeviri mantığı temiz çıktı. Bulunan ve düzelen (yalnız ekran / bildirim / yazı): "Hepsini durdur" açıkken Fren nöbetçisi "sakin" diyordu; "Frenler daraltıldı" balonu yeni botta hiç çıkmıyordu; yedekte olmayan fren alanı da değişiyordu; 360'tan dar telefonda masa tutarı kesiliyordu; fren bildirimi yüzdesi noktalıydı; eksik İngilizce. Emir, aktarım, kapı, stop, acil fren aynı. Düzeltmeler yayından önce iki tur daha denetlendi. `tools/test_denetim7.py` 1.211.1 kodunda 24 denetimde kalıyor, yenide geçiyor.
 - 29.12 23:13 · BİTTİ · Devir notu düzeltmesi (kod ve sürüm değişmedi): "kâğıt denemeleri sürüyor" yanlıştı, süren deneme yok. 1.211.1'in yan etkisi, denetlenmeyen kısmı ve frenin durumu "Nerede kaldık"a yazıldı.
 - 29.12 20:58 · BİTTİ · 1.211.1 (Mustafa: "ne gerekliyse yap düzelt hepsini yayınla", "frenler falan her şeyi düzelt"): (1) Portföy freni bir kez günlük %50'den %8'e, haftalık %80'den %15'e; Spot günlük kayıp sınırı %50'den %10'a indi (`settings.risk_fix`, işaret `risk.port_fix`). Yalnız yeni alımı durdurur, satış başlatmaz; sonra ne yazarsa o geçerli. (2) Kâğıt denemesi günlük testte iki günde düşüyordu, artık gün sayılır. (3) Fren sınırda gidip gelince bildirim yağmaz. (4) Yanlış cümleler, "sonraki test" günü, 'Hiç dokunmasaydım' kur farkı, 360 genişlikte kesilen tutar, eksik İngilizce. Sınandı: bütün testler, yeni `tools/test_risk.py`, 26–29 Aralık bot günlükleri (87 oturum, çökme yok), uydurma hesapla 360/393 ekranlar (taşma ve hata raporu), bağımsız denetim bir tur. Denenmeyen: gerçek telefonda gerçek hesapla görünüm, gerçek 30 günlük deneme. Dokunulmadı (öneri): acil fren (%90, her şeyi satar) ve Spot stopu (%47,5).
 - 29.12 20:16 · BİTTİ · 1.211.0: (1) Yenileyicinin bulduğu yeni ayar önce 30 gün kâğıt üstünde denenir (`bot/kagit.py`). (2) Özet'te 'Hiç dokunmasaydım' satırı (`bot/kiyas.py`). Sınandı: bütün testler, `test_kagit` 62 senaryo, üç tarama gerçek OKX mumuyla, ekran 360/393 Türkçe ve İngilizce, bağımsız denetim iki tur (15 bulgu giderildi). Denenmeyen: gerçek 30 günlük deneme (zaman ister). Mustafa'nın kararı: masalar, yenileyiciler ve Canlı Ofis kalır (ona kolaylık sağlıyor), aylık karne istemiyor.
@@ -19,10 +20,10 @@ Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 - 29.12 18:35 · BİTTİ · 1.210.1: ilk denetimin 8 bulgusu; eğilim kuralının 5 yıllık testi (KALDI).
 
 ## Nerede kaldık
-- 1.211.1 yayında; yarım kalan kod yok.
+- 1.211.2 yayında; yarım kalan kod yok.
 - Şu an süren kâğıt denemesi YOK (29.12 23:12 özetinde üç yenileyicide de `trial` boş): son testlerde şartları sağlayan aday çıkmadı. Aday çıkarsa deneme kendiliğinden başlar, elle iş gerekmez. Sıradaki testler: Futures 30.12 (masa erimişken günde bir), Hisse ve Spot 4 Ocak, Global 5 Ocak.
 - Yan etki: Spot günlük kayıp sınırı (%10) Spot'un haftalık testinde de kullanılır (`spot_yen.RISK_KEYS`), yani 4 Ocak testinin sonucunu ve seçilecek ayarı değiştirebilir. Test canlıyla aynı kuralı kullansın diye böyle; hata değil.
-- 1.211.1'in bağımsız denetiminden SONRA yapılan düzeltmeler ikinci kez denetlenmedi, yalnız testlerden geçti: fren bildiriminde 10 dk bekleme (`port.tell`), eski yedek yüklenince fren geçişi (`kmAfterLoad`), çok satırlı çeviri (`tx`), nöbetçi kartında "Portföy freni", 360 genişlikte tutar boyu, yazılar ve İngilizce. Emir ve aktarım mantığı değişmedi.
+- Denetlenmemiş kod kalmadı: 1.211.1'in sonradan eklenen düzeltmeleri ve 1.211.2 bağımsız denetimden geçti. Bilerek bırakılan küçük yazılar (yalnız İngilizce ekran): Ajan masası › Nöbet kartında iki fren nedeni birlikteyken ve Kilit satırında Türkçe kalıyor. 320 genişlikte Kasalar'daki iki alt yazı ve 'Hiç dokunmasaydım' başlığı dar geliyor. Bakılmayan: gerçek telefon ve gerçek hesapla görünüm.
 - Fren: 1.211.1 yüklendikten 29.12 22:39'a kadarki iki oturumun günlüğünde "Portföy freni devrede" satırı yok. Yeni değerler ayar dosyasına da yazıldı (`port_fix` 1).
 - Açık dal, bekleyen birleştirme isteği yok; kalıcı dallar yalnız `main` ve `data`dır, ikisi de silinmez (`yarim` varsa geçici yarım iş kaydıdır).
 

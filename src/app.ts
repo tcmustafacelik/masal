@@ -1,4 +1,4 @@
-const APP_VERSION='1.211.1';
+const APP_VERSION='1.211.2';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -546,6 +546,8 @@ function deskUnits(x: any, FR: any, GR: any, spOn: boolean): any[] {
  *  Veriler botun izleme listelerinden ve kayıtlarından gelir: Spot (OKX TR) ve Global spot birlikte. */
 /* düşüş freni devrede mi ("Hepsini durdur" ayrı gösterilir) */
 function pfHold(): boolean {const P: any = (S as any)?.port; return P?.hold === true && P.stop !== true}
+/* bütün masalarda yeni alımı kesen neden (nöbetçi kartları); yoksa '' */
+const allWhy = (): string => stopAll() ? 'Hepsini durdur açık: yeni alım yok' : pfHold() ? 'Portföy freni: yeni alım yok' : '';
 function nobetRows(x: any, sc = 'all'): [string, string, string, string, string][] {
   if (sc === 'hs') return hsNobet();
   if (sc === 'mm') return typeof mmNobet === 'function' ? mmNobet() : [];
@@ -556,7 +558,7 @@ function nobetRows(x: any, sc = 'all'): [string, string, string, string, string]
   const pos = [...(x?.positions || []), ...((GR?.positions || []) as any[])], lots = pos.reduce((a: number, p: any) => a + (+p.lots || (p.lots_n) || 1), 0);
   const half = +x?.lot_k < 1 || +GR?.lot_k < 1;
   const bans: any[] = HB?.bans || [];
-  const fren = [pfHold() ? 'Portföy freni: yeni alım yok' : '', x?.halted ? 'Spot acil fren' : '', x?.blocked_today ? 'Spot günlük sınır' : '', GR?.halt ? 'Global zarar sınırı' : '', FR.dead ? 'Futures durdu' : FR.halt ? 'Futures günlük sınır' : ''].filter(Boolean);
+  const fren = [allWhy(), x?.halted ? 'Spot acil fren' : '', x?.blocked_today ? 'Spot günlük sınır' : '', GR?.halt ? 'Global zarar sınırı' : '', FR.dead ? 'Futures durdu' : FR.halt ? 'Futures günlük sınır' : ''].filter(Boolean);
   const kil = [(x?.drift || []).length ? `Spot ${(x.drift as string[]).map(sym).join(', ')} eşitleme` : '', GR?.drift ? 'Global eşitleme' : '', x?.key_wait ? 'strateji bekliyor' : ''].filter(Boolean);
   const rows: [string, string, string, string, string][] = [
     ['rj', 'i-chart', 'Piyasa', !PY || PY.down ? 'kapı kapalı' : 'sakin',
@@ -567,7 +569,7 @@ function nobetRows(x: any, sc = 'all'): [string, string, string, string, string]
       it.some(i => i.f) ? `${it.filter(i => i.f).length} coinde düşen bıçak / hacim patlaması: alım bekliyor` : 'Sert düşüş ya da panik hacmi yok'],
     ['hb', 'i-info', 'Haber', bans.length ? (HB?.mode === 'uyari' ? 'uyarı var' : 'yasak var') : 'sakin',
       bans.length ? bans.slice(0, 4).map(b => `${escH(b.sym)} (<span>${escH(b.why)}</span>${b.src ? ` · <span>${String(b.src).startsWith('OKX duyurusu') ? 'duyuru' : 'çekim listesi'}</span>` : ''})`).join(' · ') + (HB?.mode === 'uyari' ? ' <span>· yalnız uyarı, alım engellenmez</span>' : ' <span>· 24 saat yeni alım yok</span>') : HB?.err ? 'Duyurular okunamadı; eldeki yasaklar sürer' : 'OKX duyurularında hack, delist ya da çekim durması yok'],
-    ['fr', 'i-power', 'Fren', fren.length ? 'devrede' : 'sakin', fren.length ? fren.join(' · ') : 'Zarar sınırlarına uzak'],
+    ['fr', 'i-power', 'Fren', fren.length ? 'devrede' : 'sakin', fren.length ? fren.map(f => `<span>${f}</span>`).join(' · ') : 'Zarar sınırlarına uzak'],
     ['kl', 'i-lock', 'Kilit', kil.length ? 'eşitleme bekler' : 'sakin', kil.length ? kil.join(' · ') + ': yeni alım yok' : 'Borsadaki adetler kayıtla aynı; elle alım hedefin üstünde kilitli'],
   ];
   if (sc === 'all' && typeof hsSet === 'function' && hsSet().on) rows.push(hsNobet()[0]); // hisse masası açıkken seans nöbetçisi Özet'te de
@@ -592,7 +594,7 @@ function hsNobet(): [string, string, string, string, string][] {
   return [
     ['ss', 'i-clock', 'Seans', shut ? 'kapı kapalı' : 'sakin', shut ? (hsHoliday() ? 'ABD borsası resmî tatilde kapalı: hisselerde yeni işlem açılmaz, açık pozisyonlar korunur' : usDst(Date.now()) ? 'ABD borsası hafta sonu kapalı (Cuma 23:00 – Pazartesi 16:30): hisselerde yeni işlem açılmaz, açık pozisyonlar korunur' : 'ABD borsası hafta sonu kapalı (Cumartesi 00:00 – Pazartesi 17:30): hisselerde yeni işlem açılmaz, açık pozisyonlar korunur') : 'ABD borsası açık; hisselerde sinyal gelince işlem açılır'],
     ['fn', 'i-power', 'Fonlama', fb.length ? 'uyarı var' : 'sakin', fb.length ? `Bugün ${fb.length} hisse girişi fonlama yüksek diye engellendi` : 'Fonlama ±%0,05 sınırının içinde'],
-    ['fr', 'i-stop', 'Fren', FR.dead || FR.halt || pfHold() ? 'devrede' : 'sakin', FR.dead ? 'Futures masası durdu (toplam zarar sınırı ortak)' : FR.halt ? 'Futures günlük zarar sınırı doldu (hisselerle ortak)' : pfHold() ? 'Portföy freni: yeni alım yok' : 'Zarar sınırlarına uzak'],
+    ['fr', 'i-stop', 'Fren', FR.dead || FR.halt || allWhy() ? 'devrede' : 'sakin', FR.dead ? 'Futures masası durdu (toplam zarar sınırı ortak)' : FR.halt ? 'Futures günlük zarar sınırı doldu (hisselerle ortak)' : allWhy() || 'Zarar sınırlarına uzak'],
   ];
 }
 function nobetH(x: any): string {
@@ -3576,14 +3578,14 @@ const lossFixed = (o: any): number => {const l = o?.lev, b = +l?.real_budget || 
  *  ("port_fix"; sonra kullanıcının yazdığı geçerlidir). Yalnız yeni alımı durduran sınırlar. Bot aynısını uygular: settings.risk_fix */
 const RISK_FIX: Record<string, number> = {port_day_pct: 8, port_week_pct: 15, daily_loss_pct: 10};
 const riskSafe = (o: any): string[] => {const r = o?.risk, ch: string[] = []; if (!r || typeof r !== 'object' || +r.port_fix >= 1) return ch;
-  for (const k in RISK_FIX) if (!(+r[k] > 0 && +r[k] <= RISK_FIX[k])) {r[k] = RISK_FIX[k]; ch.push(k)} r.port_fix = 1; return ch}; // dönen: daraltılan alanlar
+  for (const k in RISK_FIX) if (r[k] !== undefined && !(+r[k] > 0 && +r[k] <= RISK_FIX[k])) {r[k] = RISK_FIX[k]; ch.push(k)} r.port_fix = 1; return ch}; // dönen: daraltılan alanlar; dosyada olmayan alan yazılmaz (varsayılanı zaten dar)
 const riskSay = (ch: string[]): string => 'Frenler daraltıldı: ' + Object.entries({port_day_pct: 'portföy günlük', port_week_pct: 'portföy haftalık', daily_loss_pct: 'Spot günlük kayıp'}).filter(([k]) => ch.includes(k)).map(([k, n]) => `${n} %${RISK_FIX[k]}`).join(' · ');
 async function lossFix(): Promise<void> {
   if (LOSS_FX || !pw || !token) return; LOSS_FX = true;
   try {
     await ayarReady; const [o] = await cloudGet(), v = lossFixed(o), ms = !!(o as any).meme && !(+(o as any).meme.safe_fix >= 2), rk = !!(o as any).risk && !(+(o as any).risk.port_fix >= 1); if (!v && !ms && !rk) return;
     let rch: string[] = [];
-    const ok = await cloudPatch((x, remote) => {const l = (x as any).lev; if (v && l && (!remote || lossFixed(x))) {l.max_loss = v; l.loss_fix = 1} memeSafe(x); rch = riskSafe(x)}, 'Zarar sınırları düzeltildi');
+    const ok = await cloudPatch((x, remote) => {const l = (x as any).lev; if (v && l && (!remote || lossFixed(x))) {l.max_loss = v; l.loss_fix = 1} memeSafe(x); {const c = riskSafe(x); if (remote) rch = c}}, 'Zarar sınırları düzeltildi');
     if (ok) {if (rch.length || ms || v) toast(rch.length ? riskSay(rch) : ms ? 'Zarar sınırları düzeltildi: Futures ve Simya' : `Futures en fazla kayıp ${U(v, 2)} yapıldı`); if (!document.getElementById('setv')?.hidden) renderForm(); render()} else LOSS_FX = false;
   } catch (e) {LOSS_FX = false}
 }

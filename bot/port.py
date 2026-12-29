@@ -162,9 +162,9 @@ def tick(state, S=None, now=None):
     week_dd = ((eq / P["week_eq"]) - 1) * 100 if P.get("week_eq") else 0.0
     why = ""
     if day_lim and P.get("day_eq") and day_dd <= -day_lim:
-        why = f"günlük portföy düşüşü %{abs(day_dd):.1f} (sınır %{day_lim:g})"
+        why = f"günlük portföy düşüşü %{abs(day_dd):.1f} (sınır %{day_lim:g})".replace(".", ",")
     elif week_lim and P.get("week_eq") and week_dd <= -week_lim:
-        why = f"haftalık portföy düşüşü %{abs(week_dd):.1f} (sınır %{week_lim:g})"
+        why = f"haftalık portföy düşüşü %{abs(week_dd):.1f} (sınır %{week_lim:g})".replace(".", ",")
     if stop:
         why = STOP_WHY
     P.update(stop=stop, eq=eq, day_dd=round(day_dd, 2), week_dd=round(week_dd, 2),

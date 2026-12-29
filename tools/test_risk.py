@@ -86,8 +86,8 @@ process.stdout.write(JSON.stringify(o.map(x=>{const c={risk:x};const r=f[0](c),r
     chk(O[0][1] == "Frenler daraltıldı: portföy günlük %8 · portföy haftalık %15 · Spot günlük kayıp %10" and "portföy günlük" not in O[1][1], f"bildirilen yalnız değişen: {O[0][1]} / {O[1][1]}")
     y = {**O[0][0], "port_week_pct": 40}; yaz(y); chk(v(settings.load())[1] == 40, "sonradan yazılan %40 geçerli")
 src = open(os.path.join(R, "src/app.ts"), encoding="utf-8").read()
-chk("...rk};riskSafe(orig)}" in src and "memeSafe(x); rch = riskSafe(x)}" in src and "delete d.risk.port_fix; riskSafe(d)" in open(os.path.join(R, "src/kurallar.ts"), encoding="utf-8").read(),
-    "ayar ekranı, bulut kaydı ve yedekten geri yükleme işareti tanır")
+chk("...rk};riskSafe(orig)}" in src and "memeSafe(x); {const c = riskSafe(x);" in src,
+    "ayar ekranı ve bulut kaydı geçişi uygular (yedekten dönüş: test_denetim7)")
 shutil.rmtree(t)
 print(f"{ok} geçti, {len(bad)} kaldı", *bad, sep="\n  ")
 sys.exit(1 if bad else 0)

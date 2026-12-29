@@ -702,9 +702,13 @@ function kmAfterLoad() {
         else if (typeof o[k] === typeof d[k] && Array.isArray(o[k]) === Array.isArray(d[k]))
             d[k] = JSON.parse(JSON.stringify(o[k]));
     }
-    if (d.risk && o.risk && !(+o.risk.port_fix >= 1)) {
-        delete d.risk.port_fix;
-        riskSafe(d);
+    if (d.risk && typeof d.risk === 'object' && o.risk && typeof o.risk === 'object' && !(+o.risk.port_fix >= 1)) {
+        const t = { risk: {} };
+        for (const k in RISK_FIX)
+            if (o.risk[k] !== undefined)
+                t.risk[k] = o.risk[k];
+        riskSafe(t);
+        Object.assign(d.risk, t.risk);
     }
     renderForm();
     toast('Yedekteki ayarlar taslağa yüklendi · gözden geçir, geçerli olması için Kaydet\'e bas');

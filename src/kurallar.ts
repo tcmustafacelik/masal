@@ -425,6 +425,8 @@ function kmAfterLoad() {
     else if (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) && d[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) d[k] = {...d[k], ...JSON.parse(JSON.stringify(o[k]))};
     else if (typeof o[k] === typeof d[k] && Array.isArray(o[k]) === Array.isArray(d[k])) d[k] = JSON.parse(JSON.stringify(o[k]));
   }
-  if (d.risk && o.risk && !(+o.risk.port_fix >= 1)) {delete d.risk.port_fix; riskSafe(d)} // 1.211.1'den önceki yedek: geniş frenler geri gelmesin
+  if (d.risk && typeof d.risk === 'object' && o.risk && typeof o.risk === 'object' && !(+o.risk.port_fix >= 1)) { // 1.211.1'den önceki yedek: geniş frenler geri gelmesin (yedekte olmayan alana dokunulmaz)
+    const t: any = {risk: {}}; for (const k in RISK_FIX) if (o.risk[k] !== undefined) t.risk[k] = o.risk[k];
+    riskSafe(t); Object.assign(d.risk, t.risk)}
   renderForm(); toast('Yedekteki ayarlar taslağa yüklendi · gözden geçir, geçerli olması için Kaydet\'e bas');
 }
