@@ -799,8 +799,22 @@ def _sell(key, R, m, reason, cfg, frac=1.0):
     # (yuvarlama, lehe fiyat) satışa katılır ki artık kalmasın. Bütün cüzdanı satmak yalnız çekim süpürmesinin işi (_sweep).
     have = int(h["raw"])
     mine = int(p.get("raw") or 0)
-    base = have if not mine or have <= mine * HAND_ADD_K else mine
+    for _ in range(3):  # 1.210.5: ekleme cüzdana henüz yansımadıysa birkaç saniye beklenir
+        if not _late(p, have):
+            break
+        time.sleep(1.5)
+        try:
+            have = int((_holdings(R["addr"]).get(m) or {}).get("raw") or have)
+        except Exception:
+            pass
+    late = _late(p, have)
+    base = mine if late or (mine and have > mine * HAND_ADD_K) else have
     amt = base if frac >= 1 else int(base * frac)
+    full, kesik = frac >= 1, late and amt > have
+    if kesik:
+        # yalnız görünen kısım satılır; maliyeti de o orandadır. Kalanı kayıtta durur, tam satışsa yeniden denenir
+        amt = have
+        frac = amt / base
     if amt <= 0:
         return
     o = _swap(key, R["addr"], m, SOL, amt)
@@ -814,7 +828,7 @@ def _sell(key, R, m, reason, cfg, frac=1.0):
     if why_imp:
         reason = f"{reason} · {why_imp}"
     sol0 = None
-    if frac >= 1:
+    if full:
         try:
             sol0 = _sol(R["addr"])  # yanıtsız satışta gelen SOL bu bakiyeden hesaplanır (_lost_sale)
         except Exception:
@@ -822,7 +836,7 @@ def _sell(key, R, m, reason, cfg, frac=1.0):
     try:
         r = _execute(key, o)
     except Exception:
-        if frac >= 1:
+        if full:
             # yanıt gelmedi ya da başarısız: işlem zincire gitmiş olabilir. Token cüzdandan kaybolursa kayıt silinirken
             # satış satırı (kâr/zarar) bu bilgiyle yazılır; token durursa satış normal yeniden denenir
             p["sell_try"] = {"ts": int(time.time() * 1000), "sol0": sol0, "reason": reason}
@@ -839,11 +853,13 @@ def _sell(key, R, m, reason, cfg, frac=1.0):
     if frac < 1:  # kademeli kâr al: kalan token tutulmaya devam eder
         p["cost"] -= cost
         p["sol_in"] = p.get("sol_in", 0) * (1 - frac)
-        p["raw"] = int(h["raw"]) - amt
+        p["raw"] = base - amt  # masanın payından düşülür: cüzdandaki fazlası (kullanıcının tokeni) masaya yazılmaz
         p["sold"] = round(_sold(p) + (100 - _sold(p)) * frac, 2)  # "part"tan önce: eski kayıt varsayımı karışmasın
         p["part"] = True
         p["ui"] = p.get("ui", 0) * (1 - frac)
         p["val"] = p.get("val", 0) * (1 - frac)
+        if full and kesik:
+            p["closing"], p["rest"] = reason, True  # kalan görününce satış sürer
         _note(R, "exit", f"GERÇEK SAT %{frac * 100:.0f} {p['sym']} {got:.4f} SOL ({config.usdt(usd)}) · {config.usdt(pnl, True)} · {reason}")
         return
     try:
@@ -853,6 +869,14 @@ def _sell(key, R, m, reason, cfg, frac=1.0):
         pass
     _note(R, "exit", f"GERÇEK SAT {p['sym']} {got:.4f} SOL ({config.usdt(usd)}) · {config.usdt(pnl, True)} · {reason}")
     del R["pos"][m]
+
+
+def _late(p, raw):
+    """Ekleme / alım yeni yapıldı ve cüzdan hâlâ eski (küçük) miktarı veriyor mu. Yeni alımda yarıdan fazlası geldiyse gecikme
+    değil, kesintili (ücretli) tokendir: cüzdandaki miktar doğrudur."""
+    if not p.get("adds") and raw * 2 >= (p.get("raw") or 0):
+        return False
+    return raw * HAND_ADD_K < (p.get("raw") or 0) and time.time() * 1000 - (p.get("add_ts") or 0) < ADD_LAG
 
 
 def _lost_sale(R, m, p):
@@ -874,6 +898,21 @@ def _lost_sale(R, m, p):
     R["trades"] = R["trades"][-300:]
     _note(R, "exit", f"GERÇEK SAT {p.get('sym', m[:4])} ({config.usdt(usd)}) · {config.usdt(pnl, True)} · yanıt gelmeden gerçekleşti ({how})")
     return True
+
+
+def _lost_part(R, m, p, f):
+    """Botun yanıtı gelmeyen satışı tokenin bir kısmını (f) sattıysa satış satırı yazılır (kâr/zarar deftere girsin)."""
+    st = p.pop("sell_try", None) or {}
+    other = any((t.get("ts") or 0) >= (st.get("ts") or 0) for t in R["trades"])
+    d = (R.get("sol", 0) - st["sol0"]) * (R.get("solpx") or 0) if st.get("sol0") is not None and not other else 0
+    usd = d if d > 0 else float(p.get("val") or 0) * f
+    cost = float(p.get("cost") or 0) * f
+    pnl = usd - cost
+    R["trades"] = (R["trades"] + [{"ts": int(time.time() * 1000), "sym": p.get("sym", m[:4]), "mint": m, "side": "SAT", "usd": round(usd, 2),
+                                   "pnl": round(pnl, 2), "pct": round(pnl / cost * 100, 1) if cost else 0,
+                                   "reason": f"{st.get('reason') or 'kısmi satış'} (yanıt gelmeden gerçekleşti · {'cüzdan farkı' if d > 0 else 'tahmini'})", "real": True,
+                                   "bts": p.get("ts"), "est": d <= 0, **({"own": True} if p.get("man") or p.get("hand") or p.get("hand_add") else {})}])[-300:]
+    _note(R, "exit", f"GERÇEK SAT {p.get('sym', m[:4])} %{f * 100:.0f} ({config.usdt(usd)}) · {config.usdt(pnl, True)} · yanıt gelmeden gerçekleşti")
 
 
 def _hand_sale(R, m, p):
@@ -1061,13 +1100,16 @@ def _buy(key, R, ev, cfg):
         if old and p.get("ui"):
             p["ui"] = p["ui"] * (old + raw) / old  # sonraki eşitleme cüzdandan okur
         p["sold"] = 0
+        if p.pop("rest", None):
+            p.pop("closing", None)  # önceki satışın gelmeyen kalanı: yeni eklemeyi sattırmasın
         for k in ("part", "be", "tp_due", "tp_due_ts"):
             p.pop(k, None)
         p["adds"] = int(p.get("adds") or 0) + 1
         p["buy_ts"] = p["add_ts"] = int(time.time() * 1000)
     else:
         R["pos"][m] = {"sym": sym, "ts": int(time.time() * 1000), "sol_in": amt, "cost": amt * R["solpx"], "raw": raw,
-                       "ui": 0.0, "px": 0.0, "val": 0.0, "why": why, "buy_ts": int(time.time() * 1000), **({"man": True} if man else {})}
+                       "ui": 0.0, "px": 0.0, "val": 0.0, "why": why, "buy_ts": int(time.time() * 1000), **({"man": True} if man else {}),
+                       "add_ts": int(time.time() * 1000)}  # cüzdanda aynı tokenden artık varsa ilk okuma yalnız onu verebilir
     R["sol"] -= amt
     _note(R, "buy", f"GERÇEK AL {sym} {amt:.4f} SOL ({config.usdt(amt * R['solpx'])}) · etki %{imp:.1f} · {why}")
     if not man:
@@ -1211,9 +1253,11 @@ def _hand_add(R, m, p, h, prices, drop=0.0, sync_on=True):
     exp = int(p.get("raw") or 0)
     got = int(h[m]["raw"])
     if not exp or got <= exp * HAND_ADD_K:
+        p.pop("add_drop", None)
         return True
     if not sync_on:
         return False  # elle eşitleme kapalı: fazlası kullanıcının, masaya katılmaz (satışta da satılmaz, bkz. _sell)
+    p["add_drop"] = drop = max(float(p.get("add_drop") or 0), drop)  # SOL'un azaldığı eşitleme kaçmasın (katılma sonraki okumada olabilir)
     px = prices.get(m) or _jup_prices([m]).get(m) or 0
     if not px or not h[m].get("ui"):
         return False
@@ -1221,7 +1265,10 @@ def _hand_add(R, m, p, h, prices, drop=0.0, sync_on=True):
     v = add_ui * px
     p["cost"] = round(float(p.get("cost") or 0) + v, 6)
     p["hand_add"] = round(float(p.get("hand_add") or 0) + v, 4)
-    dep = drop < v * 0.5
+    p.pop("add_drop", None)
+    # botun yanıtı kaybolan kendi eklemesi (buy_pend): para masanın SOL'undan çıktı, yatırma değildir
+    own = (R.get("buy_pend") or {}).pop(m, None)
+    dep = drop < v * 0.5 and not own
     if dep and R.get("start"):
         R["start"] = round(R["start"] + v, 2)
     ts = int(time.time() * 1000)
@@ -1243,16 +1290,26 @@ def _sync(R, cfg, prices, held_paper, key):
     h = _holdings(R["addr"])
     drop = max(0.0, ((sol_prev or 0) - R.get("sol", 0)) * (R.get("solpx") or 0))  # bu eşitlemede SOL'dan çıkan değer (elle ekleme)
     for m, p in list(R["pos"].items()):
+        if _late(p, int(h[m]["raw"]) if m in h else 0):
+            # 1.210.4: ekleme yeni yapıldı, cüzdan hâlâ eski miktarı veriyor. Eski miktar yeni maliyetle karşılaştırılırsa
+            # yarı yarıya zarar sanılıp yedek zarar kes satardı; sonraki doğru okuma da "elle eklendi" sayılırdı
+            p.pop("gone", None)
+            continue
+        if m in h and p.get("raw") and h[m]["raw"] > p["raw"] * HAND_ADD_K and any(
+                t.get("mint") == m and t.get("side") == "SAT" and (t.get("ts") or 0) > time.time() * 1000 - 900_000 for t in R.get("trades", [])[-40:]):
+            # 1.210.5: bu tokende yeni satış oldu; fazlalık satıştan önceki eski bakiye olabilir. Elle ekleme sayılmaz. Aynı anda
+            # cüzdanın SOL'u o kadar azaldıysa kullanıcı gerçekten almıştır: hemen katılır (yoksa masa zararda görünürdü)
+            px = prices.get(m) or p.get("px") or 0
+            p["add_drop"] = max(float(p.get("add_drop") or 0), drop)
+            if p["add_drop"] < (h[m].get("ui") or 0) * (1 - p["raw"] / h[m]["raw"]) * px * 0.5 or not px:
+                p["add_seen"] = 0
+                p.pop("gone", None)
+                continue
         if m in h and (time.time() * 1000 - (p.get("buy_ts") or 0) < BUY_SETTLE and not p.get("tp_due")
                        and not p.get("sell_try")):
             # alım / eklemeden hemen sonra: cüzdan okuması gecikebilir (eski bakiye) ya da gelen token tekliften az olabilir
             # (ücretli token). Bu sürede eksik okuma kısmi satış sayılmaz; miktar cüzdandan (iki yöne de) alınır, maliyet aynı kalır
             # (kayıttakinden belirgin fazlası elle eklenmiştir: maliyeti katılır, bkz. _hand_add)
-            if h[m]["raw"] < (p.get("raw") or 0) * 0.9 and time.time() * 1000 - (p.get("add_ts") or 0) < ADD_LAG:
-                # 1.210.4: ekleme yeni yapıldı, cüzdan hâlâ eski miktarı veriyor. Eski miktar yeni maliyetle karşılaştırılırsa
-                # yarı yarıya zarar sanılıp yedek zarar kes satardı; sonraki doğru okuma da "elle eklendi" sayılırdı
-                p.pop("gone", None)
-                continue
             if _hand_add(R, m, p, h, prices, drop, cfg.get("hand_sync") is not False):
                 p["ui"], p["raw"] = h[m]["ui"], h[m]["raw"]
             p.pop("gone", None)
@@ -1261,37 +1318,50 @@ def _sync(R, cfg, prices, held_paper, key):
             lim = 1 - min(0.2, float(p["tp_due"])) / 2 if p.get("tp_due") else 0.9
             if p.get("raw") and h[m]["raw"] < p["raw"] * lim and h[m]["raw"] > 0:
                 # cüzdanda beklenenden az token: kısmi satış borsada gerçekleşmiş (kayda geçmeden yeniden başladı ya da yanıt gelmedi)
-                k = h[m]["raw"] / p["raw"]
+                st = p.get("sell_try") or {}
+                ilk = not p.get("ui") and not (st.get("sol0") is not None and R.get("sol", 0) > st["sol0"] + 1e-6)
+                # ilk: miktar cüzdanda ilk kez görülüyor ve SOL artmadı → satış değil, teklif edilenden az gelmiş (kesintili token)
+                k = 1.0 if ilk else h[m]["raw"] / p["raw"]
                 hand = not p.get("tp_due") and not p.get("sell_try")  # botun bekleyen kısmi satışı yok: elle satılmış
-                if hand:
+                if ilk:
+                    pass
+                elif hand:
                     _hand_part(R, m, p, 1 - k, sol_prev)
+                else:
+                    _lost_part(R, m, p, 1 - k)
                 p["cost"] *= k
                 p["sol_in"] = p.get("sol_in", 0) * k
-                if not hand:  # elle satış kâr kademesi sayılmaz (kademeler kalan miktar üstünden sürer)
+                if not hand and not ilk:  # elle satış kâr kademesi sayılmaz (kademeler kalan miktar üstünden sürer)
                     p["sold"] = round(_sold(p) + (100 - _sold(p)) * (1 - k), 2)
                     p["part"] = True
                 p.pop("tp_due", None)
                 p.pop("tp_due_ts", None)
             if not p.get("raw") or h[m]["raw"] <= p["raw"]:  # gecikmeli RPC eski (büyük) bakiye verirse kayıt geri gitmesin
                 p["ui"], p["raw"] = h[m]["ui"], h[m]["raw"]
+                p.pop("add_drop", None), p.pop("add_seen", None)
             elif not p.get("tp_due") and not p.get("sell_try") and h[m]["raw"] > p["raw"] * HAND_ADD_K:
-                # fazla: elle eklenmiş olabilir. Satıştan sonra gecikmeli RPC eski (büyük) bakiye verebilir: son 15 dk'da bu
-                # tokende satış olduysa bakılmaz, fazla art arda iki okumada görülmeden katılmaz
-                sold = any(t.get("mint") == m and t.get("side") == "SAT" and (t.get("ts") or 0) > time.time() * 1000 - 900_000
-                           for t in R.get("trades", [])[-40:])
-                p["add_seen"] = 0 if sold else int(p.get("add_seen") or 0) + 1
+                # fazla: elle eklenmiş olabilir; art arda iki okumada görülmeden katılmaz (yeni satış varsa yukarıda atlandı)
+                p["add_seen"] = int(p.get("add_seen") or 0) + 1
+                p["add_drop"] = max(float(p.get("add_drop") or 0), drop)
                 if p["add_seen"] >= 2 and _hand_add(R, m, p, h, prices, drop, cfg.get("hand_sync") is not False):
                     p["ui"], p["raw"] = h[m]["ui"], h[m]["raw"]  # elle eklenen token kayda alındı (satışta masanın tokeniyle birlikte)
                     p.pop("add_seen", None)
             p.pop("gone", None)
-        elif (p.get("ui") or p.get("sell_try")) and p.get("gone", 0) < 1:
+        elif (p.get("ui") or p.get("sell_try") or p.get("rest")) and p.get("gone", 0) < 1:
             p["gone"] = p.get("gone", 0) + 1  # tek boş okuma (RPC aksaması) pozisyonu silmez; ikincisinde silinir
             if sol_prev is not None:
                 p["gone_sol"], p["gone_ts"] = sol_prev, int(time.time() * 1000)  # elle satışın ölçüsü: kaybolmadan önceki SOL
         elif p.get("ui") and _still(R["addr"], m):
             pass  # 1.208.5: liste iki kez eksik geldi ama token cüzdanda (tek tek sorulunca var): kayıt silinmez
-        elif p.get("ui") or p.get("sell_try") or time.time() * 1000 - p["ts"] > 600000:
-            if not _lost_sale(R, m, p) and not _hand_sale(R, m, p):
+        elif p.get("ui") or p.get("sell_try") or p.get("rest") or time.time() * 1000 - p["ts"] > 600000:
+            if _lost_sale(R, m, p):
+                pass
+            elif p.get("rest"):  # satışta görünmeyen kalan hiç gelmedi (ücretli token): maliyeti zarar yazılır, kaybolmaz
+                c = float(p.get("cost") or 0)
+                R["trades"] = (R["trades"] + [{"ts": int(time.time() * 1000), "sym": p.get("sym", m[:4]), "mint": m, "side": "SAT", "usd": 0.0, "pnl": round(-c, 2),
+                                               "pct": -100.0, "reason": "kalan token cüzdana gelmedi", "real": True, "bts": p.get("ts"), "est": True}])[-300:]
+                _note(R, "risk", f"{p['sym']}: satıştan kalan token cüzdana gelmedi; {config.usdt(-c, True)} yazıldı")
+            elif not _hand_sale(R, m, p):
                 _note(R, "info", f"{p['sym']} artık cüzdanda yok; kayıttan çıkarıldı")
             del R["pos"][m]  # görülmüştü ve artık yok ya da 10 dk'dır hiç görünmedi
     bp = R.get("buy_pend") or {}

@@ -360,6 +360,7 @@ def _part(D, R, c, frac, why, cum=None):
     p["red_try"], p["red_sz"] = int(time.time() * 1000), sz  # yanıt kaybolursa eşitleme küçülmeyi bu satışa bağlar (miktar tutarsa)
     px, filled, fee = D.reduce(c, p["side"], sz)
     p.pop("red_try", None), p.pop("red_sz", None)
+    p["red_ok"] = int(time.time() * 1000)
     p["lad_n"] = p.get("lad_n", 0) + 1
     if p.pop("lad_skip", None):
         from . import kaldirac
@@ -675,7 +676,10 @@ def _sync(D, R, cfg):
             n_live = abs(float(x.get("pos") or 0))
             if x.get("lever"):
                 p["lev_x"] = float(x["lever"])  # borsadaki gerçek kaldıraç (eklemede 5x sınırı buna göre)
-            if n_live > p["contracts"] + 1e-9 and p["contracts"] > 0 and not p.get("closing"):
+            nw = time.time() * 1000
+            if (n_live > p["contracts"] + 1e-9 and nw - p.get("red_ok", 0) < 15000) or (0 < n_live < p["contracts"] - 1e-9 and nw - p.get("add_ts", 0) < 15000):
+                pass  # 1.210.5: az önce kademe satıldı / ekleme yapıldı; liste bir süre eski miktarı verebilir, sonraki eşitlemede bakılır
+            elif n_live > p["contracts"] + 1e-9 and p["contracts"] > 0 and not p.get("closing"):
                 # borsada kayıttan büyük: yanıtı kaybolan (ya da yeniden başlamadan önce verilmiş) elle ekleme.
                 # Miktar ve ortalama borsadan alınır, koruma pozisyonun tamamına kurulur.
                 ct = p["qty"] / p["contracts"]

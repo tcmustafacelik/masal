@@ -4,6 +4,7 @@ name: Uygulama denetimi
 # yayındaki docs/app.js'in kaynakla aynı olduğu doğrulanır. Bot kodu değişince bütün bot testleri de çalışır.
 on:
   push:
+    branches: [main]
     paths: ["src/**", "tsconfig.json", "package.json", "package-lock.json", "docs/app.js", "docs/hisse.js", "docs/meme.js", "docs/kurallar.js", "docs/deneme.js", "docs/ofis.js", "docs/hareket.js", "bot/**", "tools/**", ".github/workflows/denetim.yml"]
   workflow_dispatch:
 
