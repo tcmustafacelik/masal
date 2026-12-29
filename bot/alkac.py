@@ -1,19 +1,43 @@
-"""Al-kaç: hızlı kâr, kilitli kâr, ortak açık işlem sınırı.
+"""Al-kaç: hızlı giriş, hızlı kâr al, süre dolunca çık. Kilitli kâr ve ortak açık işlem sınırı.
 
-90 günlük ölçüm (tools/alkac_olc.py, ücret + kayma dahil) hızlı giriş kurallarının hepsini eksi
-gösterdi. Bu yüzden mod yenileyici ve test kapılarını AÇMAZ: kapalı masa kapalı kalır.
-Açıkken yaptığı iş:
-  - gerçekleşmiş kârın lock_pct kadarı kilitlenir; kilitli tutar yeni işleme ayrılmaz
-  - bütün masaların açık işlemleri özkaynağın cap_pct kadarını aşınca yeni giriş durur
-Satış, stop ve kâr al değişmez. "Hepsini durdur" ve portföy freni aynı kalır.
+Açıkken eski uzun tutan stratejiler yeni işlem açmaz. Eldeki pozisyonlar stopunu korur; kâr hedefi
+ve süre, modun açıldığı andan sayılır (eski pozisyon ilk turda topluca satılmaz).
+Kapılar: yenileyici ve test kapıları bu modda yeni alımı kapatmaz. Kullanıcı Ayarlar'dan kapatınca
+eski kapılar geri gelir.
 """
+import time
+
 from . import port
 
-DEF = {"on": True, "fix": 0, "lock_pct": 40, "cap_pct": 70}
+DEF = {"on": True, "fix": 0, "desk_fix": 0, "lock_pct": 40, "cap_pct": 70}
+
+# Ölçüm tools/alkac_olc.py: 180 saatlik mum, 12 likit coin, seçim ilk 120 gün, doğrulama son 60 gün,
+# ücret + kayma, vadelide fonlama. Sayılar DEVIR.md'de. Kural en az kötü doğrulama sonucudur.
+RULES = {
+    "spot": {"tp": 0.022, "sl": 0.016, "hold_h": 8, "look": 16, "mode": "mom", "coins": 3,
+             "note": "en az kötü: doğrulama −%15,5; seçim −%39,7; hiçbiri artı değil"},
+    "global": {"tp": 0.022, "sl": 0.016, "hold_h": 8, "look": 16, "mode": "mom", "coins": 3,
+               "note": "en az kötü: doğrulama −%5,1; seçim −%19,1; hiçbiri artı değil"},
+    "fut": {"tp": 0.035, "sl": 0.022, "hold_h": 16, "brk": 20, "lev": 3,
+            "note": "en az kötü: doğrulama −%3,5; seçim −%15,1; fonlama dahil; hiçbiri artı değil"},
+    "hisse": {"tp": 0.035, "sl": 0.022, "hold_h": 16, "brk": 20, "lev": 2,
+              "note": "en az kötü: doğrulama −%7,9; seçim −%7,8; 4 hisse; hiçbiri artı değil"},
+    "atilim": {"tp": 0.035, "sl": 0.022, "hold_h": 16,
+               "note": "çıkış en az kötü vadeli kuralla aynı; giriş Atılım'ın kendi kırılım / VWAP / fonlama"},
+    "simya": {"tp_pct": 12, "sl_pct": 8, "hold_h": 2, "note": "uzun mum geçmişi yok; kısa süre ve erken kâr, ölçülmedi"},
+}
+
+MODE = {"on": False}
 
 
 def cfg(S):
-    a = (S or {}).get("alkac") if isinstance((S or {}).get("alkac"), dict) else {}
+    raw = (S or {}).get("alkac") if isinstance(S, dict) else None
+    if not isinstance(raw, dict):
+        # Ayar hiç yoksa eski davranış. settings.load varsayılanı birleştirir; canlı botta anahtar vardır.
+        out = dict(DEF)
+        out["on"] = False
+        return out
+    a = raw
     out = dict(DEF)
     out.update({k: a[k] for k in DEF if k in a})
     out["on"] = out.get("on") is True
@@ -25,24 +49,56 @@ def cfg(S):
     return out
 
 
+def on(S=None):
+    if S is None:
+        return MODE["on"] is True
+    return cfg(S)["on"]
+
+
+def rule(desk, state=None):
+    saved = ((state or {}).get("alkac") or {}).get("rules") if isinstance((state or {}).get("alkac"), dict) else None
+    base = dict(RULES.get(desk) or RULES["spot"])
+    if isinstance(saved, dict) and isinstance(saved.get(desk), dict):
+        base.update({k: saved[desk][k] for k in base if k in saved[desk]})
+    return base
+
+
 def fix(S):
-    """Bir kez açılır. Sonra kullanıcının Ayarlar'daki anahtarı geçerlidir."""
+    """Bir kez açılır ve masalar bir kez açılır. Sonra kullanıcının Ayarlar'daki anahtarı geçerlidir."""
     if not isinstance(S, dict):
         return False
     a = S.get("alkac")
     if not isinstance(a, dict):
         a = {}
         S["alkac"] = a
+    changed = False
     try:
-        if int(float(a.get("fix") or 0)) >= 1:
-            return False
+        n = int(float(a.get("fix") or 0))
     except (TypeError, ValueError):
-        pass
-    a["on"] = True
-    a.setdefault("lock_pct", 40)
-    a.setdefault("cap_pct", 70)
-    a["fix"] = 1
-    return True
+        n = 0
+    if n < 1:
+        a["on"] = True
+        a.setdefault("lock_pct", 40)
+        a.setdefault("cap_pct", 70)
+        a["fix"] = 1
+        changed = True
+    try:
+        d = int(float(a.get("desk_fix") or 0))
+    except (TypeError, ValueError):
+        d = 0
+    if d < 1 and a.get("on") is True:
+        # Mustafa: bütün masalar al-kaç ile açılsın. Bütçe uydurulmaz; para yoksa masa bekler.
+        for key, field in (("gspot", "on"), ("lev", "on"), ("hisse", "on"), ("meme", "on"), ("deneme", "on")):
+            box = S.get(key)
+            if isinstance(box, dict) and box.get(field) is False:
+                box[field] = True
+        mm = S.get("meme")
+        if isinstance(mm, dict) and mm.get("wallet") and mm.get("real") is False:
+            mm["real"] = True
+        a["desk_fix"] = 1
+        changed = True
+    MODE["on"] = a.get("on") is True
+    return changed
 
 
 def _realized(state):
@@ -65,49 +121,89 @@ def _realized(state):
     return tot
 
 
+def _lots_cost(pos):
+    try:
+        return sum(float(l.get("cost") or 0) for l in (pos.get("lots") or []))
+    except (TypeError, ValueError, AttributeError):
+        return 0.0
+
+
 def _exposure(state):
-    """Açık pozisyonların yaklaşık tutarı, USDT."""
+    """Açık pozisyonların yaklaşık tutarı, USDT. Alan adları masanın kendi kaydından."""
     tot = 0.0
     rate = port._usdtry(state)
     L = state.get("live") if isinstance(state.get("live"), dict) else {}
     if rate > 0:
         for pos in (L.get("positions") or {}).values():
-            try:
-                qty = sum(float(l.get("qty") or 0) for l in pos.get("lots") or [])
-                px = float((L.get("last_prices") or {}).get(pos.get("inst") or "", 0) or 0)
-                tot += qty * px / rate
-            except (TypeError, ValueError, AttributeError):
-                pass
-    for key, field in (("gspotr", "val"), ("levr", "margin"), ("denr", "margin"), ("memer", "val")):
+            if isinstance(pos, dict):
+                tot += _lots_cost(pos) / rate
+    G = state.get("gspotr") if isinstance(state.get("gspotr"), dict) else {}
+    for pos in (G.get("positions") or {}).values():
+        if isinstance(pos, dict):
+            tot += _lots_cost(pos)
+    for key in ("levr", "denr"):
         R = state.get(key) if isinstance(state.get(key), dict) else {}
-        pos = R.get("positions") or R.get("pos") or {}
-        rows = pos.values() if isinstance(pos, dict) else pos if isinstance(pos, list) else []
-        for p in rows:
+        pos = R.get("pos") if isinstance(R.get("pos"), dict) else {}
+        for p in pos.values():
             if not isinstance(p, dict):
                 continue
             try:
-                tot += max(0.0, float(p.get(field) or p.get("val") or p.get("margin") or 0))
+                tot += max(0.0, float(p.get("margin") or 0))
             except (TypeError, ValueError):
                 pass
+    M = state.get("memer") if isinstance(state.get("memer"), dict) else {}
+    pos = M.get("pos") if isinstance(M.get("pos"), dict) else {}
+    for p in pos.values():
+        if not isinstance(p, dict):
+            continue
+        try:
+            tot += max(0.0, float(p.get("val") or p.get("cost") or 0))
+        except (TypeError, ValueError):
+            pass
     return tot
+
+
+def _equity(state):
+    """Ortak sınırın paydası. port.equity Atılım'ı saymaz; marjı sayıp paydaya katmamak sınırı yanlış doldurur."""
+    try:
+        eq = float(port.equity(state) or 0)
+    except Exception:
+        eq = 0.0
+    D = state.get("denr") if isinstance(state.get("denr"), dict) else {}
+    try:
+        eq += max(0.0, float(D.get("eq") or 0))
+    except (TypeError, ValueError):
+        pass
+    return eq
 
 
 def tick(state, S):
     """port.tick'ten SONRA. Kapı kapalıysa hiçbir şey tutmaz. Dönen: state['alkac']."""
     fix(S if isinstance(S, dict) else {})
     c = cfg(S)
-    A = {"on": c["on"], "hold": False, "why": "", "locked": 0.0, "exposure": 0.0}
+    MODE["on"] = c["on"]
+    prev = state.get("alkac") if isinstance(state.get("alkac"), dict) else {}
+    A = {"on": c["on"], "hold": False, "why": "", "locked": 0.0, "exposure": 0.0,
+         "since": prev.get("since") or 0, "base": prev.get("base"), "rules": prev.get("rules") or RULES}
     if not c["on"]:
+        A["since"] = 0
+        A["base"] = None
         state["alkac"] = A
+        _clear_hold(state)
         return A
+    if not A["since"]:
+        A["since"] = int(time.time())
+        A["base"] = round(_realized(state), 4)
     try:
-        eq = float(port.equity(state) or 0)
-    except Exception:
-        eq = 0.0
-    realized = _realized(state)
-    locked = round(max(0.0, realized) * c["lock_pct"] / 100.0, 4)
+        base = float(A["base"])
+    except (TypeError, ValueError):
+        base = _realized(state)
+        A["base"] = round(base, 4)
+    gained = _realized(state) - base
+    eq = _equity(state)
+    locked = round(max(0.0, gained) * c["lock_pct"] / 100.0, 4)
     expo = round(_exposure(state), 4)
-    A.update(locked=locked, exposure=expo, equity=round(eq, 4))
+    A.update(locked=locked, exposure=expo, equity=round(eq, 4), gained=round(gained, 4))
     if eq > 1 and expo >= eq * c["cap_pct"] / 100.0:
         A.update(hold=True, why="Al-kaç: açık işlem sınırı doldu")
     elif eq > 1 and locked > 0 and eq - expo <= locked + 1.0:
@@ -120,9 +216,23 @@ def tick(state, S):
             P["why"] = A["why"]
             P["alkac"] = True
             state["port"] = P
+    elif not A["hold"]:
+        _clear_hold(state)
     return A
+
+
+def _clear_hold(state):
+    P = state.get("port") if isinstance(state.get("port"), dict) else None
+    if isinstance(P, dict) and P.get("alkac") and not port.stopped(state):
+        # port.tick bir sonraki turda kendi hold'unu yeniden yazar; bu turda da Al-kaç tutması kalksın
+        if str(P.get("why") or "").startswith("Al-kaç"):
+            P["hold"] = False
+            P["why"] = ""
+        P.pop("alkac", None)
 
 
 def public(state):
     A = state.get("alkac") if isinstance(state.get("alkac"), dict) else {}
-    return {"on": A.get("on") is True, "hold": A.get("hold") is True, "why": str(A.get("why") or "")[:80]}
+    rules = A.get("rules") if isinstance(A.get("rules"), dict) else RULES
+    return {"on": A.get("on") is True, "hold": A.get("hold") is True, "why": str(A.get("why") or "")[:80],
+            "locked": A.get("locked") or 0, "gained": A.get("gained") or 0, "rules": rules}

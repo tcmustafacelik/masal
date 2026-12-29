@@ -48,7 +48,7 @@ const hsBrk = (): string => {const h: any = (S as any)?.hsec, b = h && 'hbrk' in
 const hsIsStock = (s: string): boolean => {const r = (S as any)?.hsec?.r; return hsSet().list.includes(s) || HS_INS.some(i => i.s === s) || !!(r && Object.prototype.hasOwnProperty.call(r, s))};
 
 /** 1.196.0: ileriye dönük test artıda değilse bot yeni hisse girişini kapatır (bot: hisse_sec.allow); elle listede de geçerli, hisse.gate ile kapatılır */
-const hsHold = (): boolean => {const v = hsSet(); return !!v.on && v.gate !== false && (S as any)?.hsec?.closed === true};
+const hsHold = (): boolean => {const a: any = ((orig || S?.settings) as any)?.alkac || (S as any)?.alkac; if (a && a.on !== false) return false; const v = hsSet(); return !!v.on && v.gate !== false && (S as any)?.hsec?.closed === true};
 const hsFwd = (): string => {const f: any = (S as any)?.hsec?.fwd; return !f ? 'ilk test sürüyor' : f.err ? 'yapılamadı; yeniden denenecek' : `${f.pnl >= 0 ? '+' : '−'}%${nf(Math.abs(+f.pnl || 0), 1)} · ${+f.weeks || 0} hafta · ${+f.n || 0} işlem`};
 
 function renderHisse(): string {

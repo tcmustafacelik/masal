@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.212.0';
+const APP_VERSION = '1.213.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -581,7 +581,7 @@ function deskModes() {
     return [
         ['spot', 'Spot', 'i-coins', L?.halted ? 'halt' : L?.paused ? 'pause' : spotEmpty(L) ? 'empty' : syHold() ? 'hold' : 'real', 'OKX TR · TL'],
         ['gspot', 'Global', 'i-globe', gs.on !== false && gyHold() ? 'hold' : one(gs.on), 'OKX Global · USDT spot'],
-        ['fut', 'Futures', 'i-layers', lv.on !== false && S?.kyen?.closed === true ? 'hold' : one(lv.on), `OKX Global · kaldıraç ${lv.real_lev || 3}× · saatlik`],
+        ['fut', 'Futures', 'i-layers', lv.on !== false && !akOn() && S?.kyen?.closed === true ? 'hold' : one(lv.on), `OKX Global · kaldıraç ${lv.real_lev || 3}× · saatlik`],
         ['meme', 'Simya', 'i-bolt', st.meme?.on === false || st.meme?.real === false ? 'off' : (S?.memer?.dead) ? 'stop' : (S?.memer?.gate) ? 'hold' : 'real', 'Solana · Simya cüzdanı']
     ];
 }
@@ -954,7 +954,7 @@ function deskUnits(x, FR, GR, spOn) {
     };
     const wr = (k) => { const d = DD[k] ? deskData(DD[k]) : null, v = row(k); if (d)
         return d.cnt ? `%${nf(d.win || 0, 0)} · ${k === 'global' && cntOld(k) ? 'son ' : ''}${d.cnt} kapanış` : 'henüz kapanış yok'; return v.n ? `%${nf(v.wr != null ? v.wr : (v.win / v.n * 100), 0)} · ${v.n} işlem` : 'henüz kapanış yok'; };
-    const hold = stopAll() ? 'hepsini durdurdun' : port.hold ? 'portföy freni' : '';
+    const hold = stopAll() ? 'hepsini durdurdun' : port.hold ? (port.alkac ? 'al-kaç sınırı' : 'portföy freni') : '';
     const out = [];
     const sy = syHold() || !!x?.yen_hold;
     const spotPause = !spOn || x?.halted || x?.paused || sy || !!hold;
@@ -965,7 +965,7 @@ function deskUnits(x, FR, GR, spOn) {
     out.push(['global', 'i-globe', 'Global', 'OKX Global spot kademe',
         st(!!GR && !gPause, 'AÇIK', gHold ? 'YENİLEYİCİ KAPATTI' : 'DURAKLADI'),
         ln('Toplam', pnlL('global')) + ln('Kazanma', wr('global')) + ln('Durum', gPause ? (hold || (gHold ? 'yenileyici yeni alımı kapattı' : 'yeni alım yok')) : 'yeni alıma açık')]);
-    const ky = S?.kyen, fHold = typeof ky?.closed === 'boolean' ? ky.closed : (ky?.open === false || ky?.weak === true), fPause = !FR || FR.dead || FR.halt || fHold || !!hold;
+    const ky = S?.kyen, fHold = !akOn() && (typeof ky?.closed === 'boolean' ? ky.closed : (ky?.open === false || ky?.weak === true)), fPause = !FR || FR.dead || FR.halt || fHold || !!hold;
     out.push(['fut', 'i-layers', 'Futures', 'OKX Global sürekli vadeli',
         st(!!FR && !fPause, 'AÇIK', fHold ? 'YENİLEYİCİ KAPATTI' : FR?.dead ? 'DURDU' : 'DURAKLADI'),
         ln('Toplam', pnlL('fut')) + ln('Kazanma', wr('fut')) + ln('Durum', fPause ? (hold || (fHold ? ((typeof ky?.untested === 'boolean' ? ky.untested : /^(Elle uygulandı|Yedek|yedek|Geri)/.test(String(ky?.why || ''))) ? 'kural sınanmadı; kripto girişi yok' : ky?.trial ? 'kâğıt üstünde deneniyor' : ky?.weak === false ? 'deneme bekleniyor' : 'testte eksi; kripto girişi yok') : 'yeni işlem yok')) : 'yeni işleme açık')]);
@@ -4723,11 +4723,12 @@ function levRisk(l) {
 const levLossT = (v) => U(v, v < 10 && v % 1 ? 2 : 0);
 const GS_PRESET = { v: 2, set: { max_coins: 6, lot_tp_pct: 1.8, step_pct: 2.5, step3_pct: 6, use_pct: 95, stop_pct: 10, vol_filter: 2, max_loss: 20 } }, LEV_PRESET = { v: 1, set: { real_lev: 5 } };
 function gyMan(g) { g = g || (orig || S?.settings)?.gspot || {}; return g.on !== false && g.yen !== false; }
-function gyHold(g) { return gyMan(g) && !(S?.gyen?.open); }
+function akOn() { const a = (orig || S?.settings)?.alkac || S?.alkac; return a ? a.on !== false : S?.alkac?.on === true; }
+function gyHold(g) { return !akOn() && gyMan(g) && !(S?.gyen?.open); }
 function sySt(st) { return st || orig || S?.settings || {}; }
 function syKind(st) { const q = sySt(st).quote ?? 'USDT'; return q === 'TRY' ? 'tl' : q === 'USDT' ? 'usdt' : ''; }
 function syMan(st) { st = sySt(st); return st.spot?.yen !== false && (st.strategy ?? 'grid') === 'grid' && !!syKind(st); }
-function syHold(st) { return syMan(st) && !(S?.syen?.[syKind(st)]?.open); }
+function syHold(st) { return !akOn() && syMan(st) && !(S?.syen?.[syKind(st)]?.open); }
 function syCfg(st) { return syMan(st) ? S?.syen?.[syKind(st)]?.cfg || null : null; }
 function gsLive(g) {
     const e = gsEff(g), c = S?.gyen?.cfg;
@@ -4875,8 +4876,8 @@ const SECTIONS = [
             ['topup.profit_pct', 'Kâr hedefi', 'Son eklemeden beri', '%', .5, .5, 100, 1],
             ['topup.days', 'Bekleme süresi', 'İki ekleme arasında en az', 'gün', 1, 0, 365, 0]
         ] },
-    { t: 'Al-kaç', i: 'i-flag', sw: [['alkac.on', 'Al-kaç', 'Açık: gerçekleşmiş kârın bir kısmı kilitlenir, açık işlemler ortak sınıra gelince yeni alım durur. Kapılar açılmaz: son 90 günün hızlı kuralları ücretten sonra eksi. Kapatınca kilit ve sınır kalkar']], f: [
-            ['alkac.lock_pct', 'Kilitlenen kâr', 'Gerçekleşmiş kârın yeni işleme ayrılmayan payı', '%', 5, 0, 80, 0],
+    { t: 'Al-kaç', i: 'i-flag', sw: [['alkac.on', 'Al-kaç', 'Açıkken bütün masalar yalnız al-kaç kuralıyla yeni işlem açar. Spot ve Global: 16 saatlik kırılım, kâr %2,2, zarar %1,6, 8 saat. Futures, Hisse ve Atılım çıkışı: kâr %3,5, zarar %2,2, 16 saat. Simya: kâr %12, zarar %8, 2 saat. Eski uzun tutan strateji yeni alım açmaz. Kapatınca eski kapılar geri gelir. 180 günlük ölçümde bu kuralların hiçbiri ücretten sonra artı değil; en az kötü olanlar seçildi.']], f: [
+            ['alkac.lock_pct', 'Kilitlenen kâr', 'Al-kaç açıldığından beri gerçekleşen kârın yeni işleme ayrılmayan payı', '%', 5, 0, 80, 0],
             ['alkac.cap_pct', 'Açık işlem sınırı', 'Bütün masalar birlikte paranın bu kadarını aşınca yeni alım durur', '%', 5, 20, 95, 0]
         ] },
     { t: 'Koruma', i: 'i-shield', sw: [['spot.hand_sync', 'Borsadaki elle işlemler', 'Açık: OKX TR\'de elle alınan, satılan ya da dönüştürülen coin masaya katılır ("borsadan alındı" yazar), bot kendi kuralıyla yönetir']], f: [
@@ -6151,11 +6152,33 @@ const memeSafe = (o) => {
 };
 const lossFixed = (o) => { const l = o?.lev, b = +l?.real_budget || 0; return l && !l.loss_fix && b > 0 && +l.max_loss >= b ? Math.round(70 * b) / 100 : 0; };
 const RISK_FIX = { port_day_pct: 8, port_week_pct: 15, daily_loss_pct: 10 };
-const alkacSafe = (o) => { if (!o || typeof o !== 'object')
-    return false; const a = o.alkac && typeof o.alkac === 'object' ? o.alkac : (o.alkac = {}); if (+a.fix >= 1)
-    return false; a.on = true; if (a.lock_pct == null)
-    a.lock_pct = 40; if (a.cap_pct == null)
-    a.cap_pct = 70; a.fix = 1; return true; };
+const alkacSafe = (o) => {
+    if (!o || typeof o !== 'object')
+        return false;
+    const a = o.alkac && typeof o.alkac === 'object' ? o.alkac : (o.alkac = {});
+    let ch = false;
+    if (!(+a.fix >= 1)) {
+        a.on = true;
+        if (a.lock_pct == null)
+            a.lock_pct = 40;
+        if (a.cap_pct == null)
+            a.cap_pct = 70;
+        a.fix = 1;
+        ch = true;
+    }
+    if (a.on !== false && !(+a.desk_fix >= 1)) {
+        for (const k of ['gspot', 'lev', 'hisse', 'meme', 'deneme']) {
+            const b = o[k];
+            if (b && typeof b === 'object' && b.on === false)
+                b.on = true;
+        }
+        if (o.meme && o.meme.wallet && o.meme.real === false)
+            o.meme.real = true;
+        a.desk_fix = 1;
+        ch = true;
+    }
+    return ch;
+};
 const riskSafe = (o) => {
     const r = o?.risk, ch = [];
     if (!r || typeof r !== 'object' || +r.port_fix >= 1)
@@ -6175,7 +6198,7 @@ async function lossFix() {
     LOSS_FX = true;
     try {
         await ayarReady;
-        const [o] = await cloudGet(), v = lossFixed(o), ms = !!o.meme && !(+o.meme.safe_fix >= 2), rk = !!o.risk && !(+o.risk.port_fix >= 1), ak = !(+o.alkac?.fix >= 1);
+        const [o] = await cloudGet(), v = lossFixed(o), ms = !!o.meme && !(+o.meme.safe_fix >= 2), rk = !!o.risk && !(+o.risk.port_fix >= 1), ak = !(+o.alkac?.fix >= 1) || (o.alkac?.on !== false && !(+o.alkac?.desk_fix >= 1));
         if (!v && !ms && !rk && !ak)
             return;
         let rch = [];
@@ -6191,7 +6214,7 @@ async function lossFix() {
             if (rch.length || ms || v)
                 toast(rch.length ? riskSay(rch) : ms ? 'Zarar sınırları düzeltildi: Futures ve Simya' : `Futures en fazla kayıp ${U(v, 2)} yapıldı`);
             else if (ak)
-                toast('Al-kaç açıldı: kârın bir kısmı kilitlenir. Kapılar test eksi olduğu için kapalı kalır.');
+                toast('Al-kaç açıldı: masalar hızlı kâr ve süre kuralıyla işlem açabilir. Kapatmak Ayarlar › Al-kaç.');
             if (!document.getElementById('setv')?.hidden)
                 renderForm();
             render();
@@ -6961,7 +6984,7 @@ function asCtx() {
         futures_sinyal: cut(s.lev?.watch, 10),
         global_spot: G ? { durdu: G.halt, nakit: G.cash, pozisyonlar: G.positions, son_islemler: cut(G.trades, 10) } : 'kilitli ya da yok',
         global_aday: cut(s.gspot?.watch, 10),
-        hisse: { acik: !!(s.settings?.hisse?.on), kapi: s.hsec?.closed === true || s.lev?.hisse_hold === true, secilen: cut(s.hsec?.pick, 8), ileri: s.hsec?.fwd || null },
+        hisse: { acik: !!(s.settings?.hisse?.on), kapi: !akOn() && (s.hsec?.closed === true || s.lev?.hisse_hold === true), secilen: cut(s.hsec?.pick, 8), ileri: s.hsec?.fwd || null },
         simya: (() => { const M = typeof mmR === 'function' && !(typeof mmLocked === 'function' && mmLocked()) ? mmR() : null; return M ? { deger: M.value, kapi: M.gate || '', durdu: M.dead || '', pozisyonlar: cut(M.positions, 8), son_islemler: cut(M.trades, 8) } : 'kilitli ya da yok'; })(),
         atilim: s.denr ? { acik: s.denr.on, para: s.denr.equity, durdu: s.denr.dead || '', pozisyonlar: cut(s.denr.positions, 6), son_islemler: cut(s.denr.trades, 8) } : 'yok',
         yenileyici: { spot: s.syen ? { tl: s.syen.tl?.open, usdt: s.syen.usdt?.open, deneme_tl: !!s.syen.tl?.trial, deneme_usdt: !!s.syen.usdt?.trial } : null,
@@ -7248,8 +7271,8 @@ function deskData(sc) {
             return null;
         return { k: sc, n: hs ? 'Hisse' : 'Futures', i: hs ? 'i-trend' : 'i-layers', val: hs ? fs[1] : hsOn ? fs[0] : +F.equity || 0, cur: 'usd', today: tr.filter(t => t[0] >= d0).reduce((a, t) => a + t[1], 0),
             total: hs ? fp[1] : fp[0], inPos: P.reduce((a, p) => a + (+p.margin || 0) + (+p.pnl || 0), 0), pos: P.map((p) => +p.pnl || 0), tr, n7: wk((F.trades || []).filter((t) => f(t.sym)), F.trades), ...cntW(hs ? 'hisse' : 'fut', cn, cn ? cw / cn * 100 : null, CS.reduce((a, c) => a + (+c.realized || 0), 0)),
-            st: F.dead ? 'durdu' : !F.on ? 'kapalı' : (hs ? hsHold() : S?.kyen?.closed === true) ? 'yeni giriş kapalı' : 'çalışıyor',
-            on: !!F.on && !F.dead && (hs ? !hsHold() : S?.kyen?.closed !== true) };
+            st: F.dead ? 'durdu' : !F.on ? 'kapalı' : (hs ? hsHold() : (!akOn() && S?.kyen?.closed === true)) ? 'yeni giriş kapalı' : 'çalışıyor',
+            on: !!F.on && !F.dead && (hs ? !hsHold() : (akOn() || S?.kyen?.closed !== true)) };
     }
     if (sc === 'mm') {
         if (typeof mmR !== 'function' || (typeof mmLocked === 'function' && mmLocked()))

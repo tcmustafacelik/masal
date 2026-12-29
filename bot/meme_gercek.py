@@ -1401,8 +1401,17 @@ def _sync(R, cfg, prices, held_paper, key):
         pass  # sonraki eşitlemede yeniden denenir; fren ayrıca kendisi bakar (_brake_ok)
     _hand_adopt(R, cfg, prices, h, sol_prev)
     for m, p in list(R["pos"].items()):  # deneme masası çalışmasa bile en uzun tutma süresi aşılırsa satılır
-        if (time.time() * 1000 - p["ts"] > cfg.get("max_hold_h", 4) * 3600_000 + 600_000 and not p.get("part") and not p.get("hand")
-                and not (p.get("val") and p.get("cost") and p["val"] > p["cost"] * (1 + cfg.get("trail_from", 30) / 100))):
+        ak_since = 0
+        try:
+            from . import alkac
+            if cfg.get("_alkac"):
+                ak_since = int(((cfg.get("_state") or {}).get("alkac") or {}).get("since") or 0) * 1000
+        except Exception:
+            ak_since = 0
+        held_from = max(int(p.get("ts") or 0), ak_since) if cfg.get("_alkac") else int(p.get("ts") or 0)
+        if (time.time() * 1000 - held_from > cfg.get("max_hold_h", 4) * 3600_000 + 600_000 and not p.get("hand")
+                and (cfg.get("_alkac") or (not p.get("part")
+                and not (p.get("val") and p.get("cost") and p["val"] > p["cost"] * (1 + cfg.get("trail_from", 30) / 100))))):
             # yedek süre sınırı yalnız yükselmeyen tokende (ay torbası ve kârdaki token süresiz tutulur)
             p["closing"] = "süre doldu (yedek)"
             held_paper = set(held_paper) - {m}
@@ -1668,10 +1677,10 @@ def step(state, S, paper_cfg, N=None):
             N.add("rules", "Simya yeni alımı durdu" if why else "Simya yeni alımı açıldı",
                   (why + "." if why else ("Test kapısını sen kapattın." if paper_cfg.get("gate") is False else "Denemelerin ortalaması artıya döndü.")) + " Eldeki tokenler kurallarıyla yönetilir.", 4 if why else 3, ["shield"])
         M.pop("pgerr", None)
-        cfg["_paper"] = meme.paper_text(M)
+        cfg["_paper"] = None if cfg.get("_alkac") else meme.paper_text(M)
     except Exception as e:
         print("Simya deneme kapısı hatası:", e)
-        if paper_cfg.get("gate") is not False:
+        if paper_cfg.get("gate") is not False and not cfg.get("_alkac"):
             M["pgerr"] = 1
             cfg["_paper"] = "son denemeler okunamadı; yeni otomatik alım durdu"  # ölçüm okunamazsa kapalı (Hisse kapısı gibi)
     _W["cfg"] = cfg
@@ -1871,6 +1880,12 @@ def public(state):
 def gate_text(state):
     """Yeni otomatik alımı kapatan kapı (gerçek işlemler ya da denemeler); açıksa None."""
     from . import meme
+    try:
+        from . import alkac
+        if (state.get("alkac") or {}).get("on") is True:
+            return _edge_bad(state.get("memer") or {})  # Al-kaç: deneme kapısı yeni alımı kapatmaz; kazanç kapısı durur
+    except Exception:
+        pass
     return _edge_bad(state.get("memer") or {}) or meme.paper_text(state.get("meme"))
 
 

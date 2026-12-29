@@ -234,6 +234,13 @@ def setup_live(state, S):
         note(L, "Spot yenileyici: yeni alım kapalı (eldeki coinler kurallarıyla satılır)" if hold else "Spot yenileyici: yeni alım açık")
     L["yen_hold"] = hold
     try:
+        from . import alkac
+        L["ak"] = alkac.on(S)
+        if L["ak"]:
+            L["yen_hold"] = False
+    except Exception:
+        L["ak"] = False
+    try:
         from . import port
         port.tick(state, S)
         try:
@@ -860,7 +867,7 @@ def instant_sells(live):
     trail = ptp <= 0 and c.get("trail", True)
     if s["key"] != "grid" or (ptp <= 0 and not trail) or not s["positions"]:
         return
-    prices = _prices()
+    prices = _prices(reuse=0.4)
     ts = int(time.time() * 1000)
     for k in [k for k, v in _ISELL.items() if v <= ts or k not in s["positions"]]:
         del _ISELL[k]
@@ -903,7 +910,7 @@ def instant_buys(live, series):
     """Kademeli stratejide anlık alım: son kapanmış mumlara göre hesaplanan alım fiyatına
     şimdiki fiyat değerse hemen alır. Kurallar mum kapanışındaki alımla aynıdır."""
     c = live.cfg
-    if live.s["key"] != "grid" or not c.get("instant"):
+    if live.s.get("ak") or live.s["key"] != "grid" or not c.get("instant"):
         return None
     w = watch(live, series)
     if not w or not w["items"]:
@@ -1015,7 +1022,7 @@ def trend_buys(live, series):
     bıçak (_entry_ok), haber yasağı + piyasa anahtarı + eşitleme + hacim (_gate), alış-satış farkı (Bekçi). Elde olan
     coin (kademeli ya da trend) yeniden alınmaz. Alım, masanın kendi alım fonksiyonuyladır (live._buy)."""
     s, c = live.s, live.cfg
-    if s["key"] != "grid" or not (s.get("avci") or {}).get("on"):
+    if s.get("ak") or s["key"] != "grid" or not (s.get("avci") or {}).get("on"):
         return
     now = int(time.time() * 1000)
     cands = []
@@ -1274,6 +1281,12 @@ def _turn(state, S, N, t_start):
         lv = S.get("lev")
         if isinstance(lv, dict) and lv.get("real") and lv.get("auto", True) is not False:
             lv["hold"] = kural_yen.allow(lv) is not True
+        try:
+            from . import alkac
+            if alkac.on(S) and isinstance(lv, dict):
+                lv["hold"] = False
+        except Exception:
+            pass
     except Exception as e:
         print("Futures kapısı yenilenemedi:", e)
     try:  # 1.196.0: hisse kapısı (ileriye dönük test; elle listede de geçerli, hisse.gate ile kapatılır); okunamazsa kapalı
@@ -1281,6 +1294,9 @@ def _turn(state, S, N, t_start):
             S["lev"]["hisse_hold"] = True
             from . import hisse_sec
             S["lev"]["hisse_hold"] = not hisse_sec.allow(state, S)
+            from . import alkac
+            if alkac.on(S):
+                S["lev"]["hisse_hold"] = False
             hisse_sec.tell(state, S, N)
     except Exception as e:
         print("Hisse kapısı okunamadı; yeni hisse girişi kapalı sayıldı:", e)
@@ -1307,6 +1323,13 @@ def _turn(state, S, N, t_start):
         trend_buys(live, live_series)  # trend avcısı: kademe alımlarından SONRA (yer ve bütçe önce kademenindir)
     except Exception as e:
         print("Trend avcısı alım kontrolü yapılamadı:", e)
+    try:
+        from . import alkac, alkac_trade
+        live.s["ak"] = alkac.on(S)
+        if live.s["ak"]:
+            alkac_trade.spot(live, live_series, state)
+    except Exception as e:
+        print("Al-kaç Spot:", e)
     try:
         # uygulamada "Bot ne yapıyor" kartı; anlık alım kontrolü az önce aynı listeyi hesapladıysa (ve alım olmadıysa) o kullanılır
         L["watch"] = w if w is not None else watch(live, live_series)
@@ -1447,12 +1470,30 @@ def _turn(state, S, N, t_start):
         print("Atılım masası hatası:", e)
     try:
         from . import meme
-        meme.step(state, S)  # Simya ajanları: Gözcü, Bekçi, Ölçücü, Çıkışçı, Pump avcısı (ağ işi arka planda)
+        Sm = S
+        try:
+            from . import alkac
+            if alkac.on(S):
+                rr = alkac.rule("simya", state)
+                Sm = {**S, "meme": {**(S.get("meme") or {}), "tp_pct": rr["tp_pct"], "sl_pct": rr["sl_pct"],
+                                    "max_hold_h": rr["hold_h"], "ladder_on": False}}
+        except Exception as e:
+            print("Al-kaç Simya:", e)
+        meme.step(state, Sm)  # Simya ajanları: Gözcü, Bekçi, Ölçücü, Çıkışçı, Pump avcısı (ağ işi arka planda)
     except Exception as e:
         print("Simya masası hatası:", e)
     try:
         from . import meme, meme_gercek
         mc = {**meme.DEFAULT, **(S.get("meme") or {}), "_state": state}
+        try:
+            from . import alkac
+            if alkac.on(S):
+                rr = alkac.rule("simya", state)
+                mc["tp_pct"], mc["sl_pct"], mc["max_hold_h"] = rr["tp_pct"], rr["sl_pct"], rr["hold_h"]
+                mc["ladder_on"] = False
+                mc["_alkac"] = True
+        except Exception as e:
+            print("Al-kaç Simya ayarı:", e)
         meme_gercek.step(state, S, mc, N)  # aynı kararlar Simya cüzdanında
     except Exception as e:
         print("Gerçek Simya masası hatası:", e)

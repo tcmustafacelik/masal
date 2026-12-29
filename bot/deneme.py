@@ -32,7 +32,16 @@ DEFAULT = {"on": False, "budget": 0.0, "lev": 3, "brk": True, "vwap": False, "fu
 LEVS = (1, 2, 3, 5, 10, 20)
 COINS = ("BTC", "ETH", "SOL", "HYPE", "XRP", "ZEC", "DOGE", "CL", "BZ")  # sınanan evren (CL, BZ: petrol)
 OIL = ("CL", "BZ")     # petrolde fonlama kuralı sınanmadı
-MIN_BUDGET = 15.0      # USDT: altında teminat payı borsanın en küçük işlemine yetmez (en büyüğü BTC: 0,0001 BTC; 3x'te işlem başına 15/5·0,97·3 ≈ 8,7 USDT, BTC 87.000'in üstündeyse o coin atlanır)
+MIN_BUDGET = 15.0      # USDT, 3x için. 1x'te aynı teminatın üçte biri kadar işlem açılır; en küçük bütçe kaldıraçla büyür (min_budget)
+
+
+def min_budget(lev):
+    """En küçük bütçe: 3x'te 15, daha düşük kaldıraçta aynı işlem büyüklüğü için daha çok teminat."""
+    try:
+        lv = max(1, int(lev or 3))
+    except (TypeError, ValueError):
+        lv = 3
+    return round(MIN_BUDGET * 3 / lv, 2)
 SLOT = 5               # en çok pozisyon; teminat kasanın 1/SLOT'u
 Q = 900_000            # ms: 15 dk
 HOLD = 96              # mum: en çok 24 saat
@@ -126,7 +135,7 @@ def cfg_of(S):
     c = {k: d.get(k, DEFAULT[k]) is True for k in ("brk", "vwap", "fund")}
     c.update(budget=round(num("budget", 0, 100_000), 2), stop_pct=num("stop_pct", 10, 100), start=int(num("start", 0, 1e15)),
              lev=max(x for x in LEVS if x <= num("lev", 1, 20)))
-    c["on"] = d.get("on") is True and c["budget"] >= MIN_BUDGET and any(c[k] for k in ("brk", "vwap", "fund"))
+    c["on"] = d.get("on") is True and c["budget"] >= min_budget(c["lev"]) and any(c[k] for k in ("brk", "vwap", "fund"))
     return c
 
 
@@ -475,12 +484,13 @@ def sync(D, R, cfg):
         elif cfg["on"] and not R["dead"] and (not R["filled"] or (flat and R["funded"] + 0.5 < cfg["budget"])):
             need = cfg["budget"] - R["funded"]
             amt = math.floor(min(need, _fund_free(D)) * 100) / 100 if need >= 0.01 else 0.0
-            if R["funded"] + amt >= MIN_BUDGET and amt >= 0.01:
+            mb = min_budget(cfg.get("lev"))
+            if R["funded"] + amt >= mb and amt >= 0.01:
                 _plan(R, "in", amt)
-            elif R["funded"] >= MIN_BUDGET:
+            elif R["funded"] >= mb:
                 R["filled"] = True
             else:
-                _once(R, "nofund", "risk", f"Global fon hesabında boş USDT yetersiz: en az {MIN_BUDGET:g} USDT gerekli. Para gelince kendiliğinden başlar")
+                _once(R, "nofund", "risk", f"Global fon hesabında boş USDT yetersiz: en az {mb:g} USDT gerekli. Para gelince kendiliğinden başlar")
     _orphans(D, R, live)
     now = int(time.time() * 1000)
     if R["funded"] > 0 and (not R["equity"] or now - R["equity"][-1][0] >= Q):
@@ -544,6 +554,14 @@ def decide(D, R, cfg, bar, live):
             continue
         if broken(p, k, k.get("sign", 0)):
             _shut(D, R, c, "gerekçe bozuldu (" + RULE[p["rule"]] + ")")
+        elif cfg.get("ak") and p.get("entry") and k.get("c"):
+            side, entry, px = p["side"], float(p["entry"]), float(k["c"])
+            move = side * (px / entry - 1) if entry else 0
+            age_h = (t0 + Q - max(p["bar"], int(cfg.get("ak_since") or 0) * 1000)) / 3_600_000
+            if move >= float(cfg.get("ak_tp") or 0.035):
+                _shut(D, R, c, "Al-kaç kâr")
+            elif age_h >= float(cfg.get("ak_hold") or 16):
+                _shut(D, R, c, "Al-kaç süre")
         elif (t0 + Q - p["bar"]) >= HOLD * Q:
             _shut(D, R, c, "24 saat doldu")
         elif p["rule"] == "A":
@@ -692,6 +710,16 @@ def step(state, S, N=None):
     from . import port
     G = state.get("gspotr") if isinstance(state.get("gspotr"), dict) else {}
     cfg["hold"] = port.why(state) or "portföy düşüş freni" if port.hold(state) or port.stopped(state) or (S or {}).get("stop_all") is True else ""
+    try:
+        from . import alkac
+        if alkac.on(S):
+            rr = alkac.rule("atilim", state)
+            cfg["ak"], cfg["ak_tp"], cfg["ak_hold"] = True, rr["tp"], rr["hold_h"]
+            cfg["ak_since"] = (state.get("alkac") or {}).get("since") or 0
+            if cfg.get("on") is False and ((S or {}).get("deneme") or {}).get("on") is True:
+                cfg["on"] = True
+    except Exception as e:
+        print("Al-kaç Atılım:", e)
     cfg["spot"] = () if config.CROSS_OK else tuple(i.split("-")[0] for i in (G.get("positions") or {}))
     _W["cfg"] = cfg
     if _W["t"] is None or not _W["t"].is_alive():

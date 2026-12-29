@@ -1,12 +1,21 @@
 {
-  "version": "1.212.0",
+  "version": "1.213.0",
   "date": "2026-12-29",
   "notes": [
-    "Ekranlar masaların gerçek durumunu yazar: Spot yenileyicisi, Atılım, kilit ve İngilizce.",
-    "Al-kaç açılır: kârın bir kısmı kilitlenir, açık işlem sınırı yeni alımı durdurur. 90 günlük test eksi olduğu için kapılar açılmadı.",
-    "Atılım eksik parayla başlayınca kalan bütçe ona ayrılır; Simya bakiyesi ve Futures zarar sınırı düzeltildi."
+    "Al-kaç açıkken bütün masalar hızlı kâr ve süre kuralıyla işlem açar; eski kapılar bu modda yeni alımı kapatmaz.",
+    "Kâr kilidi mod açıldığından sayılır; Atılım marjı ortak sınırda kendi parasıyla ölçülür.",
+    "180 günlük ölçüm: denenen kuralların hiçbiri artı değil, her masada en az kötü kural kullanılıyor."
   ],
   "history": [
+    {
+      "version": "1.213.0",
+      "date": "2026-12-29",
+      "notes": [
+        "Al-kaç açıkken bütün masalar hızlı kâr ve süre kuralıyla işlem açar; eski kapılar bu modda yeni alımı kapatmaz.",
+        "Kâr kilidi mod açıldığından sayılır; Atılım marjı ortak sınırda kendi parasıyla ölçülür.",
+        "180 günlük ölçüm: denenen kuralların hiçbiri artı değil, her masada en az kötü kural kullanılıyor."
+      ]
+    },
     {
       "version": "1.212.0",
       "date": "2026-12-29",
@@ -114,15 +123,6 @@
         "Atılım: VWAP'ın gerçek riski düğmenin yanında yazar, masa açıkken tek dokunuşla kapatılır; kaldıraç tablosu yeni ölçümle",
         "Sinyal radarı işlem açılamayacak coini nedeniyle gösterir",
         "Atılım'dan dönen paranın korunması sağlamlaştı"
-      ]
-    },
-    {
-      "version": "1.209.0",
-      "date": "2026-12-28",
-      "notes": [
-        "Koyu tema yenilendi: lacivert zemin, eşit kutular, ince kenarlık; seçili kutu hafif ışıklı",
-        "Küçük hareketler: iskelet ekran, dolan halka, sayaç, büyüyen çubuklar, kayan sekme, Kopyalandı ve Kaydedildi onayı",
-        "Atılım'da Sinyal radarı: hangi coin sinyale ne kadar yakın, canlı görünür; VWAP kuralı masa açıkken iki dokunuşla açılır"
       ]
     }
   ]

@@ -10,7 +10,7 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "summary.jso
 
 # Herkese açık özette gösterilmeyen ayarlar (para tutarları, cüzdan, kara liste, istekler): uygulama kilidi açınca
 # şifreli kutudaki tam ayarları kullanır
-BOT_VER = "1.212.0"
+BOT_VER = "1.213.0"
 _PRIVATE = {"deneme", "budget", "kasa", "real_total", "target", "xfer", "ban", "fav", "notify", "sell", "buy", "convert", "liquidate",
             "xfer_req", "xfer_cancel", "dust", "desk_cmd", "kural_req", "test_req", "clear", "clear_all", "topup"}
 _PRIVATE_SUB = {"lev": ("real_budget", "max_loss", "real", "real_reset", "cross_ok", "ret", "add_fold"),
@@ -199,6 +199,8 @@ def _simya_kapi(state):
     """Simya yeni otomatik alım kapısı: yalnız açık / kapalı (tutar yok; herkese açık özet)."""
     try:
         from . import meme_gercek
+        if (state.get("alkac") or {}).get("on") is True and not meme_gercek.gate_text(state):
+            return "açık"
         return "kapalı" if meme_gercek.gate_text(state) else "açık"
     except Exception:
         return "?"

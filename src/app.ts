@@ -1,4 +1,4 @@
-const APP_VERSION='1.212.0';
+const APP_VERSION='1.213.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -255,7 +255,7 @@ function deskModes(): [string,string,string,string,string][]{
   return [
     ['spot','Spot','i-coins',L?.halted?'halt':L?.paused?'pause':spotEmpty(L)?'empty':syHold()?'hold':'real','OKX TR · TL'],
     ['gspot','Global','i-globe',gs.on!==false&&gyHold()?'hold':one(gs.on),'OKX Global · USDT spot'],
-    ['fut','Futures','i-layers',lv.on!==false&&(S as any)?.kyen?.closed===true?'hold':one(lv.on),`OKX Global · kaldıraç ${(lv as any).real_lev||3}× · saatlik`],
+    ['fut','Futures','i-layers',lv.on!==false&&!akOn()&&(S as any)?.kyen?.closed===true?'hold':one(lv.on),`OKX Global · kaldıraç ${(lv as any).real_lev||3}× · saatlik`],
     ['meme','Simya','i-bolt',st.meme?.on===false||st.meme?.real===false?'off':((S as any)?.memer?.dead)?'stop':((S as any)?.memer?.gate)?'hold':'real','Solana · Simya cüzdanı']]}
 /** Üstteki durum düğmesi: her masanın durumu (çalışıyor / beklemede / kapalı); satıra dokununca o masa açılır */
 function openModes(){
@@ -513,7 +513,7 @@ function deskUnits(x: any, FR: any, GR: any, spOn: boolean): any[] {
   const pnlL = (k: string, tl = false) => {const n = deskNet(k) ?? (+row(k).pnl || 0), r = +((S as any)?.xfer?.usdtry || USDTTRY || 0) || 1;
     return `<span class="${cls(n)}">${tl ? sgn(n) + ' TL' : sgn(n) + ' USDT'}</span>${tl && r > 1 && Math.abs(n) >= .5 ? `<small class="mtl"> ≈ ${U(Math.abs(n) / r, 2)}</small>` : ''}`};
   const wr = (k: string) => {const d = DD[k] ? deskData(DD[k]) : null, v = row(k); if (d) return d.cnt ? `%${nf(d.win || 0, 0)} · ${k === 'global' && cntOld(k) ? 'son ' : ''}${d.cnt} kapanış` : 'henüz kapanış yok'; return v.n ? `%${nf(v.wr != null ? v.wr : (v.win / v.n * 100), 0)} · ${v.n} işlem` : 'henüz kapanış yok'};
-  const hold = stopAll() ? 'hepsini durdurdun' : port.hold ? 'portföy freni' : '';
+  const hold = stopAll() ? 'hepsini durdurdun' : port.hold ? (port.alkac ? 'al-kaç sınırı' : 'portföy freni') : '';
   const out: any[] = [];
   const sy = syHold() || !!x?.yen_hold;
   const spotPause = !spOn || x?.halted || x?.paused || sy || !!hold;
@@ -524,7 +524,7 @@ function deskUnits(x: any, FR: any, GR: any, spOn: boolean): any[] {
   out.push(['global', 'i-globe', 'Global', 'OKX Global spot kademe',
     st(!!GR && !gPause, 'AÇIK', gHold ? 'YENİLEYİCİ KAPATTI' : 'DURAKLADI'),
     ln('Toplam', pnlL('global')) + ln('Kazanma', wr('global')) + ln('Durum', gPause ? (hold || (gHold ? 'yenileyici yeni alımı kapattı' : 'yeni alım yok')) : 'yeni alıma açık')]);
-  const ky: any = (S as any)?.kyen, fHold = typeof ky?.closed === 'boolean' ? ky.closed : (ky?.open === false || ky?.weak === true), fPause = !FR || FR.dead || FR.halt || fHold || !!hold;
+  const ky: any = (S as any)?.kyen, fHold = !akOn() && (typeof ky?.closed === 'boolean' ? ky.closed : (ky?.open === false || ky?.weak === true)), fPause = !FR || FR.dead || FR.halt || fHold || !!hold;
   out.push(['fut', 'i-layers', 'Futures', 'OKX Global sürekli vadeli',
     st(!!FR && !fPause, 'AÇIK', fHold ? 'YENİLEYİCİ KAPATTI' : FR?.dead ? 'DURDU' : 'DURAKLADI'),
     ln('Toplam', pnlL('fut')) + ln('Kazanma', wr('fut')) + ln('Durum', fPause ? (hold || (fHold ? ((typeof ky?.untested === 'boolean' ? ky.untested : /^(Elle uygulandı|Yedek|yedek|Geri)/.test(String(ky?.why || ''))) ? 'kural sınanmadı; kripto girişi yok' : ky?.trial ? 'kâğıt üstünde deneniyor' : ky?.weak === false ? 'deneme bekleniyor' : 'testte eksi; kripto girişi yok') : 'yeni işlem yok')) : 'yeni işleme açık')]);
@@ -2796,14 +2796,15 @@ const GS_PRESET={v:2,set:{max_coins:6,lot_tp_pct:1.8,step_pct:2.5,step3_pct:6,us
  *  yönetir (özet: gyen). gyHold: yenileyici kapalı tutuyor · gsLive: botun gerçekte kullandığı kurallar (seçim varsa
  *  adım, kâr, stop, coin sayısı ondan; bot: gspot.cfg_of). Ayar formu kullanıcının kendi değerlerini gösterir (gsEff). */
 function gyMan(g?: any): boolean{g=g||(orig||S?.settings as any)?.gspot||{};return g.on!==false&&g.yen!==false}
-function gyHold(g?: any): boolean{return gyMan(g)&&!((S as any)?.gyen?.open)}
+function akOn(): boolean{const a: any = (orig || S?.settings as any)?.alkac || (S as any)?.alkac; return a ? a.on !== false : (S as any)?.alkac?.on === true}
+function gyHold(g?: any): boolean{return !akOn() && gyMan(g)&&!((S as any)?.gyen?.open)}
 /** Spot yenileyici (bot/spot_yen.py): Kademeli stratejide, parite TL ya da USDT iken ve "Yenileyici yönetsin" kapatılmamışsa
  *  Spot'un yeni alım kapısını ve dört kuralı haftalık test yönetir (özet: syen = {tl, usdt}; TL ve USDT çiftleri ayrı sınanır).
  *  syKind: seçili paritenin türü · syHold: yenileyici o türü kapalı tutuyor · syCfg: botun gerçekte kullandığı seçim. */
 function sySt(st?: any): any{return st||orig||(S?.settings as any)||{}}
 function syKind(st?: any): string{const q=sySt(st).quote??'USDT';return q==='TRY'?'tl':q==='USDT'?'usdt':''}
 function syMan(st?: any): boolean{st=sySt(st);return st.spot?.yen!==false&&(st.strategy??'grid')==='grid'&&!!syKind(st)}
-function syHold(st?: any): boolean{return syMan(st)&&!((S as any)?.syen?.[syKind(st)]?.open)}
+function syHold(st?: any): boolean{return !akOn() && syMan(st)&&!((S as any)?.syen?.[syKind(st)]?.open)}
 function syCfg(st?: any): any{return syMan(st)?(S as any)?.syen?.[syKind(st)]?.cfg||null:null}
 function gsLive(g: any): any{const e=gsEff(g),c: any=(S as any)?.gyen?.cfg;
   return c&&gyMan(g)?{...e,step_pct:+c.step,lot_tp_pct:+c.tp,stop_pct:+c.stop,max_coins:+c.coins,coins:+c.uni,instant:true,trail:false}:e}
@@ -2888,8 +2889,8 @@ const SECTIONS=[
   ['topup.amount','Ekleme tutarı','Her kâr hedefinde kasadan','TL',100,0,1e7,0],
   ['topup.profit_pct','Kâr hedefi','Son eklemeden beri','%',.5,.5,100,1],
   ['topup.days','Bekleme süresi','İki ekleme arasında en az','gün',1,0,365,0]]},
- {t:'Al-kaç',i:'i-flag',sw:[['alkac.on','Al-kaç','Açık: gerçekleşmiş kârın bir kısmı kilitlenir, açık işlemler ortak sınıra gelince yeni alım durur. Kapılar açılmaz: son 90 günün hızlı kuralları ücretten sonra eksi. Kapatınca kilit ve sınır kalkar']],f:[
-  ['alkac.lock_pct','Kilitlenen kâr','Gerçekleşmiş kârın yeni işleme ayrılmayan payı','%',5,0,80,0],
+ {t:'Al-kaç',i:'i-flag',sw:[['alkac.on','Al-kaç','Açıkken bütün masalar yalnız al-kaç kuralıyla yeni işlem açar. Spot ve Global: 16 saatlik kırılım, kâr %2,2, zarar %1,6, 8 saat. Futures, Hisse ve Atılım çıkışı: kâr %3,5, zarar %2,2, 16 saat. Simya: kâr %12, zarar %8, 2 saat. Eski uzun tutan strateji yeni alım açmaz. Kapatınca eski kapılar geri gelir. 180 günlük ölçümde bu kuralların hiçbiri ücretten sonra artı değil; en az kötü olanlar seçildi.']],f:[
+  ['alkac.lock_pct','Kilitlenen kâr','Al-kaç açıldığından beri gerçekleşen kârın yeni işleme ayrılmayan payı','%',5,0,80,0],
   ['alkac.cap_pct','Açık işlem sınırı','Bütün masalar birlikte paranın bu kadarını aşınca yeni alım durur','%',5,20,95,0]]},
  {t:'Koruma',i:'i-shield',sw:[['spot.hand_sync','Borsadaki elle işlemler','Açık: OKX TR\'de elle alınan, satılan ya da dönüştürülen coin masaya katılır ("borsadan alındı" yazar), bot kendi kuralıyla yönetir']],f:[
   ['risk.stop_pct','Zarar sınırı','Bu zararda otomatik satılır','%',.5,.5,50,1],
@@ -3598,17 +3599,20 @@ const lossFixed = (o: any): number => {const l = o?.lev, b = +l?.real_budget || 
 /** 1.211.1 (Mustafa'nın isteği): çok genişletilmiş frenler bir kez daraltılır: portföy freni günlük %8 / haftalık %15, Spot günlük kayıp %10
  *  ("port_fix"; sonra kullanıcının yazdığı geçerlidir). Yalnız yeni alımı durduran sınırlar. Bot aynısını uygular: settings.risk_fix */
 const RISK_FIX: Record<string, number> = {port_day_pct: 8, port_week_pct: 15, daily_loss_pct: 10};
-const alkacSafe = (o: any): boolean => {if (!o || typeof o !== 'object') return false; const a = o.alkac && typeof o.alkac === 'object' ? o.alkac : (o.alkac = {}); if (+a.fix >= 1) return false; a.on = true; if (a.lock_pct == null) a.lock_pct = 40; if (a.cap_pct == null) a.cap_pct = 70; a.fix = 1; return true};
+const alkacSafe = (o: any): boolean => {if (!o || typeof o !== 'object') return false; const a = o.alkac && typeof o.alkac === 'object' ? o.alkac : (o.alkac = {}); let ch = false;
+  if (!(+a.fix >= 1)) {a.on = true; if (a.lock_pct == null) a.lock_pct = 40; if (a.cap_pct == null) a.cap_pct = 70; a.fix = 1; ch = true}
+  if (a.on !== false && !(+a.desk_fix >= 1)) {for (const k of ['gspot', 'lev', 'hisse', 'meme', 'deneme']) {const b = o[k]; if (b && typeof b === 'object' && b.on === false) b.on = true} if (o.meme && o.meme.wallet && o.meme.real === false) o.meme.real = true; a.desk_fix = 1; ch = true}
+  return ch};
 const riskSafe = (o: any): string[] => {const r = o?.risk, ch: string[] = []; if (!r || typeof r !== 'object' || +r.port_fix >= 1) return ch;
   for (const k in RISK_FIX) if (r[k] !== undefined && !(+r[k] > 0 && +r[k] <= RISK_FIX[k])) {r[k] = RISK_FIX[k]; ch.push(k)} r.port_fix = 1; return ch}; // dönen: daraltılan alanlar; dosyada olmayan alan yazılmaz (varsayılanı zaten dar)
 const riskSay = (ch: string[]): string => 'Frenler daraltıldı: ' + Object.entries({port_day_pct: 'portföy günlük', port_week_pct: 'portföy haftalık', daily_loss_pct: 'Spot günlük kayıp'}).filter(([k]) => ch.includes(k)).map(([k, n]) => `${n} %${RISK_FIX[k]}`).join(' · ');
 async function lossFix(): Promise<void> {
   if (LOSS_FX || !pw || !token) return; LOSS_FX = true;
   try {
-    await ayarReady; const [o] = await cloudGet(), v = lossFixed(o), ms = !!(o as any).meme && !(+(o as any).meme.safe_fix >= 2), rk = !!(o as any).risk && !(+(o as any).risk.port_fix >= 1), ak = !(+(o as any).alkac?.fix >= 1); if (!v && !ms && !rk && !ak) return;
+    await ayarReady; const [o] = await cloudGet(), v = lossFixed(o), ms = !!(o as any).meme && !(+(o as any).meme.safe_fix >= 2), rk = !!(o as any).risk && !(+(o as any).risk.port_fix >= 1), ak = !(+(o as any).alkac?.fix >= 1) || ((o as any).alkac?.on !== false && !(+(o as any).alkac?.desk_fix >= 1)); if (!v && !ms && !rk && !ak) return;
     let rch: string[] = [];
     const ok = await cloudPatch((x, remote) => {const l = (x as any).lev; if (v && l && (!remote || lossFixed(x))) {l.max_loss = v; l.loss_fix = 1} memeSafe(x); {const c = riskSafe(x); if (remote) rch = c} alkacSafe(x)}, 'Zarar sınırları düzeltildi');
-    if (ok) {if (rch.length || ms || v) toast(rch.length ? riskSay(rch) : ms ? 'Zarar sınırları düzeltildi: Futures ve Simya' : `Futures en fazla kayıp ${U(v, 2)} yapıldı`); else if (ak) toast('Al-kaç açıldı: kârın bir kısmı kilitlenir. Kapılar test eksi olduğu için kapalı kalır.'); if (!document.getElementById('setv')?.hidden) renderForm(); render()} else LOSS_FX = false;
+    if (ok) {if (rch.length || ms || v) toast(rch.length ? riskSay(rch) : ms ? 'Zarar sınırları düzeltildi: Futures ve Simya' : `Futures en fazla kayıp ${U(v, 2)} yapıldı`); else if (ak) toast('Al-kaç açıldı: masalar hızlı kâr ve süre kuralıyla işlem açabilir. Kapatmak Ayarlar › Al-kaç.'); if (!document.getElementById('setv')?.hidden) renderForm(); render()} else LOSS_FX = false;
   } catch (e) {LOSS_FX = false}
 }
 /** 1.176.7: ayar dosyasının şifreli kutusu eski tur sayısıyla (150 bin) yazılmışsa bir kez aynı içerikle yeniden kaydedilir
@@ -4005,7 +4009,7 @@ function asCtx(): string {
     futures_sinyal: cut(s.lev?.watch, 10),
     global_spot: G ? { durdu: G.halt, nakit: G.cash, pozisyonlar: G.positions, son_islemler: cut(G.trades, 10) } : 'kilitli ya da yok',
     global_aday: cut(s.gspot?.watch, 10),
-    hisse: { acik: !!(s.settings?.hisse?.on), kapi: s.hsec?.closed === true || s.lev?.hisse_hold === true, secilen: cut(s.hsec?.pick, 8), ileri: s.hsec?.fwd || null },
+    hisse: { acik: !!(s.settings?.hisse?.on), kapi: !akOn() && (s.hsec?.closed === true || s.lev?.hisse_hold === true), secilen: cut(s.hsec?.pick, 8), ileri: s.hsec?.fwd || null },
     simya: (() => {const M: any = typeof mmR === 'function' && !(typeof mmLocked === 'function' && mmLocked()) ? mmR() : null; return M ? { deger: M.value, kapi: M.gate || '', durdu: M.dead || '', pozisyonlar: cut(M.positions, 8), son_islemler: cut(M.trades, 8) } : 'kilitli ya da yok'})(),
     atilim: s.denr ? { acik: s.denr.on, para: s.denr.equity, durdu: s.denr.dead || '', pozisyonlar: cut(s.denr.positions, 6), son_islemler: cut(s.denr.trades, 8) } : 'yok',
     yenileyici: { spot: s.syen ? { tl: s.syen.tl?.open, usdt: s.syen.usdt?.open, deneme_tl: !!s.syen.tl?.trial, deneme_usdt: !!s.syen.usdt?.trial } : null,
@@ -4188,8 +4192,8 @@ function deskData(sc: string): DB | null {
     if (hs && !hsOn && !P.length && !(typeof hsSet === 'function' && hsSet().on)) return null;
     return {k: sc, n: hs ? 'Hisse' : 'Futures', i: hs ? 'i-trend' : 'i-layers', val: hs ? fs[1] : hsOn ? fs[0] : +F.equity || 0, cur: 'usd', today: tr.filter(t => t[0] >= d0).reduce((a, t) => a + t[1], 0),
       total: hs ? fp[1] : fp[0], inPos: P.reduce((a: number, p: any) => a + (+p.margin || 0) + (+p.pnl || 0), 0), pos: P.map((p: any) => +p.pnl || 0), tr, n7: wk((F.trades || []).filter((t: any) => f(t.sym)), F.trades), ...cntW(hs ? 'hisse' : 'fut', cn, cn ? cw / cn * 100 : null, CS.reduce((a, c) => a + (+c.realized || 0), 0)),
-      st: F.dead ? 'durdu' : !F.on ? 'kapalı' : (hs ? hsHold() : (S as any)?.kyen?.closed === true) ? 'yeni giriş kapalı' : 'çalışıyor',
-      on: !!F.on && !F.dead && (hs ? !hsHold() : (S as any)?.kyen?.closed !== true)};
+      st: F.dead ? 'durdu' : !F.on ? 'kapalı' : (hs ? hsHold() : (!akOn() && (S as any)?.kyen?.closed === true)) ? 'yeni giriş kapalı' : 'çalışıyor',
+      on: !!F.on && !F.dead && (hs ? !hsHold() : (akOn() || (S as any)?.kyen?.closed !== true))};
   }
   if (sc === 'mm') {
     if (typeof mmR !== 'function' || (typeof mmLocked === 'function' && mmLocked())) return null; const R: any = mmR(), v: any = mmSet(); if (!R) return null;

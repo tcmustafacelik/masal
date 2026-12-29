@@ -432,6 +432,8 @@ class Portfolio:
 
     def _grid(self, ts, inst, closes, price, pos):
         c = self.cfg
+        if self.s.get("ak"):
+            return  # Al-kaç: kademe alımı ve kademe satışı yok; çıkışı alkac_trade yönetir
         if pos:
             # Toplu kâr al açıkken kademeler tek tek satılmaz; bütün kademelerin ortalamasına göre hepsi birlikte satılır
             if (c.get("pos_tp") or 0) > 0:
