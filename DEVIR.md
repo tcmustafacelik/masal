@@ -4,6 +4,7 @@ Son güncelleme: 29.12.2026 · sürüm 1.210.4. İşi bırakan bu dosyayı günc
 Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 
 ## İş günlüğü (en yeni üstte; her iş biter bitmez yazılır, son 20 kayıt kalır)
+- 29.12 19:08 · SÜRÜYOR · 1.210.5: bağımsız denetim Simya'da cüzdan gecikmesinin kısmi satış, ekleme sırasında satış, yanıtsız ekleme ve elle eşitleme kapalıyken satışta da yanlış stop / fazla satış yapabildiğini gösterdi (`bot/meme_gercek.py` `_sync`, `_sell`; Futures `_sync` küçülme dalı). Önce test, sonra düzeltme.
 - 29.12 19:06 · BİTTİ · 1.210.4: Simya'da eldeki tokene uygulamadan ekleme yapılınca cüzdan okuması gecikirse tokenin yanlışlıkla satılması önlendi (emir tarafında, küçük; testte önce hata gösterildi, sonra düzeldi). İkinci göz denetimi yapılmadı.
 - 29.12 19:04 · BİTTİ · İşlem geçmişi ekranı 40 kurgu kayıtla Türkçe (360) ve İngilizce (393) denendi: taşma yok; işlem sebepleri İngilizceye çevrildi.
 - 29.12 18:50 · BİTTİ · Devir notu kuralı: her iş anında buraya yazılacak.
