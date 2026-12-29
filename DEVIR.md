@@ -1,9 +1,11 @@
 # Masal · Devir notu
 
-Son güncelleme: 29.12.2026 · sürüm 1.210.3. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
+Son güncelleme: 29.12.2026 · sürüm 1.210.4. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
 Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 
 ## İş günlüğü (en yeni üstte; her iş biter bitmez yazılır, son 20 kayıt kalır)
+- 29.12 19:06 · BİTTİ · 1.210.4: Simya'da eldeki tokene uygulamadan ekleme yapılınca cüzdan okuması gecikirse tokenin yanlışlıkla satılması önlendi (emir tarafında, küçük; testte önce hata gösterildi, sonra düzeldi). İkinci göz denetimi yapılmadı.
+- 29.12 19:04 · BİTTİ · İşlem geçmişi ekranı 40 kurgu kayıtla Türkçe (360) ve İngilizce (393) denendi: taşma yok; işlem sebepleri İngilizceye çevrildi.
 - 29.12 18:50 · BİTTİ · Devir notu kuralı: her iş anında buraya yazılacak.
 - 29.12 18:48 · BİTTİ · 1.210.3: ikinci bağımsız denetimin 3 ekran hatası (Spot canlı fark, yeni token zararı, kademe için az para) düzeldi; defterde eski satışın ikinci kez sayılması önlendi.
 - 29.12 18:46 · BİTTİ · İngilizce: ana ekranlar, Kurallar, Canlı Ofis, Atılım ve Ayarlar'ın bütün sekmeleri gerçekten İngilizce açılıp tarandı; yaklaşık 40 karşılık eklendi. Önceki "bakıldı" kaydı yanlıştı, ekran Türkçe açılıyordu.
@@ -11,7 +13,7 @@ Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 - 29.12 18:35 · BİTTİ · 1.210.1: ilk denetimin 8 bulgusu; eğilim kuralının 5 yıllık testi (KALDI).
 
 ## Nerede kaldık
-- 1.210.3 yayında. Mustafa'nın 28.12 tarihli ekran videosundan çıkan tutarsızlıklar bitti; yarım kalan kod yok.
+- 1.210.4 yayında. Mustafa'nın 28.12 tarihli ekran videosundan çıkan tutarsızlıklar bitti; yarım kalan kod yok.
 - Açık dal, bekleyen birleştirme isteği yok; yalnız `main` ve `data` dalları vardır, ikisi de silinmez.
 
 ## 1.210.3'te yapılanlar

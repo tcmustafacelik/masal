@@ -1,10 +1,17 @@
 {
-  "version": "1.210.3",
+  "version": "1.210.4",
   "date": "2026-12-29",
   "notes": [
-    "İngilizce ekranlardaki eksikler tamamlandı; Spot ve Simya toplamında iki küçük sayım hatası düzeldi."
+    "Simya'da eldeki tokene ekleme yapınca yanlış zarar kes satışı önlendi; İşlem geçmişinin İngilizcesi tamamlandı."
   ],
   "history": [
+    {
+      "version": "1.210.4",
+      "date": "2026-12-29",
+      "notes": [
+        "Simya'da eldeki tokene ekleme yapınca yanlış zarar kes satışı önlendi; İşlem geçmişinin İngilizcesi tamamlandı."
+      ]
+    },
     {
       "version": "1.210.3",
       "date": "2026-12-29",
@@ -113,13 +120,6 @@
       "notes": [
         "Futures bütçe farkının nedeni yazar; zarar sınırı kalan yerlerde de aynı; karşılaştırma listesine Atılım eklendi",
         "Bağımsız denetimin bulduğu ender durumlar kapatıldı: eksik gelen bakiye çekim sayılmaz, bot zinciri kopmaz"
-      ]
-    },
-    {
-      "version": "1.208.2",
-      "date": "2026-12-28",
-      "notes": [
-        "Futures: para masadan çekilince zarar sınırı masada kalan paraya göre küçülür"
       ]
     }
   ]

@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.210.3';
+const APP_VERSION = '1.210.4';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -799,7 +799,7 @@ function render() {
     setH(document.getElementById('trades'), trA.length ? nBar('sptr', trA.length, true) + (tr.length ? '' : nNone('sptr')) + tr.map(t => {
         const sell = t.side === 'SAT';
         return `<div class="row">${cico(t.inst, t.side, t.pnl < 0)}
-      <div class="mid"><b>${sym(t.inst)}${pq(t.inst)} ${sell ? 'satıldı' : 'alındı'}</b><span>${dt(t.ts)} · ${String(t.reason || '').replace(/</g, '&lt;')} · ${px(t.price)}</span></div>
+      <div class="mid"><b>${sym(t.inst)}${pq(t.inst)} ${sell ? 'satıldı' : 'alındı'}</b><span>${dt(t.ts)} · <span class="rz">${String(t.reason || '').replace(/</g, '&lt;')}</span> · ${px(t.price)}</span></div>
       <div class="end"><b>${tl(t.amount, 0)}</b>${sell ? `<span class="pill ${cls(t.pnl) || 'z'}"><i>${t.pnl >= 0 ? '▲' : '▼'}</i>${nf(Math.abs(t.pnl))} TL<small>${t.pnl >= 0 ? 'kâr' : 'zarar'}</small></span>` : `<span class="pill buy">${ic('i-coins')}Alım</span>`}</div></div>`;
     }).join('')
         : `<div class="empty">${ic('i-list')}<div>Henüz işlem yok. Bot fırsat bekliyor.</div></div>`);
@@ -6386,7 +6386,7 @@ function renderHist() {
             h += `<div class="dayh"><span>${d.toLocaleDateString(LANG === 'en' ? 'en-GB' : 'tr-TR', { day: 'numeric', month: 'long', weekday: 'long' })}</span>${dp ? `<b class="${cls(dp)}">${sgn(dp)} TL</b>` : ''}</div><div class="card list">`;
         }
         const sell = t.side === 'SAT', hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-        h += `<div class="row">${cico(t.inst, t.side, t.pnl < 0)}<div class="mid"><b>${sym(t.inst)}${pq(t.inst)} ${sell ? 'satıldı' : 'alındı'}</b><span>${hm} · ${String(t.reason || '').replace(/</g, '&lt;')} · ${px(t.price)}</span></div>
+        h += `<div class="row">${cico(t.inst, t.side, t.pnl < 0)}<div class="mid"><b>${sym(t.inst)}${pq(t.inst)} ${sell ? 'satıldı' : 'alındı'}</b><span>${hm} · <span class="rz">${String(t.reason || '').replace(/</g, '&lt;')}</span> · ${px(t.price)}</span></div>
       <div class="end"><b>${tl(t.amount, 0)}</b>${sell ? `<span class="pill ${cls(t.pnl) || 'z'}"><i>${t.pnl >= 0 ? '▲' : '▼'}</i>${nf(Math.abs(t.pnl))} TL<small>${t.pnl >= 0 ? 'kâr' : 'zarar'}</small></span>` : `<span class="pill buy">${ic('i-coins')}Alım</span>`}</div></div>`;
     }
     if (day)

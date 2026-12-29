@@ -1056,6 +1056,7 @@ def _buy(key, R, ev, cfg):
         old = int(p.get("raw") or 0)
         p["sol_in"] = p.get("sol_in", 0) + amt
         p["cost"] = p.get("cost", 0) + amt * R["solpx"]
+        p["val"] = p.get("val", 0) + amt * R["solpx"]  # ilk eşitlemeye kadar ekranda zarar görünmesin
         p["raw"] = old + raw
         if old and p.get("ui"):
             p["ui"] = p["ui"] * (old + raw) / old  # sonraki eşitleme cüzdandan okur
@@ -1063,7 +1064,7 @@ def _buy(key, R, ev, cfg):
         for k in ("part", "be", "tp_due", "tp_due_ts"):
             p.pop(k, None)
         p["adds"] = int(p.get("adds") or 0) + 1
-        p["buy_ts"] = int(time.time() * 1000)
+        p["buy_ts"] = p["add_ts"] = int(time.time() * 1000)
     else:
         R["pos"][m] = {"sym": sym, "ts": int(time.time() * 1000), "sol_in": amt, "cost": amt * R["solpx"], "raw": raw,
                        "ui": 0.0, "px": 0.0, "val": 0.0, "why": why, "buy_ts": int(time.time() * 1000), **({"man": True} if man else {})}
@@ -1073,6 +1074,7 @@ def _buy(key, R, ev, cfg):
         akis.real(R, m, False, None, FLOW)
 
 
+ADD_LAG = 60_000  # ms: eklemeden sonra cüzdanın eski (küçük) miktarı bu süre kayda yazılmaz
 BUY_SETTLE = 600_000  # ms: alım / eklemeden sonra cüzdan okuması bu süre kısmi satış sayılmaz
 
 
@@ -1246,6 +1248,11 @@ def _sync(R, cfg, prices, held_paper, key):
             # alım / eklemeden hemen sonra: cüzdan okuması gecikebilir (eski bakiye) ya da gelen token tekliften az olabilir
             # (ücretli token). Bu sürede eksik okuma kısmi satış sayılmaz; miktar cüzdandan (iki yöne de) alınır, maliyet aynı kalır
             # (kayıttakinden belirgin fazlası elle eklenmiştir: maliyeti katılır, bkz. _hand_add)
+            if h[m]["raw"] < (p.get("raw") or 0) * 0.9 and time.time() * 1000 - (p.get("add_ts") or 0) < ADD_LAG:
+                # 1.210.4: ekleme yeni yapıldı, cüzdan hâlâ eski miktarı veriyor. Eski miktar yeni maliyetle karşılaştırılırsa
+                # yarı yarıya zarar sanılıp yedek zarar kes satardı; sonraki doğru okuma da "elle eklendi" sayılırdı
+                p.pop("gone", None)
+                continue
             if _hand_add(R, m, p, h, prices, drop, cfg.get("hand_sync") is not False):
                 p["ui"], p["raw"] = h[m]["ui"], h[m]["raw"]
             p.pop("gone", None)
