@@ -2776,6 +2776,44 @@ for _s, _v in (
 
 EN["Futures kuralı yenilendi: kırılım {0}→{1} sa, stop {2}→{3} {4}, kâr al {5}→{6} {7}. {8} günlük test: yeni {9} (yarılar {10} / {11} en büyük düşüş {12}), eski {13} (yarılar {14} / {15}); {16} kat ücretle {17}"] = "Futures rule refreshed: breakout {0}→{1} h, stop {2}→{3} {4}, take profit {5}→{6} {7}. {8}-day test: new {9} (halves {10} / {11} max drawdown {12}), old {13} (halves {14} / {15}); with {16}x fees {17}"
 
+# 1.212.0
+for _s, _v in (
+    ("Kilidi aç", "Unlock"),
+    ("Veriler şifreli", "Data is locked"),
+    ("Bakiye ve işlemlerin herkese açık sayfada şifreli duruyor. Görmek için veri şifreni gir (veri şifresi tanımlamadıysan OKX şifren). Şifre sadece bu cihazda saklanır.",
+     "Balance and trades stay locked on the public page. Enter your data password to see them (your OKX password if you have not set a data password). The password stays on this device only."),
+    ("BTC 5 günlük ortalamasının altında: Spot ve Global yeni kademe almaz", "BTC is below its 5-day average: Spot and Global do not buy a new step"),
+    ("BTC 5 günlük ortalamasının altında: Spot yeni kademe almaz", "BTC is below its 5-day average: Spot does not buy a new step"),
+    ("Al-kaç", "Quick exit"),
+    ("Kilitlenen kâr", "Locked profit"),
+    ("Al-kaç açıldığından beri gerçekleşen kârın yeni işleme ayrılmayan payı", "Share of profit realized since quick exit was turned on, kept out of new trades"),
+    ("Al-kaç açık: trend avcısı yeni alım açmaz", "Quick exit is on: the trend hunter opens no new buy"),
+    ("al-kaç sınırı", "quick-exit limit"),
+    ("Al-kaç sınırı", "Quick-exit limit"),
+    ("Açık işlem sınırı", "Open-trade limit"),
+    ("Bütün masalar birlikte paranın bu kadarını aşınca yeni alım durur", "New buys stop when all desks together exceed this share of the money"),
+    ("Açıkken bütün masalar yalnız al-kaç kuralıyla yeni işlem açar. Spot ve Global: 16 saatlik kırılım, kâr %2,2, zarar %1,6, 8 saat. Futures ve Hisse: 20 saatlik kırılım, kâr %3,5, zarar %2,2, 16 saat; kaldıraç masanın kendi ayarıdır. Atılım çıkışı: kâr %3,5, zarar %2,2, 16 saat. Simya: kâr %12, zarar %8, 2 saat, pozisyonun tamamı satılır. Eski uzun tutan strateji yeni alım açmaz. Kapatınca eski kapılar geri gelir. 180 günlük ölçümde bu kuralların hiçbiri ücretten sonra artı değil; en az kötü olanlar seçildi.",
+     "While on, every desk opens new trades only with the quick-exit rule. Spot and Global: 16-hour breakout, take profit 2.2%, stop 1.6%, 8 hours. Futures and stocks: 20-hour breakout, take profit 3.5%, stop 2.2%, 16 hours; leverage stays the desk setting. Atılım exit: take profit 3.5%, stop 2.2%, 16 hours. Simya: take profit 12%, stop 8%, 2 hours, the whole position is sold. The old long-hold strategy does not open new trades. Turning this off restores the old gates. In the 180-day measurement none of these rules made money after fees; the least-bad ones were chosen."),
+    ("Kapalı · eski kapılar geçerli", "Off · old gates apply"),
+    ("kilitli", "locked"),
+    ("{0} YASAK", "{0} BAN"),
+    ("YASAK", "BAN"),
+    ("TATİL", "HOLIDAY"),
+    ("TEST KAPATTI", "TEST CLOSED"),
+    ("BEKLİYOR", "WAITING"),
+    ("KAPI KAPALI", "GATE CLOSED"),
+    ("Al-kaç açıldı: masalar hızlı kâr ve süre kuralıyla işlem açabilir. Kapatmak Ayarlar › Al-kaç.", "Quick exit is on: desks may trade with the quick profit and time rule. Turn it off in Settings › Quick exit."),
+    ("Al-kaç sınırı: bu masa da yeni işlem açmaz. Açık işlemler kurallarıyla sürer.", "Quick-exit limit: this desk also opens no new trade. Open trades continue by their rules."),
+    ("Al-kaç: açık işlem sınırı doldu", "Quick exit: open-trade limit reached"),
+    ("Al-kaç: kilitli kâr yeni işleme ayrılmaz", "Quick exit: locked profit is not used for new trades"),
+    ("test artı ama masalar yeni alıma kapalı", "test is positive but desks are closed to new buys"),
+    ("geçmiş test artı; canlı alım açık", "past test is positive; live buys are on"),
+    ("Asistan botun verisini okuyup sorularını açıklar. Google AI Studio (Gemini) anahtarını bir kez yapıştır; yalnız bu telefonda saklanır, hiçbir yere yazılmaz.",
+     "The assistant reads the bot data and explains it. Paste your Google AI Studio (Gemini) key once; it stays only on this phone and is not written anywhere."),
+    ("Kayıttaki en iyi sonuç {0}", "Best result on record {0}"),
+):
+    EN.setdefault(_s, _v)
+
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     bad = [k for k in EN if _re.fullmatch(r"[\s{}0-9·/:()\-]*", k)]  # yalnız yer tutucudan oluşan anahtar her şeyi çevirir

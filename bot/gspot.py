@@ -297,6 +297,13 @@ def decide(G, c, snap, base, can_buy, ts, avoid=()):
     """Bir masanın bu turdaki kararları: [("sell", inst, lots, sebep, fiyat), ("buy", inst, $, sebep, fiyat)].
     Satışlar alış tahtası (bid), alımlar satış tahtası (ask) fiyatıyla kontrol edilir."""
     acts = []
+    try:
+        from . import alkac, alkac_trade
+        st = c.get("_state") or {}
+        if ((st.get("alkac") or {}).get("on") is True) or (alkac.on() and isinstance(st.get("alkac"), dict)):
+            return alkac_trade.gspot_acts(G, c, snap, base, can_buy, ts, st)
+    except Exception as e:
+        print("Al-kaç Global:", e)
     bid, ask = snap["bid"], snap["ask"]
     cool = G.get("cool") or {}
     for k in [k for k, v in cool.items() if v <= ts]:
@@ -1560,6 +1567,7 @@ def step(state, S, N=None):
         if A != {"on": on, "why": why, "bt": bt, "trail": trail}:
             R["avci"] = {"on": on, "why": why, "bt": bt, "trail": trail}
         c["avci_on"], c["avci_trail"] = on, trail
+        c["_state"] = state
         can = c["real"] and not R["halt"] and not S.get("paused") and not (isinstance(state.get("port"), dict) and state["port"].get("hold"))
         acts = decide(R, c, snap, R["start"], can, ts, _fut_short(state))
         if acts:

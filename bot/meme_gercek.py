@@ -593,12 +593,16 @@ def _tx_flow(tx, addr):
     return signed, d, {m: v for m, v in tok.items() if abs(v) > 1e-9}
 
 
+_SOL0 = {}  # adres -> [ilk 0 okuma anı, sayı]: zincir dolu derken süren 0 okuma
+
+
 def _sol_ok(addr, prev):
     """1.208.5: SOL bakiyesi. Dolu cüzdan birden 0 okunursa zincirdeki son işlemin sonrasındaki bakiyeye bakılır (her çıkış bir
     işlemdir): o da 0 diyorsa gerçektir. Demiyorsa ya da okunamıyorsa önceki bakiye kullanılır: toplam zarar freni yanlış
     okumayla satmaz, ama eşitleme de durmaz (elle alınan tokenlerin zarar kesi buradan çalışır)."""
     v = _sol(addr)
     if v > 1e-9 or (prev or 0) < 0.003:
+        _SOL0.pop(addr, None)
         return v
     try:
         s = _rpc("getSignaturesForAddress", [addr, {"limit": 1, "commitment": "confirmed"}])
@@ -609,6 +613,17 @@ def _sol_ok(addr, prev):
                 return v
     except Exception:
         pass
+    # Zincir "dolu" dese de bakiye iki kez üst üste 0 geldiyse ve aradan 90 sn geçtiyse eski bakiye bırakılır:
+    # tek bir 0 okuma hâlâ yok sayılır (fren yanlış satmaz), kalıcı 0 ise fren ve satış eski bakiyeyle beklemez.
+    z = _SOL0.get(addr)
+    now = time.time()
+    if not z or now - z[0] > 180:
+        _SOL0[addr] = [now, 1]
+        return prev
+    z[1] += 1
+    if z[1] >= 3 and now - z[0] >= 90:
+        _SOL0.pop(addr, None)
+        return v
     return prev
 
 
@@ -1045,7 +1060,7 @@ def _buy(key, R, ev, cfg):
     if not bad and (amt <= 0 or amt * (R.get("solpx") or 0) < MIN_TRADE - 1e-6):
         bad = f"boş SOL 1 USDT'nin altında ({max(0, free):.4f} SOL, ücret payı {RESERVE:g} SOL kalır)"
     if not bad and not man:
-        eb = _edge_bad(R) or cfg.get("_paper")
+        eb = None if cfg.get("_alkac") else (_edge_bad(R) or cfg.get("_paper"))
         if eb:
             bad = eb
     if not bad and not add and len(R["pos"]) >= cfg["max_pos"]:
@@ -1386,8 +1401,17 @@ def _sync(R, cfg, prices, held_paper, key):
         pass  # sonraki eşitlemede yeniden denenir; fren ayrıca kendisi bakar (_brake_ok)
     _hand_adopt(R, cfg, prices, h, sol_prev)
     for m, p in list(R["pos"].items()):  # deneme masası çalışmasa bile en uzun tutma süresi aşılırsa satılır
-        if (time.time() * 1000 - p["ts"] > cfg.get("max_hold_h", 4) * 3600_000 + 600_000 and not p.get("part") and not p.get("hand")
-                and not (p.get("val") and p.get("cost") and p["val"] > p["cost"] * (1 + cfg.get("trail_from", 30) / 100))):
+        ak_since = 0
+        try:
+            from . import alkac
+            if cfg.get("_alkac"):
+                ak_since = int(((cfg.get("_state") or {}).get("alkac") or {}).get("since") or 0) * 1000
+        except Exception:
+            ak_since = 0
+        held_from = max(int(p.get("ts") or 0), ak_since) if cfg.get("_alkac") else int(p.get("ts") or 0)
+        if (time.time() * 1000 - held_from > cfg.get("max_hold_h", 4) * 3600_000 + 600_000 and not p.get("hand")
+                and (cfg.get("_alkac") or (not p.get("part")
+                and not (p.get("val") and p.get("cost") and p["val"] > p["cost"] * (1 + cfg.get("trail_from", 30) / 100))))):
             # yedek süre sınırı yalnız yükselmeyen tokende (ay torbası ve kârdaki token süresiz tutulur)
             p["closing"] = "süre doldu (yedek)"
             held_paper = set(held_paper) - {m}
@@ -1416,7 +1440,7 @@ def _sync(R, cfg, prices, held_paper, key):
             elif lad["on"] and p.get("be") and g <= -max(1, o5):
                 p["closing"] = f"başa baş stopu ({tag}%{g:+.0f})"
                 held_paper = set(held_paper) - {m}
-            elif g >= cfg.get("tp_pct", 100) + o20 and _sold(p) < tp_part - 0.01 and not p.get("tp_due"):
+            elif g >= cfg.get("tp_pct", 100) + (0 if cfg.get("_alkac") else o20) and _sold(p) < tp_part - 0.01 and not p.get("tp_due"):
                 # yedek kâr al da kademeli: satılan toplam tp_part'a tamamlanır (kademelerle satılmışsa ikinci kez satılmaz),
                 # kalan ay torbası tutulur (tavan yok)
                 p["tp_due"] = max(0.01, min(1.0, (tp_part - _sold(p)) / (100 - _sold(p))))
@@ -1653,10 +1677,10 @@ def step(state, S, paper_cfg, N=None):
             N.add("rules", "Simya yeni alımı durdu" if why else "Simya yeni alımı açıldı",
                   (why + "." if why else ("Test kapısını sen kapattın." if paper_cfg.get("gate") is False else "Denemelerin ortalaması artıya döndü.")) + " Eldeki tokenler kurallarıyla yönetilir.", 4 if why else 3, ["shield"])
         M.pop("pgerr", None)
-        cfg["_paper"] = meme.paper_text(M)
+        cfg["_paper"] = None if cfg.get("_alkac") else meme.paper_text(M)
     except Exception as e:
         print("Simya deneme kapısı hatası:", e)
-        if paper_cfg.get("gate") is not False:
+        if paper_cfg.get("gate") is not False and not cfg.get("_alkac"):
             M["pgerr"] = 1
             cfg["_paper"] = "son denemeler okunamadı; yeni otomatik alım durdu"  # ölçüm okunamazsa kapalı (Hisse kapısı gibi)
     _W["cfg"] = cfg
@@ -1856,6 +1880,12 @@ def public(state):
 def gate_text(state):
     """Yeni otomatik alımı kapatan kapı (gerçek işlemler ya da denemeler); açıksa None."""
     from . import meme
+    try:
+        from . import alkac
+        if (state.get("alkac") or {}).get("on") is True:
+            return None  # Al-kaç: deneme ve kazanç kapısı yeni alımı kapatmaz; likidite ve tuzak kontrolleri durur
+    except Exception:
+        pass
     return _edge_bad(state.get("memer") or {}) or meme.paper_text(state.get("meme"))
 
 

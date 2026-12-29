@@ -1,5 +1,6 @@
 "use strict";
 const DN_DEF = { on: false, budget: 0, lev: 3, brk: true, vwap: false, fund: false, stop_pct: 50, start: 0 }, DN_MIN = 15;
+const dnMin = (lev) => Math.round(DN_MIN * 3 / Math.max(1, +(lev || 3)) * 100) / 100;
 const DN_LV = [1, 2, 3, 5, 10, 20], DN_TEST = {
     b: [[15, 0, -2, 0, 19, 26], [24, 1, 2, 0, 36, 43], [37, 10, -3, 4, 50, 58], [63, 41, -23, 26, 71, 80], [100, 100, -94, 78, 97, 100], [100, 100, -100, 100, 100, 100]], v: [[34, 0, -24, 0, 29, 38], [57, 0, -43, 0, 50, 62], [73, 15, -57, 3, 65, 77], [88, 67, -75, 36, 81, 91], [100, 100, -94, 84, 97, 100], [100, 100, -100, 100, 100, 100]],
     f: [[21, 0, -14, 0, 22, 27], [38, 0, -26, 0, 39, 47], [52, 2, -38, 1, 54, 62], [72, 30, -58, 17, 74, 82], [92, 70, -80, 52, 91, 96], [100, 100, -96, 81, 99, 100]], bv: [[41, 0, -23, 0, 34, 47], [64, 12, -39, 3, 53, 70], [80, 46, -56, 20, 70, 85], [94, 80, -77, 55, 87, 96], [100, 100, -100, 100, 100, 100], [100, 100, -100, 100, 100, 100]],
@@ -12,7 +13,10 @@ const DN_RULE = [
     ['fund', 'Fonlama', 'i-refresh', 't', -21, 'Fonlama oranı üst üste 3 kez aynı işarette kalıp dönünce, yeni işaretin tersine girer.'],
     ['vwap', 'VWAP', 'i-chart', 'b', -34, 'Fiyat günün hacimli ortalamasını 2 kat hacimle öbür yana geçince girer; stop fiyatı izler.']
 ];
-const dnRng = (t) => t[2] === -t[0] ? `%${t[0]} kayıp` : t[2] < 0 ? `%${-t[2]} ile %${t[0]} arası kayıp` : `+%${t[2]} ile −%${t[0]} arası`;
+const dnRng = (t) => { const a = t[2], b = -t[0], lo = Math.min(a, b), hi = Math.max(a, b); if (lo === hi)
+    return lo < 0 ? `%${-lo} kayıp` : `+%${lo}`; if (hi <= 0)
+    return `%${-hi} ile %${-lo} arası kayıp`; if (lo >= 0)
+    return `+%${lo} ile +%${hi} arası`; return `+%${hi} ile −%${-lo} arası`; };
 const dnTwo = (a, b) => a === b ? `%${b}` : `%${a} ile %${b} arası`, dnOdd = (t) => dnTwo(t[3], t[1]);
 let DN_ON = false, DN_D = null, DN_B = '', DN_BUSY = false, DN_ARM = 0, DN_T = 0;
 const dnPc = (v) => `<span class="${v < 0 ? 'dn' : 'up'}">${v < 0 ? '−' : '+'}%${nf(Math.abs(v), 0)}</span>`;
@@ -273,8 +277,8 @@ async function dnVwap() {
         render();
 }
 function dnTopH(ed) {
-    const s = dnSet(), r = dnR(), [t, c] = dnSt(), b = dnBusy(r), hold = typeof stopAll === 'function' && stopAll() ? 'Hepsini durdurdun: bu masa da yeni işlem açmaz.' : S?.port?.hold ? 'Portföy freni devrede: bu masa da yeni işlem açmaz. Açık işlemler kurallarıyla sürer.' : '';
-    const lim = (+r?.funded || 0) * s.stop_pct / 100, left = Math.max(0, lim + Math.min(0, +r?.pnl || 0));
+    const s = dnSet(), r = dnR(), [t, c] = dnSt(), b = dnBusy(r), hold = typeof stopAll === 'function' && stopAll() ? 'Hepsini durdurdun: bu masa da yeni işlem açmaz.' : S?.port?.hold ? (S.port.alkac ? 'Al-kaç sınırı: bu masa da yeni işlem açmaz. Açık işlemler kurallarıyla sürer.' : 'Portföy freni devrede: bu masa da yeni işlem açmaz. Açık işlemler kurallarıyla sürer.') : '';
+    const funded = +r?.funded || 0, lim = Math.min(funded * s.stop_pct / 100, funded * 0.95), left = Math.max(0, lim + (+r?.pnl || 0));
     let h = `<div class="card kmc k-e"><div class="kmh"><span class="kmi">${ic('i-flag')}</span><div class="kmt"><b>Atılım masası</b><small>OKX Global vadeli · ayrı bütçe, ayrı kaldıraç</small></div><em class="kst s-${c}"><i></i>${t}</em></div>`;
     h += dnGaugeH(b ? +r.equity || 0 : 0, b ? +r.funded || 0 : 0, lim, b ? +r.pnl || 0 : 0) + dnTilesH(r);
     if (b && lim > 0)
@@ -310,8 +314,8 @@ function dnFormH() {
     const lv = DN_LV, on = DN_RULE.filter(x => d[x[0]]);
     return `<h2 class="mh">${ic('i-gear')}Ayarlar<button class="mset" type="button" data-dn="def">${ic('i-refresh')}Varsayılan</button></h2><div class="card dnf">
     <div class="dnl"><b>Bütçe</b><span>Global Fon hesabından geçer; en fazla bunu kaybedersin</span></div>
-    <div class="dna"><input class="inp" id="dnAmt" type="text" inputmode="decimal" autocomplete="off" maxlength="9" placeholder="en az ${DN_MIN}" aria-label="Bütçe"><em>USDT</em></div>
-    ${X.g_fund != null ? `<p class="dnn">Fon hesabında boşta: <b>${U(Math.max(0, +X.g_fund), 2)}</b>${+X.g_fund < DN_MIN ? '<span> · önce masayı açabilirsin; gelen para ona ayrılır</span>' : ''}</p>` : ''}
+    <div class="dna"><input class="inp" id="dnAmt" type="text" inputmode="decimal" autocomplete="off" maxlength="9" placeholder="en az ${dnMin(d.lev)}" aria-label="Bütçe"><em>USDT</em></div>
+    ${X.g_fund != null ? `<p class="dnn">Fon hesabında boşta: <b>${U(Math.max(0, +X.g_fund), 2)}</b>${+X.g_fund < dnMin(d.lev) ? '<span> · önce masayı açabilirsin; gelen para ona ayrılır</span>' : ''}</p>` : ''}
     <div class="dnl"><b>Giriş kuralları</b><span>Birini ya da birkaçını seç; yüzde, geçmiş testin sonucu</span></div>
     <div class="lvt dnr">${DN_RULE.map(([k, n, i, c, v]) => `<button type="button" class="k-${c}${d[k] ? ' on' : ''}" data-dnr="${k}"><i>${ic(i)}</i><b>${n}</b><small>${dnPc(v)}</small></button>`).join('')}</div>
     ${on.map(x => `<p class="dnn"><b>${x[1]}:</b> <span>${x[5]}</span></p>`).join('')}
@@ -347,8 +351,8 @@ async function dnSave(open) {
         return;
     const b = dnAmt(), X = S?.xfer || {}, d = DN_D;
     if (open) {
-        if (!(b >= DN_MIN)) {
-            toast(`Bütçe en az ${DN_MIN} USDT olmalı`);
+        if (!(b >= dnMin(d.lev))) {
+            toast(`Bütçe en az ${dnMin(d.lev)} USDT olmalı`);
             return;
         }
         if (!DN_RULE.some(x => d[x[0]])) {
@@ -367,7 +371,7 @@ async function dnSave(open) {
     DN_BUSY = false;
     if (ok)
         DN_D = null;
-    toast(ok ? open ? X.g_fund != null && +X.g_fund < DN_MIN ? 'Atılım açıldı; para Global Fon hesabına gelince başlar' : X.g_fund != null && b > +X.g_fund + 0.005 ? `Atılım açıldı; Fon hesabındaki ${U(+X.g_fund, 2)} ile başlar` : 'Atılım masası açıldı; bot birkaç saniyede başlar' : 'Kaydedildi. Masa kapalı' : 'Kaydedilemedi, tekrar dene', ok ? '' : patchWhy());
+    toast(ok ? open ? X.g_fund != null && +X.g_fund < dnMin(d.lev) ? 'Atılım açıldı; para Global Fon hesabına gelince başlar' : X.g_fund != null && b > +X.g_fund + 0.005 ? `Atılım açıldı; başlangıç en çok ${U(Math.min(b, +X.g_fund), 2)}, kalanı para gelince tamamlanır` : 'Atılım masası açıldı; bot birkaç saniyede başlar' : 'Kaydedildi. Masa kapalı' : 'Kaydedilemedi, tekrar dene', ok ? '' : patchWhy());
     dnDraw();
     if (S)
         render();

@@ -471,6 +471,30 @@ def _record(state, res, S, N):
         N.add("rules", "Spot yenileyici · test sonucu", text, 2, ["information_source"])
 
 
+def _why_one(why, kind, best):
+    """İki türün ortak açıklaması tek türe indirilir. Kayıtlı en iyi sonuç açıklamadaki yüzdeyle tutmuyorsa rakam yazılır."""
+    why = str(why or "")
+    lab, other = LABEL[kind], LABEL["usdt" if kind == "tl" else "tl"]
+    if lab in why and other in why:
+        cuts = [why.find(x) for x in (lab, other) if why.find(x) >= 0]
+        pre = why[:min(cuts)].strip()
+        start = why.find(lab)
+        nxt = why.find(other, start + len(lab))
+        body = why[start:nxt if nxt > start else len(why)].strip()
+        why = ((pre + "\n") if pre else "") + body
+    res = (best or {}).get("res") if isinstance(best, dict) else None
+    if isinstance(res, (list, tuple)) and res:
+        try:
+            pct = float(res[0])
+        except (TypeError, ValueError):
+            pct = None
+        if pct is not None:
+            shown = _p(pct)
+            if shown not in why and f"{pct:.1f}".replace(".", ",") not in why:
+                why = (why + f" Kayıttaki en iyi sonuç {shown}.").strip()
+    return why[:400]
+
+
 def public(state):
     """Herkese açık özet (yalnız piyasa testi; para bilgisi yok): uygulama Ajan masasında ve Spot sekmesinde gösterir."""
     k = (state or {}).get("syen")
@@ -485,6 +509,7 @@ def public(state):
         o["cfg"] = _clean(d.get("cfg"))
         o["trial"] = kagit.public(kagit.clean(d.get("trial"), _clean))
         o["open"] = bool(d.get("open") is True and o["cfg"] and fresh)
+        o["why"] = _why_one(o.get("why"), kind, o.get("best"))
         out[kind] = o
     return out
 

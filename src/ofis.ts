@@ -18,7 +18,7 @@ const ofAmt = (d: OfD): string => {const v = ofSum(d); return OV_HIDE ? '••�
 function ofDesks(): OfD[] {
   const s: any = S as any, st: any = kmSt(), L: any = s.strategies.live, G: any = liveG(s.gspotr), F: any = liveF(s.levr), M: any = mmR(), D: any = dnR();
   const P: any = s.port || {}, PY: any = s.piyasa, pend: any = kmK().pend || {}, pn = (a: any[]) => (a || []).map((p: any) => +p.pnl || 0);
-  const all: [string, string] | null = stopAll() ? ['Hepsini durdur açık', 'Hepsini durdur açık: yeni işlem açılmaz, eldekiler korunur'] : P.hold === true ? ['Portföy freni devrede', `<span>Portföy freni:</span> <span>${escH(portWhy() || 'devrede')}</span>`] : null;
+  const all: [string, string] | null = stopAll() ? ['Hepsini durdur açık', 'Hepsini durdur açık: yeni işlem açılmaz, eldekiler korunur'] : P.hold === true ? (P.alkac ? ['Al-kaç sınırı', `<span>Al-kaç:</span> <span>${escH(portWhy() || 'yeni alım yok')}</span>`] : ['Portföy freni devrede', `<span>Portföy freni:</span> <span>${escH(portWhy() || 'devrede')}</span>`]) : null;
   const old = (R: any): boolean => +R?.sync > 0 && +s.updated - +R.sync > OF_SYNC;
   const o: OfD[] = [];
   const add = (k: string, n: string, i: string, c: string, v: string, w: string, x: {has: boolean, off?: boolean, old?: boolean, dead?: string[] | null, offWhy?: [string, string], rest?: [string, string] | null, pos: number[], idle: string, err?: string, tl?: boolean}) => {
@@ -51,7 +51,7 @@ function ofDesks(): OfD[] {
   const ort = (a: string[] | null, t: string) => a && [a[0], `${a[1]}<br><span>${t}</span>`, a[2] || '']; // tek borsa hesabı: iki masa birlikte durur
   const fe: [string, string] | null = F && !(+F.funded > 0) && !fp.length ? ['Masada para yok', 'Masada para yok; hata ya da zarar değil'] : null;
   add('fut', 'Futures', 'i-layers', 'var(--violet)', 'fut', 'kyen', {has: !!F, off: fo, old: old(F), pos: pn(fp.filter(p => !isStk(p.sym))), idle: 'OKX Global vadeli · kripto sinyali aranıyor', err: F?.err, dead: ort(fd, 'Sınır Hisse masasıyla ortak'),
-    rest: all || (s.kyen?.closed === true ? ['Kural testi kapalı tutuyor', 'Futures kuralı testte artıda değil ya da sınanıyor: yeni kripto girişi yok'] : fe)});
+    rest: all || ((((orig || S?.settings) as any)?.alkac || {}).on === true || (S as any)?.alkac?.on === true ? fe : (s.kyen?.closed === true ? ['Kural testi kapalı tutuyor', 'Futures kuralı testte artıda değil ya da sınanıyor: yeni kripto girişi yok'] : fe))});
   const hv: any = hsSet(), hp = fp.filter(p => isStk(p.sym));
   add('hisse', 'Hisse', 'i-trend', 'var(--plum)', 'viop', 'hsec', {has: !!F, off: !hv.on || fo, old: old(F), pos: pn(hp), idle: 'OKX hisse vadelisi · hisse sinyali aranıyor', err: F?.err, dead: hv.on ? ort(fd, 'Sınır Futures masasıyla ortak') : null,
     rest: all || (hv.gate !== false && !s.hsec ? ['Test kapısı kapalı', 'İlk test henüz bitmedi: yeni otomatik giriş yok'] : hsHold() ? ['Test kapısı kapalı', 'İleriye dönük test artıda değil: yeni otomatik giriş yok'] : !hv.list.length ? ['Hisse seçilmedi', 'İzlenecek hisse seçilmedi'] : hsShut() ? ['ABD borsası kapalı', hsHoliday() ? 'ABD borsası resmî tatilde: yeni hisse işlemi açılmaz' : 'ABD borsası hafta sonu arasında: yeni hisse işlemi açılmaz'] : fe)});

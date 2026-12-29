@@ -1,9 +1,13 @@
 # Masal · Devir notu
 
-Son güncelleme: 29.12.2026 · sürüm 1.211.2. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
+Son güncelleme: 30.12.2026 · sürüm 1.213.2. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
 Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 
 ## İş günlüğü (en yeni üstte; her iş biter bitmez yazılır, son 20 kayıt kalır)
+- 30.12 · BİTTİ · 1.213.2 (yeniden denetim): Al-kaç turu `desk_fix` kaydını silmiyordu sanılıyordu, siliyordu; kapatılan masa sonraki turda yeniden açılıyordu. Kayıt korunur. Al-kaç kapalı kaydedilince yeniden başlatınca da kapalı kalır. Çevrimdışı aynı kayıtta uyarı ve yeniden deneme durur. Atılım "durmasına kalan" botun %95 sınırını kullanır. Futures Al-kaç çıkışı bölünme ayarını ve elle stop tutuşunu bekler. Sınanan: bütün testler, dosyadan yeniden yükleme ile `desk_once → tick → desk_once`.
+- 30.12 · BİTTİ · 1.213.1 (bağımsız denetim): Ayarlar › Uygulama'da Al-kaç bölümü çizilir. Aynı mumda kapanan coin yeniden alınmaz. Futures Al-kaç girişi seans, yön sınırı ve Global ters pozisyon korumasından geçer; kaldıraç masanın ayarıdır; eski ATR çıkışı bu modda çalışmaz. Simya kârda tamamını satar, süre mod açılışından sayılır, kazanç kapısı Al-kaç'ta yeni alımı kesmez. Atılım %2,2 zararı canlı fiyatta da kapatır; bütçe yetmezse açılmaz. Kilit tutarı açık özete yazılmaz. Kapatılan masa yeniden açılmaz. Sınanan: bütün testler, `tools/test_alkac_denetim.py`, uydurma hesapla Ayarlar › Al-kaç ve masa şeridi.
+- 30.12 · BİTTİ · 1.213.0 (Mustafa: bütün masaları aç, ayar ile ekran aynı olsun, yalnız al-kaç): Al-kaç açıkken Spot, Global, Futures, Hisse, Simya ve Atılım yeni işlemi yalnız al-kaç kuralıyla açar; eski uzun tutan strateji yeni alım açmaz. Eldeki pozisyon stopunu korur; kâr ve süre modun açıldığı andan sayılır, ilk turda toplu satış yok. Kâr kilidi moddan sonraki kâra bakar. Ortak sınır Atılım parasını da sayar. 180 gün, 11 coin, seçim 120 / doğrulama 60, ücret + kayma, vadelide fonlama: hiçbir kural artı değil; en az kötüleri kullanılıyor (Spot doğrulama −%15,5, Global −%5,1, Futures −%3,5, Hisse −%7,9). Simya için uzun mum yok. Para taşınmadı. Ayarlar › Al-kaç kapatılınca eski kapılar döner. Bir kez masalar açılır; bütçe uydurulmaz.
+- 30.12 02:00 · BİTTİ · 1.212.0 (Mustafa: hataları düzelt, hızlandır, al-kaç; Masal'daki paranın tamamının kaybını kabul ediyor): ekran hataları düzeldi (Ajan masası Spot'u yenileyici kapalıyken açık yazıyordu; Atılım halkada, kartta ve akışta yoktu; kilitliyken Simya 0, Futures kapalı görünüyordu; misafir Spot açıklaması iki kez ve kayıtlı en iyi sonuçla çelişiyordu). Al-kaç bir kez açılır, Ayarlar › Al-kaç'tan kapanır: gerçekleşmiş kârın %40'ı kilitlenir, açık işlemler paranın %70'ini aşınca yeni alım durur. 90 gün, 5 coin, ücret + kayma: denenen hızlı kuralların hepsi eksi; kapılar bu yüzden açılmadı. Atılım eksik gelen bütçenin kalanını ayırır. Sınanan: bütün `tools/test_*.py`, `tools/test_alkac.py`, `npm run check`, misafir ekranı 360/393 açık/koyu TR/EN (taşma yok). Sınanmayan: gerçek telefon, gerçek hesap, canlı bot turu (bu ortamda borsa anahtarı yok), bağımsız ikinci denetim, Hisse ve Simya için ayrı 90 günlük al-kaç ölçümü.
 - 29.12 23:33 · BİTTİ · 1.211.2 (Mustafa: "Onları da denetle"): 1.211.1'in denetlenmemiş düzeltmeleri bağımsız denetlendi. Fren, bildirim beklemesi, yedekten dönüş ve çeviri mantığı temiz çıktı. Bulunan ve düzelen (yalnız ekran / bildirim / yazı): "Hepsini durdur" açıkken Fren nöbetçisi "sakin" diyordu; "Frenler daraltıldı" balonu yeni botta hiç çıkmıyordu; yedekte olmayan fren alanı da değişiyordu; 360'tan dar telefonda masa tutarı kesiliyordu; fren bildirimi yüzdesi noktalıydı; eksik İngilizce. Emir, aktarım, kapı, stop, acil fren aynı. Düzeltmeler yayından önce iki tur daha denetlendi. `tools/test_denetim7.py` 1.211.1 kodunda 24 denetimde kalıyor, yenide geçiyor.
 - 29.12 23:13 · BİTTİ · Devir notu düzeltmesi (kod ve sürüm değişmedi): "kâğıt denemeleri sürüyor" yanlıştı, süren deneme yok. 1.211.1'in yan etkisi, denetlenmeyen kısmı ve frenin durumu "Nerede kaldık"a yazıldı.
 - 29.12 20:58 · BİTTİ · 1.211.1 (Mustafa: "ne gerekliyse yap düzelt hepsini yayınla", "frenler falan her şeyi düzelt"): (1) Portföy freni bir kez günlük %50'den %8'e, haftalık %80'den %15'e; Spot günlük kayıp sınırı %50'den %10'a indi (`settings.risk_fix`, işaret `risk.port_fix`). Yalnız yeni alımı durdurur, satış başlatmaz; sonra ne yazarsa o geçerli. (2) Kâğıt denemesi günlük testte iki günde düşüyordu, artık gün sayılır. (3) Fren sınırda gidip gelince bildirim yağmaz. (4) Yanlış cümleler, "sonraki test" günü, 'Hiç dokunmasaydım' kur farkı, 360 genişlikte kesilen tutar, eksik İngilizce. Sınandı: bütün testler, yeni `tools/test_risk.py`, 26–29 Aralık bot günlükleri (87 oturum, çökme yok), uydurma hesapla 360/393 ekranlar (taşma ve hata raporu), bağımsız denetim bir tur. Denenmeyen: gerçek telefonda gerçek hesapla görünüm, gerçek 30 günlük deneme. Dokunulmadı (öneri): acil fren (%90, her şeyi satar) ve Spot stopu (%47,5).
@@ -20,12 +24,14 @@ Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 - 29.12 18:35 · BİTTİ · 1.210.1: ilk denetimin 8 bulgusu; eğilim kuralının 5 yıllık testi (KALDI).
 
 ## Nerede kaldık
-- 1.211.2 yayında; yarım kalan kod yok.
-- Şu an süren kâğıt denemesi YOK (29.12 23:12 özetinde üç yenileyicide de `trial` boş): son testlerde şartları sağlayan aday çıkmadı. Aday çıkarsa deneme kendiliğinden başlar, elle iş gerekmez. Sıradaki testler: Futures 30.12 (masa erimişken günde bir), Hisse ve Spot 4 Ocak, Global 5 Ocak.
-- Yan etki: Spot günlük kayıp sınırı (%10) Spot'un haftalık testinde de kullanılır (`spot_yen.RISK_KEYS`), yani 4 Ocak testinin sonucunu ve seçilecek ayarı değiştirebilir. Test canlıyla aynı kuralı kullansın diye böyle; hata değil.
-- Denetlenmemiş kod kalmadı: 1.211.1'in sonradan eklenen düzeltmeleri ve 1.211.2 bağımsız denetimden geçti. Bilerek bırakılan küçük yazılar (yalnız İngilizce ekran): Ajan masası › Nöbet kartında iki fren nedeni birlikteyken ve Kilit satırında Türkçe kalıyor. 320 genişlikte Kasalar'daki iki alt yazı ve 'Hiç dokunmasaydım' başlığı dar geliyor. Bakılmayan: gerçek telefon ve gerçek hesapla görünüm.
-- Fren: 1.211.1 yüklendikten 29.12 22:39'a kadarki iki oturumun günlüğünde "Portföy freni devrede" satırı yok. Yeni değerler ayar dosyasına da yazıldı (`port_fix` 1).
-- Açık dal, bekleyen birleştirme isteği yok; kalıcı dallar yalnız `main` ve `data`dır, ikisi de silinmez (`yarim` varsa geçici yarım iş kaydıdır).
+- 1.213.2 aynı birleştirme isteğinde: https://github.com/tcmustafacelik/masal/pull/31 . Birleştirme ve yayın Mustafa'nın. Canlı bot birleşene kadar 1.211.2. Al-kaç anahtarı Ayarlar › Uygulama'dan kapanır; bot yeniden başlayınca kapalı kalır.
+- Mustafa kararı: yalnız al-kaç; özellikle Futures, Hisse, Atılım ve Simya. Paranın kaybını kabul ediyor. Ölçüm eksi; en az kötü kural açık. Kapatmak Ayarlar › Uygulama › Al-kaç.
+- 1.213.0 denetiminin engelleri 1.213.1'de giderildi. Simya kârı %12: botun kendi kayması %1 ve ücreti %0,5, iki yön, gidiş-dönüş yaklaşık %3; %12 bunun üstünde ve pozisyonun tamamı satılır. Uzun Simya mum ölçümü yok.
+- Para: masa bakiyesi bu ortamda okunmadı. Spot en az 50 TL, Global en az 5 USDT, Atılım 3x'te 15 USDT (1x'te 45), Simya cüzdanda SOL. Bot para taşımadı.
+- Yenileyiciler eski stratejiyi ölçer; Al-kaç açıkken kapıyı kapatamaz. Al-kaç kuralını yeniden taramazlar.
+- Süren kâğıt denemesi yok. Sıradaki yenileyici testleri: Futures 30.12, Hisse ve Spot 4 Ocak, Global 5 Ocak.
+- Bakılmayan: gerçek telefon, gerçek hesap, canlı bot turu.
+- Kalıcı dallar `main` ve `data`; ikisi de silinmez.
 
 ## 1.210.3'te yapılanlar
 - Son değişiklikler ikinci kez bağımsız denetlendi; üç ekran hatası düzeldi. Emir ve aktarım kodunda hata çıkmadı.
@@ -43,21 +49,26 @@ Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 - Alım satım, aktarım ve risk kodu değişmedi.
 
 ## Sıradaki iş
-1. Kâr sorunu çözülmedi: Spot, Global, Futures ve Hisse testte artı vermediği için, Simya kazanç kapısı yüzünden yeni otomatik alıma kapalı. Yeni özellikten önce kazandıran kural aranmalı; yalnız geçmiş veriyle, parasız. Kapıları gevşetme.
-2. Eğilim izleme (`bot/egilim.py`) yalnız bilgi için sürüyor; 5 yıllık testte kaldı, gerçek paraya geçirme.
-3. Simya 10 yeni işlem yapınca alım kurallarına sonuçlarla bak.
-4. APK sonraya bırakıldı. İmza anahtarı depoda yok, Mustafa'da olmalı.
+1. 1.212.0 birleşince botun `bot_ver` değerinin 1.212.0 olduğunu kontrol et. Ayar dosyasına elle dokunma: Al-kaç ilk turda `alkac.fix` ile bir kez açılır.
+2. Kâr sorunu duruyor. Mustafa al-kaç ve kapıların açılmasını istedi, paranın tamamını riske ettiğini söyledi. 29–30.12 ölçümünde hızlı kurallar ücretten sonra eksi. Yeni kural ancak geçmiş testte, ücret + kayma + fonlama ile, iki yarıda da artıysa kapıyı açabilir. Ölçüm betiği `tools/alkac_olc.py`.
+3. Hisse ve Simya için aynı ölçüm ayrıca yapılmadı. Simya 10 yeni işlem yapınca alım kurallarına bak.
+4. Eğilim izleme yalnız bilgi; 5 yıllık testte kaldı, gerçek paraya geçirme.
+5. APK sonraya bırakıldı. İmza anahtarı depoda yok, Mustafa'da olmalı.
 
 ## Bilinen sınırlar
 - Spot'un defter tutulmadan önceki sonucu kayıtta yok; Spot toplamına girmez. Global'in eski satışları masa toplamında durur.
-- Bot ekrana son 40 işlemi gönderir; listeler daha eskisini göstermez.
+- Bot ekrana son 40 işlemi gönderir; listeler daha eskisini göstermez. Atılım sayımı artık özetteki kapanış sayısını kullanır.
 - Gerçek bakiye ve ayarlar şifreli: ekran görüntüsü olmadan görülemez.
+- Al-kaç kilitli kârı ayrı kasaya taşımaz: yeni alımı durdurarak kilitler. Borsa alt sınırının altında transfer yok.
+- Al-kaç açık işlem sınırını portföy freni yoluyla uygular; "Hepsini durdur" ayrı kalır.
+- 90 günlük al-kaç ölçümü 5 büyük coinde, bugünün listesiyle yapıldı; geçmişte listeden düşen coinler yok. Sonuç bir miktar iyimser olabilir, yine de eksi.
 
 ## Mustafa'nın kararları
 - Kısa, sade Türkçe; telefonda okunur. Sürekli onay sorma, işi bitir. Ne değişti / ne atlandı dürüstçe söylenir.
 - Çekim, aktarım ve emir mantığı sormadan genişletilmez. Para işlemini Claude yapmaz.
 - Günlük yedek istemedi. Hissede kademeli kâr alma kapalı, Futures'ta açık.
 - Aynı anda iki hesapta çalışılmaz: birinde iş sürerken öbürü bekler.
+- 29.12.2026: Masal'daki paranın tamamının kaybını kabul ediyor. Hataların düzeltilmesini, hızı ve bütün masalarda al-kaç (hızlı kâr al, çık) istedi. Atılım VWAP açık kalır. Bu kabul, eksi çıkan kuralı ölçmeden kapı açmak demek değildir: 1.212.0 kapıları ölçüm eksi olduğu için kapalı tuttu.
 
 ## Yayın
 Testler `for t in tools/test_*.py; do python3 $t; done` → `git pull --rebase` → `python3 tools/surum.py X.Y.Z "not"` → commit → push → `version.json` ve botun `bot_ver` değeri kontrol.

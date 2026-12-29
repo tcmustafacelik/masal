@@ -954,6 +954,9 @@ def step(state, S):
     """Her OKX turunda çağrılır; ağ işi arka planda, burada sadece karar verilir."""
     step._state = state
     cfg = {**DEFAULT, **(S.get("meme") or {})}
+    if (state.get("alkac") or {}).get("on") is True:
+        cfg["_alkac"] = True
+        cfg["_ak_since"] = (state.get("alkac") or {}).get("since") or 0
     if not cfg.get("on"):
         return
     M = state.get("meme")
@@ -1008,7 +1011,7 @@ def step(state, S):
             reason = f"iz süren stop (zirveden %{(1 - price / pos['peak']) * 100:.0f} geri)"
         elif want > sold + 0.01:
             reason = f"kâr al %{gain:.0f}"
-        elif ts - pos["ts"] > cfg["max_hold_h"] * 3600_000 and not pos.get("part") and peak_gain < cfg["trail_from"]:
+        elif ts - max(pos["ts"], int(cfg.get("_ak_since") or 0) * 1000) > cfg["max_hold_h"] * 3600_000 and (cfg.get("_alkac") or (not pos.get("part") and peak_gain < cfg["trail_from"])):
             reason = f"süre doldu ({cfg['max_hold_h']} sa)"
         frac = (want - sold) / (100 - sold) if want > sold and sold < 100 else 1.0
         if reason and reason.startswith("kâr al") and frac < 0.999:

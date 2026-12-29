@@ -312,11 +312,24 @@ def step(state, S):
             continue
         if c in HISSE and _split(L, c, p, x, ts):
             continue  # hisse bölünmesi: OKX'in ayarlaması bitene kadar fiyat sıçraması stop / hedef sayılmaz
+        if (state.get("alkac") or {}).get("on") is True:
+            p["now"] = x  # Al-kaç çıkışı aşağıda; eski ATR stop / kademe bu modda çalışmaz
+            continue
         _manage(L, c, p, x, ts, cfg)
 
     _hand_take(L, snap, px, ts, cfg)  # borsada elle açılan pozisyon: bot kurallarıyla yönetime alınır
     _daily(L, ts, cfg, day)  # günlük zarar sınırı
 
+    try:
+        from . import alkac, alkac_trade
+        if (state.get("alkac") or {}).get("on") is True:
+            alkac_trade.lev(L, state, snap, px, ts, cfg)
+            ak_done = True
+        else:
+            ak_done = False
+    except Exception as e:
+        ak_done = False
+        print("Al-kaç Futures:", e)
     # Gözcü + Bekçi + Ölçücü: kapanan saatlik mumla karar
     win = _windows(cfg)
     mod, rule = sinyal_modu(cfg)
@@ -325,11 +338,12 @@ def step(state, S):
     hb = HISSE_BRK.get("v")
     win_h = (max(2, min(200, int(hb))),) + tuple(win[1:]) if isinstance(hb, int) and cfg.get("auto", True) is not False else win
     need_h = _need(win_h, rule)
-    for c, rows in (snap["c"] or {}).items():
-        w = win_h if c in HISSE else win  # hisse kendi kırılımıyla (otomatik kuralda); kripto çekirdekle
-        if len(rows) < (need_h if c in HISSE else need):
-            continue
-        _decide(L, state, c, rows, px, ts, cfg, lev, w, coins, mod, rule)
+    if not ak_done:
+        for c, rows in (snap["c"] or {}).items():
+            w = win_h if c in HISSE else win  # hisse kendi kırılımıyla (otomatik kuralda); kripto çekirdekle
+            if len(rows) < (need_h if c in HISSE else need):
+                continue
+            _decide(L, state, c, rows, px, ts, cfg, lev, w, coins, mod, rule)
 
     # Ayarlardan çıkarılmış coin izleme listesinde kalmasın (yeniden başlamadan sonra mumu bellekte olmadığı için
     # yukarıdaki döngü ona hiç uğramaz ve kayıt sonsuza kadar taşınırdı)

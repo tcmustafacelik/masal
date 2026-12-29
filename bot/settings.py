@@ -84,6 +84,8 @@ DEFAULTS = {
     "spot": {"yen": True, "hand_sync": True},
     "kural": {"long_in": [], "long_out": []},  # kendi kuralım (şema: config.STRATEGIES["kural"]); boş liste = varsayılan örnek
     "notify": {"enabled": False, "topic": "", "trades": True, "alerts": True, "daily": True, "money": True, "rules": True, "daily_hour": 21, "cleared": 0},
+    # Al-kaç: kilitli kâr ve ortak açık işlem sınırı. Kapıları açmaz (90 günlük test eksi). fix 1 olunca kullanıcının anahtarı geçerli.
+    "alkac": {"on": True, "fix": 0, "desk_fix": 0, "lock_pct": 40, "cap_pct": 70},
 }
 
 
@@ -136,7 +138,7 @@ _FILE = {"key": None, "data": None}  # açılmış ayar dosyası: mtime/boyut de
 MEME_GUARD_SW = ("gate", "ladder_on", "need_lp_lock", "no_authority")
 MEME_GUARD_NUM = {"be_pct": (1, 1000), "tp1_pct": (1, 1000), "tp1_part": (1, 100), "tp2_pct": (1, 1000), "tp2_part": (1, 100), "tp3_pct": (1, 1000), "tp3_part": (1, 100), "max_top10": (0, 100), "min_age_min": (5, 1440)}
 # Bozuk gelirse varsayılanı zararsız olan alanlar (görünüm, bildirim, tek seferlik istek listeleri)
-_SOFT = {"deneme", "spot", "hisse", "meme", "avci", "clear_all", "ban", "haber_mode", "lang", "theme", "accent", "notify", "dust", "buy", "desk_cmd", "kural_req", "xfer_cancel", "xfer_req", "sell", "convert", "clear", "liquidate", "kural"}
+_SOFT = {"deneme", "spot", "hisse", "meme", "avci", "alkac", "clear_all", "ban", "haber_mode", "lang", "theme", "accent", "notify", "dust", "buy", "desk_cmd", "kural_req", "xfer_cancel", "xfer_req", "sell", "convert", "clear", "liquidate", "kural"}
 # ("kural" bozuk gelirse bot durmaz: strateji "grid"e düşer, bkz. kural_rules · "haber_mode" bozuk gelirse temkinli olan "yasak" geçerlidir)
 _SOFT_PATHS = ("lev.kural", "lev.kural_on", "xfer.auto_split", "xfer.meme_on", "xfer.meme_pct", "lev.add_fold", "gspot.add_fold", "gspot.yen", "gspot.reset", "lev.lad_on", "risk.port_fix")  # Futures kendi kuralım: türü bozuk gelirse bot durmaz, kural kullanılmaz
 
@@ -364,6 +366,11 @@ def scale(s):
         except (TypeError, ValueError):
             pass
     risk_fix(s.get("risk"))
+    try:
+        from . import alkac
+        alkac.fix(s)
+    except Exception:
+        pass
     m = s.get("meme")
     if isinstance(m, dict) and int(float(m.get("safe_fix") or 0)) < 2:
         # 1.192.2 (Mustafa'nın isteği): zarar kes en çok %25, toplam zarar freni kapalıysa 10 USDT. Uygulama aynı değerleri bir kez
@@ -392,6 +399,14 @@ def apply(s):
     """Yüzdeleri 10.000 TL tabanına çevirip config'e yazar; motor bunları bakiyeye göre ölçekler."""
     # Deneme modu kaldırıldı: bütün masalar gerçek parayla çalışır (masa kapatmak için "on" kullanılır)
     s["live"] = True
+    try:
+        from . import alkac
+        alkac.fix(s)
+        if alkac._STATE["v"] is not None:
+            alkac.desk_once(s, alkac._STATE["v"])
+        alkac.MODE["on"] = alkac.cfg(s)["on"]
+    except Exception as e:
+        print("Al-kaç ayarı okunamadı:", e)
     # ("Masa açık" anahtarı gerçek masayı açar/kapatır: kapalı futures pozisyonlarını kapatır, Global yeni alım yapmaz)
     for k in ("gspot", "lev"):
         if isinstance(s.get(k), dict):
@@ -408,6 +423,12 @@ def apply(s):
         except Exception as e:
             g["real"] = False
             print("Global yenileyici okunamadı; Global yeni alıma kapalı sayıldı:", e)
+    try:
+        from . import alkac
+        if alkac.MODE["on"] and isinstance(g, dict) and g.get("on", True) is not False:
+            g["real"] = True  # Al-kaç açıkken eski yenileyici kapısı yeni alımı kapatmaz
+    except Exception:
+        pass
     scale(s)
     base = config.START_CASH
     if s.get("quote") not in config.QUOTES:
@@ -442,6 +463,12 @@ def apply(s):
     except Exception as e:
         sp["hold"] = sp.get("yen", True) is not False
         print("Spot yenileyici okunamadı; Spot yeni alıma kapalı sayıldı:", e)
+    try:
+        from . import alkac
+        if alkac.MODE["on"]:
+            sp["hold"] = False
+    except Exception:
+        pass
     config.STRATEGIES["grid"].update(grid_cfg(g, base))
     config.STRATEGIES["dip"].update(dip_pct=d["dip_pct"] / 100, rsi_max=d["rsi_max"],
                                     take_profit=d["take_profit_pct"] / 100, max_hold_bars=int(d["max_hold_hours"]) * config.BPH)
@@ -459,6 +486,12 @@ def apply(s):
         except Exception as e:
             lv["hold"] = lv.get("auto", True) is not False
             print("Kural yenileyici okunamadı; Futures yeni işleme kapalı sayıldı:", e)
+    try:
+        from . import alkac
+        if alkac.MODE["on"] and isinstance(lv, dict):
+            lv["hold"] = False
+    except Exception:
+        pass
 
 
 def risk_cfg(r, base=None):
