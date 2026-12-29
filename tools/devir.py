@@ -4,7 +4,7 @@
   python3 tools/devir.py basla            İşe başlarken: günceller, yarım iş var mı söyler
   python3 tools/devir.py al               Yarım kalan değişiklikleri bu klasöre getirir
   python3 tools/devir.py kaydet "not"     Yarım işi (değişen dosyalar + not) GitHub'da `yarim` dalına yazar; main'e dokunmaz
-  python3 tools/devir.py bitti            İş main'e gönderildikten sonra: `yarim` dalını kaldırır
+  python3 tools/devir.py bitti            İş gönderildikten sonra: yarım iş kaydını kapatır
 
 Not: ne yapıldı · ne kaldı · sıradaki adım. `yarim` dalı yalnız geçici kopyadır; yayın ve bot onu kullanmaz."""
 import os
@@ -32,7 +32,8 @@ def getir():
     if g("ls-remote", "--heads", "origin", DAL) == "":
         return None
     g("fetch", "-q", "origin", f"+refs/heads/{DAL}:refs/remotes/origin/{DAL}")
-    return g("rev-parse", f"origin/{DAL}")
+    c = g("rev-parse", f"origin/{DAL}")
+    return c if g("log", "-1", "--format=%s", c).startswith("YARIM:") else None  # başka commit'i gösteriyorsa iş bitmiştir
 
 
 def farki(c):
@@ -98,10 +99,10 @@ def kaydet(notu):
 
 def bitti():
     if getir():
-        g("push", "-q", "origin", "--delete", DAL)
-        print("Yarım iş kaydı kaldırıldı.")
+        g("push", "-q", "--force", "origin", f"HEAD:refs/heads/{DAL}")  # dal silinmez (her ortam izin vermez): biten işi gösterir
+        print("Yarım iş kapatıldı.")
     else:
-        print("Kaldırılacak yarım iş yok.")
+        print("Açık yarım iş yok.")
 
 
 if __name__ == "__main__":
