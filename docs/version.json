@@ -1,10 +1,17 @@
 {
-  "version": "1.210.1",
+  "version": "1.210.2",
   "date": "2026-12-29",
   "notes": [
-    "Masaların toplamı daha sağlam sayılıyor; Spot neden almadığını yazıyor. Eğilim kuralı 5 yıllık testte kaldı."
+    "Kurallar'daki eğilim sonucunun İngilizcesi düzeldi."
   ],
   "history": [
+    {
+      "version": "1.210.2",
+      "date": "2026-12-29",
+      "notes": [
+        "Kurallar'daki eğilim sonucunun İngilizcesi düzeldi."
+      ]
+    },
     {
       "version": "1.210.1",
       "date": "2026-12-29",
@@ -113,14 +120,6 @@
       "date": "2026-12-28",
       "notes": [
         "Bütçe yazıları doğru düğmeyi gösterir: bütçe masanın kendi Eşleştir düğmesiyle güncellenir"
-      ]
-    },
-    {
-      "version": "1.208.0",
-      "date": "2026-12-28",
-      "notes": [
-        "Videodaki hatalar düzeltildi: taşan yazı, kesilen kutucuklar, çelişen zarar sınırı ve kademe tutarları, tarihsiz kayıtlar",
-        "Açılış ve sekme geçişleri hızlandı; botun 50 dakikada bir oturum değişimindeki beklemesi kısaltıldı"
       ]
     }
   ]

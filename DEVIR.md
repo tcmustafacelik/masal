@@ -1,10 +1,10 @@
 # Masal · Devir notu
 
-Son güncelleme: 29.12.2026 · sürüm 1.210.1. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
+Son güncelleme: 29.12.2026 · sürüm 1.210.2. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
 Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 
 ## Nerede kaldık
-- 1.210.1 yayında. Mustafa'nın 28.12 tarihli ekran videosundan çıkan tutarsızlıklar bitti; yarım kalan kod yok.
+- 1.210.2 yayında. Mustafa'nın 28.12 tarihli ekran videosundan çıkan tutarsızlıklar bitti; yarım kalan kod yok.
 - Açık dal, bekleyen birleştirme isteği yok; yalnız `main` ve `data` dalları vardır, ikisi de silinmez.
 
 ## 1.210.1'de yapılanlar
