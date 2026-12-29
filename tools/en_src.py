@@ -2787,6 +2787,7 @@ for _s, _v in (
     ("Al-kaç", "Quick exit"),
     ("Kilitlenen kâr", "Locked profit"),
     ("Al-kaç açıldığından beri gerçekleşen kârın yeni işleme ayrılmayan payı", "Share of profit realized since quick exit was turned on, kept out of new trades"),
+    ("Al-kaç açık: trend avcısı yeni alım açmaz", "Quick exit is on: the trend hunter opens no new buy"),
     ("al-kaç sınırı", "quick-exit limit"),
     ("Al-kaç sınırı", "Quick-exit limit"),
     ("Açık işlem sınırı", "Open-trade limit"),

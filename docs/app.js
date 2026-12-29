@@ -980,10 +980,10 @@ function deskUnits(x, FR, GR, spOn) {
         st(!!mv.on && !mPause, 'AÇIK', MR?.dead ? 'DURDU' : mGate ? 'KAPI KAPATTI' : 'DURAKLADI'),
         ln('Toplam', pnlL('simya')) + ln('Kazanma', wr('simya')) + (hold && !MR?.dead ? ln('Durum', hold) : mGate ? ln('Durum', (/deneme/.test(mGate) ? 'denemeler eksi; yeni otomatik alım yok' : 'son 14 gün eksi; yeni otomatik alım yok')) : ln('Fren', +mv.max_loss > 0 ? U(+mv.max_loss, 0) : 'kapalı'))]);
     const tOn = !!x?.trend?.on || !!GR?.trend?.on;
-    const tLive = tOn && !hold && ((spOn && !sy && !x?.halted && !x?.paused) || (!!GR && !GR.halt && !gyHold()));
+    const tLive = tOn && !akOn() && !hold && ((spOn && !sy && !x?.halted && !x?.paused) || (!!GR && !GR.halt && !gyHold()));
     out.push(['trend', 'i-trend', 'Trend', 'Spot + Global kırılım avcısı',
         st(tLive, 'AVDA', tOn ? 'BEKLİYOR' : 'TESTTE'),
-        ln('Toplam', pnlL('trend')) + ln('Kazanma', wr('trend')) + ln('Durum', tLive ? 'geçmiş test artı; canlı alım açık' : tOn ? 'test artı ama masalar yeni alıma kapalı' : 'geçmiş test bekleniyor / kapalı')]);
+        ln('Toplam', pnlL('trend')) + ln('Kazanma', wr('trend')) + ln('Durum', akOn() ? 'Al-kaç açık: trend avcısı yeni alım açmaz' : tLive ? 'geçmiş test artı; canlı alım açık' : tOn ? 'test artı ama masalar yeni alıma kapalı' : 'geçmiş test bekleniyor / kapalı')]);
     const DN = S?.denr, dnOn = !!(S?.settings?.deneme || orig?.deneme)?.on;
     const dnPause = !dnOn || !!DN?.dead || !!hold;
     out.push(['atilim', 'i-flag', 'Atılım', 'Ayrı bütçe · OKX Global vadeli',
