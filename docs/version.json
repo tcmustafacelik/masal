@@ -1,10 +1,21 @@
 {
-  "version": "1.213.1",
+  "version": "1.213.2",
   "date": "2026-12-29",
   "notes": [
-    "Ayarlar Al-kaç görünür."
+    "Kapatılan masa Al-kaç turunda yeniden açılmaz.",
+    "Çevrimdışı uyarı aynı kayıtta da görünür; Atılım kalan zararı botun %95 sınırıyla yazar.",
+    "Al-kaç Futures çıkışı bölünme ve elle stop tutuşunu bekler."
   ],
   "history": [
+    {
+      "version": "1.213.2",
+      "date": "2026-12-29",
+      "notes": [
+        "Kapatılan masa Al-kaç turunda yeniden açılmaz.",
+        "Çevrimdışı uyarı aynı kayıtta da görünür; Atılım kalan zararı botun %95 sınırıyla yazar.",
+        "Al-kaç Futures çıkışı bölünme ve elle stop tutuşunu bekler."
+      ]
+    },
     {
       "version": "1.213.1",
       "date": "2026-12-29",
@@ -111,14 +122,6 @@
       "notes": [
         "Atılım: temkinli test sonucunun yanında gerçeğe yakın maliyetli sonuç da yazar",
         "Atılım: OKX'in senden aldığı gerçek işlem ücreti ekranda"
-      ]
-    },
-    {
-      "version": "1.209.2",
-      "date": "2026-12-28",
-      "notes": [
-        "Atılım: kaldıraç ve risk rakamları seçtiğin kurallara göre, dokuz ayın gerçek fonlama kayıtlarıyla yeniden ölçüldü",
-        "Sinyal radarı kalan engelleri de yazar: en küçük işlem, Global spot'ta elde, stop tasfiyeye yakın"
       ]
     }
   ]

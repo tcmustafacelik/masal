@@ -208,11 +208,18 @@ def tick(state, S):
     c = cfg(S)
     MODE["on"] = c["on"]
     prev = state.get("alkac") if isinstance(state.get("alkac"), dict) else {}
-    A = {"on": c["on"], "hold": False, "why": "", "locked": 0.0, "exposure": 0.0,
-         "since": prev.get("since") or 0, "base": prev.get("base"), "rules": prev.get("rules") or RULES}
+    A = dict(prev)  # desk_fix ve öteki kalıcı alanlar turda silinmez
+    A.update(on=c["on"], hold=False, why="", locked=0.0, exposure=0.0,
+             since=prev.get("since") or 0, base=prev.get("base"), rules=prev.get("rules") or RULES)
+    try:
+        if int(float((S or {}).get("alkac", {}).get("desk_fix") or 0)) >= 1:
+            A["desk_fix"] = 1
+    except (TypeError, ValueError, AttributeError):
+        pass
     if not c["on"]:
         A["since"] = 0
         A["base"] = None
+        A["on"] = False
         state["alkac"] = A
         _clear_hold(state)
         return A

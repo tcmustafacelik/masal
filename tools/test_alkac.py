@@ -62,6 +62,33 @@ S3["alkac"]["on"] = True
 S3["gspot"]["on"] = False
 chk(not alkac.desk_once(S3, st3) and S3["gspot"]["on"] is False, "kapatılan masa yeniden açılmaz")
 
+# canlı tur: ayar dosyası desk_fix taşımaz (bot dosyayı yazmaz); kayıt taşır
+import copy
+saved = {"alkac": {"on": True, "fix": 1, "lock_pct": 40, "cap_pct": 70},
+         "gspot": {"on": False}, "lev": {"on": True}, "hisse": {"on": False},
+         "meme": {"on": True, "real": False, "wallet": "x"}, "deneme": {"on": False, "budget": 0}}
+live = {}
+Sfile = copy.deepcopy(saved)
+alkac.fix(Sfile)
+chk(alkac.desk_once(Sfile, live) and Sfile["gspot"]["on"] is True, "ilk tur masayı açar")
+Sfile["gspot"]["on"] = False  # sahip kapattı; dosyaya desk_fix yazılmamış gibi yeniden yükle
+alkac.tick(live, Sfile)
+chk(live.get("alkac", {}).get("desk_fix") == 1, f"tick desk_fix'i silmez ({live.get('alkac')})")
+Sreload = copy.deepcopy(saved)  # dosyadan yeniden okundu: masa kapalı, desk_fix yok
+Sreload["alkac"]["on"] = True
+Sreload["alkac"]["fix"] = 1
+alkac.desk_once(Sreload, live)
+chk(Sreload["gspot"]["on"] is False and Sreload["hisse"]["on"] is False, "yeniden yüklemede kapatılan masa açılmaz")
+
+# anahtar kapalı: yeniden başlatınca da kapalı kalır
+off = {"alkac": {"on": False, "fix": 1, "desk_fix": 1, "lock_pct": 40, "cap_pct": 70}}
+alkac.fix(off)
+st_off = {"pnl": {"d": {}}, "port": {}}
+alkac.tick(st_off, off)
+off2 = copy.deepcopy(off)
+alkac.fix(off2)
+chk(off2["alkac"]["on"] is False and st_off["alkac"]["on"] is False, "Al-kaç kapalı yeniden başlatınca da kapalı")
+
 chk(settings.DEFAULTS["alkac"]["fix"] == 0 and "alkac" in settings.DEFAULTS, "varsayılan ayarda tanımlı")
 chk(port.stopped({"port": {"stop": True}}), "hepsini durdur ayrı durur")
 

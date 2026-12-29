@@ -191,11 +191,21 @@ def lev(L, state, snap, px, ts, cfg):
         x = px.get(c)
         if not x:
             continue
+        if c in kaldirac.HISSE and kaldirac._split(L, c, p, x, ts):
+            continue  # bölünme ayarı sürerken sıçrama kâr ya da zarar sayılmaz
         r = r_h if c in kaldirac.HISSE else r_f
         side = p.get("side") or 1
         entry = float(p.get("entry") or 0)
         if entry <= 0:
             continue
+        if p.get("hand_hold"):
+            stop = float(p.get("stop") or 0)
+            if stop and side * (x - stop) > 0:
+                p.pop("hand_hold", None)
+            else:
+                p["now"] = x
+                continue  # elle katılırken stop zaten geçmişti: hemen kapatılmaz
+        p["now"] = x
         move = side * (x / entry - 1)
         why = ""
         if move <= -r["sl"]:

@@ -1,4 +1,4 @@
-const APP_VERSION='1.213.1';
+const APP_VERSION='1.213.2';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -227,7 +227,7 @@ async function load_(quiet?: boolean) {lastLoad=Date.now();offlineData=false;cle
     if(needB)lastB=Date.now();
     const same=!!S&&+s?.updated>0&&+s.updated===+S.updated&&!needB;
     await openLive(s);S=s;B=b;
-    if(same){syncMark(!offlineData);return} // kayıt değişmediyse ekranı baştan çizme
+    if(same&&!offlineData){syncMark(true);return} // kayıt değişmediyse ekranı baştan çizme; çevrimdışıysa uyarı ve yeniden deneme kalır
     if(draft&&!document.getElementById('setv').hidden){updateChecks();levTestDraw()} // Ayarlar açıkken gelen test sonucu hemen görünür
     syncMark(!offlineData);
     // dil ve tema buluttan: başka cihazda değiştirildiyse bu cihaz da uyar (az önce burada değiştirildiyse bekler)
