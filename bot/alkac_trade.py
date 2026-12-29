@@ -31,6 +31,29 @@ def _fire(closes, look, mode):
     return last > max(window)
 
 
+_SEEN = {}  # (masa, coin) -> son karar verilen mum. Aynı mumda kapanan coin yeniden alınmaz.
+
+
+def _bar(rows):
+    if not rows:
+        return 0
+    r = rows[-1]
+    try:
+        return int(r[0]) if isinstance(r, (list, tuple)) else 0
+    except (TypeError, ValueError):
+        return 0
+
+
+def _fresh(desk, coin, bar):
+    if not bar:
+        return True
+    key = (desk, coin)
+    if _SEEN.get(key) == bar:
+        return False
+    _SEEN[key] = bar
+    return True
+
+
 def _age_h(ts_ms, since):
     start = max(int(ts_ms or 0) / 1000.0, float(since or 0))
     if start <= 0:
@@ -87,7 +110,13 @@ def spot(live, series, state):
         closes = [float(c) for _, c in bars] if bars and isinstance(bars[0], (list, tuple)) else _closes(bars)
         if not _fire(closes, int(r["look"]), r["mode"]):
             continue
-        px = closes[-1]
+        if not _fresh("spot", inst, _bar(bars)):
+            continue
+        try:
+            from . import okx
+            px = okx.ASK.get(inst) or closes[-1]
+        except Exception:
+            px = closes[-1]
         amt = live._lot(0)
         if live._buy(ts, inst, px, amt, "Al-kaç kırılım"):
             pos = live.s["positions"].get(inst)
@@ -129,9 +158,9 @@ def gspot_acts(G, c, snap, base, can_buy, ts, state):
     held = len([i for i in (G.get("positions") or {}) if i not in sold])
     cash = float(G.get("cash") or 0)
     room = float(c.get("use") or 0.85) * float(base or 0)
-    used = sum(l["cost"] for p in (G.get("positions") or {}).values() for l in p.get("lots") or [])
+    used = sum(l["cost"] for i, p in (G.get("positions") or {}).items() if i not in sold for l in p.get("lots") or [])
     for inst in list(snap.get("uni") or []):
-        if held >= r["coins"] or inst in (G.get("positions") or {}) or inst in (G.get("pending") or {}):
+        if held >= r["coins"] or (inst in (G.get("positions") or {}) and inst not in sold) or inst in (G.get("pending") or {}):
             continue
         if config.banned("gspot", inst):
             continue
@@ -139,6 +168,8 @@ def gspot_acts(G, c, snap, base, can_buy, ts, state):
         closes = [float(x[1]) for x in rows if isinstance(x, (list, tuple)) and len(x) > 1]
         a = ask.get(inst)
         if not a or not _fire(closes, int(r["look"]), r["mode"]):
+            continue
+        if not _fresh("gspot", inst, _bar(rows)):
             continue
         amt = max(5.0, round(float(base or 0) * 0.12, 2))
         if amt < 5 or amt > cash or used + amt > room + 0.01:
@@ -200,13 +231,21 @@ def lev(L, state, snap, px, ts, cfg):
             continue
         if kaldirac.full(L, c, cfg)[0]:
             continue
+        if not hisse and sum(1 for k2, q in (L.get("positions") or {}).items()
+                             if k2 not in kaldirac.HISSE and q.get("side") == side) >= kaldirac.SIDE_MAX:
+            continue
+        if kaldirac._seans(c, None if not L.get("replay") else ts):
+            continue
+        if side < 0 and not config.CROSS_OK and f"{c}-USDT" in ((state.get("gspotr") or {}).get("positions") or {}):
+            continue
+        if not _fresh("lev", c, _bar(rows)):
+            continue
         k = {"atr": max(px[c] * r["sl"], 1e-9)}
-        # stop mesafesi kuralın zarar yüzdesi; gerçek masa kendi kaldıraç sınırını uygular
-        dist = px[c] * r["sl"]
-        kaldirac._enter(L, c, side, k, px[c], {**cfg, "sl_atr": 1, "tp_atr": r["tp"] / r["sl"]}, cfg.get("lev") or 3, ts, "Al-kaç kırılım")
+        # kaldıraç masanın kendi ayarı (real_lev); RULES içindeki lev yalnız ölçüm notudur
+        lev_n = cfg.get("real_lev") or cfg.get("lev") or 3
+        kaldirac._enter(L, c, side, k, px[c], {**cfg, "sl_atr": 1, "tp_atr": r["tp"] / r["sl"]}, lev_n, ts, "Al-kaç kırılım")
         p = (L.get("positions") or {}).get(c)
         if p:
             p["stop"] = p["entry"] * (1 - side * r["sl"])
             p["tp"] = p["entry"] * (1 + side * r["tp"])
             p["ak"] = True
-            p["dist_note"] = dist

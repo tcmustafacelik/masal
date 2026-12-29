@@ -24,10 +24,16 @@ RULES = {
               "note": "en az kötü: doğrulama −%7,9; seçim −%7,8; 4 hisse; hiçbiri artı değil"},
     "atilim": {"tp": 0.035, "sl": 0.022, "hold_h": 16,
                "note": "çıkış en az kötü vadeli kuralla aynı; giriş Atılım'ın kendi kırılım / VWAP / fonlama"},
-    "simya": {"tp_pct": 12, "sl_pct": 8, "hold_h": 2, "note": "uzun mum geçmişi yok; kısa süre ve erken kâr, ölçülmedi"},
+    "simya": {"tp_pct": 12, "sl_pct": 8, "hold_h": 2, "tp_part": 100,
+              "note": "gidiş-dönüş kayma+ücret ~%3 (meme varsayılanı %1+%0,5, iki yön); kâr %12 bunun üstünde, pozisyonun tamamı satılır"},
 }
 
 MODE = {"on": False}
+_STATE = {"v": None}
+
+
+def bind(state):
+    _STATE["v"] = state if isinstance(state, dict) else None
 
 
 def cfg(S):
@@ -86,19 +92,38 @@ def fix(S):
         d = int(float(a.get("desk_fix") or 0))
     except (TypeError, ValueError):
         d = 0
-    if d < 1 and a.get("on") is True:
-        # Mustafa: bütün masalar al-kaç ile açılsın. Bütçe uydurulmaz; para yoksa masa bekler.
-        for key, field in (("gspot", "on"), ("lev", "on"), ("hisse", "on"), ("meme", "on"), ("deneme", "on")):
-            box = S.get(key)
-            if isinstance(box, dict) and box.get(field) is False:
-                box[field] = True
-        mm = S.get("meme")
-        if isinstance(mm, dict) and mm.get("wallet") and mm.get("real") is False:
-            mm["real"] = True
-        a["desk_fix"] = 1
-        changed = True
     MODE["on"] = a.get("on") is True
     return changed
+
+
+def desk_once(S, state):
+    """Masaları bir kez açar. Kayıtta desk_fix varsa kullanıcının kapattığı masa yeniden açılmaz."""
+    if not isinstance(S, dict) or not isinstance(state, dict):
+        return False
+    a = S.get("alkac") if isinstance(S.get("alkac"), dict) else {}
+    A = state.get("alkac") if isinstance(state.get("alkac"), dict) else {}
+    try:
+        done = int(float(a.get("desk_fix") or 0)) >= 1 or int(float(A.get("desk_fix") or 0)) >= 1
+    except (TypeError, ValueError):
+        done = False
+    if done or a.get("on") is not True:
+        if done:
+            a["desk_fix"] = 1
+            S["alkac"] = a
+        return False
+    for key, field in (("gspot", "on"), ("lev", "on"), ("hisse", "on"), ("meme", "on"), ("deneme", "on")):
+        box = S.get(key)
+        if isinstance(box, dict) and box.get(field) is False:
+            box[field] = True
+    mm = S.get("meme")
+    if isinstance(mm, dict) and mm.get("wallet") and mm.get("real") is False:
+        mm["real"] = True
+    a["desk_fix"] = 1
+    S["alkac"] = a
+    A = dict(A)
+    A["desk_fix"] = 1
+    state["alkac"] = A
+    return True
 
 
 def _realized(state):
@@ -234,5 +259,5 @@ def _clear_hold(state):
 def public(state):
     A = state.get("alkac") if isinstance(state.get("alkac"), dict) else {}
     rules = A.get("rules") if isinstance(A.get("rules"), dict) else RULES
-    return {"on": A.get("on") is True, "hold": A.get("hold") is True, "why": str(A.get("why") or "")[:80],
-            "locked": A.get("locked") or 0, "gained": A.get("gained") or 0, "rules": rules}
+    # locked / gained USDT tutarıdır: açık özete yazılmaz, şifreli kutuda durur
+    return {"on": A.get("on") is True, "hold": A.get("hold") is True, "why": str(A.get("why") or "")[:80], "rules": rules}

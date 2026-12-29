@@ -544,6 +544,25 @@ def fetch(R, cfg):
     return t0, out
 
 
+def _ak_live(D, R, cfg):
+    """Al-kaç çıkışı mum kapanışını beklemez: anlık fiyat kâr, zarar ya da süreye değince kapatır."""
+    now = time.time()
+    since = int(cfg.get("ak_since") or 0)
+    for c, p in list(R["pos"].items()):
+        if p.get("closing") or not p.get("entry") or not p.get("now"):
+            continue
+        side, entry, px = p["side"], float(p["entry"]), float(p["now"])
+        move = side * (px / entry - 1) if entry else 0
+        born = max(int(p.get("bar") or 0) / 1000.0, float(since or 0))
+        age_h = (now - born) / 3600.0 if born else 0
+        if move <= -float(cfg.get("ak_sl") or 0.022):
+            _shut(D, R, c, "Al-kaç zarar")
+        elif move >= float(cfg.get("ak_tp") or 0.035):
+            _shut(D, R, c, "Al-kaç kâr")
+        elif age_h >= float(cfg.get("ak_hold") or 16):
+            _shut(D, R, c, "Al-kaç süre")
+
+
 def decide(D, R, cfg, bar, live):
     """Kapanan mumla karar: önce çıkışlar, sonra (hacim oranı yüksek olandan başlayarak) girişler. K._LOCK altında."""
     t0, ks = bar
@@ -558,7 +577,9 @@ def decide(D, R, cfg, bar, live):
             side, entry, px = p["side"], float(p["entry"]), float(k["c"])
             move = side * (px / entry - 1) if entry else 0
             age_h = (t0 + Q - max(p["bar"], int(cfg.get("ak_since") or 0) * 1000)) / 3_600_000
-            if move >= float(cfg.get("ak_tp") or 0.035):
+            if move <= -float(cfg.get("ak_sl") or 0.022):
+                _shut(D, R, c, "Al-kaç zarar")
+            elif move >= float(cfg.get("ak_tp") or 0.035):
                 _shut(D, R, c, "Al-kaç kâr")
             elif age_h >= float(cfg.get("ak_hold") or 16):
                 _shut(D, R, c, "Al-kaç süre")
@@ -593,6 +614,8 @@ def turn(D, R, cfg):
         return
     with K._LOCK:
         live = sync(D, R, cfg)
+        if cfg.get("ak") and R.get("pos"):
+            _ak_live(D, R, cfg)
         if bar:
             decide(D, R, cfg, bar, live)
 
@@ -714,10 +737,8 @@ def step(state, S, N=None):
         from . import alkac
         if alkac.on(S):
             rr = alkac.rule("atilim", state)
-            cfg["ak"], cfg["ak_tp"], cfg["ak_hold"] = True, rr["tp"], rr["hold_h"]
+            cfg["ak"], cfg["ak_tp"], cfg["ak_sl"], cfg["ak_hold"] = True, rr["tp"], rr["sl"], rr["hold_h"]
             cfg["ak_since"] = (state.get("alkac") or {}).get("since") or 0
-            if cfg.get("on") is False and ((S or {}).get("deneme") or {}).get("on") is True:
-                cfg["on"] = True
     except Exception as e:
         print("Al-kaç Atılım:", e)
     cfg["spot"] = () if config.CROSS_OK else tuple(i.split("-")[0] for i in (G.get("positions") or {}))

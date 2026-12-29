@@ -15,6 +15,7 @@ st = {"pnl": {"d": {"fut": {"pnl": -50.0}}}, "levr": {"funded": 20, "eq": 20, "p
       "xfer": {"usdtry": 40}, "port": {"hold": False}}
 A = alkac.tick(st, S)
 chk(A["on"] and A["locked"] == 0 and A.get("base") == -50.0, f"eski zarar kilit tabanı olur, kilit 0 ({A})")
+chk("locked" not in alkac.public(st) and "gained" not in alkac.public(st), "açık özette kilit tutarı yok")
 chk(not A["hold"], "küçük açık işlemde durmaz")
 
 st["pnl"]["d"]["fut"]["pnl"] = -40.0  # moddan sonra +10
@@ -51,10 +52,15 @@ A = alkac.tick(st, S2)
 chk(not A["on"] and not st["port"].get("hold"), "kapalıyken sınır işlemez")
 
 S3 = {"alkac": {"fix": 0}, "gspot": {"on": False}, "lev": {"on": True}, "hisse": {"on": False}, "meme": {"on": True, "real": False, "wallet": "x"}, "deneme": {"on": False, "budget": 0}}
-chk(alkac.fix(S3) and S3["alkac"]["on"] is True and S3["gspot"]["on"] is True and S3["hisse"]["on"] is True and S3["deneme"]["on"] is True and S3["meme"]["real"] is True, "bir kez masalar açılır")
+st3 = {}
+chk(alkac.fix(S3) and S3["alkac"]["on"] is True and S3["gspot"]["on"] is False, "ilk açılış masayı kendiliğinden açmaz")
+chk(alkac.desk_once(S3, st3) and S3["gspot"]["on"] is True and S3["hisse"]["on"] is True and S3["deneme"]["on"] is True and S3["meme"]["real"] is True, "bir kez masalar açılır")
 S3["alkac"]["on"] = False
 S3["gspot"]["on"] = False
-chk(not alkac.fix(S3) and S3["alkac"]["on"] is False and S3["gspot"]["on"] is False, "sonra kullanıcının kapalı anahtarı kalır")
+chk(not alkac.fix(S3) and not alkac.desk_once(S3, st3) and S3["alkac"]["on"] is False and S3["gspot"]["on"] is False, "sonra kullanıcının kapalı anahtarı kalır")
+S3["alkac"]["on"] = True
+S3["gspot"]["on"] = False
+chk(not alkac.desk_once(S3, st3) and S3["gspot"]["on"] is False, "kapatılan masa yeniden açılmaz")
 
 chk(settings.DEFAULTS["alkac"]["fix"] == 0 and "alkac" in settings.DEFAULTS, "varsayılan ayarda tanımlı")
 chk(port.stopped({"port": {"stop": True}}), "hepsini durdur ayrı durur")

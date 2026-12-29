@@ -1060,7 +1060,7 @@ def _buy(key, R, ev, cfg):
     if not bad and (amt <= 0 or amt * (R.get("solpx") or 0) < MIN_TRADE - 1e-6):
         bad = f"boş SOL 1 USDT'nin altında ({max(0, free):.4f} SOL, ücret payı {RESERVE:g} SOL kalır)"
     if not bad and not man:
-        eb = _edge_bad(R) or cfg.get("_paper")
+        eb = None if cfg.get("_alkac") else (_edge_bad(R) or cfg.get("_paper"))
         if eb:
             bad = eb
     if not bad and not add and len(R["pos"]) >= cfg["max_pos"]:
@@ -1440,7 +1440,7 @@ def _sync(R, cfg, prices, held_paper, key):
             elif lad["on"] and p.get("be") and g <= -max(1, o5):
                 p["closing"] = f"başa baş stopu ({tag}%{g:+.0f})"
                 held_paper = set(held_paper) - {m}
-            elif g >= cfg.get("tp_pct", 100) + o20 and _sold(p) < tp_part - 0.01 and not p.get("tp_due"):
+            elif g >= cfg.get("tp_pct", 100) + (0 if cfg.get("_alkac") else o20) and _sold(p) < tp_part - 0.01 and not p.get("tp_due"):
                 # yedek kâr al da kademeli: satılan toplam tp_part'a tamamlanır (kademelerle satılmışsa ikinci kez satılmaz),
                 # kalan ay torbası tutulur (tavan yok)
                 p["tp_due"] = max(0.01, min(1.0, (tp_part - _sold(p)) / (100 - _sold(p))))
@@ -1883,7 +1883,7 @@ def gate_text(state):
     try:
         from . import alkac
         if (state.get("alkac") or {}).get("on") is True:
-            return _edge_bad(state.get("memer") or {})  # Al-kaç: deneme kapısı yeni alımı kapatmaz; kazanç kapısı durur
+            return None  # Al-kaç: deneme ve kazanç kapısı yeni alımı kapatmaz; likidite ve tuzak kontrolleri durur
     except Exception:
         pass
     return _edge_bad(state.get("memer") or {}) or meme.paper_text(state.get("meme"))

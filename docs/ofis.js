@@ -60,7 +60,7 @@ function ofDesks() {
     const ort = (a, t) => a && [a[0], `${a[1]}<br><span>${t}</span>`, a[2] || ''];
     const fe = F && !(+F.funded > 0) && !fp.length ? ['Masada para yok', 'Masada para yok; hata ya da zarar değil'] : null;
     add('fut', 'Futures', 'i-layers', 'var(--violet)', 'fut', 'kyen', { has: !!F, off: fo, old: old(F), pos: pn(fp.filter(p => !isStk(p.sym))), idle: 'OKX Global vadeli · kripto sinyali aranıyor', err: F?.err, dead: ort(fd, 'Sınır Hisse masasıyla ortak'),
-        rest: all || (((orig || S?.settings)?.alkac || {}).on !== false ? fe : (s.kyen?.closed === true ? ['Kural testi kapalı tutuyor', 'Futures kuralı testte artıda değil ya da sınanıyor: yeni kripto girişi yok'] : fe)) });
+        rest: all || (((orig || S?.settings)?.alkac || {}).on === true || S?.alkac?.on === true ? fe : (s.kyen?.closed === true ? ['Kural testi kapalı tutuyor', 'Futures kuralı testte artıda değil ya da sınanıyor: yeni kripto girişi yok'] : fe)) });
     const hv = hsSet(), hp = fp.filter(p => isStk(p.sym));
     add('hisse', 'Hisse', 'i-trend', 'var(--plum)', 'viop', 'hsec', { has: !!F, off: !hv.on || fo, old: old(F), pos: pn(hp), idle: 'OKX hisse vadelisi · hisse sinyali aranıyor', err: F?.err, dead: hv.on ? ort(fd, 'Sınır Futures masasıyla ortak') : null,
         rest: all || (hv.gate !== false && !s.hsec ? ['Test kapısı kapalı', 'İlk test henüz bitmedi: yeni otomatik giriş yok'] : hsHold() ? ['Test kapısı kapalı', 'İleriye dönük test artıda değil: yeni otomatik giriş yok'] : !hv.list.length ? ['Hisse seçilmedi', 'İzlenecek hisse seçilmedi'] : hsShut() ? ['ABD borsası kapalı', hsHoliday() ? 'ABD borsası resmî tatilde: yeni hisse işlemi açılmaz' : 'ABD borsası hafta sonu arasında: yeni hisse işlemi açılmaz'] : fe) });

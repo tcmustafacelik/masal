@@ -312,6 +312,9 @@ def step(state, S):
             continue
         if c in HISSE and _split(L, c, p, x, ts):
             continue  # hisse bölünmesi: OKX'in ayarlaması bitene kadar fiyat sıçraması stop / hedef sayılmaz
+        if (state.get("alkac") or {}).get("on") is True:
+            p["now"] = x  # Al-kaç çıkışı aşağıda; eski ATR stop / kademe bu modda çalışmaz
+            continue
         _manage(L, c, p, x, ts, cfg)
 
     _hand_take(L, snap, px, ts, cfg)  # borsada elle açılan pozisyon: bot kurallarıyla yönetime alınır

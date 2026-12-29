@@ -1,4 +1,4 @@
-const APP_VERSION='1.213.0';
+const APP_VERSION='1.213.1';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -225,7 +225,9 @@ async function load_(quiet?: boolean) {lastLoad=Date.now();offlineData=false;cle
     const needB=!B||Date.now()-lastB>6e5||testPending(); // istenen test bitene kadar her yüklemede bakılır
     const [s,b]=await Promise.all([getData('summary.json'),needB?getData('backtest.json').catch(()=>null):Promise.resolve(B)]);
     if(needB)lastB=Date.now();
+    const same=!!S&&+s?.updated>0&&+s.updated===+S.updated&&!needB;
     await openLive(s);S=s;B=b;
+    if(same){syncMark(!offlineData);return} // kayıt değişmediyse ekranı baştan çizme
     if(draft&&!document.getElementById('setv').hidden){updateChecks();levTestDraw()} // Ayarlar açıkken gelen test sonucu hemen görünür
     syncMark(!offlineData);
     // dil ve tema buluttan: başka cihazda değiştirildiyse bu cihaz da uyar (az önce burada değiştirildiyse bekler)
@@ -2889,7 +2891,7 @@ const SECTIONS=[
   ['topup.amount','Ekleme tutarı','Her kâr hedefinde kasadan','TL',100,0,1e7,0],
   ['topup.profit_pct','Kâr hedefi','Son eklemeden beri','%',.5,.5,100,1],
   ['topup.days','Bekleme süresi','İki ekleme arasında en az','gün',1,0,365,0]]},
- {t:'Al-kaç',i:'i-flag',sw:[['alkac.on','Al-kaç','Açıkken bütün masalar yalnız al-kaç kuralıyla yeni işlem açar. Spot ve Global: 16 saatlik kırılım, kâr %2,2, zarar %1,6, 8 saat. Futures, Hisse ve Atılım çıkışı: kâr %3,5, zarar %2,2, 16 saat. Simya: kâr %12, zarar %8, 2 saat. Eski uzun tutan strateji yeni alım açmaz. Kapatınca eski kapılar geri gelir. 180 günlük ölçümde bu kuralların hiçbiri ücretten sonra artı değil; en az kötü olanlar seçildi.']],f:[
+ {t:'Al-kaç',i:'i-flag',sw:[['alkac.on','Al-kaç','Açıkken bütün masalar yalnız al-kaç kuralıyla yeni işlem açar. Spot ve Global: 16 saatlik kırılım, kâr %2,2, zarar %1,6, 8 saat. Futures ve Hisse: 20 saatlik kırılım, kâr %3,5, zarar %2,2, 16 saat; kaldıraç masanın kendi ayarıdır. Atılım çıkışı: kâr %3,5, zarar %2,2, 16 saat. Simya: kâr %12, zarar %8, 2 saat, pozisyonun tamamı satılır. Eski uzun tutan strateji yeni alım açmaz. Kapatınca eski kapılar geri gelir. 180 günlük ölçümde bu kuralların hiçbiri ücretten sonra artı değil; en az kötü olanlar seçildi.']],f:[
   ['alkac.lock_pct','Kilitlenen kâr','Al-kaç açıldığından beri gerçekleşen kârın yeni işleme ayrılmayan payı','%',5,0,80,0],
   ['alkac.cap_pct','Açık işlem sınırı','Bütün masalar birlikte paranın bu kadarını aşınca yeni alım durur','%',5,20,95,0]]},
  {t:'Koruma',i:'i-shield',sw:[['spot.hand_sync','Borsadaki elle işlemler','Açık: OKX TR\'de elle alınan, satılan ya da dönüştürülen coin masaya katılır ("borsadan alındı" yazar), bot kendi kuralıyla yönetir']],f:[
@@ -3142,6 +3144,7 @@ const ACC_END='</div></section>';
 function secDirty(keys){return keys.some(k=>JSON.stringify(P(draft,k))!==JSON.stringify(P(orig,k)))}
 const pc=v=>'%'+String(v).replace('.',',');
 const SUMS={
+ 'Al-kaç':()=>{const a: any=(draft as any).alkac||{};return a.on===false?'Kapalı · eski kapılar geçerli':`Açık · kârın %${nf(+a.lock_pct||40,0)} kadarı kilitli · açık işlem sınırı %${nf(+a.cap_pct||70,0)}`},
  'Kasa':()=>`${tl(draft.budget,0)} botta · kasa ${tl(draft.kasa,0)}`,
  'Kasadan ekleme':()=>`+${tl(draft.topup.amount,0)} · ${pc(draft.topup.profit_pct)} kârda · ${draft.topup.days} gün arayla`,
  'Kâr hedefi':()=>{const t=draft.target||{on:false,amount:20000},tot=t.mode==='total',a=tl(t.amount,0);
@@ -3157,7 +3160,7 @@ const SUMS={
  'Bekçi kontrolleri':()=>{const m=(draft as any).meme||{},a=[m.need_lp_lock!==false?'havuz kilidi':'',m.no_authority!==false?'yetkiler':'',+m.max_top10>0?`ilk 10 cüzdan ${mmPct(+m.max_top10)}`:''].filter(Boolean);return a.length?a.join(' · '):'Tuzak kontrolleri kapalı'},
  'Global spot':()=>{const g=(draft as any).gspot||{};return g.on===false?'Kapalı':`${gyHold(g)?'Yeni alım kapalı (yenileyici)':'Açık'} · bütçe ${U((+(g.budget??50)||0)+splitAdd('gs',g),0)} · kademe kârı ${pc(g.lot_tp_pct??3.5)} · ${g.max_coins??5} coin`},
  'Aktarım ve KASA':()=>{const x=(draft as any).xfer||{};return `Günde en çok ${U(x.daily_max||10000,0)} · ${+x.sweep_pct>0&&x.wd_on?`kârın ${pc(x.sweep_pct)}'i ${x.sweep_days} günde bir KASA'ya`:+x.sweep_pct>0?'çekim izni kapalı, kâr süpürülmez':'kâr süpürme kapalı'}${x.meme_on!==false&&+x.meme_pct>0?` · Simya payı ${pc(+x.meme_pct)}`:' · Simya payı kapalı'}`}};
-const SEC_C={'Global spot':'teal','Futures':'violet','Simya':'amber','Kademeli kâr alma':'green','Bekçi kontrolleri':'red','Kasa':'teal','Kasadan ekleme':'teal','Koruma':'red','Kâr hedefi':'green','Aktarım ve KASA':'amber'};
+const SEC_C={'Al-kaç':'gold','Global spot':'teal','Futures':'violet','Simya':'amber','Kademeli kâr alma':'green','Bekçi kontrolleri':'red','Kasa':'teal','Kasadan ekleme':'teal','Koruma':'red','Kâr hedefi':'green','Aktarım ve KASA':'amber'};
 /** Aday kutularının durum rengi (tüm masalarda aynı): hazır yeşil, elde mavi, aday nötr, engel amber */
 function stc(t: string): string {
   return /ŞART TAMAM|ALINIYOR/.test(t) ? 'ws-ok' : /KDM|ELDE/.test(t) ? 'ws-h' : t === 'ADAY' ? 'ws-c' : 'ws-b';
@@ -3325,7 +3328,7 @@ function renderConn0(){
 let STAB='spot';
 const STABS: [string,string,string][]=[['spot','i-coins','Spot'],['gspot','i-globe','Global'],['fut','i-layers','Futures'],['meme','i-bolt','Simya'],['kasa','i-vault','Kasalar'],['app','i-phone','Uygulama']];
 const AUTO_OPEN=new Set<string>();
-const SEC_TAB: Record<string,string>={'Global spot':'gspot','Kasa':'spot','Kasadan ekleme':'spot','Koruma':'spot','Kâr hedefi':'spot','Futures':'fut','Simya':'meme','Kademeli kâr alma':'meme','Bekçi kontrolleri':'meme','Aktarım ve KASA':'kasa'};
+const SEC_TAB: Record<string,string>={'Al-kaç':'app','Global spot':'gspot','Kasa':'spot','Kasadan ekleme':'spot','Koruma':'spot','Kâr hedefi':'spot','Futures':'fut','Simya':'meme','Kademeli kâr alma':'meme','Bekçi kontrolleri':'meme','Aktarım ve KASA':'kasa'};
 function openSettingsTab(t: string){STAB=t;document.getElementById('openSet').click()}
 function renderForm(){
   delete draft._bad;

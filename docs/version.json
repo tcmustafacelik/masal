@@ -1,12 +1,17 @@
 {
-  "version": "1.213.0",
+  "version": "1.213.1",
   "date": "2026-12-29",
   "notes": [
-    "Al-kaç açıkken bütün masalar hızlı kâr ve süre kuralıyla işlem açar; eski kapılar bu modda yeni alımı kapatmaz.",
-    "Kâr kilidi mod açıldığından sayılır; Atılım marjı ortak sınırda kendi parasıyla ölçülür.",
-    "180 günlük ölçüm: denenen kuralların hiçbiri artı değil, her masada en az kötü kural kullanılıyor."
+    "Ayarlar Al-kaç görünür."
   ],
   "history": [
+    {
+      "version": "1.213.1",
+      "date": "2026-12-29",
+      "notes": [
+        "Ayarlar Al-kaç görünür."
+      ]
+    },
     {
       "version": "1.213.0",
       "date": "2026-12-29",
@@ -114,15 +119,6 @@
       "notes": [
         "Atılım: kaldıraç ve risk rakamları seçtiğin kurallara göre, dokuz ayın gerçek fonlama kayıtlarıyla yeniden ölçüldü",
         "Sinyal radarı kalan engelleri de yazar: en küçük işlem, Global spot'ta elde, stop tasfiyeye yakın"
-      ]
-    },
-    {
-      "version": "1.209.1",
-      "date": "2026-12-28",
-      "notes": [
-        "Atılım: VWAP'ın gerçek riski düğmenin yanında yazar, masa açıkken tek dokunuşla kapatılır; kaldıraç tablosu yeni ölçümle",
-        "Sinyal radarı işlem açılamayacak coini nedeniyle gösterir",
-        "Atılım'dan dönen paranın korunması sağlamlaştı"
       ]
     }
   ]

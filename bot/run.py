@@ -865,7 +865,7 @@ def instant_sells(live):
     c, s = live.cfg, live.s
     ptp = c.get("pos_tp") or 0
     trail = ptp <= 0 and c.get("trail", True)
-    if s["key"] != "grid" or (ptp <= 0 and not trail) or not s["positions"]:
+    if s.get("ak") or s["key"] != "grid" or (ptp <= 0 and not trail) or not s["positions"]:
         return
     prices = _prices(reuse=0.4)
     ts = int(time.time() * 1000)
@@ -1131,6 +1131,11 @@ def main():
         spot_yen.apply(state)
     except Exception as e:
         print("Spot yenileyici kaydı okunamadı (Spot yeni alıma kapalı sayılır):", e)
+    try:
+        from . import alkac
+        alkac.bind(state)
+    except Exception as e:
+        print("Al-kaç kaydı bağlanamadı:", e)
     S = settings.load()
     deneme.prime(state, S)  # açılmış ama parası gelmemiş Atılım'ın beklediği tutar, masalar bütçe tamamlamadan önce bilinsin
     N = Notifier(S)
@@ -1476,7 +1481,7 @@ def _turn(state, S, N, t_start):
             if alkac.on(S):
                 rr = alkac.rule("simya", state)
                 Sm = {**S, "meme": {**(S.get("meme") or {}), "tp_pct": rr["tp_pct"], "sl_pct": rr["sl_pct"],
-                                    "max_hold_h": rr["hold_h"], "ladder_on": False}}
+                                    "max_hold_h": rr["hold_h"], "tp_part": rr.get("tp_part") or 100, "ladder_on": False}}
         except Exception as e:
             print("Al-kaç Simya:", e)
         meme.step(state, Sm)  # Simya ajanları: Gözcü, Bekçi, Ölçücü, Çıkışçı, Pump avcısı (ağ işi arka planda)
@@ -1490,6 +1495,7 @@ def _turn(state, S, N, t_start):
             if alkac.on(S):
                 rr = alkac.rule("simya", state)
                 mc["tp_pct"], mc["sl_pct"], mc["max_hold_h"] = rr["tp_pct"], rr["sl_pct"], rr["hold_h"]
+                mc["tp_part"] = rr.get("tp_part") or 100
                 mc["ladder_on"] = False
                 mc["_alkac"] = True
         except Exception as e:

@@ -402,6 +402,8 @@ def apply(s):
     try:
         from . import alkac
         alkac.fix(s)
+        if alkac._STATE["v"] is not None:
+            alkac.desk_once(s, alkac._STATE["v"])
         alkac.MODE["on"] = alkac.cfg(s)["on"]
     except Exception as e:
         print("Al-kaç ayarı okunamadı:", e)
