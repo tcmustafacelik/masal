@@ -14,6 +14,8 @@ const hsSet = (): any => {const h = ((orig || S?.settings) as any)?.hisse, v: an
 const hsSec = (): any => {const h = (S as any)?.hsec; return h && typeof h === 'object' && h.r ? h : null};
 const hsBoth = (t: any) => Array.isArray(t) && +t[0] > 0 && +t[1] > 0;
 const hsAuto = (): string[] => {
+  const ak = ((orig || S?.settings) as any)?.alkac;
+  if (!ak || ak.on !== false) return ['NVDA', 'TSM', 'AVGO', 'GOOGL', 'AAPL', 'MSFT', 'AMZN', 'META', 'TSLA', 'AMD', 'NFLX', 'COIN'];
   const h = hsSec(), r = h?.r || HS_TEST;
   return (h?.pick || []).filter((x: any) => typeof x === 'string' && x && (!r[x] || hsBoth(r[x]))).slice(0, 8);
 };
@@ -117,7 +119,7 @@ async function hsOpenPick() {
   };
   hsSheet('i-list', 'Hisse seçimi', `<div class="xfs">
     <p class="hint" style="margin-top:0">${HS_INS.length || 255} hisse ve fon. Kutudaki sayı en yüksek kaldıraç${tested ? ', yüzde Futures kuralının bu hissedeki 90 günlük geçmiş testi (yeşil: iki yarıda da artı)' : ''}. En çok 40 seçilir.</p>
-    <button type="button" class="hson hsauto${auto ? ' on' : ''}" id="hsAuto"><span>${ic('i-refresh')}</span><div><b>Otomatik seçim</b><small>${sec ? `haftada bir test · son: ${new Date(sec.ts * 1000).toLocaleDateString('tr-TR')} · ${hsAuto().length} hisse` : 'bot ilk testi yapınca devreye girer'}</small></div><i class="track"><i></i></i></button>
+    <button type="button" class="hson hsauto${auto ? ' on' : ''}" id="hsAuto"><span>${ic('i-refresh')}</span><div><b>Otomatik seçim</b><small>${(S as any)?.settings?.alkac?.on !== false ? 'Al-kaç açık: ölçülen likit 12 hisse izlenir; eski haftalık seçim kullanılmaz' : sec ? `haftada bir test · son: ${new Date(sec.ts * 1000).toLocaleDateString('tr-TR')} · ${hsAuto().length} hisse` : 'bot ilk testi yapınca devreye girer'}</small></div><i class="track"><i></i></i></button>
     <input class="inp" id="hsQ" type="search" autocomplete="off" spellcheck="false" placeholder="Ara: NVDA, TSLA, SPY…">
     <div class="hsf" id="hsF">${FL.filter(f => tested || f[0] !== 'test').map(f => `<button type="button" data-f="${f[0]}">${f[1]}</button>`).join('')}</div>
     <div class="hsbar">${tested ? `<button type="button" class="btn" id="hsRec">${ic('i-star')}Önerilenler</button>` : ''}<button type="button" class="btn" id="hsClr">${ic('i-del')}Temizle</button></div>

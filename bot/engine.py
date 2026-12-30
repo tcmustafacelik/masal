@@ -235,6 +235,9 @@ class Portfolio:
     def _can_open(self):
         # Kademeli stratejide coin sayısını kendi ayarı (max_coins) belirler; genel "en fazla pozisyon" sınırı diğer stratejiler içindir
         limit = self.cfg["max_coins"] if self.s["key"] == "grid" else self.risk["max_positions"]
+        if self.s.get("ak"):
+            from . import alkac
+            limit = int(alkac.rule("spot").get("coins") or limit)
         # yen_hold: Spot yenileyici (bot.spot_yen) seçili parite türünü yeni alıma kapalı tutuyor (eldekiler kurallarıyla satılır)
         return (not self.s["halted"] and not self.s["blocked_today"] and not self.s.get("paused") and not self.s.get("key_wait")
                 and not self.s.get("yen_hold") and not self.s.get("port_hold")

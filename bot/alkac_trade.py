@@ -20,6 +20,34 @@ def _closes(rows):
     return out
 
 
+def _hour_rows(rows, close_ts, bar_ms):
+    """15 dk mumları saatlik kapanışa indirger. Ölçüm saatlik mumla yapıldı; canlı 15 dk pencerede 16 mum 4 saattir.
+    close_ts: Spot mum zamanı kapanış anıdır. Global mum zamanı açılıştır. Bitmemiş saat alınmaz."""
+    buckets, vols = {}, {}
+    for r in rows or []:
+        if not isinstance(r, (list, tuple)) or len(r) < 2:
+            continue
+        try:
+            ts = int(r[0])
+            px = float(r[1] if len(r) == 2 or not close_ts else r[1])
+            if close_ts:
+                px = float(r[1])
+            elif len(r) >= 4 and len(r) != 3:
+                px = float(r[3])
+            else:
+                px = float(r[1])
+            vol = float(r[2]) if len(r) >= 3 and not close_ts else 0.0
+        except (TypeError, ValueError):
+            continue
+        open_ts = ts - bar_ms if close_ts else ts
+        hour = open_ts // 3_600_000
+        buckets[hour] = px
+        vols[hour] = vols.get(hour, 0.0) + vol
+    now_h = int(time.time() * 1000) // 3_600_000
+    hours = [h for h in sorted(buckets) if h < now_h]
+    return [(h * 3_600_000, buckets[h], vols.get(h, 0.0)) for h in hours]
+
+
 def _fire(closes, look, mode):
     if len(closes) < look + 1:
         return False
@@ -136,15 +164,19 @@ def spot(live, series, state):
     if not live._can_open():
         return
     held = len(live.s.get("positions") or {})
+    bar_ms = int(getattr(config, "BAR_MIN", 15) or 15) * 60_000
     for inst, bars in (series or {}).items():
         if held >= r["coins"] or inst in (live.s.get("positions") or {}):
             continue
         if config.banned("spot", inst):
             continue
-        closes = [float(c) for _, c in bars] if bars and isinstance(bars[0], (list, tuple)) else _closes(bars)
+        hourly = _hour_rows(bars, True, bar_ms)
+        closes = [c for _, c, _ in hourly]
         if not _fire(closes, int(r["look"]), r["mode"]):
             continue
-        if not _fresh("spot", inst, _bar(bars)):
+        if not _safe_spot(live, inst, closes, r):
+            continue
+        if not _fresh("spot", inst, hourly[-1][0] if hourly else 0):
             continue
         try:
             from . import okx
@@ -159,7 +191,48 @@ def spot(live, series, state):
             held += 1
 
 
-def gspot_acts(G, c, snap, base, can_buy, ts, state):
+def _safe_spot(live, inst, closes, rule):
+    """Al-kaç Spot: haber, eşitleme, fark ve ücret. Eski kademe / piyasa kapısı uygulanmaz."""
+    from . import gates, haber, okx
+    if live.s.get("key_wait"):
+        return False
+    if any(k in (live.s.get("positions") or {}) for k in (live.s.get("missing") or {})):
+        return False
+    hb, _why = haber.banned(inst)
+    if hb:
+        return False
+    if okx.SPREAD.get(inst, 0) > config.MAX_BUY_SPREAD:
+        return False
+    vols = okx.VOL.get(inst)
+    g = gates.check(closes, vols, is_btc=inst.endswith("BTC-USDT") or inst.startswith("BTC-"),
+                    tp=float(rule.get("tp") or 0), fee=config.FEE_RATE, slip=config.SLIPPAGE, market=False)
+    return g is None
+
+
+def _safe_gspot(G, inst, rows, rule):
+    from . import gates, haber
+    if G.get("short_ts"):
+        return False
+    hb, _why = haber.banned(inst)
+    if hb:
+        return False
+    vols = [x[2] for x in rows if isinstance(x, (list, tuple)) and len(x) > 2]
+    g = gates.check(None, vols[-gates.VOL_N - 1:] if vols else None, is_btc=inst == "BTC-USDT",
+                    tp=float(rule.get("tp") or 0), fee=0.001, slip=0.0005, market=False)
+    return g is None
+
+
+def _opp_short(state, coin):
+    """Futures veya Atılım bu coinde kısa mı? Al-kaç açıkken kayıtlı cross_ok bakılmaz."""
+    for key in ("levr", "lev", "denr"):
+        pos = ((state or {}).get(key) or {}).get("pos") or ((state or {}).get(key) or {}).get("positions") or {}
+        p = pos.get(coin) if isinstance(pos, dict) else None
+        if isinstance(p, dict) and (p.get("side") or 0) < 0:
+            return True
+    return False
+
+
+def gspot_acts(G, c, snap, base, can_buy, ts, state, avoid=()):
     """Global spot kararları. Kademe ve trend alımı yok."""
     r = alkac.rule("global", state)
     since = ((state.get("alkac") or {}).get("since") or 0)
@@ -196,14 +269,22 @@ def gspot_acts(G, c, snap, base, can_buy, ts, state):
     for inst in list(snap.get("uni") or []):
         if held >= r["coins"] or (inst in (G.get("positions") or {}) and inst not in sold) or inst in (G.get("pending") or {}):
             continue
-        if config.banned("gspot", inst):
+        if inst in avoid or config.banned("gspot", inst):
+            continue
+        if _opp_short(state, inst.split("-")[0]):
             continue
         rows = (snap.get("c") or {}).get(inst) or []
-        closes = [float(x[1]) for x in rows if isinstance(x, (list, tuple)) and len(x) > 1]
+        hourly = _hour_rows(rows, False, 900_000)
+        closes = [c for _, c, _ in hourly]
         a = ask.get(inst)
+        b = (snap.get("bid") or {}).get(inst) or 0
+        if a and b and a > 0 and (a - b) / a > 0.01:
+            continue
         if not a or not _fire(closes, int(r["look"]), r["mode"]):
             continue
-        if not _fresh("gspot", inst, _bar(rows)):
+        if not _safe_gspot(G, inst, rows, r):
+            continue
+        if not _fresh("gspot", inst, hourly[-1][0] if hourly else 0):
             continue
         amt = max(5.0, round(float(base or 0) * 0.12, 2))
         if amt < 5 or amt > cash or used + amt > room + 0.01:
@@ -280,7 +361,12 @@ def lev(L, state, snap, px, ts, cfg):
             continue
         if kaldirac._seans(c, None if not L.get("replay") else ts):
             continue
-        if side < 0 and not config.CROSS_OK and f"{c}-USDT" in ((state.get("gspotr") or {}).get("positions") or {}):
+        cross_ok = config.CROSS_OK and not alkac.on()
+        if side < 0 and not cross_ok and f"{c}-USDT" in ((state.get("gspotr") or {}).get("positions") or {}):
+            continue
+        other = ((state.get("denr") or {}).get("pos") or {}) if not hisse else {}
+        op = other.get(c) if isinstance(other, dict) else None
+        if isinstance(op, dict) and (op.get("side") or 0) * side < 0 and not cross_ok:
             continue
         if not _fresh("lev", c, _bar(rows)):
             continue

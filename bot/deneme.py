@@ -1024,7 +1024,8 @@ def step(state, S, N=None):
             rr = {"tp": 0.035, "sl": 0.022, "hold_h": 16}
             cfg["ak"], cfg["ak_tp"], cfg["ak_sl"], cfg["ak_hold"] = True, rr["tp"], rr["sl"], rr["hold_h"]
             cfg["hold"] = cfg.get("hold") or "Al-kaç ayarı okunamadı"
-    cfg["spot"] = () if config.CROSS_OK else tuple(i.split("-")[0] for i in (G.get("positions") or {}))
+    from . import alkac
+    cfg["spot"] = () if config.CROSS_OK and not alkac.on(S) else tuple(i.split("-")[0] for i in (G.get("positions") or {}))
     _W["cfg"] = cfg
     if _W["t"] is None or not _W["t"].is_alive():
         _W["t"] = threading.Thread(target=_loop, daemon=True, name="deneme")

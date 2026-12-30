@@ -546,6 +546,13 @@ def hisse_list(S):
     manual = h.get("list") if isinstance(h.get("list"), list) else []
     # Otomatik seçim (varsayılan açık): aylık testin seçtikleri; test artı hisse bulamadıysa elle liste geçerli
     base = list(AUTO_PICK) if h.get("auto", True) is not False and AUTO_PICK else manual
+    try:
+        from . import alkac
+        if alkac.MODE.get("on") and h.get("auto", True) is not False:
+            from . import alkac_olc
+            base = [x.replace("-USDT-SWAP", "") for x in alkac_olc.HISSE]
+    except Exception:
+        pass
     # Açık pozisyonu olan hisse listeden çıksa da hisse sayılır (pay, hak, seans bekçisi); kripto sanılmasın
     held = sorted(c for c in HELD if c in STOCKS or c in manual)
     for x in list(base) + held:  # liste değilse (bozuk ayar) harf harf sembol sayılmasın

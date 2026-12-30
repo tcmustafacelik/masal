@@ -28,7 +28,7 @@ chk(alkac_trade._fresh("spot", "BTC-USDT", alkac_trade._bar(bars2)), "yeni mumda
 # gspot: satılan coinin maliyeti kullanımdan düşer, aynı mumda yeniden alınmaz
 alkac_trade._SEEN.clear()
 G = {"cash": 100.0, "positions": {"AAA-USDT": {"lots": [{"qty": 1, "cost": 40, "ts": 1, "entry": 40}]}}, "pending": {}}
-rows = [(1_700_000_000_000 + i * 900_000, 10 + i * 0.01, 1) for i in range(20)]
+rows = [(1_700_000_000_000 + i * 900_000, 10 + i * 0.01, 1) for i in range(80)]
 rows[-1] = (rows[-1][0], 20, 1)
 snap = {"bid": {"AAA-USDT": 50, "BBB-USDT": 20}, "ask": {"AAA-USDT": 50.1, "BBB-USDT": 20},
         "uni": ["BBB-USDT"], "c": {"BBB-USDT": rows, "AAA-USDT": rows}}
