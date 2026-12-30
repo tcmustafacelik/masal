@@ -170,7 +170,7 @@ const ofEntry = (): string => ofLocked() ? '' : `<button type="button" class="ca
 function ofClear() {const b = document.getElementById('ofisBody') as any; b.innerHTML = ''; b._m = null}
 function showOfis(on: boolean) {
   OF_ON = on; OF_RET = OF_OV = false; overlayView(on);
-  document.getElementById('mainv').hidden = on; document.getElementById('ofisv').hidden = !on; document.querySelector('header').hidden = on;
+  mainShow(on); document.getElementById('ofisv').hidden = !on; document.querySelector('header').hidden = on;
   clearInterval(OF_T); if (on) {ofDraw(); scrollTo(0, OF_Y); OF_T = setInterval(ofTick, 5000)} else {OF_Y = 0; ofClear(); scrollTo(0, 0); pollMarket()}
   navSave();
 }
@@ -182,7 +182,7 @@ function ofGo(k: string) {
   if (ofLocked()) return;
   OF_Y = scrollY; OF_ON = false; clearInterval(OF_T); document.getElementById('ofisv').hidden = true; ofClear();
   if (k === 'kural') showKural(true); else if (k === 'atilim') showDen(true);
-  else {VIEW = ({spot: 'spot', gspot: 'gspot', fut: 'fut', hisse: 'viop', simya: 'meme'} as Record<string, string>)[k] || 'home'; document.getElementById('mainv').hidden = false; document.querySelector('header').hidden = false; overlayView(false)}
+  else {VIEW = ({spot: 'spot', gspot: 'gspot', fut: 'fut', hisse: 'viop', simya: 'meme'} as Record<string, string>)[k] || 'home'; document.querySelector('header').hidden = false; overlayView(false); mainShow(false)}
   OF_RET = true; OF_OV = k === 'kural' || k === 'atilim'; ofBar(); navSave();
 }
 /** Ofisten açılan ekran kapanıyor mu: öyleyse ofise dönülür (true) */

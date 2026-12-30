@@ -161,7 +161,7 @@ function showKural(on) {
     }
     KM_ON = on;
     overlayView(on);
-    document.getElementById('mainv').hidden = on;
+    mainShow(on);
     document.getElementById('kuralv').hidden = !on;
     document.querySelector('header').hidden = on;
     scrollTo(0, 0);

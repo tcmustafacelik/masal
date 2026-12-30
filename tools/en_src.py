@@ -3017,8 +3017,23 @@ for _s, _v in (
     ("Al-kaç: zarar %2,2 · kâr %3,5 · en çok 16 saat. Borsadaki stop da bu zarar seviyesindedir.", "Quick exit: loss %2,2 · profit %3,5 · at most 16 hours. The stop on the exchange is at this loss level too."),
     ("Al-kaç: kâr %3,5 · zarar %2,2 · en çok 16 saat. Borsadaki stop da bu zarar seviyesindedir.", "Quick exit: profit %3,5 · loss %2,2 · at most 16 hours. The stop on the exchange is at this loss level too."),
     ("SOL: yeni zarar kes bu kaldıraçta tasfiyeye çok yakın; borsadaki zarar durdur eski yerinde kaldı", "SOL: the new stop-loss is too close to liquidation at this leverage; the stop on the exchange stayed where it was"),
+    (": yeni işleme yetecek para yok", ": not enough money for a new trade"),
+    ("Masadaki para", "Money on the desk"),
+    ("Kural testi", "Rule test"),
+    ("Yenileyici", "Refresher"),
+    ("Masadaki para · para yok", "Money on the desk · none"),
+    ("Masadaki para · para yetersiz", "Money on the desk · not enough"),
+    ("Kural testi · kapı kapalı", "Rule test · gate closed"),
+    ("Test kapısı · kapı kapalı", "Test gate · gate closed"),
+    ("Yenileyici · kapı kapalı", "Refresher · gate closed"),
+    ("Henüz işlem yok; masadaki para alıma yetmiyor", "No trades yet; not enough money on the desk to buy"),
+    ("Spot 50 TL'nin altında yeni alım açmaz. Hata ya da zarar değildir.", "Spot opens no new buys below 50 TL. Not an error or a loss."),
+    ("Global 5 USDT'nin altında yeni alım açmaz. Hata ya da zarar değildir.", "Global opens no new buys below 5 USDT. Not an error or a loss."),
+    ("yeni giriş kapalı · 2 pozisyon", "new entries closed · 2 positions"),
 ):
     EN.setdefault(_key(_s), _val(_s, _v))
+EN["PARA YETERSİZ"] = "NOT ENOUGH MONEY"
+EN["1 konu dikkat istiyor"] = "1 item needs attention"  # tekil: sayı kalıbı "1 item need" yazardı
 
 
 def main():

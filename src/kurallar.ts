@@ -118,7 +118,7 @@ function kmStatus(who: string): [string, string] {
 
 function showKural(on: boolean) {
   if (!on && KM_ON && OF_OV) {ofBack(); return} // Canlı Ofis'ten açıldıysa oraya dönülür
-  KM_ON = on; overlayView(on); document.getElementById('mainv').hidden = on; document.getElementById('kuralv').hidden = !on;
+  KM_ON = on; overlayView(on); mainShow(on); document.getElementById('kuralv').hidden = !on;
   document.querySelector('header').hidden = on; scrollTo(0, 0);
   if (on) {kmDraw(); kmLoad(true)} else pollMarket();
 }

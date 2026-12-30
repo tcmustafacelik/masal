@@ -180,7 +180,7 @@ function showOfis(on) {
     OF_ON = on;
     OF_RET = OF_OV = false;
     overlayView(on);
-    document.getElementById('mainv').hidden = on;
+    mainShow(on);
     document.getElementById('ofisv').hidden = !on;
     document.querySelector('header').hidden = on;
     clearInterval(OF_T);
@@ -218,9 +218,9 @@ function ofGo(k) {
         showDen(true);
     else {
         VIEW = { spot: 'spot', gspot: 'gspot', fut: 'fut', hisse: 'viop', simya: 'meme' }[k] || 'home';
-        document.getElementById('mainv').hidden = false;
         document.querySelector('header').hidden = false;
         overlayView(false);
+        mainShow(false);
     }
     OF_RET = true;
     OF_OV = k === 'kural' || k === 'atilim';
