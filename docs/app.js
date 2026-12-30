@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.225.1';
+const APP_VERSION = '1.226.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -1167,11 +1167,11 @@ document.addEventListener('click', async (e) => {
 const usdTL = (v) => { const r = +(S?.xfer?.usdtry || USDTTRY || 0); return r && isFinite(v) ? tl(v * r, 0) : ''; };
 const pxTL = (v) => { const r = +(S?.xfer?.usdtry || USDTTRY || 0); return r && isFinite(v) && v > 0 ? px(v * r) + ' TL' : ''; };
 const pTL = (v) => { const t = usdTL(Math.abs(+v || 0)); return t ? ` · ${(+v || 0) < 0 ? '−' : '+'}${t}` : ''; };
-function deskHero(lbl, val, sub, pnl, base, left, ml, chips) {
+function deskHero(lbl, val, sub, pnl, base, left, ml, chips, tag = '') {
     const usd = (v) => U(v, 2), pc = base > 0 ? pnl / base * 100 : 0, r = ml > 0 ? Math.max(0, Math.min(100, left / ml * 100)) : 0;
     const tv = usdTL(val), tp = usdTL(Math.abs(pnl));
     return `<div class="dhero"><div><small>${lbl}</small><strong>${usd(val)}</strong>${tv ? `<em class="dtl">≈ ${tv}</em>` : ''}<span>${sub}</span></div>
-    <div class="adf ${cls(pnl)}">${base > 0 ? `${pnl >= 0 ? '▲' : '▼'} %${nf(Math.abs(pc), 1)}<small>${pnl < 0 ? '−' : '+'}${usd(Math.abs(pnl))}</small>` : `${pnl >= 0 ? '▲' : '▼'} ${usd(Math.abs(pnl))}`}${tp ? `<small>${pnl < 0 ? '−' : '+'}${tp}</small>` : ''}${base > 0 || Math.abs(pnl) < 0.005 ? '' : '<small>geçmiş sonuç</small>'}</div></div>
+    <div class="adf ${cls(pnl)}">${tag ? `<small>${tag}</small>` : ''}${base > 0 ? `${pnl >= 0 ? '▲' : '▼'} %${nf(Math.abs(pc), 1)}<small>${pnl < 0 ? '−' : '+'}${usd(Math.abs(pnl))}</small>` : `${pnl >= 0 ? '▲' : '▼'} ${usd(Math.abs(pnl))}`}${tp ? `<small>${pnl < 0 ? '−' : '+'}${tp}</small>` : ''}${base > 0 || Math.abs(pnl) < 0.005 ? '' : '<small>geçmiş sonuç</small>'}</div></div>
     <div class="drisk"><div><span>${ic('i-shield')}Kalan risk</span><b>${usd(left)} / ${U(ml, Math.abs(ml - Math.round(ml)) > 0.005 ? 2 : 0)}</b></div><div class="rb"><i class="${r > 60 ? 'ok' : r > 25 ? 'mid' : 'low'}" style="width:${r.toFixed(1)}%"></i></div></div>
     <div class="dchips">${chips.map(([k, v]) => `<span>${k}<b>${v}</b></span>`).join('')}</div>`;
 }
@@ -1517,7 +1517,7 @@ function openCoinMenu(d, raw) {
       ${t('ban', 'lrd', 'i-ban', ban ? 'Listeden çıkar' : 'Kara listeye al', ban ? 'yeniden işlem açılabilir' : 'bot yeni işlem açmaz', ban)}
       ${t('chart', 'lbl', 'i-chart', 'Grafik', 'mumlar · canlı fiyat')}
       ${t('go', 'lgr', d === 'lev' ? 'i-layers' : 'i-buy', d === 'lev' ? 'Elle aç' : 'Elle al', ban ? 'kara listede: kapalı' : d === 'lev' ? 'uzun ya da kısa' : 'piyasa fiyatından')}</div>
-    <p class="hint">Kara liste üç masada ortaktır: listedeki coinde bot Spot, Global ve Futures'ta yeni işlem açmaz; elindekini kendi kuralıyla satar. Favori yalnız işarettir, botun kararını değiştirmez.</p>`;
+    <p class="hint">Kara liste bütün masalarda ortaktır: listedeki coinde bot hiçbir masada yeni işlem açmaz; elindekini kendi kuralıyla satar. Favori yalnız işarettir, botun kararını değiştirmez.</p>`;
     q.querySelectorAll('[data-lp]').forEach(b => b.onclick = async () => {
         const k = b.dataset.lp;
         if (k === 'chart') {
@@ -3599,6 +3599,10 @@ function deskNet(k) {
     }
     return null;
 }
+function allNet() {
+    const sp = S?.strategies?.live, r = +(S?.xfer?.usdtry || USDTTRY || 0);
+    return !sp || sp.locked || !r ? NaN : (deskNet('spot') || 0) / r + ['global', 'fut', 'hisse', 'simya', 'atilim'].reduce((a, k) => a + (deskNet(k) || 0), 0);
+}
 function futPnlSplit() { return [deskNet('fut') || 0, deskNet('hisse') || 0]; }
 const notePnl = (t) => {
     const m = /([+\-−][\d.]*\d[.,]\d+)\s?(?:\$|USDT)/.exec(String(t));
@@ -3657,6 +3661,7 @@ function deckTabs() {
     }
     if (sp && !sp.locked)
         set('dkSpot', cp(spotEmpty(sp) ? 0 : liveEquity(sp), 'TL'));
+    OV_ALL = allNet();
     if (isFinite(OV_ALL)) {
         const e = document.getElementById('dkHome'), t = dkTxt(sgnU(OV_ALL));
         if (e && e._t !== t) {
@@ -3739,6 +3744,20 @@ function renderHome() {
     for (const t of (S.memer?.trades || []).slice(0, 40)) {
         const sell = t.side === 'SAT', v = +t.pnl || 0;
         fd.push([+t.ts, 'h4', 'i-bolt', `${String(t.sym || '').length > 30 ? mmShort(String(t.sym)) : String(t.sym || '?')} ${sell ? 'satıldı' : 'alındı'}`, 'Simya', sell ? `<span class="hx ${cls(v) || 'z'}">${v >= 0 ? '+' : '−'}${U(Math.abs(v), 2)}</span>` : `<span class="hx b">${U(+t.usd || 0, 2)}</span>`]);
+    }
+    {
+        const D = S.denr;
+        for (const [ts, k, t] of ((D?.log) || [])) {
+            const m = k === 'buy' ? /^(AÇ|EKLE) (\S+) (UZUN|KISA)/.exec(t) : null;
+            if (!m)
+                continue;
+            const w = m[1] === 'AÇ' ? 'açıldı' : 'eklendi';
+            fd.push([ts, 'h8', 'i-flag', `${m[2]} ${m[3]} ${w}`, 'Atılım', `<span class="hx b">${w}</span>`]);
+        }
+        for (const t of (D?.trades || [])) {
+            const v = +t.pnl || 0;
+            fd.push([+t.ts, 'h8', 'i-flag', `${t.sym} ${t.side} ${t.part ? 'kademe satıldı' : 'kapandı'}`, 'Atılım', `<span class="hx ${cls(v) || 'z'}">${v >= 0 ? '+' : '−'}${U(Math.abs(v), 2)}</span>`]);
+        }
     }
     fd.sort((a, b) => b[0] - a[0]);
     h += `<h2 class="mh">${ic('i-list')}Son hareketler<span class="hsum">bütün masalar</span></h2><div class="card hfeed">${nBar('hom', fd.length)}${fd.length ? nCut('hom', fd).map(([ts, c, i, t, sub, x]) => `<div class="hr"><span class="hk hi ${c}">${ic(i)}</span><div class="hm"><b>${String(t).replace(/</g, '&lt;')}</b><small>${ago(ts)} · ${hcut(String(sub)).replace(/</g, '&lt;')}</small></div>${x}</div>`).join('') : `<div class="empty">${ic('i-clock')}<div>Henüz hareket yok</div></div>`}</div>`;
@@ -3863,7 +3882,7 @@ function renderOverview() {
         parts.push(['mm', 'Simya', 'i-bolt', mV]);
     parts.push(['k', 'KASA', 'i-vault', +X.kasa?.usd || 0]);
     const tot = [X.tr_total, X.g_val, X.kasa?.usd].every((v) => v != null) ? parts.reduce((a, p) => a + p[3], 0) : null;
-    const all = (deskNet('spot') || 0) / r + ['global', 'fut', 'hisse', 'simya', 'atilim'].reduce((a, k) => a + (deskNet(k) || 0), 0);
+    const all = allNet();
     OV_ALL = all;
     const sum = Math.max(1, tot || 0);
     const second = OV_HIDE || tot == null ? '' : cur === 'try' ? U(tot, 2) : tl(tot * r, 0);
@@ -5445,7 +5464,7 @@ const SUMS = {
     dip: () => `Düşüş ${pc(draft.dip.dip_pct)} · kâr ${pc(draft.dip.take_profit_pct)} · en çok ${draft.dip.max_hold_hours} saat`,
     trend: () => `İz süren stop ${pc(draft.trend.trailing_pct)}`,
     kural: () => { const k = draft.kural || {}; return `${(k.long_in || []).length} alış · ${(k.long_out || []).length} satış koşulu · zarar sınırı ${pc(draft.risk.stop_pct)}`; },
-    'Futures': () => { const l = levEff(draft.lev); return `${l.on === false ? 'Kapalı' : !akOn('fut') && l.auto !== false && S?.kyen?.closed === true ? 'Açık · yeni kripto girişi kapalı (kural testte)' : akOn('fut') ? 'Açık · Al-kaç' : 'Açık'} · bütçe ${U(futBudget(l), 0)} · ${l.real_lev ?? 3}x${l.auto !== false ? ' · otomatik' : ` · en fazla ${levLossT(levRisk(draft.lev)[1])} kayıp`}${levSrc(l) === 'kural' ? ' · kendi kuralın' : ''}`; },
+    'Futures': () => { const l = levEff(draft.lev); return `${l.on === false ? 'Kapalı' : !akOn('fut') && l.auto !== false && S?.kyen?.closed === true ? 'Açık · yeni kripto girişi kapalı (kural testte)' : akOn('fut') ? 'Açık · Al-kaç' : 'Açık'} · bütçe ${U(futBudget(l), futBudget(l) < 10 ? 2 : 0)} · ${l.real_lev ?? 3}x${l.auto !== false ? ' · kural otomatik' : ` · en fazla ${levLossT(levRisk(draft.lev)[1])} kayıp`}${levSrc(l) === 'kural' ? ' · kendi kuralın' : ''}`; },
     'Simya': () => { const m = draft.meme || {}; return m.on === false ? 'Kapalı' : akOn('simya') ? `${m.real ? 'Gerçek masa açık · Al-kaç' : 'Gerçek masa kapalı'} · ${akEnd('simya')}` : `${m.real ? (S?.memer?.gate ? 'Gerçek masa açık · yeni otomatik alım kapalı (kapı)' : 'Gerçek masa açık') : 'Gerçek masa kapalı'} · giriş %${nf(+m.size_pct || 15, 0)} · en fazla ${+m.max_pos || 10} token · kâr al %${nf(+m.tp_pct || 50, 0)}`; },
     'Kademeli kâr alma': () => { const m = draft.meme || {}; return m.ladder_on === false ? 'Kapalı · yalnız kâr al kuralı' : `Stop alışa ${spc(+m.be_pct || 0, 0)} · ${spc(+m.tp1_pct || 0, 0)} kârda ${mmPct(+m.tp1_part || 0)} · ${spc(+m.tp3_pct || 0, 0)} kârda ${mmPct(+m.tp3_part || 0)} · ${spc(+m.tp2_pct || 0, 0)} kârda ${mmPct(+m.tp2_part || 0)}`; },
     'Bekçi kontrolleri': () => { const m = draft.meme || {}, a = [m.need_lp_lock !== false ? 'havuz kilidi' : '', m.no_authority !== false ? 'yetkiler' : '', +m.max_top10 > 0 ? `ilk 10 cüzdan ${mmPct(+m.max_top10)}` : ''].filter(Boolean); return a.length ? a.join(' · ') : 'Tuzak kontrolleri kapalı'; },
@@ -5544,7 +5563,7 @@ function numField([k, label, hint, u, step, min, max, dec]) {
     const e = etk(k);
     if (e)
         return `<div class="field etk" data-k="${k}"><div class="lb"><b>${label}</b><span class="h">${ic('i-lock')}Bot şu an bunu kullanıyor · ${escH(e[1])} yönetiyor</span></div>
-   <div class="etk-v"><b>${fv(e[0], dec)}</b>${u ? `<span class="u">${u}</span>` : ''}<em>otomatik</em></div></div>`;
+   <div class="etk-v">${k === 'lev.max_pos' && hsPct() ? `<b>${hsMx(hsSet().kripto_max)}</b><span class="u">kripto</span><b>${hsMx(hsSet().max_pos)}</b><span class="u">hisse</span>` : `<b>${fv(e[0], dec)}</b>${u ? `<span class="u">${u}</span>` : ''}`}<em>otomatik</em></div></div>`;
     const v = PV(draft, k), h = typeof hint === 'function' ? hint() : hint;
     return `<div class="field" data-k="${k}"><div class="lb"><b>${label}</b><span class="h">${h}</span><em></em></div>
    <div class="step"><button data-d="-1" aria-label="Azalt">${ic('i-minus')}</button>
@@ -5822,12 +5841,12 @@ function akPrune(a) { for (const d in a.r || {})
 const akVal = (d, f) => +PV(draft || orig || S?.settings || {}, `alkac.r.${d}.${f}`);
 const hrs = (h) => String(+(+h).toFixed(2)).replace('.', ',');
 function akSaved(desk, f) { return +PV(orig || S?.settings || {}, `alkac.r.${desk}.${f}`); }
-function akEnd(desk) { const p = (f) => '%' + String(+akSaved(desk, f).toFixed(1)).replace('.', ','); return `kâr ${p('tp')} · zarar ${p('sl')} · en çok ${hrs(akSaved(desk, 'hold'))} saat`; }
+function akEnd(desk) { const p = (f) => '%' + String(+akSaved(desk, f).toFixed(1)).replace('.', ','); return `kâr ${p('tp')} · zarar ${p('sl')} · en\u00a0çok\u00a0${hrs(akSaved(desk, 'hold'))}\u00a0saat`; }
 function akRuleLine(desk) {
-    const v = (f) => akVal(desk, f), pc = (f) => '%' + nf(v(f), 1), end = `kâr ${pc('tp')} · zarar ${pc('sl')} · en çok ${hrs(v('hold'))} saat`;
+    const v = (f) => akVal(desk, f), pc = (f) => '%' + nf(v(f), 1), end = `kâr ${pc('tp')} · zarar ${pc('sl')} · en\u00a0çok\u00a0${hrs(v('hold'))}\u00a0saat`;
     if (desk === 'simya')
         return `kâr %${nf(v('tp'), 0)} · zarar %${nf(v('sl'), 0)} · en çok ${hrs(v('hold'))} saat · kârda ${v('part') >= 100 ? 'tamamı' : `%${nf(v('part'), 0)} kadarı`} satılır`;
-    return desk === 'atilim' ? (typeof dnSet === 'function' && (dnSet().lev_auto || dnSet().lev >= DN_LADLEV) ? `çıkış: 3 kademeli kâr +%${DN_LAD[0][0]} / +%${DN_LAD[1][0]} / +%${DN_LAD[2][0]} · ${dnSet().lev_auto ? 'zarar kaldıraca göre' : `zarar %${nf(dnSl(dnSet().lev, v('sl') / 100) * 100, dnSet().lev > DN_HI ? 2 : 1)}`} · en çok ${hrs(v('hold'))} saat` : `çıkış: ${end}`) : `${nf(v('look'), 0)} saatlik kırılım · ${end}`;
+    return desk === 'atilim' ? (typeof dnSet === 'function' && akLad() ? `Çıkış: 3 kademeli kâr +%${DN_LAD[0][0]} / +%${DN_LAD[1][0]} / +%${DN_LAD[2][0]} · ${dnSet().lev_auto ? 'zarar kaldıraca göre' : `zarar %${nf(dnSl(dnSet().lev, v('sl') / 100) * 100, dnSet().lev > DN_HI ? 2 : 1)}`} · en\u00a0çok\u00a0${hrs(v('hold'))}\u00a0saat` : `Çıkış: ${end}`) : `${nf(v('look'), 0)} saatlik kırılım · ${end}`;
 }
 const AK_TAB = { spot: [['spot', 'Spot']], gspot: [['global', 'Global']], fut: [['fut', 'Futures'], ['hisse', 'Hisse'], ['atilim', 'Atılım']], meme: [['simya', 'Simya']] };
 let AK_SEL = '';
@@ -5836,18 +5855,20 @@ function levNeed(k) { const R = S?.levr, n = R?.need?.[k]; return n && Date.now(
 const levNeedH = (k) => { const v = levNeed(k); return v ? `<div class="warn" data-al="1">${ic('i-info')}<div><b>Para yetmediği için açılamayan sinyal var.</b> <span>En ucuzu için masada en az ${U(v, 0)} olması gerekiyordu.</span></div></div>` : ''; };
 const levShort = (k) => (S?.levr?.positions || []).some((p) => hsIsStock(p.sym) === (k === 'h')) ? 0 : levNeed(k);
 const mkSay = () => { const a = [S?.levr?.mk, S?.denr?.mk].filter(Array.isArray), n = a.reduce((x, y) => x + (+y[0] || 0), 0), h = a.reduce((x, y) => x + (+y[1] || 0), 0); return n ? `Şimdiye kadar ${n} emrin ${h} tanesi ucuz doldu` : (draft?.alkac?.maker === false ? '' : 'Henüz denenmedi: ilk işlem bekleniyor'); };
-function akTight(d) { const o = draft, lv = d === 'atilim' ? +o?.deneme?.lev || 3 : d === 'fut' || d === 'hisse' ? +o?.lev?.real_lev || 3 : 0; return lv > 0 && akVal(d, 'sl') * lv >= 80; }
+function akTight(d) { const o = draft, lv = d === 'atilim' ? Math.min(20, o?.deneme?.lev_auto !== false ? 20 : +o?.deneme?.lev || 3) : d === 'fut' || d === 'hisse' ? +o?.lev?.real_lev || 3 : 0; return lv > 0 && akVal(d, 'sl') * lv >= 80; }
+const akLad = () => typeof dnSet === 'function' && (dnSet().lev_auto || dnSet().lev >= DN_LADLEV);
 function akTopH() {
     const desks = AK_TAB[STAB] || [], sel = desks.some(d => d[0] === AK_SEL) ? AK_SEL : desks[0]?.[0];
     if (!sel)
         return '';
     const own = !!draft?.alkac?.r?.[sel], on = akIn(draft, AK_OF[sel]), nm = desks.find(d => d[0] === sel)[1];
     return `${desks.length > 1 ? `<div class="seg akseg">${desks.map(([k, n]) => `<button type="button" data-akd="${k}" class="${k === sel ? 'on' : ''}">${n}</button>`).join('')}</div>` : ''}
-    <div style="margin-bottom:8px">${swRow('akSw', on, sel === 'fut' || sel === 'hisse' ? 'Al-kaç · Futures ve Hisse' : `Al-kaç · ${nm}`, 'Açık: yeni işlem aşağıdaki kuralla. Kapalı: bu masa eski stratejisine ve test kapısına döner. Bir yıllık ölçümde ücretten sonra artıda değil.')}${on && orig && !akIn(orig, AK_OF[sel]) ? `<div class="warn">${ic('i-info')}<div>Kaydedince eldeki işlemlere de bu kural uygulanır: kârı ya da zararı sınırı geçmiş olanlar hemen satılır${sel === 'simya' ? '' : ', ötekilerin borsadaki stopu bu kurala taşınır'}.</div></div>` : ''}${!on && orig && akIn(orig, AK_OF[sel]) && ['fut', 'hisse', 'atilim'].includes(sel) ? `<div class="warn">${ic('i-info')}<div>Kapatınca eldeki işlemlerin borsadaki stopu ve hedefi Al-kaç'ın koyduğu yerde kalır.</div></div>` : ''}</div>
+    <div style="margin-bottom:8px">${swRow('akSw', on, sel === 'fut' || sel === 'hisse' ? 'Al-kaç · Futures ve Hisse' : `Al-kaç · ${nm}`, sel === 'atilim' ? 'Açık: çıkış aşağıdaki kuralla. Kapalı: 4 ATR zarar durdur, 24 saat. Giriş kuralları, bütçe ve kaldıraç Atılım masasında.' : 'Açık: yeni işlem aşağıdaki kuralla. Kapalı: bu masa eski stratejisine ve test kapısına döner. Bir yıllık ölçümde ücretten sonra artıda değil.')}${on && orig && !akIn(orig, AK_OF[sel]) ? `<div class="warn">${ic('i-info')}<div>Kaydedince eldeki işlemlere de bu kural uygulanır: kârı ya da zararı sınırı geçmiş olanlar hemen satılır${sel === 'simya' ? '' : ', ötekilerin borsadaki stopu bu kurala taşınır'}.</div></div>` : ''}${!on && orig && akIn(orig, AK_OF[sel]) && ['fut', 'hisse', 'atilim'].includes(sel) ? `<div class="warn">${ic('i-info')}<div>Kapatınca eldeki işlemlerin borsadaki stopu ve hedefi Al-kaç'ın koyduğu yerde kalır.</div></div>` : ''}</div>
     ${on ? `<div class="akrule"><div><span>${nm} şu an</span><b id="akLine">${akRuleLine(sel)}</b></div></div>
-    ${Object.keys(AK_DEF[sel]).map(f => { const [n, h0, u, st, mn, mx, dc] = AK_F[f], h = f === 'sl' && sel === 'simya' ? 'Bu zararda satılır' : h0; return numField([`alkac.r.${sel}.${f}`, n, h, u, st, f === 'tp' && sel === 'spot' ? .8 : f === 'tp' && sel === 'global' ? .4 : mn, mx, dc]); }).join('')}
+    ${Object.keys(AK_DEF[sel]).map(f => { const [n, h0, u, st, mn, mx, dc] = AK_F[f], h = f === 'sl' && sel === 'simya' ? 'Bu zararda satılır' : sel === 'atilim' && f === 'tp' && akLad() ? 'Son hedef en az bu uzaklıkta; kâr önce kademelerde alınır' : sel === 'atilim' && f === 'sl' ? '20× ve altında geçerli; üstünde kaldıraca göre daha yakına kurulur' : h0; return numField([`alkac.r.${sel}.${f}`, n, h, u, st, f === 'tp' && sel === 'spot' ? .8 : f === 'tp' && sel === 'global' ? .4 : mn, mx, dc]); }).join('')}
     <div class="warn" id="akLiq"${akTight(sel) ? '' : ' hidden'}>${ic('i-info')}<div>Bu zarar yüzdesi kaldıraca göre çok geniş: tasfiyeye yakın olduğu için masa hiç işlem açmaz. Yüzdeyi ya da kaldıracı düşür.</div></div>
     <button type="button" class="btn sm akback" id="akBack" data-akdef="${sel}"${own ? '' : ' hidden'}>${ic('i-refresh')}Varsayılana dön</button>` : ''}
+    ${sel === 'atilim' ? `<button type="button" class="btn sm akback" id="akDen">${ic('i-flag')}Bütçe, kaldıraç ve giriş kuralları</button>` : ''}
     <div class="fgh" style="margin-top:12px">Bütün masalarda ortak</div>`;
 }
 function akDirty(t) {
@@ -5873,6 +5894,16 @@ function akToggle(sel) {
 }
 document.addEventListener('click', e => { if (!draft || !e.target.closest?.('#akSw'))
     return; const D = AK_TAB[STAB] || []; akToggle(D.some(d => d[0] === AK_SEL) ? AK_SEL : D[0]?.[0]); renderForm(); });
+document.addEventListener('click', e => {
+    if (!e.target.closest?.('#akDen'))
+        return;
+    if (!document.getElementById('savebar')?.hidden) {
+        toast('Önce değişikliği kaydet ya da geri al');
+        return;
+    }
+    showSettings(false);
+    showDen(true);
+});
 document.addEventListener('click', e => {
     const t = e.target, b = t.closest?.('[data-akd]'), d = t.closest?.('[data-akdef]');
     if (b && draft) {
@@ -6163,9 +6194,9 @@ function banSec(tab) {
     const rows = list.map(x => `<div class="swr${swOpen === 'ban:' + x ? ' open' : ''}" data-i="ban:${escH(x)}"><button class="swb" type="button" data-unban="${escH(x)}">${ic('i-trash')}Sil</button>
     <div class="row swc">${cico(x + '-USDT')}<div class="mid"><b>${escH(x)}</b><span class="bnd"><i>Spot</i><i>Global</i><i>Futures</i></span></div><div class="end"><em class="lk wn">YENİ İŞLEM YOK</em></div></div></div>`).join('');
     const hw = draft.haber_mode === 'uyari';
-    return accOpen('ban_all', 'Kara liste', 'i-ban', 'red', (list.length ? `${list.length} coin · üç masada ortak` : 'boş · üç masada ortak') + (hw && tab !== 'fut' ? ' · haber: uyarı' : ''), secDirty(['ban', 'haber_mode'])) + `<div class="card banc">
+    return accOpen('ban_all', 'Kara liste', 'i-ban', 'red', (list.length ? `${list.length} coin · bütün masalarda ortak` : 'boş · bütün masalarda ortak') + (hw && tab !== 'fut' ? ' · haber: uyarı' : ''), secDirty(['ban', 'haber_mode'])) + `<div class="card banc">
     ${tab === 'fut' ? '' : swRow('haberWarn', hw, 'Haberde yalnız uyar', 'Açık: kötü haberli coin (çekim durdu, borsadan çıkarılıyor vb.) alınabilir, yalnız uyarı gösterilir. Kapalı: 24 saat yeni alım yok')}
-    ${rows ? `<div class="list banl" id="banList">${rows}</div>` : `<div class="bne">${ic('i-ban')}<span>Liste boş. Eklediğin coinde Spot, Global ve Futures yeni işlem açmaz.</span></div>`}
+    ${rows ? `<div class="list banl" id="banList">${rows}</div>` : `<div class="bne">${ic('i-ban')}<span>Liste boş. Eklediğin coinde hiçbir masa yeni işlem açmaz.</span></div>`}
     <div class="banadd"><input class="inp" id="banIn" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Coin ara, ör. IRYS"><button class="btn primary" type="button" id="banAdd">${ic('i-plus')}Ekle</button></div>
     <div class="bant coins4" id="banSug" hidden></div>
     ${sg.length ? `<div class="bnh">${ic('i-plus')}<span>ÖNERİLER</span><small>dokun, ekle</small></div><div class="bant coins4">${sg.map(x => banTile(x, 'data-ban')).join('')}</div>` : ''}
@@ -6348,7 +6379,7 @@ function futExtra() {
     const R = S?.levr, l = draft.lev || {}, e = levEff(l);
     let h = '';
     if (l.auto !== false)
-        h += `<div class="corebox"><div class="cbh">${ic('i-shield')}<b>Geçmiş testle seçilen kurallar</b><em>kasaya oranlı</em></div>
+        h += `<div class="corebox"><div class="cbh">${ic('i-shield')}<b>${akForm() ? 'Şu an geçerli kurallar' : 'Geçmiş testle seçilen kurallar'}</b><em>kasaya oranlı</em></div>
     <div class="cbg"><div><span>İşlem başına risk</span><b>%${nf(e.risk_pct, 0)}</b></div><div><span>Zarar durdur</span><b>${akForm() ? '%' + nf((+S?.alkac?.rules?.fut?.sl || .022) * 100, 1) : nf(e.sl_atr, 0) + ' ATR'}</b></div><div><span>En fazla pozisyon</span><b>${hsPct() ? `${hsMx(hsSet().kripto_max)} kripto · ${hsMx(hsSet().max_pos)} hisse` : e.max_pos}</b></div>
     <div><span>Günlük zarar sınırı</span><b>%${e.daily_loss_pct}</b></div><div><span>${akForm() ? 'Giriş' : 'Kırılım · eğilim'}</span><b>${akForm() ? 'Al-kaç kırılım' : e.brk_h + ' · ' + e.trend_h + ' sa'}</b></div><div><span>Masayı durduran kayıp</span><b>${levLossT(levRisk(l)[1])}</b></div></div>
     <p class="hint">${akForm() ? 'Al-kaç açık: eski ATR stop, hedef ve kademe yeni işlemde kullanılmaz. Kaldıraç, risk ve zarar sınırları durur.' : 'Düşen piyasada KISA, yükselende UZUN açar; rejime göre ayar değiştirmek gerekmez.'} ${levRisk(l)[1] < +e.max_loss ? `Masayı durduran kayıp, masadaki ${U(+R?.equity || 0, 2)} paraya göre küçüldü.` : 'Masayı durduran kayıp, bütçenin %70\'inden küçük kalmaz.'}</p></div>`;
@@ -7907,6 +7938,7 @@ function fDay(ts) {
     return t >= d0 ? 'Bugün' : t >= d0 - 86400000 ? 'Dün' : `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 const trNum = (t) => String(t).replace(/\b\d{1,3}(?:,\d{3})+(?!\.\d)(?=[\s\u00a0]?(?:USDT|USDC|TL)\b)/g, m => m.replace(/,/g, '.')).replace(/\b\d{1,3}(?:,\d{3})+\.\d+(?=[\s\u00a0]?(?:USDT|USDC|TL)\b)/g, m => m.replace(/,/g, '\u0001').replace('.', ',').replace(/\u0001/g, '.'))
+    .replace(/(zarar durdur|kâr al|hedef|ortalama|@) (\d+(?:\.\d+)?)(?!\d|[,.]\d|[%×x]|[\s\u00a0]?(?:TL|USDT|ATR|saat|coin))/g, (_, a, v) => a + ' ' + (+v >= 1000 ? nf(+v, v.includes('.') ? 1 : 0) : v.replace('.', ',')))
     .replace(/\b(\d+)\.(\d+)(?=[\s\u00a0]?(?:USDT|USDC|USD|SOL|TL|ATR)\b)/g, '$1,$2').replace(/%([+\-−]?)(\d+)\.(\d+)/g, '%$1$2,$3');
 function feedRows(rows0, n = 30) {
     const rows = rows0.map(r => [r[0], r[1], r[2], trNum(r[3])]);

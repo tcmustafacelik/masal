@@ -1,10 +1,17 @@
 {
-  "version": "1.225.1",
+  "version": "1.226.0",
   "date": "2026-12-31",
   "notes": [
-    "Atılım formunda kaldıraçların altında artık zarar durdur uzaklığı ve yeni ölçüm yazar; eski testin sonucu karışıklık yaratıyordu."
+    "Atılım ekranı ile ayarları aynı şeyi söyler: radarda açık coin kendi kaldıracını, bakiye seyri ve bütçe masadaki tutarı yazar; Ayarlar'da Atılım'ın kâr al, zarar kes açıklamaları kademeli kâra uyar ve masaya geçiş düğmesi var. Özet sekmesi artık hep dolu; bot notlarındaki fiyatlar Türkçe biçimde."
   ],
   "history": [
+    {
+      "version": "1.226.0",
+      "date": "2026-12-31",
+      "notes": [
+        "Atılım ekranı ile ayarları aynı şeyi söyler: radarda açık coin kendi kaldıracını, bakiye seyri ve bütçe masadaki tutarı yazar; Ayarlar'da Atılım'ın kâr al, zarar kes açıklamaları kademeli kâra uyar ve masaya geçiş düğmesi var. Özet sekmesi artık hep dolu; bot notlarındaki fiyatlar Türkçe biçimde."
+      ]
+    },
     {
       "version": "1.225.1",
       "date": "2026-12-31",
@@ -106,13 +113,6 @@
       "date": "2026-12-30",
       "notes": [
         "Al-kaç kuralını masa masa kendin ayarla: kâr, zarar, süre, kırılım. Futures, Hisse ve Atılım'da ucuz giriş. Simya kârda yarısını satar, kalanı koşar."
-      ]
-    },
-    {
-      "version": "1.216.1",
-      "date": "2026-12-30",
-      "notes": [
-        "Ayarlar'da bölüm başlığına basınca çıkan köşeli gri kutu kalktı; Uygulama sekmesinde yapışık kartların arası açıldı."
       ]
     }
   ]

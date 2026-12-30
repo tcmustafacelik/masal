@@ -324,7 +324,7 @@ chk(ekran({}, "[levNeed('k'),levShort('k')]") == [38, 38], "para yetmiyor: açı
 chk(ekran({}, "[levNeed('k'),levShort('k')]", levr={"funded": 20, "equity": 20, "positions": [{"sym": "ETH"}], "need": {"k": [35.5, 9e15, "BTC"]}}) == [38, 0], "açık işlem varken masa duruyor sayılmaz")
 chk(ekran({}, "dnExit({side:'UZUN',entry:100,stop:98.6,tp:102.8}).stop") == 98.6, "Atılım kapat / ekle: borsadaki stop")
 chk(ekran({}, "[akStop({sym:'BTC',side:'UZUN',entry:100,stop:100,tp:100}),akStop({sym:'BTC',side:'UZUN',entry:100,stop:101}),akStop({sym:'BTC',side:'UZUN',entry:100,stop:90}),akStop({sym:'BTC',side:'KISA',entry:100,stop:99})].map(x=>+x.toFixed(2))") == [97.8, 101, 97.8, 99], "Futures: önce çalışacak stop")
-chk(ekran({}, "draft.alkac.r={fut:{tp:2.5,hold:1.5}};LANG='en';akEnd('fut')") == "kâr %2,5 · zarar %2,2 · en çok 1,5 saat", "sayı biçimi (İngilizceye tx çevirir)")
+chk(ekran({}, "draft.alkac.r={fut:{tp:2.5,hold:1.5}};LANG='en';akEnd('fut')") == "kâr %2,5 · zarar %2,2 · en\u00a0çok\u00a01,5\u00a0saat", "sayı biçimi (İngilizceye tx çevirir)")
 
 print(f"{ok} geçti" + (f" · KALDI: {bad}" if bad else ""))
 sys.exit(1 if bad else 0)
