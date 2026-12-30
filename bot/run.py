@@ -1340,7 +1340,8 @@ def _turn(state, S, N, t_start):
             from . import alkac
             if alkac.on(S):
                 S["lev"]["hisse_hold"] = False
-            hisse_sec.tell(state, S, N)
+            if not alkac.on(S):
+                hisse_sec.tell(state, S, N)
     except Exception as e:
         print("Hisse kapısı okunamadı; yeni hisse girişi kapalı sayıldı:", e)
     lev_view(S)  # hisse kümesi / payı / hakları masa komutlarından (elle ekleme) önce güncel olsun

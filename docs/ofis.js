@@ -50,11 +50,11 @@ function ofDesks() {
     const day = ['Günlük zarar sınırı', 'Günlük zarar sınırı doldu; bugün yeni işlem yok', 'BUGÜN DURDU'];
     add('spot', 'Spot', 'i-coins', 'var(--blue)', 'spot', 'syen', { has: true, tl: true, pos: pn(L.positions), idle: 'OKX TR · alım fırsatı aranıyor',
         dead: L.halted ? ['Acil fren', `<span>Acil fren:</span> <span>${escH(L.halt_reason || 'zarar sınırı')}</span>`, 'ACİL FREN'] : L.blocked_today ? day : null,
-        rest: all || (!L.armed ? ['OKX TR bağlı değil', 'Botta OKX TR anahtarı yok: gerçek alım yapılmaz'] : s.okx?.ok === false ? ['OKX TR bağlantısı yok', 'OKX TR bağlantısı kurulamıyor: yeni alım yok'] : L.paused ? ['Beklemede', 'Masa beklemede: yeni alım yok'] : L.key_wait ? ['Strateji bekliyor', 'Strateji değişikliği bekliyor: yeni alım yok'] : syHold() ? yen : spotEmpty(L) ? ['Masada para yok', 'Masada para yok; hata ya da zarar değil'] : spotLow(L) ? az : mkt) });
+        rest: all || (!L.armed ? ['OKX TR bağlı değil', 'Botta OKX TR anahtarı yok: gerçek alım yapılmaz'] : s.okx?.ok === false ? ['OKX TR bağlantısı yok', 'OKX TR bağlantısı kurulamıyor: yeni alım yok'] : L.paused ? ['Beklemede', 'Masa beklemede: yeni alım yok'] : L.key_wait ? ['Strateji bekliyor', 'Strateji değişikliği bekliyor: yeni alım yok'] : syHold() ? yen : spotEmpty(L) ? ['Masada para yok', 'Masada para yok; hata ya da zarar değil'] : spotLow(L) ? az : (typeof akOn === 'function' && akOn() ? null : mkt)) });
     const gs = st.gspot || {}, g0 = !!G && !(G.positions || []).length;
     add('gspot', 'Global', 'i-globe', 'var(--teal)', 'gspot', 'gyen', { has: !!G, off: gs.on === false, pos: pn(G?.positions), idle: 'OKX Global spot · alım fırsatı aranıyor', err: G?.err,
         dead: G?.halt ? ['Zarar sınırında durdu', `<span>Yeni alım durdu:</span> <span>${escH(G.halt)}</span>`] : null,
-        rest: all || (st.paused ? ['Beklemede', 'Masa beklemede: yeni alım yok'] : gyHold() ? yen : g0 && gReal(G) < 0.5 ? ['Masada para yok', 'Masada para yok; hata ya da zarar değil'] : g0 && gReal(G) < 5 ? az : mkt) });
+        rest: all || (st.paused ? ['Beklemede', 'Masa beklemede: yeni alım yok'] : gyHold() ? yen : g0 && gReal(G) < 0.5 ? ['Masada para yok', 'Masada para yok; hata ya da zarar değil'] : g0 && gReal(G) < 5 ? az : (typeof akOn === 'function' && akOn() ? null : mkt)) });
     const lv = st.lev || {}, fo = lv.on === false || (F?.on === false && !F.dead && !F.halt), fp = F?.positions || [];
     const fd = F?.dead ? ['Zarar sınırında durdu', `<span>Durdu:</span> <span>${escH(F.dead)}</span>`] : F?.halt ? day : s.lev?.halt ? ['Günlük zarar sınırı', 'Sinyal motoru günlük zarar sınırında; bugün yeni işlem yok', 'BUGÜN DURDU'] : null;
     const ort = (a, t) => a && [a[0], `${a[1]}<br><span>${t}</span>`, a[2] || ''];

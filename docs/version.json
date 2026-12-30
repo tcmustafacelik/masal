@@ -1,12 +1,17 @@
 {
-  "version": "1.215.1",
+  "version": "1.215.2",
   "date": "2026-12-30",
   "notes": [
-    "Kasalar yüzde aktarımı masa nakdini de sayar; alınan kadar bütçe düşer.",
-    "Kurallar parasız masada PARA YOK yazar; ölçüm 180 gün olarak yazılır.",
-    "Hisse 12 hisse ve Atılım ölçümü kayda geçti; kural kendiliğinden değişmedi."
+    "Al-kaç kırılımı saatlik mumla ölçülen kurala indi; haber, eşitleme ve ters pozisyon kapıları yeni alımı keser."
   ],
   "history": [
+    {
+      "version": "1.215.2",
+      "date": "2026-12-30",
+      "notes": [
+        "Al-kaç kırılımı saatlik mumla ölçülen kurala indi; haber, eşitleme ve ters pozisyon kapıları yeni alımı keser."
+      ]
+    },
     {
       "version": "1.215.1",
       "date": "2026-12-30",
@@ -118,13 +123,6 @@
       "date": "2026-12-29",
       "notes": [
         "Kurallar'daki eğilim sonucunun İngilizcesi düzeldi."
-      ]
-    },
-    {
-      "version": "1.210.1",
-      "date": "2026-12-29",
-      "notes": [
-        "Masaların toplamı daha sağlam sayılıyor; Spot neden almadığını yazıyor. Eğilim kuralı 5 yıllık testte kaldı."
       ]
     }
   ]

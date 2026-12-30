@@ -285,8 +285,9 @@ def _equity(G, px):
 def _fut_short(state):
     """Futures masasının KISA olduğu coinler (gerçek masa varsa onun, yoksa sinyal motorunun): Global spot bu coinlerde
     alım yapmaz; biri yükselişe biri düşüşe oynayıp kâr ve zararı birbirini götürmesin, ücret iki kez ödenmesin."""
-    if config.CROSS_OK:
-        return set()  # ayarlardan serbest bırakıldı: masalar birbirine bakmadan kendi kuralını uygular
+    from . import alkac
+    if config.CROSS_OK and not alkac.on():
+        return set()  # ayarlardan serbest; Al-kaç açıkken ters pozisyon yine kapalı
     R = (state or {}).get("levr") or {}
     pos = R.get("pos") if R.get("pos") else ((state or {}).get("lev") or {}).get("positions") or {}
     den = ((state or {}).get("denr") or {}).get("pos") or {}  # Atılım masasının kısaları da
@@ -301,13 +302,13 @@ def decide(G, c, snap, base, can_buy, ts, avoid=()):
         from . import alkac, alkac_trade
         st = c.get("_state") or {}
         if ((st.get("alkac") or {}).get("on") is True) or (alkac.on() and isinstance(st.get("alkac"), dict)):
-            return alkac_trade.gspot_acts(G, c, snap, base, can_buy, ts, st)
+            return alkac_trade.gspot_acts(G, c, snap, base, can_buy, ts, st, avoid)
     except Exception as e:
         print("Al-kaç Global:", e)
         st = c.get("_state") or {}
         if (st.get("alkac") or {}).get("on") is True:
             try:
-                return alkac_trade.gspot_acts(G, {**c, "port_hold": True}, snap, base, False, ts, st)
+                return alkac_trade.gspot_acts(G, {**c, "port_hold": True}, snap, base, False, ts, st, avoid)
             except Exception as e2:
                 print("Al-kaç Global çıkış:", e2)
                 return []
