@@ -73,7 +73,7 @@ const hsBrk = () => {
 };
 const hsIsStock = (s) => { const r = S?.hsec?.r; return hsSet().list.includes(s) || HS_INS.some(i => i.s === s) || !!(r && Object.prototype.hasOwnProperty.call(r, s)); };
 const hsHold = () => { if (akOn('fut'))
-    return false; const v = hsSet(); return !!v.on && v.gate !== false && S?.hsec?.closed === true; };
+    return false; const v = hsSet(); return !!v.on && v.gate !== false && (!S?.hsec || S.hsec.closed === true); };
 const hsFwd = () => { const f = S?.hsec?.fwd; return !f ? 'ilk test sürüyor' : f.err ? 'yapılamadı; yeniden denenecek' : `${f.pnl >= 0 ? '+' : '−'}%${nf(Math.abs(+f.pnl || 0), 1)} · ${+f.weeks || 0} hafta · ${+f.n || 0} işlem`; };
 function renderHisse() {
     const v = hsSet(), set = (orig || S?.settings), lvs = set?.lev || {}, R = liveF(S?.levr);

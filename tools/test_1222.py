@@ -35,7 +35,8 @@ const t=s=>deskStop(s).map(r=>r[2]+'/'+r[3]).join();
 ok(t('ft')==='Kural testi/kapı kapalı','Futures dikkat');ok(t('hs')==='Test kapısı/kapı kapalı','Hisse dikkat');HON=false;ok(t('hs')==='','kapalı Hisse masası uyarmaz');HON=true;
 S.levr.on=false;ok(t('ft')===''&&t('hs')==='','kapalı Futures masası uyarmaz');S.levr.on=true;S.kyen={closed:false};HS=false;ok(t('ft')===''&&t('hs')==='','açıkken satır yok');
 S.gspotr={phys:0,positions:[]};GY=true;ok(t('gl')==='Yenileyici/kapı kapalı,Masadaki para/para yok','Global iki sebep');sp(16);ok(t('sp')==='Masadaki para/para yetersiz','Spot dikkat');ok(!deskStop('mm').length,'Simya kendi kartını yazar');
-const al=()=>deskStop('all').map(r=>r[4].replace(/<[^>]+>/g,'')).join();ok(al()==='Spot · Global: yeni işleme yetecek para yok','Özet: parası yetmeyen masalar');S.settings={gspot:{on:false}};ok(al().startsWith('Spot:'),'kapalı masa sayılmaz');
+GY=false;const al=()=>deskStop('all').map(r=>r[4].replace(/<[^>]+>/g,'')).join();ok(al()==='Spot · Global: yeni işleme yetecek para yok','Özet: parası yetmeyen masalar');S.settings={gspot:{on:false}};ok(al().startsWith('Spot:')&&w('global')==='—','kapalı masa sayılmaz');
+ok(deskStop('all')[0][3]==='para yetersiz','Özet sözü masanınki');GY=false;S.levr={on:true,funded:50,positions:[]};S.kyen={closed:true};ok(al().startsWith('Futures: testte'),'test kapısı Özet kartında');S.levr.on=false;ok(!/Futures/.test(al()),'kapalı Futures yazılmaz');
 sp(500);ok(al()==='','para yeterken Özet satırı yok');
 S={};HS=false;HON=true;GY=SY=false;SH.k=SH.h=0;const q=k=>deskShort(k);sp(500);S.gspotr={phys:50,positions:[]};S.levr={on:true,funded:50,positions:[]};
 ok(['spot','global','fut','hisse'].every(k=>q(k)===''),'her şey yolunda');sp(0);S.gspotr.phys=0;SH.k=SH.h=9;DUR='x';ok(['spot','global','fut','hisse'].every(k=>q(k)==='alım durduruldu'),'fren para sebebinden önce');
@@ -49,7 +50,7 @@ with tempfile.TemporaryDirectory() as d:
     open(f"{d}/t.js", "w", encoding="utf-8").write(T % kod)
     r = subprocess.run(["node", f"{d}/t.js"], capture_output=True, text=True)
 print(r.stdout.strip(), r.stderr.strip()[-800:])
-assert r.returncode == 0 and "ok 37" in r.stdout, "deskLack / deskStop"
+assert r.returncode == 0 and "ok 40" in r.stdout, "deskLack / deskStop"
 # pencereler: Spot ekranına elle dokunulmaz
 el = [m for v in src.values() for m in re.findall(r"getElementById\('mainv'\)\.hidden ?= ?(\w+)", v)]
 assert el == ["true"], f"mainv yalnız mainShow içinde yazılır: {el}"
