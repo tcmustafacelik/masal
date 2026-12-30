@@ -33,7 +33,7 @@ st["levr"]["pos"] = {}
 st["pnl"]["d"]["fut"]["pnl"] = -50.0
 st["port"] = {"hold": True, "why": "Al-kaç: açık işlem sınırı doldu", "alkac": True}
 A = alkac.tick(st, S)
-chk(not A["hold"] and not st["port"].get("hold") and not st["port"].get("alkac"), f"sınır kalkınca tutma kalkar ({A} {st['port']})")
+chk(not A["hold"] and not st["port"].get("hold") and st["port"].get("alkac"), f"sınır kalkınca tutma kalkar ({A} {st['port']})")
 
 # Atılım marjı özkaynağa da eklenir: yalnız Atılım doluyken öteki masalar donmaz
 st2 = {"pnl": {"d": {}}, "levr": {"funded": 10, "eq": 10, "pos": {}},

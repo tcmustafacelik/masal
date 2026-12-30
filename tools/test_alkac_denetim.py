@@ -20,6 +20,7 @@ chk(alkac_trade._fire([c for _, c in bars], 16, "mom"), "kırılım ateşlenir")
 n = 0
 for _ in range(8):
     if alkac_trade._fresh("spot", "BTC-USDT", alkac_trade._bar(bars)):
+        alkac_trade._remember("spot", "BTC-USDT", alkac_trade._bar(bars))
         n += 1
 chk(n == 1, f"aynı mumda tek karar ({n})")
 bars2 = bars + [(bars[-1][0] + 3_600_000, 210)]
@@ -28,8 +29,11 @@ chk(alkac_trade._fresh("spot", "BTC-USDT", alkac_trade._bar(bars2)), "yeni mumda
 # gspot: satılan coinin maliyeti kullanımdan düşer, aynı mumda yeniden alınmaz
 alkac_trade._SEEN.clear()
 G = {"cash": 100.0, "positions": {"AAA-USDT": {"lots": [{"qty": 1, "cost": 40, "ts": 1, "entry": 40}]}}, "pending": {}}
-rows = [(1_700_000_000_000 + i * 900_000, 10 + i * 0.01, 1) for i in range(80)]
-rows[-1] = (rows[-1][0], 20, 1)
+base = 1_700_000_400_000 - (1_700_000_400_000 % 3_600_000) - 20 * 3_600_000
+rows = [(base + i * 900_000, 10 + i * 0.01, 1, 10 + i * 0.01) for i in range(80)]
+rows[-1] = (rows[-1][0], 20, 8, 20)
+for i in range(76, 80):
+    rows[i] = (rows[i][0], rows[i][1] if i < 79 else 20, 8, rows[i][3] if i < 79 else 20)
 snap = {"bid": {"AAA-USDT": 50, "BBB-USDT": 20}, "ask": {"AAA-USDT": 50.1, "BBB-USDT": 20},
         "uni": ["BBB-USDT"], "c": {"BBB-USDT": rows, "AAA-USDT": rows}}
 st = {"alkac": {"on": True, "since": 1, "rules": alkac.RULES}}

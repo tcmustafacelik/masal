@@ -20,35 +20,43 @@ def _closes(rows):
     return out
 
 
-def _hour_rows(rows, close_ts, bar_ms):
-    """15 dk mumları saatlik kapanışa indirger. Ölçüm saatlik mumla yapıldı; canlı 15 dk pencerede 16 mum 4 saattir.
-    close_ts: Spot mum zamanı kapanış anıdır. Global mum zamanı açılıştır. Bitmemiş saat alınmaz."""
-    buckets, vols = {}, {}
-    for r in rows or []:
+def _hour_rows(rows, close_ts, bar_ms, highs=None, vols=None):
+    """15 dk mumları saatlik muma indirger: (saat, kapanış, hacim, en yüksek).
+    Saat ancak kapanış dilimi geldiyse alınır; eksik son 15 dk ile saat kapanmış sayılmaz.
+    close_ts: Spot mum zamanı kapanış anıdır. Global mum zamanı açılıştır."""
+    buckets = {}
+    for i, r in enumerate(rows or []):
         if not isinstance(r, (list, tuple)) or len(r) < 2:
             continue
         try:
             ts = int(r[0])
-            px = float(r[1] if len(r) == 2 or not close_ts else r[1])
-            if close_ts:
-                px = float(r[1])
-            elif len(r) >= 4 and len(r) != 3:
-                px = float(r[3])
-            else:
-                px = float(r[1])
-            vol = float(r[2]) if len(r) >= 3 and not close_ts else 0.0
-        except (TypeError, ValueError):
+            px = float(r[1])
+            hi = float(highs[i]) if highs is not None and i < len(highs) else (float(r[3]) if len(r) > 3 else px)
+            vol = float(vols[i]) if vols is not None and i < len(vols) else (float(r[2]) if len(r) > 2 else 0.0)
+        except (TypeError, ValueError, IndexError):
             continue
         open_ts = ts - bar_ms if close_ts else ts
         hour = open_ts // 3_600_000
-        buckets[hour] = px
-        vols[hour] = vols.get(hour, 0.0) + vol
+        b = buckets.setdefault(hour, {"c": px, "h": hi, "v": 0.0, "slots": set()})
+        b["c"] = px
+        b["h"] = max(b["h"], hi)
+        b["v"] += vol
+        b["slots"].add(open_ts)
     now_h = int(time.time() * 1000) // 3_600_000
-    hours = [h for h in sorted(buckets) if h < now_h]
-    return [(h * 3_600_000, buckets[h], vols.get(h, 0.0)) for h in hours]
+    out = []
+    for h in sorted(buckets):
+        if h >= now_h:
+            continue
+        last_open = h * 3_600_000 + 3_600_000 - bar_ms
+        if last_open not in buckets[h]["slots"]:
+            continue
+        b = buckets[h]
+        out.append((h * 3_600_000, b["c"], b["v"], b["h"]))
+    return out
 
 
 def _fire(closes, look, mode):
+    """Eski kapanış kırılımı. Saatlik satır verilirse _fire_h kullanılır."""
     if len(closes) < look + 1:
         return False
     window = closes[-(look + 1):-1]
@@ -57,6 +65,21 @@ def _fire(closes, look, mode):
         sma = sum(window) / len(window)
         return last < sma * 0.988
     return last > max(window)
+
+
+def _fire_h(hours, look, mode):
+    """Ölçülen kural: kapanış önceki saatlerin en yükseğini aşar ve saatlik hacim ortalamanın 1,3 katıdır (dipte 0,8)."""
+    if len(hours) < look + 1:
+        return False
+    window = hours[-(look + 1):-1]
+    last = hours[-1]
+    avg = sum(x[2] for x in window) / look
+    if avg <= 0:
+        return False
+    if mode == "dip":
+        sma = sum(x[1] for x in window) / look
+        return last[1] < sma * 0.988 and last[2] > 0.8 * avg
+    return last[1] > max(x[3] for x in window) and last[2] > 1.3 * avg
 
 
 _SEEN = {}  # (masa, coin) -> son karar verilen mum. Aynı mumda kapanan coin yeniden alınmaz.
@@ -107,13 +130,10 @@ def _bar(rows):
 
 
 def _fresh(desk, coin, bar):
+    """Bu saatte karar verilmiş mi. Kayıt ancak alım kabul edilince yazılır."""
     if not bar:
         return True
-    key = (desk, coin)
-    if _SEEN.get(key) == bar:
-        return False
-    _remember(desk, coin, bar)
-    return True
+    return _SEEN.get((desk, coin)) != bar
 
 
 def _age_h(ts_ms, since):
@@ -170,29 +190,38 @@ def spot(live, series, state):
             continue
         if config.banned("spot", inst):
             continue
-        hourly = _hour_rows(bars, True, bar_ms)
-        closes = [c for _, c, _ in hourly]
-        if not _fire(closes, int(r["look"]), r["mode"]):
-            continue
-        if not _safe_spot(live, inst, closes, r):
-            continue
-        if not _fresh("spot", inst, hourly[-1][0] if hourly else 0):
+        if _opp_short(state, inst.split("-")[0]):
             continue
         try:
             from . import okx
-            px = okx.ASK.get(inst) or closes[-1]
+            hourly = _hour_rows(bars, True, bar_ms, okx.HI.get(inst), okx.VOL.get(inst))
         except Exception:
-            px = closes[-1]
+            hourly = _hour_rows(bars, True, bar_ms)
+        if not _fire_h(hourly, int(r["look"]), r["mode"]):
+            continue
+        if not _safe_spot(live, inst, r):
+            continue
+        bar = hourly[-1][0] if hourly else 0
+        if not _fresh("spot", inst, bar):
+            continue
+        try:
+            from . import okx
+            px = okx.ASK.get(inst) or hourly[-1][1]
+        except Exception:
+            px = hourly[-1][1]
         amt = live._lot(0) if live.s.get("key") == "grid" else float((live.risk or {}).get("trade_size") or 0)
+        if not live._room(amt):
+            continue
         if live._buy(ts, inst, px, amt, "Al-kaç kırılım"):
+            _remember("spot", inst, bar)
             pos = live.s["positions"].get(inst)
             if pos:
                 pos["ak"] = True
             held += 1
 
 
-def _safe_spot(live, inst, closes, rule):
-    """Al-kaç Spot: haber, eşitleme, fark ve ücret. Eski kademe / piyasa kapısı uygulanmaz."""
+def _safe_spot(live, inst, rule):
+    """Al-kaç Spot: haber, eşitleme, fark ve ücret. 15 dk hacim kapısı ölçülen saatlik hacmin yerini tutmaz."""
     from . import gates, haber, okx
     if live.s.get("key_wait"):
         return False
@@ -203,23 +232,17 @@ def _safe_spot(live, inst, closes, rule):
         return False
     if okx.SPREAD.get(inst, 0) > config.MAX_BUY_SPREAD:
         return False
-    vols = okx.VOL.get(inst)
-    g = gates.check(closes, vols, is_btc=inst.endswith("BTC-USDT") or inst.startswith("BTC-"),
-                    tp=float(rule.get("tp") or 0), fee=config.FEE_RATE, slip=config.SLIPPAGE, market=False)
-    return g is None
+    return gates.fee_ok(float(rule.get("tp") or 0), config.FEE_RATE, config.SLIPPAGE)
 
 
-def _safe_gspot(G, inst, rows, rule):
+def _safe_gspot(G, inst, rule):
     from . import gates, haber
     if G.get("short_ts"):
         return False
     hb, _why = haber.banned(inst)
     if hb:
         return False
-    vols = [x[2] for x in rows if isinstance(x, (list, tuple)) and len(x) > 2]
-    g = gates.check(None, vols[-gates.VOL_N - 1:] if vols else None, is_btc=inst == "BTC-USDT",
-                    tp=float(rule.get("tp") or 0), fee=0.001, slip=0.0005, market=False)
-    return g is None
+    return gates.fee_ok(float(rule.get("tp") or 0), 0.001, 0.0005)
 
 
 def _opp_short(state, coin):
@@ -275,20 +298,21 @@ def gspot_acts(G, c, snap, base, can_buy, ts, state, avoid=()):
             continue
         rows = (snap.get("c") or {}).get(inst) or []
         hourly = _hour_rows(rows, False, 900_000)
-        closes = [c for _, c, _ in hourly]
         a = ask.get(inst)
         b = (snap.get("bid") or {}).get(inst) or 0
         if a and b and a > 0 and (a - b) / a > 0.01:
             continue
-        if not a or not _fire(closes, int(r["look"]), r["mode"]):
+        if not a or not _fire_h(hourly, int(r["look"]), r["mode"]):
             continue
-        if not _safe_gspot(G, inst, rows, r):
+        if not _safe_gspot(G, inst, r):
             continue
-        if not _fresh("gspot", inst, hourly[-1][0] if hourly else 0):
+        bar = hourly[-1][0] if hourly else 0
+        if not _fresh("gspot", inst, bar):
             continue
         amt = max(5.0, round(float(base or 0) * 0.12, 2))
         if amt < 5 or amt > cash or used + amt > room + 0.01:
             continue
+        _remember("gspot", inst, bar)
         acts.append(("buy", inst, amt, "Al-kaç kırılım", a))
         cash -= amt
         used += amt
@@ -331,13 +355,21 @@ def lev(L, state, snap, px, ts, cfg):
             why = "Al-kaç süre"
         if why:
             kaldirac._close(L, c, x, ts, why, cfg)
-    if cfg.get("hold") and not cfg.get("ak_open"):
+    if cfg.get("hold"):
         return
     if L.get("halt") or cfg.get("port_hold"):
         return
     coins = list(cfg.get("coins") or [])
     for c in coins:
         if c in (L.get("positions") or {}) or config.banned("lev", c):
+            continue
+        if c in (((state.get("denr") or {}).get("pos") or {})):
+            continue
+        try:
+            from . import haber
+            if haber.banned(c)[0]:
+                continue
+        except Exception:
             continue
         hisse = c in kaldirac.HISSE
         if hisse and cfg.get("hisse_hold"):
@@ -362,13 +394,15 @@ def lev(L, state, snap, px, ts, cfg):
         if kaldirac._seans(c, None if not L.get("replay") else ts):
             continue
         cross_ok = config.CROSS_OK and not alkac.on()
-        if side < 0 and not cross_ok and f"{c}-USDT" in ((state.get("gspotr") or {}).get("positions") or {}):
+        held_tr = {i.split("-")[0] for i in ((state.get("live") or {}).get("positions") or {})}
+        if side < 0 and not cross_ok and (f"{c}-USDT" in ((state.get("gspotr") or {}).get("positions") or {}) or c in held_tr):
             continue
         other = ((state.get("denr") or {}).get("pos") or {}) if not hisse else {}
         op = other.get(c) if isinstance(other, dict) else None
         if isinstance(op, dict) and (op.get("side") or 0) * side < 0 and not cross_ok:
             continue
-        if not _fresh("lev", c, _bar(rows)):
+        bar = _bar(rows)
+        if not _fresh("lev", c, bar):
             continue
         k = {"atr": max(px[c] * r["sl"], 1e-9)}
         # kaldıraç masanın kendi ayarı (real_lev); RULES içindeki lev yalnız ölçüm notudur
@@ -376,6 +410,7 @@ def lev(L, state, snap, px, ts, cfg):
         kaldirac._enter(L, c, side, k, px[c], {**cfg, "sl_atr": 1, "tp_atr": r["tp"] / r["sl"]}, lev_n, ts, "Al-kaç kırılım")
         p = (L.get("positions") or {}).get(c)
         if p:
+            _remember("lev", c, bar)
             p["stop"] = p["entry"] * (1 - side * r["sl"])
             p["tp"] = p["entry"] * (1 + side * r["tp"])
             p["ak"] = True

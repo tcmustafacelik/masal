@@ -133,7 +133,7 @@ def _fetch(held, n_coins):
                     lim = 300 if not have or len(have) < WARM else 10
                     r = _get(f"/api/v5/market/candles?instId={i}&bar=15m&limit={lim}")
                     r = [x for x in r if x[8] == "1"]  # yalnız kapanmış mumlar
-                    out[i] = [(int(x[0]), float(x[4]), float(x[6])) for x in reversed(r)]  # (ts, kapanış, hacim coin)
+                    out[i] = [(int(x[0]), float(x[4]), float(x[6]), float(x[2])) for x in reversed(r)]  # (ts, kapanış, hacim, en yüksek)
                 except Exception as e:
                     errs.append(f"{i}: {e}")
             with ThreadPoolExecutor(6) as pool:

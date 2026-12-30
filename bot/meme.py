@@ -1007,7 +1007,7 @@ def step(state, S):
             reason = f"zarar kes %{gain:.0f}"
         elif L["on"] and pos.get("be") and gain <= 0:
             reason = f"başa baş stopu (zirve {config.pct_s(peak_gain)}, fiyat alışa döndü)"
-        elif peak_gain >= cfg["trail_from"] and price <= pos["peak"] * (1 - trail_of(cfg, pos) / 100):
+        elif not cfg.get("_alkac") and peak_gain >= cfg["trail_from"] and price <= pos["peak"] * (1 - trail_of(cfg, pos) / 100):
             reason = f"iz süren stop (zirveden %{(1 - price / pos['peak']) * 100:.0f} geri)"
         elif want > sold + 0.01:
             reason = f"kâr al %{gain:.0f}"

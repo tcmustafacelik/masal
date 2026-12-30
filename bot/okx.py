@@ -203,6 +203,7 @@ def tl_factor(inst):
 
 
 VOL = {}  # coin başına kapanmış mumların hacmi (Bekçi'nin hacim patlaması kontrolü)
+HI = {}  # coin başına kapanmış mumların en yükseği (Al-kaç saatlik kırılımı)
 SPREAD = {}  # son fiyat çekiminde her paritenin alış-satış farkı (oran); Bekçi kayma kontrolünde kullanır
 ASK = {}     # anlık en iyi satış fiyatı (TL karşılığı): alım bu fiyattan olur
 BID = {}     # anlık en iyi alış fiyatı (TL karşılığı): satış bu fiyattan olur
@@ -273,14 +274,16 @@ def universe(q=None):
     return [inst for _, inst in rows[: config.MAX_SYMBOLS]]
 
 
-def candles(inst, limit=100, retries=3, vol_out=None):
+def candles(inst, limit=100, retries=3, vol_out=None, hi_out=None):
     """Son kapanmış mumlar, eskiden yeniye. Her öğe: (ts_ms, close).
-    vol_out verilirse hacimler VOL yerine oraya yazılır (arka plan çekimi: mumlarla birlikte tek adımda yayınlanır)."""
+    vol_out / hi_out verilirse hacim ve en yüksek VOL / HI yerine oraya yazılır (arka plan çekimi)."""
     data = _get("/api/v5/market/candles", {"instId": inst, "bar": config.BAR, "limit": limit}, retries=retries)
     k = tl_factor(inst)  # fiyatlar TL karşılığıyla tutulur
-    out = [(int(r[0]) + BAR_MS, float(r[4]) * k) for r in data if r[8] == "1"]  # sadece kapanmış mumlar; zaman = kapanış
-    (VOL if vol_out is None else vol_out)[inst] = [float(r[5]) for r in sorted(data, key=lambda r: int(r[0])) if r[8] == "1"]  # hacim (eskiden yeniye)
-    return sorted(out)
+    closed = [r for r in sorted(data, key=lambda r: int(r[0])) if r[8] == "1"]
+    out = [(int(r[0]) + BAR_MS, float(r[4]) * k) for r in closed]  # zaman = kapanış
+    (VOL if vol_out is None else vol_out)[inst] = [float(r[5]) for r in closed]
+    (HI if hi_out is None else hi_out)[inst] = [float(r[2]) * k for r in closed]
+    return out
 
 
 def history(inst, bars=720, full_out=None):
