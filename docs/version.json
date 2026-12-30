@@ -1,10 +1,17 @@
 {
-  "version": "1.215.4",
+  "version": "1.215.5",
   "date": "2026-12-30",
   "notes": [
-    "Bildirim zili ilk boyamada yerinde durur; Canlı saati ve mod düğmesi yüklenirken kaymaz."
+    "Zil yükleme bitene kadar yerinde kalır. Bulut ilk boyamada eşitlenmiş görünür ve ilk açılışta dönmez."
   ],
   "history": [
+    {
+      "version": "1.215.5",
+      "date": "2026-12-30",
+      "notes": [
+        "Zil yükleme bitene kadar yerinde kalır. Bulut ilk boyamada eşitlenmiş görünür ve ilk açılışta dönmez."
+      ]
+    },
     {
       "version": "1.215.4",
       "date": "2026-12-30",
@@ -116,13 +123,6 @@
       "date": "2026-12-29",
       "notes": [
         "Simya ve Futures'ta cüzdan geç güncellenince olabilecek yanlış satış ve yanlış sayım önlendi."
-      ]
-    },
-    {
-      "version": "1.210.4",
-      "date": "2026-12-29",
-      "notes": [
-        "Simya'da eldeki tokene ekleme yapınca yanlış zarar kes satışı önlendi; İşlem geçmişinin İngilizcesi tamamlandı."
       ]
     }
   ]

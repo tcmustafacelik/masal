@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.215.4';
+const APP_VERSION = '1.215.5';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -339,6 +339,7 @@ async function openLive(s) {
         }
         pw = '';
         localStorage.removeItem('masal_pw');
+        nKnown = true;
         nTopic = '';
         nBadge();
         toast('Şifre uyuşmadı, gerçek hesap kilitli kaldı');
@@ -475,7 +476,7 @@ async function load_(quiet) {
     offlineData = false;
     clearTimeout(retryTimer);
     const btn = document.getElementById('reload');
-    if (!quiet)
+    if (!quiet && S)
         btn.classList.add('spin');
     const err = document.getElementById('err');
     err.style.display = 'none';
@@ -747,6 +748,10 @@ function render() {
             const mc = 'mode' + (halt || stopAll() ? ' halt' : ' real');
             if (m.className !== mc)
                 m.className = mc;
+            try {
+                localStorage.setItem('masal_mode', halt || stopAll() ? 'halt' : 'real');
+            }
+            catch (e) { }
         }
         setH(m, halt ? `<span class="mi">${ic('i-stop')}</span><span><b>Durdu</b><small>Acil fren</small></span>`
             : stopAll() ? `<span class="mi">${ic('i-pause')}</span><span><b>Durduruldu</b><small>Bütün masalar</small></span>`
@@ -1908,7 +1913,8 @@ function cloudUI() {
     const b = document.getElementById('reload');
     if (!b)
         return;
-    const off = syncBad || !syncOk || Date.now() - syncOk > 90000;
+    const wait = !syncOk && !syncBad;
+    const off = syncBad || (!wait && Date.now() - syncOk > 90000);
     b.classList.toggle('cok', !off);
     b.classList.toggle('coff', off);
     b.querySelector('use').setAttribute('href', off ? '#i-cloud-off' : '#i-cloud');
@@ -1919,7 +1925,7 @@ function openCloud() {
     const q = document.getElementById('qsh');
     q.dataset.n = '';
     qHead('i-cloud', 'Kapat');
-    const off = syncBad || !syncOk || Date.now() - syncOk > 90000, p = (n) => String(n).padStart(2, '0');
+    const wait = !syncOk && !syncBad, off = syncBad || (!wait && Date.now() - syncOk > 90000), p = (n) => String(n).padStart(2, '0');
     const tm = (t) => { if (!t)
         return '—'; const d = new Date(t); return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
     document.getElementById('qTitle').textContent = 'Bulut eşitleme';
@@ -1934,7 +1940,7 @@ function openCloud() {
     document.getElementById('syncNow').onclick = async () => { q.hidden = true; await load(); toast(syncBad ? 'Eşitlenemedi, bağlantını kontrol et' : 'Eşitlendi'); };
 }
 const NOTES = [];
-let nES = null, nTopic = '', nHours = +(localStore('masal_nh') || 24), nCat = '';
+let nES = null, nTopic = '', nKnown = false, nHours = +(localStore('masal_nh') || 24), nCat = '';
 const nRule = (m) => /^(?:(?:Kural yenileyici|Global yenileyici|Spot yenileyici|Kurallar|Rule refresher|Global refresher|Spot refresher|Rules) ·|Hisse yeni girişi (?:açıldı|kapandı)|Simya yeni alımı (?:açıldı|durdu)|Simya bekçisi |Stocks: new entries |Simya: new buys |Simya guard)/.test(String(m.title));
 const nSeen = () => +(localStore('masal_nseen') || 0);
 const nClr = () => Math.max(+(S?.settings?.notify?.cleared || 0), +(localStore('masal_nclr') || 0));
@@ -1968,11 +1974,28 @@ function nBadge() {
     const b = document.getElementById('bellBtn'), n = document.getElementById('bellN');
     if (!b)
         return;
+    if (!nKnown) {
+        let keep = false;
+        try {
+            keep = localStorage.getItem('masal_bell') === '1' && !!pw && !isGuest();
+        }
+        catch (e) { }
+        if (keep)
+            b.hidden = false;
+        const k = keep ? nVisible().filter(m => m.time > nSeen()).length : 0;
+        if (n) {
+            n.hidden = !k;
+            n.textContent = k > 9 ? '9+' : String(k);
+        }
+        return;
+    }
     const on = !!nTopic && !!pw && !isGuest();
     b.hidden = !on;
     const k = on ? nVisible().filter(m => m.time > nSeen()).length : 0;
-    n.hidden = !k;
-    n.textContent = k > 9 ? '9+' : String(k);
+    if (n) {
+        n.hidden = !k;
+        n.textContent = k > 9 ? '9+' : String(k);
+    }
     try {
         if (on)
             localStorage.setItem('masal_bell', '1');
@@ -1988,6 +2011,7 @@ function nBadge() {
 let nBusy = false;
 async function startNotes() {
     if (!pw) {
+        nKnown = true;
         nTopic = '';
         nBadge();
         return;
@@ -1999,11 +2023,13 @@ async function startNotes() {
         const st = (S?.settings?.notify ? S.settings : await setOpen(await tfetch(await ayarRaw()).then(r => r.json())));
         const tp = st?.notify?.topic;
         if (!st?.notify?.enabled || !tp) {
+            nKnown = true;
             nTopic = '';
             nBadge();
             return;
         }
         nTopic = typeof tp === 'object' ? await unseal(tp, pw) : String(tp);
+        nKnown = true;
     }
     catch (e) {
         return;
@@ -2161,7 +2187,15 @@ function renderNow(x) {
 }
 function updLine() {
     const p = (n, l = 2) => String(n).padStart(l, '0');
-    const lt = Math.max(lastTick, lvTick), live = lt ? (() => { const d = new Date(lt); return `<b class="up">● Canlı ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}</b> · `; })() : '<b class="up">● Canlı --:--:--</b> · ';
+    const lt = Math.max(lastTick, lvTick, +((() => { try {
+        return localStorage.getItem('masal_live') || 0;
+    }
+    catch (e) {
+        return 0;
+    } })())), live = lt ? (() => { const d = new Date(lt); try {
+        localStorage.setItem('masal_live', String(lt));
+    }
+    catch (e) { } return `<b class="up">● Canlı ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}</b> · `; })() : '<b class="up">● Canlı --:--:--</b> · ';
     let bot = 'Bot henüz çalışmadı';
     if (S?.updated) {
         const sec = Math.max(0, Math.round((Date.now() - S.updated) / 1000));
@@ -5630,6 +5664,7 @@ function renderConn0() {
     const u = document.getElementById('unlink');
     if (u)
         u.onclick = () => { token = ''; localStorage.removeItem('masal_token'); if (!pw) {
+            nKnown = true;
             nTopic = '';
             nBadge();
         } renderConn(); };

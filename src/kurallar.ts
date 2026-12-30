@@ -142,7 +142,7 @@ async function kmLoad(force?: boolean) {
 }
 /** Her veri yenilemesinde (app.ts render): başlıktaki rozet, açık ekranın çizimi */
 function kmTick() {
-  const b = document.getElementById('kuralN'); if (b) b.hidden = !KM_WHO.some(w => kmK().pend?.[w]);
+  const b = document.getElementById('kuralN'); if (b) { const on = KM_WHO.some(w => kmK().pend?.[w]); b.hidden = !on; try { if (on) localStorage.setItem('masal_kdot', '1'); else localStorage.removeItem('masal_kdot'); } catch (e) {} }
   for (const w of KM_WHO) {const k = kmK(), s = KM_SENT[w] || 0; // bot isteği gördüyse (sırada / sonuç / yanıt) "gönderildi" beklemesi biter
     if (s && (k.q?.[w] || (+k.pend?.[w]?.t || 0) * 1000 > s - 5000 || (+k.msg?.[w]?.t || 0) * 1000 > s - 5000)) KM_SENT[w] = 0
     if (KM_STOP[w] && (!k.q?.[w] || Date.now() - KM_STOP[w] > 300000)) KM_STOP[w] = 0} // bot sıradan düşürdü: "Durduruldu" yazısı bot mesajından gelir
