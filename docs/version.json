@@ -1,12 +1,21 @@
 {
-  "version": "1.220.0",
+  "version": "1.221.0",
   "date": "2026-12-30",
   "notes": [
-    "Spot ve Global'de borsadaki stop kaldırılmadan yerinde taşınır; borsa kabul etmezse eski yol çalışır",
-    "Ters pozisyon izni ilgili iki masanın Al-kaç anahtarına bağlı",
-    "ntfy sınırı dolunca bildirim silinmez, sonra tek mesajda gelir"
+    "Spot ve Global masasının alım, satış ve reddi günlükte izlenir; sinyal gelip alınmadıysa sebebi yazılır (tutarlar gizli)",
+    "Oturum sonunda botun nadiren çökmesine yol açabilecek hata giderildi",
+    "Al-kaç kuralı eskisine döndürülünce borsadaki stop beklemeden taşınır"
   ],
   "history": [
+    {
+      "version": "1.221.0",
+      "date": "2026-12-30",
+      "notes": [
+        "Spot ve Global masasının alım, satış ve reddi günlükte izlenir; sinyal gelip alınmadıysa sebebi yazılır (tutarlar gizli)",
+        "Oturum sonunda botun nadiren çökmesine yol açabilecek hata giderildi",
+        "Al-kaç kuralı eskisine döndürülünce borsadaki stop beklemeden taşınır"
+      ]
+    },
     {
       "version": "1.220.0",
       "date": "2026-12-30",
@@ -109,15 +118,6 @@
         "Kurallar, Ayarlar ve Kasalar Al-kaç açıkken botun gerçek kuralını ve paranın nerede durduğunu yazar.",
         "Aynı mum koruması kayıtta durur; Al-kaç hatasında eski stratejiye dönülmez.",
         "Bağımsız borsa okumaları birlikte sorulur; uygulama betikleri önceden iner."
-      ]
-    },
-    {
-      "version": "1.214.0",
-      "date": "2026-12-30",
-      "notes": [
-        "Atılım pozisyonu elle kapatılır, eklenir ve radardan açılır.",
-        "Atılım ekranı öteki masalarla aynı düzende; tutarların TL karşılığı görünür.",
-        "Al-kaç açıkken Atılım çıkış yazısı kâr, zarar ve süre kuralını söyler."
       ]
     }
   ]

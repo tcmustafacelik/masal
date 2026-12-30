@@ -164,4 +164,5 @@ chk(abs(G._got({}, "BTC", R["pos"]["BTC"]) - .33) < 1e-9, "1/3 satıldıysa alı
 
 print("EKSİK", bad) if bad else None
 print(f"SONUÇ {ok} / {ok + len(bad)}")
-sys.exit(1 if bad else 0)
+sys.stdout.flush()
+os._exit(1 if bad else 0)  # arka planda ağ okuyan iş parçacığı sürerken olağan kapanış bazen çöküyor (1.221.0)

@@ -95,6 +95,28 @@ def _remember(desk, coin, bar):
             bag.pop(old, None)
 
 
+_TOLD = {}  # günlüğe yazılanlar: (masa,) -> son durum · (masa, coin, saat) -> 1
+
+
+def durum(desk, why):
+    """Masanın yeni alıma açık mı kapalı mı olduğu, yalnız değişince günlüğe yazılır (günlük herkese açık: tutar yazılmaz)."""
+    if _TOLD.get((desk,)) != why:
+        _TOLD[(desk,)] = why
+        print(f"{desk}: Al-kaç yeni alıma " + (f"kapalı · {why}" if why else "açık"))
+
+
+def engel(desk, inst, bar, why):
+    """Sinyal geldi ama alım yapılmadı: sebebi o saat için bir kez günlüğe yazılır."""
+    k = (desk, inst, bar)
+    if k in _TOLD:
+        return
+    if len(_TOLD) > 500:
+        for x in [x for x in _TOLD if len(x) > 1]:
+            del _TOLD[x]
+    _TOLD[k] = 1
+    print(f"{desk} ENGEL {inst.split('-')[0]}: {why}")
+
+
 def _bar(rows):
     if not rows:
         return 0
@@ -159,6 +181,7 @@ def spot(live, series, state):
             if getattr(live, "armed", False) and len(((live.s.get("positions") or {}).get(inst) or {}).get("lots") or []) == n0:
                 # olmayan satış her turda yeniden denenmez: her deneme borsadaki stopu kaldırır (run.instant_sells ile aynı kural)
                 _WAIT[inst] = time.monotonic() + 15
+    durum("Spot", _spot_kapali(live, r))
     if live.s.get("halted") or live.s.get("paused") or live.s.get("port_hold") or live.s.get("blocked_today"):
         return
     if not live._can_open():
@@ -170,8 +193,6 @@ def spot(live, series, state):
             continue
         if config.banned("spot", inst):
             continue
-        if _opp_short(state, inst.split("-")[0]):
-            continue
         try:
             from . import okx
             hourly = _hour_rows(bars, True, bar_ms, okx.HI.get(inst), okx.VOL.get(inst))
@@ -179,10 +200,12 @@ def spot(live, series, state):
             hourly = _hour_rows(bars, True, bar_ms)
         if not _fire_h(hourly, int(r["look"]), r["mode"]):
             continue
-        if not _safe_spot(live, inst, r):
-            continue
         bar = hourly[-1][0] if hourly else 0
         if not _fresh("spot", inst, bar):
+            continue
+        why = "ters pozisyon var" if _opp_short(state, inst.split("-")[0]) else _why_spot(live, inst, r)
+        if why:
+            engel("Spot", inst, bar, why)
             continue
         try:
             from . import okx
@@ -191,6 +214,7 @@ def spot(live, series, state):
             px = hourly[-1][1]
         amt = live._lot(0) if live.s.get("key") == "grid" else float((live.risk or {}).get("trade_size") or 0)
         if not live._room(amt):
+            engel("Spot", inst, bar, "masanın kullanım payı dolu")
             continue
         if live._buy(ts, inst, px, amt, "Al-kaç kırılım"):
             _remember("spot", inst, bar)
@@ -198,31 +222,43 @@ def spot(live, series, state):
             if pos:
                 pos["ak"] = True
             held += 1
+        else:
+            engel("Spot", inst, bar, "alım kabul edilmedi")
 
 
-def _safe_spot(live, inst, rule):
-    """Al-kaç Spot: haber, eşitleme, fark ve ücret. 15 dk hacim kapısı ölçülen saatlik hacmin yerini tutmaz."""
+def _spot_kapali(live, r):
+    """Spot neden yeni alım yapamaz (boş: yapabilir). Kararı vermez, live._can_open ile aynı şartları yazıya döker."""
+    s = live.s
+    for k, t in (("halted", "zarar sınırı durdurdu"), ("paused", "masa duraklatıldı"), ("port_hold", "portföy freni"),
+                 ("blocked_today", "günlük zarar sınırı"), ("key_wait", "OKX anahtarı bekleniyor"), ("yen_hold", "yenileyici kapalı tutuyor")):
+        if s.get(k):
+            return t
+    if len(s.get("positions") or {}) >= r["coins"]:
+        return "coin sayısı dolu"
+    return "" if live._can_open() else "masada yeterli nakit yok"
+
+
+def _why_spot(live, inst, rule):
+    """Al-kaç Spot: haber, eşitleme, fark ve ücret (boş: engel yok). 15 dk hacim kapısı ölçülen saatlik hacmin yerini tutmaz."""
     from . import gates, haber, okx
     if live.s.get("key_wait"):
-        return False
+        return "OKX anahtarı bekleniyor"
     if any(k in (live.s.get("positions") or {}) for k in (live.s.get("missing") or {})):
-        return False
-    hb, _why = haber.banned(inst)
-    if hb:
-        return False
+        return "kayıt borsayla eşitleniyor"
+    if haber.banned(inst)[0]:
+        return "haber yasağı"
     if okx.SPREAD.get(inst, 0) > config.MAX_BUY_SPREAD:
-        return False
-    return gates.fee_ok(float(rule.get("tp") or 0), config.FEE_RATE, config.SLIPPAGE)
+        return "alış satış farkı yüksek"
+    return "" if gates.fee_ok(float(rule.get("tp") or 0), config.FEE_RATE, config.SLIPPAGE) else "kâr yüzdesi ücreti karşılamıyor"
 
 
-def _safe_gspot(G, inst, rule):
+def _why_gspot(G, inst, rule):
     from . import gates, haber
     if G.get("short_ts"):
-        return False
-    hb, _why = haber.banned(inst)
-    if hb:
-        return False
-    return gates.fee_ok(float(rule.get("tp") or 0), 0.001, 0.0005)
+        return "kayıt borsayla eşitleniyor"
+    if haber.banned(inst)[0]:
+        return "haber yasağı"
+    return "" if gates.fee_ok(float(rule.get("tp") or 0), 0.001, 0.0005) else "kâr yüzdesi ücreti karşılamıyor"
 
 
 def _opp_short(state, coin):
@@ -272,25 +308,23 @@ def gspot_acts(G, c, snap, base, can_buy, ts, state, avoid=()):
     for inst in list(snap.get("uni") or []):
         if held >= r["coins"] or (inst in (G.get("positions") or {}) and inst not in sold) or inst in (G.get("pending") or {}):
             continue
-        if inst in avoid or config.banned("gspot", inst):
-            continue
-        if _opp_short(state, inst.split("-")[0]):
+        if config.banned("gspot", inst):
             continue
         rows = (snap.get("c") or {}).get(inst) or []
         hourly = _hour_rows(rows, False, 900_000)
         a = ask.get(inst)
         b = (snap.get("bid") or {}).get(inst) or 0
-        if a and b and a > 0 and (a - b) / a > 0.01:
-            continue
         if not a or not _fire_h(hourly, int(r["look"]), r["mode"]):
-            continue
-        if not _safe_gspot(G, inst, r):
             continue
         bar = hourly[-1][0] if hourly else 0
         if not _fresh("gspot", inst, bar):
             continue
         amt = max(5.0, round(float(base or 0) * 0.12, 2))
-        if amt < 5 or amt > cash or used + amt > room + 0.01:
+        why = "ters pozisyon var" if inst in avoid or _opp_short(state, inst.split("-")[0]) else \
+            "alış satış farkı yüksek" if b and (a - b) / a > 0.01 else _why_gspot(G, inst, r) or \
+            ("masada yeterli nakit yok" if amt > cash else "masanın kullanım payı dolu" if used + amt > room + 0.01 else "")
+        if why:
+            engel("Global", inst, bar, why)
             continue
         _remember("gspot", inst, bar)
         acts.append(("buy", inst, amt, "Al-kaç kırılım", a))

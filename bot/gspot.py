@@ -205,6 +205,10 @@ def new_state(cash):
 def _note(G, kind, text, ts=None):
     G["log"].append([ts or int(time.time() * 1000), kind, text])
     G["log"] = G["log"][-80:]
+    if not G.get("scan"):
+        # öteki masalar gibi günlükte izlensin: herkese açık, tutar ve coin miktarını loop._Mask gizler (birimine bakar).
+        # Eşleştirme notu birimsiz miktar ve bakiye taşır: sayıları burada hepten gizlenir
+        print("[gspot]", re.sub(r"\d[\d.,]*(?:e[+\-]?\d+)?", "•••", text) if "→" in text or "(kayıtta" in text else text)
     if kind in ("buy", "exit") and not G.get("scan"):
         G.setdefault("out", []).append([kind, text])  # telefona alım/satım bildirimi (step'te gönderilir)
 
@@ -729,15 +733,15 @@ def _guard_amend(ex, inst, g, px):
         if _rejected(e):
             if re.search(r"512(7[6-9]|80)\b", str(e)):
                 return str(e)[:90]
-            print("Global spot: borsa stopu yerinde değiştirmedi, kaldırılıp yeniden konuyor:", str(e)[:120])
+            print(f"Global spot: {inst.split('-')[0]} borsa stopu yerinde değiştirmedi, kaldırılıp yeniden konuyor:", str(e)[:120])
             return None
-        print("Global spot: stop taşıma yanıtı belirsiz, borsadan okunuyor:", str(e)[:120])  # işlenmiş de olabilir
+        print(f"Global spot: {inst.split('-')[0]} stop taşıma yanıtı belirsiz, borsadan okunuyor:", str(e)[:120])  # işlenmiş de olabilir
     for n in range(4):
         a = _algo(ex, aid=g["id"])
         if not a or a.get("state") not in ("live", "pause"):
             return None  # tetiklenmiş / kalkmış: kaldırma yolu sonucu kayda geçirir
         if abs(float(a.get("slTriggerPx") or 0) - trig) <= max(tick, trig * 1e-5):
-            print("Global spot: borsa stopu yerinde taşındı")
+            print(f"Global spot: {inst.split('-')[0]} borsa stopu yerinde taşındı")
             return ""
         time.sleep(0.4)
     return None
@@ -790,6 +794,7 @@ def _guard_job(ex, job):
         return {"ok": False, "fail": str(e), "bare": True}  # eski stop kalktı, yenisi konamadı: çabuk yeniden denenir
     if aid:
         _GLIVE[inst] = aid
+        print(f"Global spot: {inst.split('-')[0]} borsa stopu kondu" + (" (yeni yer reddedildi, eski yerinde)" if back else ""))
     return {"ok": True, "guard": {"id": aid, "cl": job["gcl"], "qty": q, "px": px} if aid else None, **({"back": back} if back else {})}
 
 
@@ -1669,6 +1674,9 @@ def step(state, S, N=None):
         c["avci_on"], c["avci_trail"] = on, trail
         c["_state"] = state
         can = c["real"] and not R["halt"] and not S.get("paused") and not (isinstance(state.get("port"), dict) and state["port"].get("hold"))
+        if alkac.live(state, "global"):
+            from . import alkac_trade
+            alkac_trade.durum("Global", "" if can else "masa kapalı" if not c["real"] else "zarar sınırı durdurdu" if R["halt"] else "duraklatıldı ya da portföy freni")
         acts = decide(R, c, snap, R["start"], can, ts, _fut_short(state))
         if acts:
             _send(R, acts)

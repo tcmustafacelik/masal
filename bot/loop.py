@@ -546,8 +546,11 @@ class _Mask:
     Satır tamamlanınca süzülür: print("x", tutar, "USDT") her parçayı ayrı yazar; parça parça süzülünce sayı ile
     birimi ayrı düşüp tutar açıkta kalıyordu."""
     import re as _re
-    NUM = _re.compile(r"[+\-−]?[$€₺]\s?\d[\d.,]*|[+\-−]?\d[\d.,]*\s?/\s?\d[\d.,]*"
-                      r"|[+\-−]?\d[\d.,]*\s?(?:[$€₺](?!\s?\d)|(?:USDT|USDC|USD|TL|TRY|EUR|[A-Z]{2,10})\b|sözleşme|kontrat)")
+    NUM = _re.compile(r"[+\-−]?[$€₺]\s?\d[\d.,]*|(?<!OKX )(?<![\d.,])[+\-−]?\d[\d.,]*\s?/\s?\d[\d.,]*"
+                      r"|[+\-−]?\d[\d.,]*(?:e[+\-]?\d+)?\s?(?:[$€₺](?!\s?\d)|(?:USDT|USDC|USD|TL|TRY|EUR|[A-Z]{2,10})\b|sözleşme|kontrat)"
+                      r"|(?<![A-Za-z0-9])[+\-−]?\d[\d.,]*(?:e[+\-]?\d+)? (?=[A-Z0-9]*[A-Z])[A-Z0-9]{1,12}\b"  # "12.5 1INCH", "3 S", "1e-05 ETH"
+                      r"|\d[\d.,]*(?:e[+\-]?\d+)?(?=\s?→\s?\d[\d.,]*(?:e[+\-]?\d+)?\s?(?:USDT|USDC|TL|EUR|sözleşme|kontrat))"  # "12.50 → 3.00 USDT": ilk sayının birimi yok
+                      )
     # ([$€₺](?!\d): "AL G005 $5.00" yazısında coin adının sonundaki rakam "005 $" diye eşleşip asıl tutarı açıkta bırakmasın)
 
     def __init__(self, out):
@@ -584,4 +587,18 @@ if __name__ == "__main__":
     sys.stdout, sys.stderr = _Mask(sys.stdout), _Mask(sys.stderr)
     from . import hata
     hata.install()  # yutulan kod hataları sayılır, telefona bildirilir
-    main()
+    kod = 0
+    try:
+        main()
+    except SystemExit as e:
+        kod = e.code if isinstance(e.code, int) else 0 if e.code is None else 1
+    except KeyboardInterrupt:  # oturum GitHub'dan iptal edildi
+        kod = 130
+    except Exception:
+        traceback.print_exc()
+        kod = 1
+    # Kayıtlar gönderildi. Arka planda ağ okuyan iş parçacığı sürerken Python'un olağan kapanışı bazen çöküyor (SSL; oturum
+    # "başarısız" sayılır, sıradaki 1 dk gecikir): kapanış adımları atlanır, süreç doğrudan biter
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(kod)

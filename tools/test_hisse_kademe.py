@@ -135,4 +135,5 @@ chk(q and not q["sold"] and not q.get("lad_pass"), f"elle katılan hisse {q}")
 print(f"{ok}/{ok + len(bad)} geçti")
 for b in bad:
     print("KALDI:", b)
-sys.exit(1 if bad else 0)
+sys.stdout.flush()
+os._exit(1 if bad else 0)  # arka planda ağ okuyan iş parçacığı sürerken olağan kapanış bazen çöküyor (1.221.0)

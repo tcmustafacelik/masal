@@ -149,7 +149,7 @@ class OkxPrivate:
             if isinstance(e, RuntimeError) and not str(e).startswith("OKX 50"):
                 if PX_RET.search(str(e)):
                     raise
-                print("Spot: borsa stopu yerinde değiştirmedi:", str(e)[:120])
+                print(f"Spot: {inst.split('-')[0]} borsa stopu yerinde değiştirmedi:", str(e)[:120])
                 return False
             print("Spot: stop taşıma yanıtı belirsiz, borsadan okunuyor:", str(e)[:120])  # işlenmiş de olabilir
         for n in range(3):

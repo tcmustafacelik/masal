@@ -262,4 +262,5 @@ chk('e[0] in ("close", "trail", "part")' in src, "part olayı kuyruğa giriyor")
 
 print("EKSİK", bad)
 print(f"SONUÇ {ok} / {ok + len(bad)}")
-sys.exit(1 if bad else 0)
+sys.stdout.flush()
+os._exit(1 if bad else 0)  # arka planda ağ okuyan iş parçacığı sürerken olağan kapanış bazen çöküyor (1.221.0)

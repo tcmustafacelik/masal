@@ -623,7 +623,7 @@ def _split(D, R, c, p, x):
         if lv and new and (moved or chg) or late:
             # OKX yeni pozisyonu açtı. 1.202.0: miktar beklenenle tutmasa da (arada kısmi tasfiye, elle işlem) koruma hemen kurulur
             if not bolunme.fits(n_live, p["contracts"], e["k"], lot):
-                _note(R, "risk", f"GERÇEK {c}: bölünmeden sonra {n_live:g} sözleşme var, beklenen {p['contracts'] / e['k']:g}; "
+                _note(R, "risk", f"GERÇEK {c}: bölünmeden sonra {n_live:g} sözleşme var, beklenen {p['contracts'] / e['k']:g} sözleşme; "
                                  f"koruma borsadaki miktara göre kuruluyor, OKX geçmişinden kontrol et")
             _split_apply(D, R, c, p, x, e["k"], e["id"])
             return "done"
@@ -1302,6 +1302,8 @@ def ak_moves(D, R, rule_of, move):
         tol = 0.005 if same else 0.0002  # bu kuralla açılan işlemde stop sinyal fiyatından kurulur, giriş az farklı dolar
         if not p.get("ak_redo") and all(a and abs(a / b - 1) <= tol for a, b in ((old[0], st), (old[1], tp))):
             p["ak_r"], p["ak_v"] = k, 1
+            for f in ("ak_n", "ak_next", "ak_fk"):
+                p.pop(f, None)
             continue
         if not x or sd * (x - st) <= 0 or sd * (tp - x) <= 0:
             continue
@@ -1320,8 +1322,8 @@ def ak_moves(D, R, rule_of, move):
             p.pop("ak_v", None)
             p["ak_fk"] = k  # bekleme yalnız bu kural için: kullanıcı kuralı değiştirirse hemen denenir
             continue  # kurulamadı: Futures'ta _sync, Atılım'da sonraki tur yeniden dener
-        p.pop("ak_redo", None)
-        p.pop("ak_n", None)
+        for f in ("ak_redo", "ak_n", "ak_next", "ak_fk"):  # yerinde: eski kuralın beklemesi, ona dönülünce engel olmasın
+            p.pop(f, None)
         if res is False:
             p["stop"], p["tp"] = old
             _note(R, "risk", f"{c}: borsadaki zarar durdur / kâr al botun kaydıyla uyuşmuyor; emirlerine dokunulmadı, Al-kaç yüzdesinde satışı bot yapar")

@@ -52,6 +52,7 @@ import time as _t
 X3 = {"jobs": [{"id": "job-test-3", "dir": "g2k", "amt": 10.0, "stage": "new", "ts": 1, "src": "user", "net_ts": _t.time()}], "day_sum": 0}
 ex3 = EX(); T._JOBS.pop("t", None)
 T._clients = lambda: {"g": ex3, "tr": ex3}
+T._balances = lambda *a: None  # gerçek ağa çıkmasın: süren okuma, Python kapanırken testi çökertiyordu (600'de 3)
 try:
     T.step({"xfer": X3}, {"xfer_cancel": ["job-test-3"], "xfer": {}}, N())
 except Exception:
