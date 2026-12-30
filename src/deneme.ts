@@ -164,11 +164,11 @@ function dnRadNo(c: string, side: number, x: DnRad): string {
 function dnRadH(): string {
   const s = dnSet(); if (!s.brk && !s.vwap) return '';
   const P: any[] = dnR()?.positions || [], L = DN_COINS.filter(c => DN_RD.v[c]).map(c => ({c, r: dnRadRow(DN_RD.v[c], s)})).sort((a, b) => +b.r[3] - +a.r[3] || b.r[0] - a.r[0]);
-  const left = Math.max(1, Math.ceil((9e5 - Date.now() % 9e5) / 6e4)), tv = dnTest({...s, vwap: true}, s.lev), can = s.brk || s.fund, ak = typeof akOn === 'function' && akOn('atilim');
+  const left = Math.max(1, Math.ceil((9e5 - Date.now() % 9e5) / 6e4)), tv = dnTest({...s, vwap: true}, s.lev_auto ? DN_HI : s.lev), can = s.brk || s.fund, ak = typeof akOn === 'function' && akOn('atilim');
   return `<h2 class="mh">${ic('i-target')}Sinyal radarı<span class="hsum">karara ${left} dk</span></h2><div class="card dnrd">${L.length ? L.map(({c, r}) => {const o = P.some(p => p.sym === c), no = o ? '' : dnRadNo(c, r[4], DN_RD.v[c]);
     return `<div class="dnrr${r[3] && !o && !no ? ' hot' : ''}${no ? ' no' : ''}"><b>${DN_CN[c] || c}</b><span>${o ? 'işlem açık' : no || (r[3] ? 'şart tamam, kapanış bekleniyor' : r[1])}</span><em>${r[2]}${s.lev_auto && DN_SP[c]?.lev ? ` · ${dnCoinLev(c, DN_RD.v[c])}×` : ''}</em><i class="dnrb"><u style="width:${(r[0] * 100).toFixed(0)}%"></u></i>${o || no ? '' : `<span class="dnman"><button type="button" class="ladd" data-dnopen="${escH(c)}" data-sd="1">UZUN</button><button type="button" class="ladd" data-dnopen="${escH(c)}" data-sd="-1">KISA</button></span>`}</div>`}).join('') : DN_RD.t && !DN_RD.busy ? `<div class="empty">${ic('i-target')}<div>Fiyatlar alınamadı</div></div>` : skRows(4)}
     <p class="dnn">Sağdaki sayı, son mumun hacminin normale göre katı; mum yeni açıldıysa düşük görünür. ${ak ? `Al-kaç açık: giriş yine 15 dk mum kapanınca bakılır; çıkış anlık fiyatla: ${dnEnd(dnL(s))}.` : 'Bot 15 dakikada bir, mum kapanınca karar verir.'} Elle açmak için satırdaki UZUN ya da KISA.</p>
-    ${s.vwap && !can ? '' : `<div class="dnvw"><span><b>${s.vwap ? 'VWAP açık' : 'VWAP kapalı'}</b><small>${ak ? 'Al-kaç çıkışı geçerli; ' : ''}${s.vwap ? 'Bu kurallarla' : 'Açılırsa'} ${s.lev}× eski çıkış testinde ${dnRng(tv)}; 90 günde paranın yarısını kaybetme olasılığı ${dnOdd(tv)}</small></span><button type="button" class="btn${DN_VARM ? ' kwarn' : ''}" data-dn="vwap"${DN_BUSY ? ' disabled' : ''}>${DN_VARM ? 'Onayla' : s.vwap ? 'VWAP\'ı kapat' : 'VWAP\'ı aç'}</button></div>`}</div>`;
+    ${s.vwap && !can ? '' : `<div class="dnvw"><span><b>${s.vwap ? 'VWAP açık' : 'VWAP kapalı'}</b><small>${ak ? 'Al-kaç çıkışı geçerli; ' : ''}${s.vwap ? 'Bu kurallarla' : 'Açılırsa'} ${s.lev_auto || s.lev > DN_HI ? DN_HI + '× ve üstünde' : s.lev + '×'} eski çıkış testinde ${dnRng(tv)}; 90 günde paranın yarısını kaybetme olasılığı ${dnOdd(tv)}</small></span><button type="button" class="btn${DN_VARM ? ' kwarn' : ''}" data-dn="vwap"${DN_BUSY ? ' disabled' : ''}>${DN_VARM ? 'Onayla' : s.vwap ? 'VWAP\'ı kapat' : 'VWAP\'ı aç'}</button></div>`}</div>`;
 }
 /** Radarın mumları: Atılım ekranı açıkken 30 sn'de bir, yalnız herkese açık fiyat */
 async function dnRadar() {
@@ -202,7 +202,7 @@ function dnLevH(s: any): string {
   const arm = DN_LARM >= 0, cur = dnL(s), a = arm ? DN_LARM : cur, ad = (v: number) => v ? v + '×' : 'otomatik';
   return `<h2 class="mh">${ic('i-bolt')}Kaldıraç<span class="hsum">yeni işlemler ${ad(cur)}</span></h2><div class="card dnkx">${dnAutoB(!a, 'data-dnlv="0"')}<div class="lvt lv4">${DN_LV.map(v => `<button type="button" data-dnlv="${v}" class="${v === a ? 'on' : ''}${v > 3 ? ' hi' : ''}"${DN_BUSY ? ' disabled' : ''}><b>${v}×</b><small>stop %${dnSlS(v)}</small></button>`).join('')}</div>
     ${a > DN_HI ? dnHiH(a) : ''}${arm ? `<button type="button" class="btn kwarn dnlgo" data-dnlv="${a}" data-ok="1">${ic('i-check')}Yeni işlemler ${ad(a)} olsun</button>` : ''}
-    <p class="dnn">420 geçmiş sinyalde işlem başına ortalama sonuç, teminata göre: 20× −%2,6 · otomatik −%3,7 · 50× −%5,9 · 100× −%10,6. Hepsi zararda; kaldıraç büyüdükçe kayıp büyüyor.</p>
+    <p class="dnn">2.374 geçmiş sinyalde işlem başına ortalama sonuç, teminata göre: 10× +%0,4 · 20× %0 · 30× −%0,6 · otomatik −%2 · 50× −%4,6 · 100× −%9,1. Kaldıraç büyüdükçe kayıp büyüyor.</p>
     <p class="dnn">Yalnız bundan sonra açılacak işlemlere uygulanır; açık işlemler kendi kaldıracıyla sürer.${a ? '' : ' Bir sayıya dokunursan otomatik kapanır ve hep o kaldıraç kullanılır.'}</p></div>`;
 }
 async function dnLevSet(v: number, go: boolean) {
@@ -272,7 +272,7 @@ const dnCoinLev = (c: string, x: any): number => {const ak = typeof akOn === 'fu
 const dnL = (s: any): number => s.lev_auto ? 0 : s.lev;
 const dnSlS = (lev: number): string => nf(dnSl(lev, akSaved('atilim', 'sl') / 100) * 100, lev > DN_HI ? 2 : 1);
 /** Kademeli kâr alma (bot: deneme.LAD, LAD_MIN, LAD_LEV; test ikisinin aynı olduğuna bakar): [teminata göre kâr %, satılmış olacak toplam %, en az fiyat %] */
-const DN_LAD: [number, number, number][] = [[25, 25, .3], [35, 40, .4], [50, 65, .55]], DN_LADLEV = 10;
+const DN_LAD: [number, number, number][] = [[40, 25, .3], [70, 40, .4], [100, 65, .55]], DN_LADLEV = 10;
 /** Al-kaç açıkken masanın çıkışı: 10x ve üstünde kâr üç kademede alınır */
 function dnEnd(lev: number): string {
   return !lev || lev >= DN_LADLEV ? `3 kademeli kâr +%${DN_LAD[0][0]} / +%${DN_LAD[1][0]} / +%${DN_LAD[2][0]} · ${lev ? `zarar %${dnSlS(lev)}` : 'zarar kaldıraca göre'} · en çok ${hrs(akSaved('atilim', 'hold'))} saat` : akEnd('atilim');

@@ -1,10 +1,17 @@
 {
-  "version": "1.224.0",
+  "version": "1.225.0",
   "date": "2026-12-31",
   "notes": [
-    "Atılım'da otomatik kaldıraç: bot her coine uygun kaldıracı 10x ile 100x arasında kendisi seçer; kapatırsan seçtiğin kaldıraç kullanılır. Kaldıraç masa çalışırken değişir, açık işlemler kendi kaldıracıyla sürer. 20x üstünde zarar durdur tasfiyeden önce kalacak şekilde yakına kurulur."
+    "Atılım'da üç kademe daha geniş aralıklı: teminata göre +%40, +%70 ve +%100. Zarar durdur ikinci kademeden sonra kâra çekilir; erken çekme geçmiş sinyallerde sonucu bozuyordu. Kaldıraç kartındaki ölçüm 2.374 sinyalle yenilendi."
   ],
   "history": [
+    {
+      "version": "1.225.0",
+      "date": "2026-12-31",
+      "notes": [
+        "Atılım'da üç kademe daha geniş aralıklı: teminata göre +%40, +%70 ve +%100. Zarar durdur ikinci kademeden sonra kâra çekilir; erken çekme geçmiş sinyallerde sonucu bozuyordu. Kaldıraç kartındaki ölçüm 2.374 sinyalle yenilendi."
+      ]
+    },
     {
       "version": "1.224.0",
       "date": "2026-12-31",
@@ -106,13 +113,6 @@
       "date": "2026-12-30",
       "notes": [
         "Ayarlar yeni düzende: her sekmede aynı sıra, bölümler tek listede, eski strateji ayarları tek kartta. Kayan kart kenarları ve farklı menü okları düzeldi."
-      ]
-    },
-    {
-      "version": "1.215.6",
-      "date": "2026-12-30",
-      "notes": [
-        "Zil testi Playwright yokken tarayıcı kısmını atlar; statik kontroller zorunlu kalır."
       ]
     }
   ]

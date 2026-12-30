@@ -57,10 +57,11 @@ _KEEP = ("back", "back_ts", "back_key", "lack", "lost", "lost_key")  # dönen pa
 # 1.223.0 kademeli kâr alma (Mustafa'nın isteği; Simya'nın mantığı): yalnız kaldıraç LAD_LEV ve üstünde. Oranlar teminata göre kâr:
 # fiyatın gitmesi gereken yol = oran / kaldıraç (çok yüksek kaldıraçta ücretin altında kalmasın diye en az LAD_MIN).
 LAD_LEV = 10
-LAD = ((0.25, 0.25), (0.35, 0.40), (0.50, 0.65))  # (teminata göre kâr, ilk miktarın satılmış olması gereken toplam oranı)
+LAD = ((0.40, 0.25), (0.70, 0.40), (1.00, 0.65))  # (teminata göre kâr, ilk miktarın satılmış olması gereken toplam oranı)
 LAD_MIN = (0.003, 0.004, 0.0055)
-LAD_BE, LAD_BE_MIN, LAD_FEE = 0.15, 0.0025, 0.0012  # +%15'te stop girişe çekilir (gidiş-dönüş ücret + kayma payıyla)
-LAD_TR_FROM, LAD_TR = 0.30, 0.18  # +%30'dan sonra stop zirvedeki değerin %18 altından izler (kâr 3 katı aşınca %25, 10 katı aşınca %35)
+LAD_STOP = 2           # stop bu kademeden sonra kâra çekilir ve iz sürer: 1.224.0'daki erken çekme (+%15) ve yakın kademeler 2.374 geçmiş sinyalde sonucu bozuyordu
+LAD_FEE = 0.0012       # iz süren stop en az girişin bu kadar kâr tarafında (gidiş-dönüş ücret + kayma payı)
+LAD_TR = 0.18          # stop zirvedeki değerin %18 altından izler (kâr 3 katı aşınca %25, 10 katı aşınca %35)
 LAD_FAR = 2.0          # üç kademe bitince borsadaki hedef bu kâra (teminata göre) çekilir: kalanı iz süren stop yönetir
 LEV_K = 3.0            # otomatik kaldıraç: stop en az bu kadar ATR (15 dk) uzakta kalmalı
 LAD_SYNC = 4           # sn: kademeli pozisyon varken eşitleme aralığı
@@ -350,7 +351,7 @@ def _open(D, R, cfg, c, k, sg, live):
         tp = max(px * (1 + side * cfg["ak_tp"]), sp["tickSz"])
     else:
         stop = px - side * d
-        tp = max(px + side * (FAR_ATR * k["atr"] if rule == "A" else 2 * d), sp["tickSz"])
+        tp = max(px + side * (FAR_ATR * k["atr"] if rule == "A" else px * lad_tp({"lev": lev}, 2 * d / px)), sp["tickSz"])
     try:
         D.lever(c, side, lev)
     except Exception as e:  # emir gönderilmedi: yalnız bu coin geçilir, sıradakiler denenir
@@ -501,11 +502,10 @@ def lad_tp(p, base):
 def lad_stop(p):
     """Şimdiye kadarki zirveye göre stopun olması gereken fiyat; koruma başlamadıysa None."""
     lev, pk = int(p["lev"]), float(p.get("pk") or 0)
-    m = LAD_FEE if pk >= max(LAD_BE / lev, LAD_BE_MIN) or int(p.get("lad") or 0) else None
-    if pk >= max(LAD_TR_FROM / lev, lad_moves(lev)[0]):
-        x = 1 + pk * lev
-        m = max(m, (x * (1 - (0.35 if x >= 10 else 0.25 if x >= 3 else LAD_TR)) - 1) / lev)
-    return p["entry"] * (1 + p["side"] * m) if m is not None else None
+    if int(p.get("lad") or 0) < LAD_STOP:
+        return None
+    x = 1 + pk * lev
+    return p["entry"] * (1 + p["side"] * max(LAD_FEE, (x * (1 - (0.35 if x >= 10 else 0.25 if x >= 3 else LAD_TR)) - 1) / lev))
 
 
 def _lad_book(D, R, c, px, filled, fee, k):

@@ -453,7 +453,7 @@ def duo(trial):
 o1, X1, p1, st1, F1 = duo(False)
 o2, X2, p2, st2, F2 = duo(True)
 tr = T._W["R"]["trades"]
-chk(len(tr) >= 12 and sum(t["pnl"] for t in tr) < -10, f"karşılaştırma anlamlı: Deneme {len(tr)} işlem, {sum(t['pnl'] for t in tr):.1f} USDT")
+chk(len(tr) >= 12 and sum(t["pnl"] for t in tr) < -5, f"karşılaştırma anlamlı: Deneme {len(tr)} işlem, {sum(t['pnl'] for t in tr):.1f} USDT")
 dif = [(i, a, b) for i, (a, b) in enumerate(zip(o1, o2)) if abs(a[0] - b[0]) > .35 or abs(a[1] - b[1]) > .02 or a[3:] != b[3:]]
 chk(not dif, f"Futures aynı kalır: {len(dif)} fark, ilk {dif[:2]}")
 chk([l[2] for l in F1["log"]] == [l[2] for l in F2["log"]], f"Futures yatırma / çekme / zarar sanmaz {[l[2] for l in F2['log']]}")

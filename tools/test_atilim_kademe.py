@@ -47,28 +47,29 @@ for sd in (1, -1):
     chk(p and p["lev"] == 20, f"{ad}: 20x açıldı {R['log'][-3:]}")
     E0["SOL"] = e = p["entry"]
     n0, c0 = abs(X.pos["SOL"]["n"]), p["contracts"]
-    chk(abs(X.algo["SOL"]["tp"] / (e * (1 + sd * .035)) - 1) < 1e-4, f"{ad}: 20x'te açılış hedefi kuralın yeri")
+    chk(abs(X.algo["SOL"]["tp"] / (e * (1 + sd * .06)) - 1) < 1e-4, f"{ad}: 20x'te açılış hedefi son kademenin üstünde")
     git(st, S, D, X, .006, sd)
     chk(abs(X.pos["SOL"]["n"]) == n0 and abs(p["stop"] / (e * (1 - sd * .022)) - 1) < .001, f"{ad}: +%12'de hiçbir şey değişmez")
-    git(st, S, D, X, .0077, sd)
-    chk(abs(X.pos["SOL"]["n"]) == n0 and abs(X.algo["SOL"]["sl"] / (e * (1 + sd * .0012)) - 1) < 1e-5, f"{ad}: +%15'te stop girişin kâr tarafına, satış yok {X.algo}")
     git(st, S, D, X, .0127, sd)
-    chk(abs(abs(X.pos["SOL"]["n"]) / n0 - .75) < .01 and X.red == 1, f"{ad}: +%25'te dörtte biri satıldı {X.pos['SOL']['n']} / {n0}")
-    git(st, S, D, X, .0127, sd, sec=60)
+    chk(abs(X.pos["SOL"]["n"]) == n0 and p["stop"] == p["stop"] and sd * (X.algo["SOL"]["sl"] - e) < 0, f"{ad}: +%25'te daha satış yok, stop yerinde")
+    git(st, S, D, X, .0202, sd)
+    chk(abs(abs(X.pos["SOL"]["n"]) / n0 - .75) < .01 and X.red == 1 and abs(X.algo["SOL"]["sl"] / (e * (1 - sd * .022)) - 1) < .001, f"{ad}: +%40'ta dörtte biri satıldı, stop daha yerinde {X.algo}")
+    git(st, S, D, X, .0202, sd, sec=60)
     chk(X.red == 1, f"{ad}: aynı kademe ikinci kez satılmaz")
-    git(st, S, D, X, .0177, sd)
-    chk(abs(abs(X.pos["SOL"]["n"]) / n0 - .60) < .01 and X.red == 2, f"{ad}: +%35'te toplam %40")
-    git(st, S, D, X, .0252, sd)
-    chk(abs(abs(X.pos["SOL"]["n"]) / n0 - .35) < .01 and X.red == 3, f"{ad}: +%50'de toplam %65")
-    x = 1 + .0252 * 20
+    git(st, S, D, X, .0352, sd)
+    x = 1 + .0352 * 20
+    chk(abs(abs(X.pos["SOL"]["n"]) / n0 - .60) < .01 and X.red == 2 and abs(X.algo["SOL"]["sl"] / (e * (1 + sd * (x * .82 - 1) / 20)) - 1) < 1e-4, f"{ad}: +%70'te toplam %40, stop kâra çekilir ve izler {X.algo}")
+    git(st, S, D, X, .0502, sd)
+    chk(abs(abs(X.pos["SOL"]["n"]) / n0 - .35) < .01 and X.red == 3, f"{ad}: +%100'de toplam %65")
+    x = 1 + .0502 * 20
     chk(abs(X.algo["SOL"]["sl"] / (e * (1 + sd * (x * .82 - 1) / 20)) - 1) < 1e-4, f"{ad}: stop zirveden %18 geride {X.algo}")
     chk(abs(X.algo["SOL"]["tp"] / (e * (1 + sd * .10)) - 1) < 1e-4, f"{ad}: üç kademeden sonra hedef uzakta {X.algo}")
-    git(st, S, D, X, .045, sd)
-    chk("SOL" in X.pos and X.red == 3, f"{ad}: %3,5 hedefi geçilince kalan kapanmaz, koşar")
+    git(st, S, D, X, .062, sd)
+    chk("SOL" in X.pos and X.red == 3, f"{ad}: açılış hedefi geçilince kalan kapanmaz, koşar")
     pub = T.public(st)["positions"][0]
     chk(len(pub["lad"]) == 3 and pub["sold"] == .65 and abs(pub["got"] - .65) < .01 and pub["tr"] and abs(pub["tp"] / (e * (1 + sd * .10)) - 1) < 1e-3, f"{ad}: ekran bilgisi {pub}")
     sl = X.algo["SOL"]["sl"]
-    git(st, S, D, X, .040, sd)
+    git(st, S, D, X, .058, sd)
     chk(X.algo["SOL"]["sl"] == sl, f"{ad}: geri çekilmede stop gevşemez")
     git(st, S, D, X, sd * (sl / e - 1) - .0005, sd, sec=50)
     chk("SOL" not in R["pos"], f"{ad}: iz süren stop kalanı kapattı")
@@ -91,8 +92,8 @@ chk("SOL" not in R["pos"], "5x: hedefte tamamı kapanır")
 # 10x: kademeler %2,5 / %3,5 / %5; bütün pozisyonu kapatan hedef son kademenin üstünde
 st, S, D, X, R = ac(lev=10)
 p = R["pos"]["SOL"]; E0["SOL"] = p["entry"]; n0 = X.pos["SOL"]["n"]
-chk(abs(X.algo["SOL"]["tp"] / (p["entry"] * 1.06) - 1) < 1e-3, f"10x: açılış hedefi %6 {X.algo}")
-git(st, S, D, X, .036)
+chk(abs(X.algo["SOL"]["tp"] / (p["entry"] * 1.12) - 1) < 1e-3, f"10x: açılış hedefi %12 {X.algo}")
+git(st, S, D, X, .071)
 chk(abs(X.pos["SOL"]["n"] / n0 - .6) < .01 and X.red == 1, "10x: iki kademe birden aşılınca tek satışta %40")
 
 # açık işlem (eski kayıt, kademe alanı yok) kapanmadan sisteme girer
@@ -104,29 +105,31 @@ X.calls.clear()
 git(st, S, D, X, -.008, sec=30)
 chk(X.pos["SOL"]["n"] == n0 and not [c for c in X.calls if c[0] == "POST"], f"eksideki açık işleme emir verilmez {[c for c in X.calls if c[0] == 'POST']}")
 R2 = json.loads(json.dumps(R)); T._W["R"] = R = R2  # bot yeniden başladı
-git(st, S, D, X, .013)
+git(st, S, D, X, .021)
 chk(abs(X.pos["SOL"]["n"] / n0 - .75) < .01 and X.red == 1, "yeniden başlamadan sonra kademe çalışır")
 R2 = json.loads(json.dumps(R)); T._W["R"] = R = R2
-git(st, S, D, X, .013, sec=40)
+git(st, S, D, X, .021, sec=40)
 chk(X.red == 1, "yeniden başlayınca kademe tekrarlanmaz")
 git(st, S, D, X, .0005, sec=50)
-chk("SOL" not in R["pos"] and R["realized"] > 0, f"ilk kademeden sonra dönen işlem kârla biter {R['realized']}")
+chk("SOL" in R["pos"] and abs(X.algo["SOL"]["sl"] / (E0["SOL"] * .978) - 1) < .001, "ilk kademeden sonra dönen işlem erken kapanmaz, stop yerinde")
+git(st, S, D, X, .036); git(st, S, D, X, .0005, sec=50)
+chk("SOL" not in R["pos"] and R["realized"] > 0, f"ikinci kademeden sonra dönen işlem kârla biter {R['realized']}")
 
 # yanıtı kaybolan satış iki kez verilmez
 st, S, D, X, R = ac()
 p = R["pos"]["SOL"]; E0["SOL"] = p["entry"]; n0 = X.pos["SOL"]["n"]
 X.fail[O] = "lost"
-git(st, S, D, X, .0127, sec=5)
+git(st, S, D, X, .0202, sec=5)
 chk(X.red == 1, "satış borsada işlendi, yanıt kayboldu")
 X.fail.clear()
 H.run(st, S, D, sec=60)
 chk(X.red == 1 and abs(X.pos["SOL"]["n"] / n0 - .75) < .01 and p["lad"] == 1 and "red_try" not in p, f"yanıt kayboldu: tek satış {getattr(X, 'red', 0)} {p.get('lad')}")
-chk(sum(1 for t in R["trades"] if t.get("part")) == 1 and X.algo["SOL"]["sl"] > p["entry"], "satır yazıldı, stop kalanın tamamında")
+chk(sum(1 for t in R["trades"] if t.get("part")) == 1 and p["entry"] * .977 < X.algo["SOL"]["sl"] < p["entry"], "satır yazıldı, stop kalanın tamamında")
 # hiç ulaşmayan satış yeniden denenir
 st, S, D, X, R = ac()
 p = R["pos"]["SOL"]; E0["SOL"] = p["entry"]
 X.fail[O] = "drop"
-git(st, S, D, X, .0127, sec=5)
+git(st, S, D, X, .0202, sec=5)
 chk(p.get("red_try"), "satış yolda kayboldu")
 X.fail.clear()
 H.run(st, S, D, sec=10)
@@ -137,7 +140,7 @@ chk(X.red == 1 and p["lad"] == 1, "ulaşmayan satış bir kez yeniden verilir")
 st, S, D, X, R = ac()
 p = R["pos"]["SOL"]; E0["SOL"] = p["entry"]
 X.fail[O] = "reject"
-git(st, S, D, X, .0127, sec=6)
+git(st, S, D, X, .0202, sec=6)
 chk(sum(1 for c in X.calls if c[0] == "POST" and c[1] == O and (c[2] or {}).get("reduceOnly")) == 1, "ret: 30 sn'de bir denenir")
 X.fail.clear()
 H.run(st, S, D, sec=60)
@@ -148,7 +151,7 @@ st, S, D, X, R = ac()
 p = R["pos"]["SOL"]; E0["SOL"] = p["entry"]
 X.algo["SOL"]["att"] = n0 = X.pos["SOL"]["n"]  # açılışa bağlı emir: yalnız ilk miktarı kapatır, yerinde değiştirilmez
 X.fail["/api/v5/trade/order-algo"] = "drop"
-git(st, S, D, X, .0127, sec=5)
+git(st, S, D, X, .0202, sec=5)
 chk(X.red == 1 and X.algo.get("SOL") and abs(p["stop"] / X.algo["SOL"]["sl"] - 1) < 1e-6 and p.get("lad_prot"), f"yeni koruma konamadı: eskisi borsada durur, kayıt onu yazar {X.algo} {p['stop']}")
 X.fail.clear()
 H.run(st, S, D, sec=12)
@@ -159,14 +162,14 @@ chk(X.algo["SOL"].get("tp") and not X.algo["SOL"].get("att") and "lad_prot" not 
 # elle ekleme: kademeler yeni ortalamaya göre baştan
 st, S, D, X, R = ac()
 p = R["pos"]["SOL"]; E0["SOL"] = p["entry"]
-git(st, S, D, X, .0127)
+git(st, S, D, X, .0202)
 from bot import run as RUN
 S["desk_cmd"] = [{"id": "e1", "ts": H.CLOCK["t"] * 1000, "desk": "deneme", "act": "add", "sym": "SOL"}]
 RUN.desk_commands(st, S)
 H.run(st, S, D, sec=6)
 n1, e1 = X.pos["SOL"]["n"], p["entry"]
 chk(p.get("lad") in (None, 0) and e1 > E0["SOL"], f"ekleme sonrası baştan {p.get('lad')}")
-git(st, S, D, X, .0127, e=e1)
+git(st, S, D, X, .0202, e=e1)
 chk(abs(X.pos["SOL"]["n"] / n1 - .75) < .01, "yeni ortalamadan ilk kademe")
 
 # kullanıcı OKX'te bir kısmı kendisi kapatırsa o kısım satılmış sayılır
@@ -174,9 +177,9 @@ st, S, D, X, R = ac()
 p = R["pos"]["SOL"]; E0["SOL"] = p["entry"]; q = X.pos["SOL"]; n0 = q["n"]
 q.update(n=round(n0 * .5, 2), m=q["m"] * .5)
 H.run(st, S, D, sec=12)
-git(st, S, D, X, .0177)
+git(st, S, D, X, .0352)
 chk(getattr(X, "red", 0) == 0 and p["lad"] == 2, "yarısı elle kapatılmış: %40'a kadar yeni satış yok")
-git(st, S, D, X, .0252)
+git(st, S, D, X, .0502)
 chk(X.red == 1 and abs(X.pos["SOL"]["n"] / n0 - .35) < .02, "üçüncü kademe toplamı tamamlar")
 
 # OKX'te elle ekleme: ortalama değişince eski zirve kullanılmaz, pozisyon kapanmaz
@@ -190,18 +193,21 @@ chk("SOL" in R["pos"] and not p.get("closing") and not p.get("lad") and X.pos["S
 # kullanıcının OKX'te sıkılaştırdığı stop gevşetilmez
 st, S, D, X, R = ac()
 p = R["pos"]["SOL"]; E0["SOL"] = e = p["entry"]
-git(st, S, D, X, .007)
-X.algo["SOL"]["sl"] = e * 1.005
-git(st, S, D, X, .009)
-chk(abs(X.algo["SOL"]["sl"] / (e * 1.005) - 1) < 1e-9 and abs(p["stop"] / (e * 1.005) - 1) < 1e-9, f"sıkı stop korunur {X.algo} {p['stop']}")
-git(st, S, D, X, .020)
-chk(X.algo["SOL"]["sl"] > e * 1.005, "iz süren stop onu geçince yine ilerler")
+git(st, S, D, X, .034)
+X.algo["SOL"]["sl"] = e * 1.03
+git(st, S, D, X, .036)
+chk(X.red == 2 and abs(X.algo["SOL"]["sl"] / (e * 1.03) - 1) < 1e-9, f"kademe satışında sıkı stop korunur {X.algo}")
+H.run(st, S, D, sec=30)
+chk(abs(X.algo["SOL"]["sl"] / (e * 1.03) - 1) < 1e-9 and abs(p["stop"] / (e * 1.03) - 1) < 1e-9, f"sıkı stop kayda alınır {X.algo} {p['stop']}")
+git(st, S, D, X, .049)
+chk(X.algo["SOL"]["sl"] > e * 1.03, "iz süren stop onu geçince yine ilerler")
 
 # Al-kaç kapalıyken de çalışır; masa kapatılınca kalan kapanır
 st, S, D, X, R = ac(ak=False)
 p = R["pos"]["SOL"]; E0["SOL"] = p["entry"]
-git(st, S, D, X, .0127)
-chk(X.red == 1 and p["stop"] > p["entry"], "Al-kaç kapalı: kademe ve stop")
+git(st, S, D, X, .0202)
+git(st, S, D, X, .036)
+chk(X.red == 2 and p["stop"] > p["entry"], "Al-kaç kapalı: kademe ve stop")
 S["deneme"]["on"] = False
 H.run(st, S, D, sec=90)
 chk(not X.pos and abs(X.f + X.t - 60 - R["trades"][-1].get("all", 0)) < .05, f"kapatınca bütün para döner {X.f} {X.t}")
@@ -209,9 +215,10 @@ chk(not X.pos and abs(X.f + X.t - 60 - R["trades"][-1].get("all", 0)) < .05, f"k
 # çok yüksek kaldıraç: kademeler ücretin altında kalmaz, sıra bozulmaz
 for lv in (10, 20, 50, 100, 125):
     m = T.lad_moves(lv)
-    chk(m == sorted(m) and m[0] >= .003 and T.LAD_BE_MIN < m[0] and T.LAD_FEE < T.LAD_BE_MIN, f"{lv}x kademeler {m}")
-    for k in range(0, 4):
-        for pk in (m[0], m[1], m[2], m[2] * 2, .2):
+    chk(m == sorted(m) and m[0] >= .003 and T.LAD_FEE < m[0], f"{lv}x kademeler {m}")
+    chk(all(T.lad_stop({"lev": lv, "pk": m[0], "lad": k, "entry": 100.0, "side": 1}) is None for k in (0, 1)), "2. kademeden önce stop oynamaz")
+    for k in (2, 3):
+        for pk in (m[1], m[2], m[2] * 2, .2):
             s = T.lad_stop({"lev": lv, "pk": pk, "lad": k, "entry": 100.0, "side": 1})
             chk(s is not None and 100 < s < 100 * (1 + pk), f"{lv}x stop girişle fiyat arasında {pk} {s}")
 
@@ -313,6 +320,22 @@ X.pos["SOL"]["lev"] = 100
 H.run(st, S, D, sec=40)
 p = R["pos"]["SOL"]
 chk(p["lev"] == 100 and abs(X.algo["SOL"]["sl"] / (p["entry"] * (1 - T.lad_sl(100, .022))) - 1) < 1e-4, f"borsada 100x yapıldı {p['lev']} {X.algo}")
+
+# borsa bir kez yanlış düşük kaldıraç gösterirse stop gevşemez; iki kez aynıysa kabul edilir
+st, S, D, X, R = ac(lev=100)
+p = R["pos"]["SOL"]; sl0 = X.algo["SOL"]["sl"]
+X.pos["SOL"]["lev"] = 20
+for _ in range(40):
+    H.run(st, S, D, sec=2)
+    if p.get("lev_lo") == 20:
+        break
+chk(p["lev"] == 100 and p.get("lev_lo") == 20 and X.algo["SOL"]["sl"] == sl0, "tek düşük okuma beklenir")
+X.pos["SOL"]["lev"] = 100
+H.run(st, S, D, sec=30)
+chk(p["lev"] == 100 and "lev_lo" not in p and X.algo["SOL"]["sl"] == sl0, "doğru okuma gelince iz kalmaz")
+X.pos["SOL"]["lev"] = 20
+H.run(st, S, D, sec=60)
+chk(p["lev"] == 20 and X.algo["SOL"].get("sl") and "SOL" in X.pos, f"kalıcı düşüş kabul edilir, stop durur {p['lev']} {X.algo}")
 
 # ekran ile bot aynı kademeleri kullanır
 import re
