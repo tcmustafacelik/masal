@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.222.1';
+const APP_VERSION = '1.223.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -1288,7 +1288,7 @@ function deskTrades(id, trades, kind, empty = '', bars = false) {
         return empty ? `<h2 class="mh">${ic('i-list')}Son işlemler<span class="hsum">0 işlem</span></h2><div class="card"><div class="empty">${ic('i-eye')}<div>${empty}</div></div></div>` : '';
     const pnlT = (t) => t.side === 'AL' ? null : +t.pnl || 0, bmx = Math.max(1e-9, ...trades.slice(0, 40).map((t) => Math.abs(+t.pnl || 0))), rows = nCut(id, trades.slice(0, 40), pnlT).map((t) => {
         const inst = t.inst || `${t.sym}-USDT`, pnl = +t.pnl || 0, buy = t.side === 'AL';
-        const what = kind === 'lev' ? `${t.side} kapandı` : buy ? 'alındı' : 'satıldı', why = escH(String(t.reason || ''));
+        const what = kind === 'lev' ? (t.part ? `${t.side} kademe satıldı` : `${t.side} kapandı`) : buy ? 'alındı' : 'satıldı', why = escH(String(t.reason || ''));
         const end = buy ? `<b>${U(+t.usd || 0, 2)}</b><small class="etl">${usdTL(+t.usd || 0)}</small>`
             : `<span class="pill ${cls(pnl) || 'z'}"><i>${pnl >= 0 ? '▲' : '▼'}</i>${U(Math.abs(pnl), 2)}</span><span class="est ${cls(pnl)}">${t.pct != null ? spc(+t.pct, 1) + pTL(pnl) : pTL(pnl).replace(/^ · /, '')}</span>`;
         return `<div class="row">${cico(inst, kind === 'lev' ? undefined : (buy ? 'AL' : 'SAT'), !buy && pnl < 0)}<div class="mid"><b>${escH(sym(inst))} ${what}</b><span>${ago(t.ts)}${why ? ' · ' + why : ''}</span>${bars ? `<i class="dnb ${cls(pnl)}"><u style="width:${Math.max(3, Math.abs(pnl) / bmx * 100).toFixed(0)}%"></u></i>` : ''}</div><div class="end">${end}</div></div>`;
@@ -5827,7 +5827,7 @@ function akRuleLine(desk) {
     const v = (f) => akVal(desk, f), pc = (f) => '%' + nf(v(f), 1), end = `kâr ${pc('tp')} · zarar ${pc('sl')} · en çok ${hrs(v('hold'))} saat`;
     if (desk === 'simya')
         return `kâr %${nf(v('tp'), 0)} · zarar %${nf(v('sl'), 0)} · en çok ${hrs(v('hold'))} saat · kârda ${v('part') >= 100 ? 'tamamı' : `%${nf(v('part'), 0)} kadarı`} satılır`;
-    return desk === 'atilim' ? `çıkış: ${end}` : `${nf(v('look'), 0)} saatlik kırılım · ${end}`;
+    return desk === 'atilim' ? (typeof dnSet === 'function' && dnSet().lev >= DN_LADLEV ? `çıkış: 3 kademeli kâr +%${DN_LAD[0][0]} / +%${DN_LAD[1][0]} / +%${DN_LAD[2][0]} · zarar ${pc('sl')} · en çok ${hrs(v('hold'))} saat` : `çıkış: ${end}`) : `${nf(v('look'), 0)} saatlik kırılım · ${end}`;
 }
 const AK_TAB = { spot: [['spot', 'Spot']], gspot: [['global', 'Global']], fut: [['fut', 'Futures'], ['hisse', 'Hisse'], ['atilim', 'Atılım']], meme: [['simya', 'Simya']] };
 let AK_SEL = '';

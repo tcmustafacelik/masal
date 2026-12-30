@@ -3030,6 +3030,23 @@ for _s, _v in (
     ("Spot 50 TL'nin altında yeni alım açmaz. Hata ya da zarar değildir.", "Spot opens no new buys below 50 TL. Not an error or a loss."),
     ("Global 5 USDT'nin altında yeni alım açmaz. Hata ya da zarar değildir.", "Global opens no new buys below 5 USDT. Not an error or a loss."),
     ("yeni giriş kapalı · 2 pozisyon", "new entries closed · 2 positions"),
+    ('3 kademeli kâr +%25 / +%35 / +%50 · zarar %2,2 · en çok 16 saat', '3-step profit +%25 / +%35 / +%50 · loss %2,2 · at most 16 hours'),
+    ('çıkış: 3 kademeli kâr +%25 / +%35 / +%50 · zarar %2,2 · en çok 16 saat', 'exit: 3-step profit +%25 / +%35 / +%50 · loss %2,2 · at most 16 hours'),
+    ('Al-kaç açık: giriş bu kurallar, çıkış 3 kademeli kâr +%25 / +%35 / +%50 · zarar %2,2 · en çok 16 saat', 'Quick exit is on: entries use these rules, exit: 3-step profit +%25 / +%35 / +%50 · loss %2,2 · at most 16 hours'),
+    ('Al-kaç: 3 kademeli kâr +%25 / +%35 / +%50 · zarar %2,2 · en çok 16 saat. Borsadaki stop da bu zarar seviyesindedir.', 'Quick exit: 3-step profit +%25 / +%35 / +%50 · loss %2,2 · at most 16 hours. The stop on the exchange is at this loss level too.'),
+    ('Al-kaç açık: bot kapatır: 3 kademeli kâr +%25 / +%35 / +%50 · zarar %2,2 · en çok 16 saat. Borsada stop ve hedef de kurulur.', 'Quick exit is on: the bot closes: 3-step profit +%25 / +%35 / +%50 · loss %2,2 · at most 16 hours. Stop and target are also placed on the exchange.'),
+    ('1. kademe 50.000,25 · %25', 'Step 1 50.000,25 · %25'),
+    ('· stop kârda', '· stop in profit'),
+    ('1. kademe kâr', 'step 1 profit'),
+    ('Sağdaki sayı, son mumun hacminin normale göre katı; mum yeni açıldıysa düşük görünür. Al-kaç açık: giriş yine 15 dk mum kapanınca bakılır; çıkış anlık fiyatla: 3 kademeli kâr +%25 / +%35 / +%50 · zarar %2,2 · en çok 16 saat. Elle açmak için satırdaki UZUN ya da KISA.', "The number on the right is the last candle's volume against normal; it looks low if the candle has just opened. Quick exit is on: entries are still checked at the 15-minute close; exit on the live price: 3-step profit +%25 / +%35 / +%50 · loss %2,2 · at most 16 hours. To open by hand use LONG or SHORT in the row."),
+    ('Sağdaki sayı, son mumun hacminin normale göre katı; mum yeni açıldıysa düşük görünür. Al-kaç açık: giriş yine 15 dk mum kapanınca bakılır; çıkış anlık fiyatla: kâr %3,5 · zarar %2,2 · en çok 16 saat. Elle açmak için satırdaki UZUN ya da KISA.', "The number on the right is the last candle's volume against normal; it looks low if the candle has just opened. Quick exit is on: entries are still checked at the 15-minute close; exit on the live price: profit %3,5 · loss %2,2 · at most 16 hours. To open by hand use LONG or SHORT in the row."),
+    ('· %25 alındı', '· %25 taken'),
+    ('Kâr alındı · %65', 'Profit taken · %65'),
+    ('DOGE KISA kademe satıldı', 'DOGE SHORT step sold'),
+    ('az önce · 3. kademe kâr', 'just now · step 3 profit'),
+    ('17 dk önce · 3. kademe kâr', '17 min ago · step 3 profit'),
+    ('5 sa önce · 3. kademe kâr', '5 h ago · step 3 profit'),
+    ('2 gün önce · 3. kademe kâr', '2 days ago · step 3 profit'),
 ):
     EN.setdefault(_key(_s), _val(_s, _v))
 EN["PARA YETERSİZ"] = "NOT ENOUGH MONEY"

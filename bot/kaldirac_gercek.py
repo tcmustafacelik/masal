@@ -305,7 +305,11 @@ class _Desk:
         o = {"state": "?"}
         for _ in range(5):
             time.sleep(0.6)
-            o = self.ex.req("GET", f"/api/v5/trade/order?instId={inst}&ordId={oid}")[0]
+            try:
+                o = self.ex.req("GET", f"/api/v5/trade/order?instId={inst}&ordId={oid}")[0]
+            except (RuntimeError, IndexError) as e:
+                o = {"state": str(e)[:60]}  # emir verildi, durumu okunamadı: ret değildir
+                continue
             if o["state"] == "filled":
                 return float(o["avgPx"]), float(o["accFillSz"]), float(o.get("fee") or 0)
         raise OSError(f"{c} kademe emri dolmadı ({o['state']}); borsadaki miktar eşitlemede alınır")

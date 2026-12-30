@@ -140,7 +140,7 @@ with contextlib.redirect_stdout(out):
     tur(st, S, n=2)
     S["alkac"]["r"] = {"fut": {"tp": 5}}
     tur(st, S, n=2)
-    chk(algo() == {"sl": iz, "tp": 94500.0} and P()["stop"] == iz, "Futures: kâr hedefi yenilenir, kilitli stop yerinde kalır")
+    chk({k: algo().get(k) for k in ("sl", "tp")} == {"sl": iz, "tp": 94500.0} and P()["stop"] == iz, "Futures: kâr hedefi yenilenir, kilitli stop yerinde kalır")
 
     # 2) Al-kaç işlemi masa kapalıyken iz sürdü; yeniden açılınca motorun stopu da gevşemez
     S, st = ayar(r={"fut": {"tp": 10}}), yeni()

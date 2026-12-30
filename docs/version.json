@@ -1,10 +1,17 @@
 {
-  "version": "1.222.1",
+  "version": "1.223.0",
   "date": "2026-12-31",
   "notes": [
-    "Kurallar'daki Al-kaç kartları masanın gerçek durumunu yazar: durdu, alım durduruldu, bugün durdu, para yetersiz"
+    "Atılım masasında kaldıraç 10x ve üstü işlemler artık kârı üç kademede alır: teminata göre +%25, +%35 ve +%50'de parça parça satar; +%15'te zarar durdur girişin üstüne çekilir, kalan kısım iz süren stopla sürer. Açık işlemler kapanmadan sisteme girer."
   ],
   "history": [
+    {
+      "version": "1.223.0",
+      "date": "2026-12-31",
+      "notes": [
+        "Atılım masasında kaldıraç 10x ve üstü işlemler artık kârı üç kademede alır: teminata göre +%25, +%35 ve +%50'de parça parça satar; +%15'te zarar durdur girişin üstüne çekilir, kalan kısım iz süren stopla sürer. Açık işlemler kapanmadan sisteme girer."
+      ]
+    },
     {
       "version": "1.222.1",
       "date": "2026-12-31",
@@ -106,13 +113,6 @@
       "date": "2026-12-30",
       "notes": [
         "Zil yükleme bitene kadar yerinde kalır. Bulut ilk boyamada eşitlenmiş görünür ve ilk açılışta dönmez."
-      ]
-    },
-    {
-      "version": "1.215.4",
-      "date": "2026-12-30",
-      "notes": [
-        "Bildirim zili ilk boyamada yerinde durur; Canlı saati ve mod düğmesi yüklenirken kaymaz."
       ]
     }
   ]

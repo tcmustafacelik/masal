@@ -53,6 +53,15 @@ CL = "msld"            # açma emirlerinin kimlik öneki (Futures: mslf)
 TITLE = "Atılım"
 RULE = {"B": "kırılım", "A": "VWAP", "C": "fonlama dönüşü", "M": "elle"}
 _KEEP = ("back", "back_ts", "back_key", "lack", "lost", "lost_key")  # dönen paranın kaydı: masa kapalıyken de yazılır
+# 1.223.0 kademeli kâr alma (Mustafa'nın isteği; Simya'nın mantığı): yalnız kaldıraç LAD_LEV ve üstünde. Oranlar teminata göre kâr:
+# fiyatın gitmesi gereken yol = oran / kaldıraç (çok yüksek kaldıraçta ücretin altında kalmasın diye en az LAD_MIN).
+LAD_LEV = 10
+LAD = ((0.25, 0.25), (0.35, 0.40), (0.50, 0.65))  # (teminata göre kâr, ilk miktarın satılmış olması gereken toplam oranı)
+LAD_MIN = (0.003, 0.004, 0.0055)
+LAD_BE, LAD_BE_MIN, LAD_FEE = 0.15, 0.0025, 0.0012  # +%15'te stop girişe çekilir (gidiş-dönüş ücret + kayma payıyla)
+LAD_TR_FROM, LAD_TR = 0.30, 0.18  # +%30'dan sonra stop zirvedeki değerin %18 altından izler (kâr 3 katı aşınca %25, 10 katı aşınca %35)
+LAD_FAR = 2.0          # üç kademe bitince borsadaki hedef bu kâra (teminata göre) çekilir: kalanı iz süren stop yönetir
+LAD_SYNC = 4           # sn: kademeli pozisyon varken eşitleme aralığı
 CMD_TTL = 600  # sn: bundan eski elle komut uygulanmaz
 FREE = {"v": 0.0}      # işlem hesabında bu masanın boş USDT'si: aktarımlar (transfer.g_buyable / g_trade_free) dokunmaz
 WAIT = {"v": 0.0}      # masa açıldı ama bütçesi Fon hesabına henüz gelmedi: bekleyen tutar. Futures bütçe tamamlarken almaz (Global spot yalnız kendi ayrılmış parasını, FUNDRES, kullanır)
@@ -330,7 +339,8 @@ def _open(D, R, cfg, c, k, sg, live):
         return False
     if cfg.get("ak"):
         stop = px * (1 - side * float(cfg.get("ak_sl") or 0.022))
-        tp = max(px * (1 + side * float(cfg.get("ak_tp") or 0.035)), sp["tickSz"])
+        cfg = {**cfg, "ak_tp": lad_tp({"lev": lev}, float(cfg.get("ak_tp") or 0.035))}
+        tp = max(px * (1 + side * cfg["ak_tp"]), sp["tickSz"])
     else:
         stop = px - side * d
         tp = max(px + side * (FAR_ATR * k["atr"] if rule == "A" else 2 * d), sp["tickSz"])
@@ -388,12 +398,13 @@ def _closed(D, R, c):
     why = ("tasfiye" if h and str(h.get("type")) == "3" else p.get("closing") or ("borsadaki zarar durdur / hedef" if h else "borsada kapanmış (sonuç tahmini)"))
     del R["pos"][c]
     R["realized"] = round(R["realized"] + pnl, 6)
-    pct = pnl / p["margin"] * 100 if p.get("margin") else 0
+    bk = float(p.get("booked") or 0)  # kademelerde listeye yazılmış kısım: satırda yalnız kalanın sonucu, toplam iki kez sayılmaz
+    pct = (pnl - bk) / p["margin"] * 100 if p.get("margin") else 0
     side = "UZUN" if p["side"] > 0 else "KISA"
     _cut(R, R["trades"][:-299])
-    R["trades"] = (R["trades"] + [{"ts": int(time.time() * 1000), "sym": c, "side": side, "pnl": round(pnl, 4), "pct": round(pct, 1), "reason": why,
-                                   "open": p["ts"], "real": True, "rule": RULE[p["rule"]], "lev": p["lev"]}])[-300:]
-    _note(R, "exit", f"KAPAT {c} {side} · {config.usdt(pnl, True)} (teminata göre {config.pct_s(pct)}) · {why}")
+    R["trades"] = (R["trades"] + [{"ts": int(time.time() * 1000), "sym": c, "side": side, "pnl": round(pnl - bk, 4), "pct": round(pct, 1), "reason": why,
+                                   "open": p["ts"], "real": True, "rule": RULE[p["rule"]], "lev": p["lev"], **({"all": round(pnl, 4)} if bk else {})}])[-300:]
+    _note(R, "exit", f"KAPAT {c} {side} · {config.usdt(pnl - bk, True)} (teminata göre {config.pct_s(pct)}) · {why}" + (f" · kademelerle toplam {config.usdt(pnl, True)}" if bk else ""))
 
 
 def _guard(D, R, c, p, x):
@@ -410,7 +421,145 @@ def _guard(D, R, c, p, x):
             D.place_stop(c, p["side"], p["stop"])
             _note(R, "risk", f"{c}: borsada zarar durdur yoktu; {p['stop']:.6g} seviyesine eklendi")
     except Exception as e:
+        p["stop_chk"] = time.time() - 50  # sorulamadı / konamadı: 1 dk değil 10 sn sonra yeniden
         R["err"] = f"{c} stop kontrolü: {e}"[:200]
+
+
+# ---------- kademeli kâr alma ----------
+def lad_on(p):
+    return int(p.get("lev") or 1) >= LAD_LEV
+
+
+def lad_moves(lev):
+    """Kademelerin fiyat olarak uzaklığı (girişe göre oran)."""
+    return [max(g / lev, m) for (g, _), m in zip(LAD, LAD_MIN)]
+
+
+def lad_tp(p, base):
+    """Pozisyonun tamamını kapatan hedefin uzaklığı. Kademe yoksa masanın kuralı; kademeler sürerken son kademenin üstünde
+    (bot çalışmazsa borsa kârı alsın), üçü de bitince uzakta."""
+    if not lad_on(p):
+        return base
+    lev = int(p["lev"])
+    return max(base, LAD_FAR / lev if int(p.get("lad") or 0) >= len(LAD) else 1.2 * lad_moves(lev)[-1])
+
+
+def lad_stop(p):
+    """Şimdiye kadarki zirveye göre stopun olması gereken fiyat; koruma başlamadıysa None."""
+    lev, pk = int(p["lev"]), float(p.get("pk") or 0)
+    m = LAD_FEE if pk >= max(LAD_BE / lev, LAD_BE_MIN) or int(p.get("lad") or 0) else None
+    if pk >= max(LAD_TR_FROM / lev, lad_moves(lev)[0]):
+        x = 1 + pk * lev
+        m = max(m, (x * (1 - (0.35 if x >= 10 else 0.25 if x >= 3 else LAD_TR)) - 1) / lev)
+    return p["entry"] * (1 + p["side"] * m) if m is not None else None
+
+
+def _lad_book(D, R, c, px, filled, fee, k):
+    """Kademe satışı kayda geçer. Para kaydı (realized) burada değişmez: borsa satılan kısmın sonucunu açık pozisyonun
+    gerçekleşeninde (rpl) tutar, kapanışta hepsini birden verir; yalnız işlem listesine satır yazılır (booked)."""
+    p = R["pos"][c]
+    n = float(p["contracts"])
+    f = min(1.0, filled / n)
+    q, m = p["qty"] * f, p["margin"] * f
+    pnl = p["side"] * (px - p["entry"]) * q + fee
+    p.setdefault("c0", n)
+    p.update(contracts=round(n - filled, 8), qty=p["qty"] - q, margin=p["margin"] - m, upl=p.get("upl", 0.0) * (1 - f), rpl=p.get("rpl", 0.0) + pnl,
+             lad=k, booked=round(float(p.get("booked") or 0) + pnl, 6), red_ok=int(time.time() * 1000))
+    for x in ("red_try", "red_sz", "red_k", "lad_next"):
+        p.pop(x, None)
+    pct, side = pnl / m * 100 if m else 0, "UZUN" if p["side"] > 0 else "KISA"
+    why = f"{k}. kademe kâr"
+    _cut(R, R["trades"][:-299])
+    R["trades"] = (R["trades"] + [{"ts": int(time.time() * 1000), "sym": c, "side": side, "pnl": round(pnl, 4), "pct": round(pct, 1), "reason": why,
+                                   "open": p["ts"], "real": True, "rule": RULE[p["rule"]], "lev": p["lev"], "part": True}])[-300:]
+    old, ns = [p["stop"], p["tp"]], lad_stop(p)
+    if ns and p["side"] * (ns - p["stop"]) > 0 and p["side"] * (p["now"] - ns) > 0:
+        p["stop"], p["trailed"] = ns, True
+    if k >= len(LAD):
+        far = p["entry"] * (1 + p["side"] * lad_tp(p, 0))
+        p["tp"] = max(p["tp"], far) if p["side"] > 0 else min(p["tp"], far)
+    _note(R, "exit", f"KADEME {c} {side} · %{f * 100:.0f}'i satıldı · {config.usdt(pnl, True)} (teminata göre {config.pct_s(pct)}) · {why} · "
+                     f"kalan sürüyor, zarar durdur {p['stop']:.6g}")
+    _lad_prot(D, R, c, p, old)
+
+
+def _lad_prot(D, R, c, p, old):
+    """Kademeden sonra zarar durdur + kâr al kalanın tamamına kurulur (açılıştaki emir ilk miktara göreydi). Önce yenisi konur,
+    sonra eskisi kalkar: pozisyon stopsuz kalmaz. Olmazsa kayıt eski yerine döner ve 10 sn sonra yeniden denenir (lad_prot)."""
+    p["lad_prot"] = time.time() + 10
+    try:
+        if D.retarget(c, p["side"], old, [p["stop"], p["tp"]], 0) is False:
+            p["stop"], p["tp"] = old  # emirler masanın kaydına uymuyor (kullanıcı değiştirmiş): dokunulmadı
+        p.pop("lad_prot")
+        p["ak_v"] = 0
+    except Exception as e:
+        R["err"] = f"{c} kademe sonrası koruma kurulamadı, yeniden denenecek: {e}"[:200]
+        p["stop"], p["tp"] = old
+        p["stop_chk"] = 0
+        _guard(D, R, c, p, None)  # stop yoksa hemen konur
+
+
+def _ladder(D, R):
+    """Kaldıraç 10x ve üstü pozisyonlar: üç aralıklı satış + stopun girişe çekilmesi + iz süren stop. K._LOCK altında, eşitlemeden hemen sonra."""
+    for c, p in list(R["pos"].items()):
+        if not lad_on(p) or p.get("closing") or p.get("gone_ts") or p.get("add_chk") or not p.get("entry") or not p.get("now"):
+            continue
+        if p.get("red_try"):
+            if time.time() * 1000 - p["red_try"] < 30_000:
+                continue  # önceki satışın yanıtı kayboldu: miktar borsadan okunana kadar yeni emir verilmez
+            for x in ("red_try", "red_sz", "red_k"):
+                p.pop(x, None)  # 30 sn'dir miktar değişmedi: emir borsaya ulaşmamış
+        if p.get("lad_prot") and time.time() >= p["lad_prot"]:
+            _lad_prot(D, R, c, p, [p["stop"], p["tp"]])
+            if p.get("closing"):
+                continue
+        sd, lev = p["side"], int(p["lev"])
+        mv = sd * (p["now"] / p["entry"] - 1)
+        p["pk"] = round(max(float(p.get("pk") or 0), mv), 8)
+        k, want = int(p.get("lad") or 0), sum(1 for m in lad_moves(lev) if mv >= m)
+        if want > k and time.time() >= float(p.get("lad_next") or 0):
+            try:
+                sp, n = D.specs()[f"{c}-USDT-SWAP"], float(p["contracts"])
+                c0 = float(p.setdefault("c0", n))
+                sz = K._lad_sz(n, c0, LAD[want - 1][1], 0.0, sp["lotSz"], sp["minSz"], n >= c0 - 1e-9)
+                if not sz:
+                    p["lad"] = want  # miktar borsanın en küçüğüne inmiyor ya da o kadarı zaten satılmış: stop yine de izler
+                    if n >= c0 - 1e-9:
+                        _note(R, "info", f"{c}: {want}. kademe için miktar borsanın en küçük miktarına inmiyor; pozisyon bütün olarak iz süren stopla sürüyor")
+                else:
+                    p["red_try"], p["red_sz"], p["red_k"] = int(time.time() * 1000), sz, want
+                    p["lad_next"] = time.time() + 30
+                    px, filled, fee = D.reduce(c, sd, sz)
+                    _lad_book(D, R, c, px, filled, fee, want)
+                    continue
+            except Exception as e:
+                if K._rejected(e):
+                    for x in ("red_try", "red_sz", "red_k"):
+                        p.pop(x, None)
+                R["err"] = f"{c} kademe satışı olmadı, borsadan doğrulanacak: {e}"[:200]
+                continue
+        ns = lad_stop(p)
+        if ns is None or sd * (ns - p["stop"]) <= p["entry"] * 0.0005:
+            continue
+        if sd * (p["now"] - ns) <= 0:
+            _shut(D, R, c, "iz süren stop")  # fiyat stopun olması gereken yeri geçmiş (o arada taşınamadıysa)
+            continue
+        try:
+            own = [float(a.get("slTriggerPx") or 0) for t in ("oco", "conditional") for a in D.algos(c, t, sd)]
+            own = [v for v in own if v > 0 and sd * (v - ns) >= 0 and sd * (p["now"] - v) > 0]
+            if own:  # kullanıcı OKX'te stopu daha sıkı yere koymuş: gevşetilmez, kayıt oradan alınır
+                p["stop"], p["trailed"] = (max if sd > 0 else min)(own), True
+                continue
+            if D.move_stop(c, ns, sd):
+                first = not p.get("trailed")
+                p["stop"], p["trailed"] = ns, True
+                if first:
+                    _note(R, "info", f"{c}: zarar durdur girişin üstüne çekildi ({ns:.6g}); bu işlem artık zararla kapanmaz (ani fiyat boşluğu hariç)" if sd > 0 else
+                          f"{c}: zarar durdur girişin altına çekildi ({ns:.6g}); bu işlem artık zararla kapanmaz (ani fiyat boşluğu hariç)")
+            else:
+                p["stop_chk"] = 0  # borsada stop görünmüyor: bekçi yeniden koyar
+        except Exception as e:
+            R["err"] = f"{c} stop taşınamadı: {e}"[:200]
 
 
 def _pending(D, R, c, stop):
@@ -466,7 +615,18 @@ def sync(D, R, cfg):
         p.pop("gone_ts", None)
         _mark(p, x)
         n = abs(float(x.get("pos") or 0))
-        if n > 0 and abs(n - p["contracts"]) > 1e-9 and not p.get("closing"):
+        less = p["contracts"] - n
+        if n > 0 and less > 1e-9 and p.get("red_try") and abs(less - float(p.get("red_sz") or -1)) < 1e-6 and not p.get("closing"):
+            # yanıtı kaybolan kademe satışı borsada gerçekleşmiş: aynı kademe ikinci kez satılmaz
+            _lad_book(D, R, c, p["now"], less, -p["qty"] * less / p["contracts"] * p["now"] * 0.0005, int(p.get("red_k") or 1))
+        elif n > 0 and less < -1e-9 and time.time() * 1000 - float(p.get("red_ok") or 0) < 15_000:
+            pass  # kademe satışından hemen sonra: borsa listesi hâlâ eski miktarı gösteriyor
+        elif n > 0 and abs(less) > 1e-9 and not p.get("closing"):
+            if less < 0:
+                for f in ("pk", "lad", "c0", "ak_v", "red_try", "red_sz", "red_k"):
+                    p.pop(f, None)  # dışarıdan eklendi, ortalama değişti: kademe ve zirve yeni ortalamadan baştan (eski zirve yanlış stop verir)
+            elif lad_on(p):
+                p.setdefault("c0", p["contracts"])
             _note(R, "risk", f"{c}: pozisyon borsada masa dışında değişti ({p['contracts']:g} → {n:g} sözleşme); kayıt borsadan alındı")
             p.update(qty=p["qty"] * n / p["contracts"], contracts=n, entry=float(x.get("avgPx") or p["entry"]))
             try:
@@ -582,7 +742,7 @@ def _ak_live(D, R, cfg):
         age_h = (now - born) / 3600.0 if born else 0
         if move <= -float(cfg.get("ak_sl") or 0.022):
             _shut(D, R, c, "Al-kaç zarar")
-        elif move >= float(cfg.get("ak_tp") or 0.035):
+        elif move >= lad_tp(p, float(cfg.get("ak_tp") or 0.035)):
             _shut(D, R, c, "Al-kaç kâr")
         elif age_h >= float(cfg.get("ak_hold") or 16):
             _shut(D, R, c, "Al-kaç süre")
@@ -602,7 +762,7 @@ def decide(D, R, cfg, bar, live):
             age_h = (t0 + Q - max(p["bar"], int(cfg.get("ak_since") or 0) * 1000)) / 3_600_000
             if move <= -float(cfg.get("ak_sl") or 0.022):
                 _shut(D, R, c, "Al-kaç zarar")
-            elif move >= float(cfg.get("ak_tp") or 0.035):
+            elif move >= lad_tp(p, float(cfg.get("ak_tp") or 0.035)):
                 _shut(D, R, c, "Al-kaç kâr")
             elif age_h >= float(cfg.get("ak_hold") or 16):
                 _shut(D, R, c, "Al-kaç süre")
@@ -740,7 +900,7 @@ def _manual_add(D, R, cfg, c, live):
     p = R["pos"].get(c)
     side = int(p["side"]) if p else 0
     name = "UZUN" if side > 0 else "KISA"
-    bad = ("açık pozisyon yok" if not p else "pozisyon kapanıyor" if p.get("closing")
+    bad = ("açık pozisyon yok" if not p else "pozisyon kapanıyor" if p.get("closing") else "kademe satışı sürüyor" if p.get("red_try")
            else _manual_block(R, cfg, c, side, live, True))
     if bad:
         _note(R, "risk", f"ENGEL {c} {name} (elle): {bad}")
@@ -791,6 +951,9 @@ def _add_book(D, R, c, fill, got, sp):
     qty = p["qty"] + q_add
     p.update(entry=(p["entry"] * p["qty"] + fill * q_add) / qty, qty=qty, contracts=p["contracts"] + got,
              margin=float(p.get("margin") or 0) + q_add * fill / lev)
+    if lad_on(p):  # kademeler ve zirve yeni ortalamaya göre baştan (Simya ile aynı); hedef eşitlemede yeniden denetlenir
+        for x in ("pk", "lad", "c0", "ak_v"):
+            p.pop(x, None)
     try:
         D.protect(c, p["side"], p["stop"], p["tp"])
     except Exception as e:
@@ -913,7 +1076,7 @@ def turn(D, R, cfg):
         return
     bar = fetch(R, cfg) if cfg["on"] or R["pos"] else None
     pending = bool(_W.get("cmds"))
-    if not bar and not pending and time.time() - _W["sync"] < SYNC and not (R["mv"] or {}).get("st") == "new":
+    if not bar and not pending and time.time() - _W["sync"] < (LAD_SYNC if any(lad_on(p) for p in R["pos"].values()) else SYNC) and not (R["mv"] or {}).get("st") == "new":
         return
     with K._LOCK:
         live = sync(D, R, cfg)
@@ -921,7 +1084,10 @@ def turn(D, R, cfg):
             _cmds(D, R, cfg, live)
         if cfg.get("ak") and R.get("pos"):
             _ak_live(D, R, cfg)
-            K.ak_moves(D, R, lambda c: {"sl": cfg["ak_sl"], "tp": cfg["ak_tp"]}, lambda c, p: _reprot(D, R, c, p))
+        if cfg["on"] and not R["dead"] and R.get("pos"):
+            _ladder(D, R)
+        if cfg.get("ak") and R.get("pos"):
+            K.ak_moves(D, R, lambda c: {"sl": cfg["ak_sl"], "tp": lad_tp(R["pos"][c], cfg["ak_tp"])}, lambda c, p: _reprot(D, R, c, p))
         elif not cfg.get("ak"):
             K.ak_off(R)
         if bar:
@@ -1085,11 +1251,16 @@ def step(state, S, N=None):
         K._LOCK.release()
 
 
+def _wins(L):
+    """Kârla biten pozisyon sayısı: kademe satışı ayrı işlem sayılmaz, kapanış satırı pozisyonun toplamıyla değerlendirilir."""
+    return sum(1 for t in L if not t.get("part") and (t.get("all", t.get("pnl")) or 0) > 0)
+
+
 def _cut(R, L):
     """Listeden düşen işlemlerin toplamı saklanır: geçmiş silinince masanın toplam kâr/zararı değişmez (yalnız ekran)."""
     if L:
         q = R.get("cut") or {"pnl": 0.0, "n": 0, "win": 0}
-        R["cut"] = {"pnl": round(q["pnl"] + sum(t.get("pnl") or 0 for t in L), 4), "n": q["n"] + len(L), "win": q["win"] + sum(1 for t in L if (t.get("pnl") or 0) > 0)}
+        R["cut"] = {"pnl": round(q["pnl"] + sum(t.get("pnl") or 0 for t in L), 4), "n": q["n"] + sum(1 for t in L if not t.get("part")), "win": q["win"] + _wins(L)}
 
 
 def trim_log(trades=False):
@@ -1131,7 +1302,16 @@ def _levels(state, p):
     r, sd, e = alkac.rule("atilim"), p["side"], p["entry"]
     pick = max if sd > 0 else min
     far = min if sd > 0 else max
-    return {"stop": pick(e * (1 - sd * r["sl"]), p["stop"] or e * (1 - sd * r["sl"])), "tp": far(e * (1 + sd * r["tp"]), p["tp"] or e * (1 + sd * r["tp"]))}
+    return {"stop": pick(e * (1 - sd * r["sl"]), p["stop"] or e * (1 - sd * r["sl"])), "tp": far(e * (1 + sd * lad_tp(p, r["tp"])), p["tp"] or e * (1 + sd * r["tp"]))}
+
+
+def _lad_pub(p):
+    """Ekran: kademelerin fiyatı ve payı, geçilen kademe, gerçekten satılan oran, stopun türü."""
+    if not lad_on(p) or not p.get("entry"):
+        return {}
+    k, c0 = int(p.get("lad") or 0), float(p.get("c0") or 0)
+    return {"lad": [[p["entry"] * (1 + p["side"] * m), t] for m, (_, t) in zip(lad_moves(int(p["lev"])), LAD)], "sold": LAD[min(k, len(LAD)) - 1][1] if k else 0,
+            "got": round(max(0.0, 1 - p["contracts"] / c0), 3) if c0 else 0, "tr": bool(p.get("trailed"))}
 
 
 def public(state):
@@ -1140,13 +1320,13 @@ def public(state):
         return None
     done = R["trades"]
     q = R.get("cut") or {"pnl": 0.0, "n": 0, "win": 0}
-    n, win = len(done) + q["n"], sum(1 for t in done if t["pnl"] > 0) + q["win"]
+    n, win = sum(1 for t in done if not t.get("part")) + q["n"], _wins(done) + q["win"]
     m = R.get("mv") or {}
     return {"on": R.get("on"), "equity": round(R.get("eq") or 0, 2), "funded": R["funded"], "pnl": round((R.get("eq") or 0) - R["funded"], 2) if R["funded"] else 0,
             "upl": round(sum(p.get("upl", 0) for p in R["pos"].values()), 2), "dead": R["dead"], "err": R["err"], "sync": R["sync"], "filled": R["filled"],
             "mk": R.get("mk") or [0, 0], "mv": m.get("way") or "", "wait": R.get("told") if not R["funded"] and R.get("on") else "",
             "positions": [{"sym": c, "side": "UZUN" if p["side"] > 0 else "KISA", "ts": p["ts"], "entry": p["entry"], "now": p["now"],
-                           **_levels(state, p),
+                           **_levels(state, p), **_lad_pub(p),
                            "liq": p["liq"], "margin": round(p["margin"], 4), "pnl": round(p.get("upl", 0), 4),
                            "why": p["why"], "lev": p["lev"], "closing": bool(p.get("closing"))} for c, p in R["pos"].items()],
             "trades": done[-40:][::-1], "log": R["log"][-40:][::-1], "equity_series": R["equity"][-200:], "closed": n,

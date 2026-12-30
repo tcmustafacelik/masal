@@ -97,6 +97,19 @@ class Okx:
             s.n += 1
             sd, n, px = 1 if b["side"] == "buy" else -1, float(b["sz"]), s.px[c]
             no = n * CT[c] * px
+            if b.get("reduceOnly") == "true":  # kademe satışı: teminatın payı ve satılan kısmın sonucu nakde döner, gerçekleşen pozisyonda birikir
+                p = s.pos[c]
+                assert (p["n"] > 0) != (sd > 0), "azaltma ters yönde olmalı"
+                n = min(n, abs(p["n"]))
+                f = n / abs(p["n"])
+                u, fee = s.upl(c) * f, no * .0005
+                s.t += p["m"] * f + u - fee
+                p.update(n=round(p["n"] * (1 - f), 8), m=p["m"] * (1 - f), r=p["r"] + u - fee)
+                s.red = getattr(s, "red", 0) + 1
+                o = {"ordId": str(s.n), "instId": b["instId"], "clOrdId": None, "state": "filled", "avgPx": str(px), "accFillSz": str(n), "reduceOnly": "true",
+                     "fee": str(-fee), "fillTime": str(int(time.time() * 1000))}
+                s.orders.append(o)
+                return [o]
             fee, mg = no * .0005, no / s.lev[c]
             if fee + mg > s.t + 1e-9:
                 raise RuntimeError("1: All operations failed 51008 bakiye yetersiz")
@@ -127,18 +140,21 @@ class Okx:
             return [o for o in s.orders if o["instId"] == q["instId"]][::-1]
         if u.endswith("/orders-algo-pending"):
             a = s.algo.get(c)
-            return [{"algoId": c, "closeFraction": "1", "slTriggerPx": str(a["sl"]), "tpTriggerPx": str(a.get("tp") or "")}] if a and q["ordType"] == "oco" else []
+            return [{"algoId": a.get("id") or c, "closeFraction": "" if a.get("att") else "1", "sz": str(a.get("att") or ""), "slTriggerPx": str(a["sl"]), "tpTriggerPx": str(a.get("tp") or "")}] if a and q["ordType"] == "oco" else []
         if u.endswith("/amend-algos"):
             s.algo[c]["sl"] = float(b["newSlTriggerPx"])
             if b.get("newTpTriggerPx"):
                 s.algo[c]["tp"] = float(b["newTpTriggerPx"])
             return [{}]
         if u.endswith("/order-algo"):
-            s.algo[c] = {"sl": float(b["slTriggerPx"]), "tp": float(b.get("tpTriggerPx") or 0)}
+            s.n += 1
+            s.algo[c] = {"sl": float(b["slTriggerPx"]), "tp": float(b.get("tpTriggerPx") or 0), "id": f"{c}#{s.n}"}
             return [{}]
         if u.endswith("/cancel-algos"):
             for row in b or []:
-                s.algo.pop(str(row.get("instId") or "").split("-")[0], None)
+                k = str(row.get("instId") or "").split("-")[0]
+                if (s.algo.get(k) or {}).get("id") in (None, row.get("algoId")):
+                    s.algo.pop(k, None)
             return [{}]
         if u.endswith("/close-position"):
             if c in s.pos:
