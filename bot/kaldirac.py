@@ -328,8 +328,14 @@ def step(state, S):
         else:
             ak_done = False
     except Exception as e:
-        ak_done = False
         print("Al-kaç Futures:", e)
+        ak_on = (state.get("alkac") or {}).get("on") is True
+        ak_done = ak_on  # hata eski çekirdeğe düşmesin
+        if ak_on:
+            try:
+                alkac_trade.lev(L, state, snap, px, ts, {**cfg, "hold": True})  # yalnız koruyucu çıkış
+            except Exception as e2:
+                print("Al-kaç Futures çıkış:", e2)
     # Gözcü + Bekçi + Ölçücü: kapanan saatlik mumla karar
     win = _windows(cfg)
     mod, rule = sinyal_modu(cfg)

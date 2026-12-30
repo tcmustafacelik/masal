@@ -2814,6 +2814,35 @@ for _s, _v in (
 ):
     EN.setdefault(_s, _v)
 
+# 1.215.0 Kurallar Al-kaç
+for _s, _v in (
+    ("Al-kaç açık. Kartlar botun şu an kullandığı kuralı gösterir. Ölçüm sonucu yalnız bilgidir; kural kendiliğinden değişmez, masa kapanmaz.",
+     "Quick exit is on. The cards show the rule the bot is using now. The measurement is information only; the rule does not change by itself and the desk does not close."),
+    ("Al-kaç · botun kullandığı kural", "Quick exit · rule the bot uses"),
+    ("İşlem gören hisseler", "Stocks being traded"),
+    ("Simya için uzun mum geçmişi yok", "Simya has no long candle history"),
+    ("Al-kaç ölçümü", "Quick-exit measurement"),
+    ("Daha iyi aday:", "Better candidate:"),
+    ("Yalnız öneri; uygulanmaz.", "Suggestion only; it is not applied."),
+    ("Şimdi test et", "Test now"),
+    ("Ölçüm sürüyor…", "Measurement running…"),
+    ("ÖLÇÜM SÜRÜYOR", "MEASURING"),
+    ("SAHİBİ KAPATTI", "TURNED OFF"),
+    ("AL-KAÇ SINIRI", "QUICK-EXIT LIMIT"),
+    ("PARA YOK", "NO FUNDS"),
+    ("Al-kaç açık. Aşağıdaki kayıtlar eski kural dönemindendir; yeni alımı kapatmaz.",
+     "Quick exit is on. The records below are from the old-rule period; they do not stop new buys."),
+    ("Al-kaç açıkken yedekten geri dönüş Al-kaç kuralını değiştirmez; bot geri yüklemeyi uygulamaz.",
+     "While quick exit is on, restoring a backup does not change the quick-exit rule; the bot does not apply the restore."),
+    ("Al-kaç açıkken ölçüm 180 gün, seçim 120 gün / doğrulama 60 gün, ücret, kayma ve vadelide fonlama ile yapılır. Sonuç kuralı değiştirmez. Al-kaç kapanınca eski yenileyici ve 30 günlük kâğıt denemesi geri gelir.",
+     "While quick exit is on, the measurement uses 180 days of hourly candles, 120 days to choose and 60 days to check, with fees, slippage and futures funding. The result does not change the rule. When quick exit is turned off, the old refresher and the 30-day paper trial return."),
+    ("OKX TR · Al-kaç", "OKX TR · quick exit"),
+    ("OKX Global spot · Al-kaç", "OKX Global spot · quick exit"),
+    ("OKX hisse vadelisi · Al-kaç", "OKX stock futures · quick exit"),
+    ("Açık · Al-kaç", "On · quick exit"),
+):
+    EN.setdefault(_s, _v)
+
 # 1.214.0 Atılım elle işlem ve ortak masa ekranı
 for _s, _v in (
     ("Elle açmak için satırdaki UZUN ya da KISA.", "To open by hand, use LONG or SHORT on the row."),
@@ -2822,7 +2851,8 @@ for _s, _v in (
     ("Al-kaç çıkışı geçerli; ", "Quick-exit rules apply; "),
     ("eski çıkış testinde", "in the old exit test"),
     ("Kapatmak için satırı sola kaydır; grafiği görmek için dokun. Ekle aynı yön ve kaldıraçla yapılır.", "Swipe the row left to close; tap to see the chart. Add uses the same side and leverage."),
-    ("Al-kaç: zarar %2,2 · kâr %3,5 · en çok 16 saat. Borsadaki stop da durur.", "Quick exit: loss 2.2% · profit 3.5% · at most 16 hours. The exchange stop stays in place."),
+    ("Al-kaç: zarar %2,2 · kâr %3,5 · en çok 16 saat. Yeni işlemde borsa stopu da bu zarar seviyesindedir.", "Quick exit: loss 2.2% · profit 3.5% · at most 16 hours. On a new trade the exchange stop is also at this loss level."),
+    ("Al-kaç açık: trend avcısı yeni alım açmaz", "Quick exit is on: the trend hunter does not open new buys"),
     ("Bot kendi kuralıyla yönetir: borsa stopu, hedef ve süre.", "The bot manages it with its own rule: exchange stop, target and time."),
     ("Piyasa fiyatından kapanır. Aynı mumda bu coin yeniden açılmaz.", "Closes at the market price. This coin is not opened again on the same candle."),
     ("Aynı yön ve kaldıraçla bir giriş payı eklenir; ortalama yenilenir, koruma pozisyonun tamamına kurulur.", "Adds one entry share at the same side and leverage; the average is updated and protection covers the whole position."),
@@ -2840,6 +2870,42 @@ for _s, _v in (
     ("Stop / hedef", "Stop / target"),
     ("Kapat", "Close"),
     ("Pozisyona ekle", "Add to position"),
+):
+    EN.setdefault(_s, _v)
+
+# 1.215.0 Ayarlar · Al-kaç
+for _s, _v in (
+    ("Al-kaç kapalıyken geçerli", "Applies when quick exit is off"),
+    ("Al-kaç açıkken yeni işlem bu kuralla açılır. Aşağıdaki eski kural alanları kayıtta durur; Al-kaç kapanınca yeniden geçerli olur.",
+     "While quick exit is on, new trades use this rule. The old rule fields below stay saved and apply again when quick exit is turned off."),
+    ("Strateji seçimi ve kademe ayarları Al-kaç açıkken yeni alımda kullanılmaz.",
+     "The strategy choice and ladder settings are not used for new buys while quick exit is on."),
+    ("Al-kaç kuralı", "Quick-exit rule"),
+    ("Al-kaç · Spot boyutu", "Quick exit · Spot size"),
+    ("Al-kaç açık", "Quick exit is on"),
+    ("Al-kaç açık: eski ATR stop, hedef ve kademe yeni işlemde kullanılmaz. Kaldıraç, risk ve zarar sınırları durur.",
+     "Quick exit is on: the old ATR stop, target and ladder are not used for new trades. Leverage, risk and loss limits stay."),
+    ("Al-kaç kırılım", "Quick-exit breakout"),
+    ("Al-kaç çıkış", "Quick-exit exit"),
+    ("Açtıktan sonra Al-kaç yönetir: kâr, zarar ve süre. Eski ATR hedefi ve iz süren stop bu modda çalışmaz.",
+     "After opening, quick exit manages the trade: profit, loss and time. The old ATR target and trailing stop do not run in this mode."),
+    ("Al-kaç: kâr, zarar ve süre dolunca satılır.", "Quick exit: sold at profit, loss, or when the time is up."),
+    ("Al-kaç açık: 16 saatlik kırılımda alınır; kâr, zarar ya da süre dolunca satılır. Kademe ayarı kullanılmaz.",
+     "Quick exit is on: bought on a 16-hour breakout and sold at profit, loss, or when the time is up. Ladder settings are not used."),
+    ("20 sa · Al-kaç", "20 h · quick exit"),
+    ("Al-kaç açık · kapı yeni alımı kesmez", "Quick exit on · the gate does not stop new buys"),
+    ("Al-kaç açık: hisse 20 saatlik kırılımla alınır; kâr %3,5, zarar %2,2, en çok 16 saat. Günlük ve toplam zarar sınırı Futures ile ortak.",
+     "Quick exit is on: a stock is bought on a 20-hour breakout; profit 3.5%, loss 2.2%, at most 16 hours. Daily and total loss limits are shared with Futures."),
+    ("Al-kaç açık: giriş bu kurallar, çıkış kâr %3,5 · zarar %2,2 · 16 saat",
+     "Quick exit is on: entries use these rules; exit is profit 3.5% · loss 2.2% · 16 hours"),
+    ("Al-kaç · kâr %12 · zarar %8 · 2 saat", "Quick exit · profit 12% · loss 8% · 2 hours"),
+    ("Spot botunun boş nakdini de kullan", "Also use the Spot bot's free cash"),
+    ("Global spot boş nakdini de kullan", "Also use Global spot's free cash"),
+    ("Açık: boş para yetmezse masanın boş nakdi gider, bütçesi o kadar düşer. Coin ve açık pozisyona dokunulmaz.",
+     "On: if free money is not enough, the desk's free cash is sent and its budget drops by that amount. Coins and open positions are not touched."),
+    ("Kapalı: yalnız boştaki para gider; masa parası yerinde kalır",
+     "Off: only free money is sent; desk money stays where it is"),
+    ("Yalnız boş SOL gider; eldeki tokenler satılmaz.", "Only free SOL is sent; held tokens are not sold."),
 ):
     EN.setdefault(_s, _v)
 

@@ -1,6 +1,6 @@
 "use strict";
 const DN_DEF = { on: false, budget: 0, lev: 3, brk: true, vwap: false, fund: false, stop_pct: 50, start: 0 }, DN_MIN = 15;
-const dnMin = (lev) => Math.round(DN_MIN * 3 / Math.max(1, +(lev || 3)) * 100) / 100;
+const dnMin = (lev) => Math.max(DN_MIN, Math.round(DN_MIN * 3 / Math.max(1, +(lev || 3)) * 100) / 100);
 const DN_LV = [1, 2, 3, 5, 10, 20], DN_TEST = {
     b: [[15, 0, -2, 0, 19, 26], [24, 1, 2, 0, 36, 43], [37, 10, -3, 4, 50, 58], [63, 41, -23, 26, 71, 80], [100, 100, -94, 78, 97, 100], [100, 100, -100, 100, 100, 100]], v: [[34, 0, -24, 0, 29, 38], [57, 0, -43, 0, 50, 62], [73, 15, -57, 3, 65, 77], [88, 67, -75, 36, 81, 91], [100, 100, -94, 84, 97, 100], [100, 100, -100, 100, 100, 100]],
     f: [[21, 0, -14, 0, 22, 27], [38, 0, -26, 0, 39, 47], [52, 2, -38, 1, 54, 62], [72, 30, -58, 17, 74, 82], [92, 70, -80, 52, 91, 96], [100, 100, -96, 81, 99, 100]], bv: [[41, 0, -23, 0, 34, 47], [64, 12, -39, 3, 53, 70], [80, 46, -56, 20, 70, 85], [94, 80, -77, 55, 87, 96], [100, 100, -100, 100, 100, 100], [100, 100, -100, 100, 100, 100]],
@@ -314,7 +314,7 @@ function dnFormH() {
     <div class="dnl"><b>Bütçe</b><span>Global Fon hesabından geçer; en fazla bunu kaybedersin</span></div>
     <div class="dna"><input class="inp" id="dnAmt" type="text" inputmode="decimal" autocomplete="off" maxlength="9" placeholder="en az ${dnMin(d.lev)}" aria-label="Bütçe"><em>USDT</em></div>
     ${X.g_fund != null ? `<p class="dnn">Fon hesabında boşta: <b>${U(Math.max(0, +X.g_fund), 2)}</b>${+X.g_fund < dnMin(d.lev) ? '<span> · önce masayı açabilirsin; gelen para ona ayrılır</span>' : ''}</p>` : ''}
-    <div class="dnl"><b>Giriş kuralları</b><span>Birini ya da birkaçını seç; yüzde, geçmiş testin sonucu</span></div>
+    <div class="dnl"><b>Giriş kuralları</b><span>${typeof akOn === 'function' && akOn() ? 'Al-kaç açık: giriş bu kurallar, çıkış kâr %3,5 · zarar %2,2 · 16 saat' : 'Birini ya da birkaçını seç; yüzde, geçmiş testin sonucu'}</span></div>
     <div class="lvt dnr">${DN_RULE.map(([k, n, i, c, v]) => `<button type="button" class="k-${c}${d[k] ? ' on' : ''}" data-dnr="${k}"><i>${ic(i)}</i><b>${n}</b><small>${dnPc(v)}</small></button>`).join('')}</div>
     ${on.map(x => `<p class="dnn"><b>${x[1]}:</b> <span>${x[5]}</span></p>`).join('')}
     <div class="dnl"><b>Kaldıraç</b><span>Altındaki yüzde, seçtiğin kurallarla testin sonucu</span></div>
@@ -346,12 +346,12 @@ function dnLiveH() {
     <p class="hint" style="margin:6px 2px 0">Kapatmak için satırı sola kaydır; grafiği görmek için dokun. Ekle aynı yön ve kaldıraçla yapılır.</p>
     ${eqCard(r.equity_series, +r.funded || 0)}${dnTradesH()}
     <h2 class="mh">${ic('i-gear')}Ayarlar<span class="hsum">değiştirmek için önce kapat</span></h2>
-    <div class="card"><div class="kmd"><span>Bütçe</span><b>${U(+s.budget || 0, 2)}${usdTL(+s.budget || 0) ? ' · ' + usdTL(+s.budget || 0) : ''}</b></div><div class="kmd"><span>Kaldıraç</span><b>${s.lev}×</b></div><div class="kmd"><span>Giriş kuralları</span><b>${rl}</b></div>${r.fee != null ? `<div class="kmd"><span>OKX'in senden aldığı ücret</span><b>%${nf(+r.fee, 3)}</b></div>` : ''}<div class="kmd dnlast"><span>Zarar sınırı</span><b>%${s.stop_pct}</b></div></div>${dnTestH()}`;
+    <div class="card"><div class="kmd"><span>Bütçe</span><b>${U(+s.budget || 0, 2)}${usdTL(+s.budget || 0) ? ' · ' + usdTL(+s.budget || 0) : ''}</b></div><div class="kmd"><span>Kaldıraç</span><b>${s.lev}×</b></div><div class="kmd"><span>Giriş kuralları</span><b>${rl}</b></div>${typeof akOn === 'function' && akOn() ? `<div class="kmd"><span>Al-kaç çıkış</span><b>kâr %3,5 · zarar %2,2 · 16 saat</b></div>` : ''}${r.fee != null ? `<div class="kmd"><span>OKX'in senden aldığı ücret</span><b>%${nf(+r.fee, 3)}</b></div>` : ''}<div class="kmd dnlast"><span>Zarar sınırı</span><b>%${s.stop_pct}</b></div></div>${dnTestH()}`;
 }
 function dnExit(p) {
     const ak = typeof akOn === 'function' && akOn(), side = p.side === 'UZUN' ? 1 : -1, e = +p.entry || 0;
     if (ak && e)
-        return { stop: e * (1 - side * 0.022), tp: e * (1 + side * 0.035), note: 'Al-kaç: zarar %2,2 · kâr %3,5 · en çok 16 saat. Borsadaki stop da durur.' };
+        return { stop: e * (1 - side * 0.022), tp: e * (1 + side * 0.035), note: 'Al-kaç: zarar %2,2 · kâr %3,5 · en çok 16 saat. Yeni işlemde borsa stopu da bu zarar seviyesindedir.' };
     return { stop: +p.stop, tp: p.tp != null ? +p.tp : null, note: 'Bot kendi kuralıyla yönetir: borsa stopu, hedef ve süre.' };
 }
 function dnSend(act, sym, side) {

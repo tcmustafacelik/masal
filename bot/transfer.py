@@ -31,6 +31,7 @@ import re
 import threading
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone, timedelta
 
 from .config import usdt
@@ -278,6 +279,28 @@ def _rate():
     return okx.rate("USDT")
 
 
+def _desk_idle_g(state):
+    """Global spot'un boş nakdi (coinler hariç). Yüzde tabanına yalnız src bot iken eklenir."""
+    R = (state or {}).get("gspotr") if isinstance(state, dict) else None
+    cash = max(0.0, float((R or {}).get("cash") or 0)) if isinstance(R, dict) else 0.0
+    from . import gspot
+    reserved = max(0.0, float(gspot.FUNDRES.get("v") or 0))
+    if not gspot.PHYS.get("busy"):
+        reserved += max(0.0, float(gspot.PHYS.get("v") or 0))
+    if cash > 0 and reserved > 0:
+        return min(cash, reserved)
+    return cash or reserved
+
+
+def g_trade_free_bot(g):
+    """src bot: Global spot'un işlem hesabındaki boş nakdi de alınabilir. Emir sürerken alınmaz."""
+    from . import gspot
+    free = g_trade_free(g)
+    if gspot.PHYS.get("busy"):
+        return free
+    return free + max(0.0, float(gspot.PHYS.get("v") or 0))
+
+
 def _free_tr(ex, state):
     """TR'de bota ait olmayan boş para (TL karşılığı): TL + USDT (işlem + fon hesabı) − botun nakdi."""
     r = _rate()
@@ -512,7 +535,7 @@ def _prepare(ex, side, amt, job, X=None, state=None):
         return True
     if side == "g" and X is not None and job.get("src") != "kar":
         # 1.178.0: Fon yetmezse İşlem hesabındaki boş USDT (teminat ve Global spot'un nakdi hariç) Fon'a alınır
-        t = g_trade_free(ex)
+        t = g_trade_free_bot(ex) if job.get("src") == "bot" else g_trade_free(ex)
         if max(0.0, f) + t >= need - 0.005:
             pull = min(t, math.ceil((need - max(0.0, f)) * 100) / 100)
             first = not (job.get("mv") or {}).get("t")
@@ -1022,19 +1045,30 @@ def _run_jobs(X, C, cfg, state, N, now):
                 if job.get("hold"):
                     continue  # bu turda açıldı: kayıt diske yazılmadan gönderilmez (bkz. _split_step)
                 pct = pct_of(job)
-                if pct and job.get("rel") and not job.get("pct_ok") and now * 1000 - float(job.get("ts") or 0) < 60_000:
+                # src bot: masa nakdi yüzdeye girer, bütçe düşüşü botun kendisi yapar. 60 sn bırakma beklenmez.
+                if pct and job.get("rel") and job.get("src") != "bot" and not job.get("pct_ok") and now * 1000 - float(job.get("ts") or 0) < 60_000:
                     job["msg"] = "Global spot boştaki nakdini bırakınca gönderilir"
                     continue
                 if pct and not job.get("pct_ok") and not job.get("net_ts"):
                     # %25 / %50 / Hepsi: tutar şimdi, canlı boş bakiyeden (uygulamadaki tahmin değil)
                     cap = None if job.get("link") else float(cfg["daily_max"]) - float(X.get("day_sum", 0))
+                    use_desk = job.get("src") == "bot"
                     if src == "g":
-                        free = g_fund_free(ex) + g_trade_free(ex) - (ex.chain()[1] if dest is None else 0.0)
+                        free0 = g_fund_free(ex) + g_trade_free(ex)
+                        free = free0 + (_desk_idle_g(state) if use_desk else 0.0) - (ex.chain()[1] if dest is None else 0.0)
                     else:
                         r = _rate()
-                        free = (max(0.0, _free_tr(ex, state)) - 1) / (r * 1.006) - (ex.chain()[1] if dest is None else 0.0)
+                        free_tl = max(0.0, _free_tr(ex, state))
+                        if use_desk:
+                            free_tl += max(0.0, float((state.get("live") or {}).get("cash") or 0))
+                        free = (free_tl - 1) / (r * 1.006) - (ex.chain()[1] if dest is None else 0.0)
+                        free0 = free
                     job["amt"] = pct_amt(free, pct, cap)
                     job["pct_ok"] = 1
+                    if use_desk and src == "g":
+                        job["gs_wd"] = round(max(0.0, job["amt"] - max(0.0, free0)), 2)
+                    if use_desk and src == "tr":
+                        job["bot_tl"] = round(max(0.0, job["amt"] * _rate() - max(0.0, _free_tr(ex, state))), 2)
                     if job["amt"] < 1:
                         raise RuntimeError(f"{NAMES[src]}'de boşta gönderilecek para yok ({max(0.0, free):.2f} USDT)")
                     for nx in X["jobs"]:
@@ -1255,7 +1289,15 @@ def _desk_live(S, desk):
     S = S or {}
     if desk == "gs":
         g = S.get("gspot") or {}
-        return g.get("on", True) is not False and bool(g.get("real"))
+        if g.get("on", True) is False:
+            return False
+        try:
+            from . import alkac
+            if alkac.cfg(S)["on"]:
+                return True  # Al-kaç: yenileyici kapısı yeni alımı kapatmaz; bölüştürme de masayı kapalı saymaz
+        except Exception:
+            pass
+        return bool(g.get("real"))
     if desk == "fut":
         lv = S.get("lev") or {}
         if lv.get("on", True) is False:
@@ -1945,15 +1987,35 @@ def _balances(C, o, bot_cash):
         print("TR bakiye özeti:", e)
     if C["g"].ok:
         try:
-            out["g_val"] = round(float(C["g"].req("GET", "/api/v5/asset/asset-valuation?ccy=USDT")[0].get("totalBal") or 0), 2)
+            # Üç okuma ayrı uçlar: aynı anda sorulur, yazı eski sırayla yapılır. Biri düşerse öncekiler yazılmış kalır.
+            got, bad = {}, {}
+
+            def _gget(item):
+                key, path = item
+                try:
+                    got[key] = C["g"].req("GET", path)
+                except Exception as e:
+                    bad[key] = e
+
+            with ThreadPoolExecutor(3) as ex:
+                list(ex.map(_gget, (("val", "/api/v5/asset/asset-valuation?ccy=USDT"),
+                                    ("bal", "/api/v5/asset/balances?ccy=USDT"),
+                                    ("trd", "/api/v5/account/balance?ccy=USDT"))))
+            if "val" in bad:
+                raise bad["val"]
+            out["g_val"] = round(float(got["val"][0].get("totalBal") or 0), 2)
+            if "bal" in bad:
+                raise bad["bal"]
             from . import gspot
-            fb = C["g"].req("GET", "/api/v5/asset/balances?ccy=USDT")  # tek okuma (eskiden aynı bakiye iki kez soruluyordu)
+            fb = got["bal"]  # tek okuma (eskiden aynı bakiye iki kez soruluyordu)
             f_all = float(fb[0].get("bal") or 0) if fb else 0.0
             f_free = f_all - (float(fb[0].get("frozenBal") or 0) if fb else 0.0)
             out["g_fund"] = round(max(0.0, f_free - gspot.FUNDRES["v"] - MRES["v"] - HOLD["v"]), 2)  # gönderilebilir: fondaki boş USDT
             out["g_fund_all"] = round(f_all, 2)  # fon (Funding) hesabındaki bütün USDT
             out["g_res"] = round(max(0.0, gspot.FUNDRES["v"]), 2)  # fon hesabında Global spot'a ayrılmış (henüz kullanmadığı)
-            for x in C["g"].req("GET", "/api/v5/account/balance?ccy=USDT")[0].get("details", []):
+            if "trd" in bad:
+                raise bad["trd"]
+            for x in got["trd"][0].get("details", []):
                 if x.get("ccy") == "USDT":
                     out["g_trade"] = round(float(x.get("eq") or 0), 2)  # işlem (Trading) hesabı: futures/hisse teminatı + kâr/zarar, Global spot'un boş USDT'si
                     # İşlem hesabındaki boş USDT (teminat ve Global spot'un nakdi hariç): aktarımlar bunu da kullanabilir

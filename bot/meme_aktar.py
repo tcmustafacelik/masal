@@ -111,7 +111,7 @@ def _g2m_plan(g, job, X, mn, need, note):
     pay = job.get("src") == "pay"
     via = job.get("via") if job.get("wait") else ""
     age = time.time() * 1000 - float(job.get("ts") or 0)
-    if via == "masa" and age < MASA_WAIT_MS:
+    if via == "masa" and job.get("src") != "bot" and age < MASA_WAIT_MS:
         job["msg"] = "Global spot boştaki nakdini bırakınca Simya'ya gider"
         return None
     if via == "tr":
@@ -134,10 +134,18 @@ def _g2m_plan(g, job, X, mn, need, note):
         job["amt"] = float(job["karr"])  # gelen kadar gider (zincir ücreti düşülmüş)
     fund = transfer.g_fund_free(g, pay, own=float(job.get("amt") or 0) if via in ("tr", "k") else 0.0)
     trade = 0.0 if (pay or via in ("tr", "k")) else transfer.g_trade_free(g)  # gelecek para beklenirken masaya dokunulmaz
+    free0 = fund + trade
+    if job.get("src") == "bot" and not pay and via not in ("tr", "k"):
+        # Masa nakdi: fondaki ayrılmış pay + işlem hesabındaki masa nakdi. Yüzde buna göre hesaplanır.
+        from . import gspot
+        fund = fund + max(0.0, float(gspot.FUNDRES.get("v") or 0))
+        trade = transfer.g_trade_free_bot(g)
     pct = transfer.pct_of(job)
     if pct and not job.get("pct_ok"):
         job["amt"] = transfer.pct_amt(fund + trade, pct, job.get("cap"))
         job["pct_ok"] = 1
+        if job.get("src") == "bot":
+            job["gs_wd"] = round(max(0.0, float(job["amt"]) - max(0.0, free0)), 2)
     usd = float(job["amt"])
     if fund + trade < usd - 0.01:
         if pay:

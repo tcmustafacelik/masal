@@ -41,7 +41,7 @@ def min_budget(lev):
         lv = max(1, int(lev or 3))
     except (TypeError, ValueError):
         lv = 3
-    return round(MIN_BUDGET * 3 / lv, 2)
+    return max(MIN_BUDGET, round(MIN_BUDGET * 3 / lv, 2))
 SLOT = 5               # en çok pozisyon; teminat kasanın 1/SLOT'u
 Q = 900_000            # ms: 15 dk
 HOLD = 96              # mum: en çok 24 saat
@@ -327,8 +327,15 @@ def _open(D, R, cfg, c, k, sg, live):
     if n < sp["minSz"]:
         _note(R, "risk", f"ENGEL {c} {name} ({RULE[rule]}): borsanın en küçük işlemi için pay yetmiyor")
         return False
-    stop = px - side * d
-    tp = max(px + side * (FAR_ATR * k["atr"] if rule == "A" else 2 * d), sp["tickSz"])
+    if cfg.get("ak"):
+        stop = px * (1 - side * float(cfg.get("ak_sl") or 0.022))
+        tp = max(px * (1 + side * float(cfg.get("ak_tp") or 0.035)), sp["tickSz"])
+        if abs(px - stop) / px >= 0.8 / lev:
+            _note(R, "risk", f"ENGEL {c} {name} ({RULE[rule]}): Al-kaç stopu {lev}x kaldıraçta tasfiyeye çok yakın")
+            return False
+    else:
+        stop = px - side * d
+        tp = max(px + side * (FAR_ATR * k["atr"] if rule == "A" else 2 * d), sp["tickSz"])
     D.lever(c, side, lev)
     cl = CL + os.urandom(12).hex()
     w = {"cl": cl, "side": side, "ts": int(time.time() * 1000), "stop": stop, "tp": tp, "lev": lev, "ct": sp["ctVal"], "rule": rule, "lvl": lvl,
@@ -581,9 +588,7 @@ def decide(D, R, cfg, bar, live):
         k = ks.get(c)
         if not k or t0 < p["bar"] or p.get("closing"):
             continue
-        if broken(p, k, k.get("sign", 0)):
-            _shut(D, R, c, "gerekçe bozuldu (" + RULE[p["rule"]] + ")")
-        elif cfg.get("ak") and p.get("entry") and k.get("c"):
+        if cfg.get("ak") and p.get("entry") and k.get("c"):
             side, entry, px = p["side"], float(p["entry"]), float(k["c"])
             move = side * (px / entry - 1) if entry else 0
             age_h = (t0 + Q - max(p["bar"], int(cfg.get("ak_since") or 0) * 1000)) / 3_600_000
@@ -593,6 +598,9 @@ def decide(D, R, cfg, bar, live):
                 _shut(D, R, c, "Al-kaç kâr")
             elif age_h >= float(cfg.get("ak_hold") or 16):
                 _shut(D, R, c, "Al-kaç süre")
+            continue  # Al-kaç: gerekçe bozuldu, 24 saat ve VWAP izi bu modda çıkış değildir
+        elif broken(p, k, k.get("sign", 0)):
+            _shut(D, R, c, "gerekçe bozuldu (" + RULE[p["rule"]] + ")")
         elif (t0 + Q - p["bar"]) >= HOLD * Q:
             _shut(D, R, c, "24 saat doldu")
         elif p["rule"] == "A":
@@ -705,16 +713,16 @@ def _manual_open(D, R, cfg, c, side, live):
         bad = bad or "bu coinde zaten işlem var"
     if bad:
         _note(R, "risk", f"ENGEL {c} {'UZUN' if side > 0 else 'KISA'} (elle): {bad}")
-        return
+        return "no"
     try:
         k = _live_k(c)
     except Exception as e:
         _note(R, "risk", f"ENGEL {c} (elle): mum alınamadı · {str(e)[:80]}")
-        return
+        return "wait"
     if not k:
         _note(R, "risk", f"ENGEL {c} (elle): mumlar henüz yüklenmedi")
-        return
-    _open(D, R, cfg, c, k, ("M", side, None), live)
+        return "wait"
+    return "ok" if _open(D, R, cfg, c, k, ("M", side, None), live) else "no"
 
 
 def _manual_add(D, R, cfg, c, live):
@@ -737,9 +745,13 @@ def _manual_add(D, R, cfg, c, live):
     if n < sp["minSz"]:
         _note(R, "risk", f"ENGEL {c} {name} (elle): borsanın en küçük işlemi için pay yetmiyor")
         return
-    stop, tp = float(p["stop"]), float(p["tp"])
     q_new = p["qty"] + n * sp["ctVal"]
     avg = (p["entry"] * p["qty"] + px * n * sp["ctVal"]) / q_new
+    if cfg.get("ak"):
+        stop = avg * (1 - side * float(cfg.get("ak_sl") or 0.022))
+        tp = avg * (1 + side * float(cfg.get("ak_tp") or 0.035))
+    else:
+        stop, tp = float(p["stop"]), float(p["tp"])
     if side * (avg - stop) / avg >= 0.8 / lev:
         _note(R, "risk", f"ENGEL {c} {name} (elle): eklenince stop {lev}x kaldıraçta tasfiyeye çok yakın kalır")
         return
@@ -754,6 +766,8 @@ def _manual_add(D, R, cfg, c, live):
         else:
             _note(R, "risk", f"{c} {name}: ekleme emrinin sonucu öğrenilemedi (bağlantı); borsadan doğrulanacak, emir iki kez verilmez")
         return
+    if cfg.get("ak"):
+        p["stop"], p["tp"] = stop, tp
     _add_book(D, R, c, fill, got, sp)
 
 
@@ -804,6 +818,16 @@ def _add_pending(D, R, c):
     else:
         _add_book(D, R, c, float(o.get("avgPx") or p["now"]), filled, sp)
         p.pop("add_from", None)
+        try:
+            from . import alkac
+            if alkac.on() and c in R["pos"]:
+                q = R["pos"][c]
+                rr = alkac.rule("atilim")
+                q["stop"] = q["entry"] * (1 - q["side"] * rr["sl"])
+                q["tp"] = q["entry"] * (1 + q["side"] * rr["tp"])
+                D.protect(c, q["side"], q["stop"], q["tp"])
+        except Exception as e:
+            R["err"] = f"{c} ekleme sonrası Al-kaç koruması kurulamadı: {e}"[:200]
 
 
 def _cmds(D, R, cfg, live):
@@ -831,8 +855,15 @@ def _cmds(D, R, cfg, live):
             elif act == "add":
                 _manual_add(D, R, cfg, sym, live)
             elif act == "open":
-                side = 1 if int(c.get("side") or 0) > 0 else -1
-                _manual_open(D, R, cfg, sym, side, live)
+                try:
+                    side_n = int(c.get("side"))
+                except (TypeError, ValueError):
+                    side_n = 0
+                if side_n not in (1, -1):
+                    _note(R, "risk", f"ENGEL {sym or '?'} (elle): yön okunamadı")
+                elif _manual_open(D, R, cfg, sym, side_n, live) == "wait":
+                    left.append(c)
+                    continue
             else:
                 _note(R, "risk", f"ENGEL {sym or '?'} (elle): bilinmeyen komut")
         except Exception as e:
@@ -989,6 +1020,10 @@ def step(state, S, N=None):
             cfg["ak_since"] = (state.get("alkac") or {}).get("since") or 0
     except Exception as e:
         print("Al-kaç Atılım:", e)
+        if isinstance(S, dict) and isinstance(S.get("alkac"), dict) and S["alkac"].get("on") is True:
+            rr = {"tp": 0.035, "sl": 0.022, "hold_h": 16}
+            cfg["ak"], cfg["ak_tp"], cfg["ak_sl"], cfg["ak_hold"] = True, rr["tp"], rr["sl"], rr["hold_h"]
+            cfg["hold"] = cfg.get("hold") or "Al-kaç ayarı okunamadı"
     cfg["spot"] = () if config.CROSS_OK else tuple(i.split("-")[0] for i in (G.get("positions") or {}))
     _W["cfg"] = cfg
     if _W["t"] is None or not _W["t"].is_alive():
@@ -1060,8 +1095,12 @@ def public(state):
     return {"on": R.get("on"), "equity": round(R.get("eq") or 0, 2), "funded": R["funded"], "pnl": round((R.get("eq") or 0) - R["funded"], 2) if R["funded"] else 0,
             "upl": round(sum(p.get("upl", 0) for p in R["pos"].values()), 2), "dead": R["dead"], "err": R["err"], "sync": R["sync"], "filled": R["filled"],
             "mv": m.get("way") or "", "wait": R.get("told") if not R["funded"] and R.get("on") else "",
-            "positions": [{"sym": c, "side": "UZUN" if p["side"] > 0 else "KISA", "ts": p["ts"], "entry": p["entry"], "now": p["now"], "stop": p["stop"],
-                           "tp": p["tp"] if p["rule"] != "A" else None, "liq": p["liq"], "margin": round(p["margin"], 4), "pnl": round(p.get("upl", 0), 4),
+            "positions": [{"sym": c, "side": "UZUN" if p["side"] > 0 else "KISA", "ts": p["ts"], "entry": p["entry"], "now": p["now"],
+                           "stop": (p["entry"] * (1 - p["side"] * float(((state.get("alkac") or {}).get("rules") or {}).get("atilim", {}).get("sl") or 0.022))
+                                    if (state.get("alkac") or {}).get("on") is True and p.get("entry") else p["stop"]),
+                           "tp": (p["entry"] * (1 + p["side"] * float(((state.get("alkac") or {}).get("rules") or {}).get("atilim", {}).get("tp") or 0.035))
+                                  if (state.get("alkac") or {}).get("on") is True and p.get("entry") else (p["tp"] if p["rule"] != "A" else None)),
+                           "liq": p["liq"], "margin": round(p["margin"], 4), "pnl": round(p.get("upl", 0), 4),
                            "why": p["why"], "lev": p["lev"], "closing": bool(p.get("closing"))} for c, p in R["pos"].items()],
             "trades": done[-40:][::-1], "log": R["log"][-40:][::-1], "equity_series": R["equity"][-200:], "closed": n,
             "total": round(sum(t["pnl"] for t in done) + q["pnl"], 2), "win_rate": round(win / n * 100) if n else None, "fee": R.get("fee")}

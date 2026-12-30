@@ -11,7 +11,7 @@ from . import port
 
 DEF = {"on": True, "fix": 0, "desk_fix": 0, "lock_pct": 40, "cap_pct": 70}
 
-# Ölçüm tools/alkac_olc.py: 180 saatlik mum, 12 likit coin, seçim ilk 120 gün, doğrulama son 60 gün,
+# Ölçüm tools/alkac_olc.py: 180 gün (saatlik mum), 12 likit coin, seçim ilk 120 gün, doğrulama son 60 gün,
 # ücret + kayma, vadelide fonlama. Sayılar DEVIR.md'de. Kural en az kötü doğrulama sonucudur.
 RULES = {
     "spot": {"tp": 0.022, "sl": 0.016, "hold_h": 8, "look": 16, "mode": "mom", "coins": 3,
@@ -21,9 +21,9 @@ RULES = {
     "fut": {"tp": 0.035, "sl": 0.022, "hold_h": 16, "brk": 20, "lev": 3,
             "note": "en az kötü: doğrulama −%3,5; seçim −%15,1; fonlama dahil; hiçbiri artı değil"},
     "hisse": {"tp": 0.035, "sl": 0.022, "hold_h": 16, "brk": 20, "lev": 2,
-              "note": "en az kötü: doğrulama −%7,9; seçim −%7,8; 4 hisse; hiçbiri artı değil"},
+              "note": "12 hisse: doğrulama −%5,8; seçim −%10,6; düşüş %9,7; hiçbiri artı değil"},
     "atilim": {"tp": 0.035, "sl": 0.022, "hold_h": 16,
-               "note": "çıkış en az kötü vadeli kuralla aynı; giriş Atılım'ın kendi kırılım / VWAP / fonlama"},
+               "note": "9 coin, 15 dk: kullanılan kural seçim −%8,6, doğrulama +%0,4; seçim yarısı eksi. Daha iyi aday %2,8 / %1,8 / 12 saat doğrulama +%1,3 ama seçim −%13,3; kural değişmedi"},
     "simya": {"tp_pct": 12, "sl_pct": 8, "hold_h": 2, "tp_part": 100,
               "note": "gidiş-dönüş kayma+ücret ~%3 (meme varsayılanı %1+%0,5, iki yön); kâr %12 bunun üstünde, pozisyonun tamamı satılır"},
 }
@@ -34,6 +34,11 @@ _STATE = {"v": None}
 
 def bind(state):
     _STATE["v"] = state if isinstance(state, dict) else None
+    try:
+        from . import alkac_trade
+        alkac_trade.bind_seen(state)
+    except Exception:
+        pass
 
 
 def cfg(S):
@@ -267,4 +272,10 @@ def public(state):
     A = state.get("alkac") if isinstance(state.get("alkac"), dict) else {}
     rules = A.get("rules") if isinstance(A.get("rules"), dict) else RULES
     # locked / gained USDT tutarıdır: açık özete yazılmaz, şifreli kutuda durur
-    return {"on": A.get("on") is True, "hold": A.get("hold") is True, "why": str(A.get("why") or "")[:80], "rules": rules}
+    out = {"on": A.get("on") is True, "hold": A.get("hold") is True, "why": str(A.get("why") or "")[:80], "rules": rules}
+    try:
+        from . import alkac_test
+        out.update(alkac_test.public(state))
+    except Exception:
+        pass
+    return out

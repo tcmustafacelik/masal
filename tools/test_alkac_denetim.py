@@ -10,7 +10,7 @@ def chk(c, n):
     ok, _ = (ok + 1, 0) if c else (ok, bad.append(n))
 
 src = open(os.path.join(os.path.dirname(__file__), "..", "src", "app.ts"), encoding="utf-8").read()
-chk("'Al-kaç':'app'" in src and "'Al-kaç':()" in src and "'Al-kaç':'gold'" in src, "Ayarlar Al-kaç sekmesi, özet ve renk tanımlı")
+chk("'Al-kaç':()" in src and "'Al-kaç':'gold'" in src and "akTopH" in src and "STAB==='spot'||STAB==='gspot'||STAB==='fut'||STAB==='meme'" in src, "Ayarlar Al-kaç işlem sekmelerinin başında, özet ve renk tanımlı")
 
 # aynı mumda yeniden giriş yok
 alkac_trade._SEEN.clear()

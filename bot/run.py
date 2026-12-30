@@ -238,8 +238,9 @@ def setup_live(state, S):
         L["ak"] = alkac.on(S)
         if L["ak"]:
             L["yen_hold"] = False
-    except Exception:
-        L["ak"] = False
+    except Exception as e:
+        print("Al-kaç Spot anahtarı:", e)
+        L["ak"] = ((S.get("alkac") or {}).get("on") is True) if isinstance(S.get("alkac"), dict) else False
     try:
         from . import port
         port.tick(state, S)
@@ -425,8 +426,9 @@ def clear_old(state, S):
 def hisse_state(state):
     """Aylık hisse seçimi (arka planda) ve hisse tanıma için tur başı bilgisi: seçim, hisse sembolleri, açık pozisyonlar."""
     try:
-        from . import settings, hisse_sec
-        hisse_sec.tick(state)
+        from . import settings, hisse_sec, alkac
+        if not alkac.on():
+            hisse_sec.tick(state)
         h = state.get("hsec") if isinstance(state.get("hsec"), dict) else {}
         from . import kaldirac
         kaldirac.HISSE_BRK["v"] = hisse_sec.hbrk(state)   # hisse kırılımı (None: Futures çekirdeği)
@@ -661,9 +663,33 @@ def check_okx():
         out["debt"] = round(sum(float(d.get("liab") or 0) for d in det.values()), 6)
         # botun nakdi TL dışında USDT/USDC/EUR olarak da durabilir: hepsi TL karşılığıyla
         out["cash_tl"] = round(bal + sum(av(c) * okx.rate(c) for c in ("USDT", "USDC", "EUR") if av(c) > 0), 2)
+        # Bakiye okunduktan sonraki okumalar birbirinden bağımsız: aynı anda sorulur, sonuçlar eski sırayla işlenir.
+        jobs = []
+        if time.time() - _CACHE.get("acct_t", 0) > 600:
+            jobs.append(("acct", "/api/v5/account/config"))
+        if config.QUOTE != config.CASH:
+            jobs.append(("quote", f"/api/v5/account/max-avail-size?instId=BTC-{config.QUOTE}&tdMode=cash"))
+        jobs.append(("val", "/api/v5/asset/asset-valuation?ccy=TRY"))
+        jobs.append(("fund", "/api/v5/asset/balances?ccy=TRY,USDT"))
+        got, err = {}, {}
+
+        def _one(item):
+            key, path = item
+            try:
+                got[key] = api._req("GET", path)
+            except Exception as e:
+                err[key] = e
+
+        if len(jobs) == 1:
+            _one(jobs[0])
+        else:
+            with ThreadPoolExecutor(len(jobs)) as ex:
+                list(ex.map(_one, jobs))
         try:  # hesap türü (10 dakikada bir yeter): bot sadece spot ("cash") işlem yapar
-            if time.time() - _CACHE.get("acct_t", 0) > 600:
-                cfg = api._req("GET", "/api/v5/account/config")[0]
+            if "acct" in err:
+                raise err["acct"]
+            if "acct" in got:
+                cfg = got["acct"][0]
                 _CACHE["acct"] = {"1": "Spot", "2": "Spot ve vadeli", "3": "Çoklu para marjin", "4": "Portföy marjin"}.get(
                     str(cfg.get("acctLv")), str(cfg.get("acctLv")))
                 _CACHE["acct_t"] = time.time()
@@ -672,7 +698,8 @@ def check_okx():
             print("Hesap türü okunamadı:", e)
         if config.QUOTE != config.CASH:  # seçili paritede işlem izni var mı (emir vermeden kontrol)
             try:
-                api._req("GET", f"/api/v5/account/max-avail-size?instId=BTC-{config.QUOTE}&tdMode=cash")
+                if "quote" in err:
+                    raise err["quote"]
                 out["quote_ok"] = True
             except Exception as e:
                 out["quote_ok"], out["quote_err"] = False, str(e)[:160]
@@ -680,8 +707,12 @@ def check_okx():
             out["usdt_tl"] = round(out["usdt"] * okx.rate(config.QUOTE), 2)  # boştaki USDT/USDC/EUR'nun TL karşılığı
             out["quote"] = config.QUOTE
         try:  # borsadaki gerçek toplam (işlem + fon hesabı, coinler dahil) ve fon hesabındaki boş TL
-            out["total_tl"] = round(float(api._req("GET", "/api/v5/asset/asset-valuation?ccy=TRY")[0].get("totalBal") or 0), 2)
-            fb = api._req("GET", "/api/v5/asset/balances?ccy=TRY,USDT")
+            if "val" in err:
+                raise err["val"]
+            out["total_tl"] = round(float(got["val"][0].get("totalBal") or 0), 2)
+            if "fund" in err:
+                raise err["fund"]
+            fb = got["fund"]
             out["fund_tl"] = round(sum(float(b.get("availBal") or 0) * (1 if b["ccy"] == "TRY" else okx.rate("USDT")) for b in fb), 2)
         except Exception as e:
             print("Borsa toplamı okunamadı:", e)
@@ -1255,19 +1286,24 @@ def _turn(state, S, N, t_start):
     except Exception as e:
         print("Elle alım yapılamadı:", e)
     try:
-        from . import kural_yen
-        kural_yen.tick(state, S, N)
-        kural_yen.apply(state)  # tarama bittiyse kapı aynı turda güncellensin
+        from . import alkac, alkac_test, kural_yen
+        if alkac.on(S):
+            alkac_test.tick(state, S)  # Al-kaç ölçümü; eski kural yazılmaz, masa kapanmaz
+        else:
+            kural_yen.tick(state, S, N)
+            kural_yen.apply(state)  # tarama bittiyse kapı aynı turda güncellensin
     except Exception as e:
         print("Kural yenileyici çalışmadı:", e)
     try:
-        from . import global_yen
-        global_yen.tick(state, S, N)
+        from . import alkac, global_yen
+        if not alkac.on(S):
+            global_yen.tick(state, S, N)
     except Exception as e:
         print("Global yenileyici çalışmadı:", e)
     try:
-        from . import spot_yen
-        spot_yen.tick(state, S, N)
+        from . import alkac, spot_yen
+        if not alkac.on(S):
+            spot_yen.tick(state, S, N)
     except Exception as e:
         print("Spot yenileyici çalışmadı:", e)
     hisse_state(state)
@@ -1486,6 +1522,11 @@ def _turn(state, S, N, t_start):
                                     "max_hold_h": rr["hold_h"], "tp_part": rr.get("tp_part") or 100, "ladder_on": False}}
         except Exception as e:
             print("Al-kaç Simya:", e)
+            if isinstance(S.get("alkac"), dict) and S["alkac"].get("on") is True:
+                from . import alkac
+                rr = alkac.RULES["simya"]
+                Sm = {**S, "meme": {**(S.get("meme") or {}), "tp_pct": rr["tp_pct"], "sl_pct": rr["sl_pct"],
+                                    "max_hold_h": rr["hold_h"], "tp_part": 100, "ladder_on": False}}
         meme.step(state, Sm)  # Simya ajanları: Gözcü, Bekçi, Ölçücü, Çıkışçı, Pump avcısı (ağ işi arka planda)
     except Exception as e:
         print("Simya masası hatası:", e)
@@ -1502,6 +1543,12 @@ def _turn(state, S, N, t_start):
                 mc["_alkac"] = True
         except Exception as e:
             print("Al-kaç Simya ayarı:", e)
+            if isinstance(S.get("alkac"), dict) and S["alkac"].get("on") is True:
+                from . import alkac
+                rr = alkac.RULES["simya"]
+                mc["tp_pct"], mc["sl_pct"], mc["max_hold_h"] = rr["tp_pct"], rr["sl_pct"], rr["hold_h"]
+                mc["tp_part"], mc["ladder_on"], mc["_alkac"] = 100, False, True
+                mc["_no_new"] = True  # ayar okunamadı: yeni alım yok, çıkış Al-kaç
         meme_gercek.step(state, S, mc, N)  # aynı kararlar Simya cüzdanında
     except Exception as e:
         print("Gerçek Simya masası hatası:", e)
