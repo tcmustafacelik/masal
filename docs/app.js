@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.213.2';
+const APP_VERSION = '1.214.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -1357,7 +1357,7 @@ function jobAdd(j) { JOBS = [...JOBS.filter(x => !(x.desk === j.desk && (j.desk 
 function jobEnd(J, st, err) { if (!J)
     return; J.st = st; J.end = Date.now(); if (err)
     J.err = err.slice(0, 90); jobSave(); }
-const jobLogs = (d) => (d === 'lev' ? [...(S?.lev?.log || []), ...(S?.levr?.log || [])] : S?.gspotr?.log || []).filter((l) => Array.isArray(l));
+const jobLogs = (d) => (d === 'lev' ? [...(S?.lev?.log || []), ...(S?.levr?.log || [])] : d === 'deneme' ? (S?.denr?.log || []) : S?.gspotr?.log || []).filter((l) => Array.isArray(l));
 function jobStart(desk, sym, n, run) {
     jobAdd({ desk, sym, n, ts: Date.now(), st: 1, seen: jobLogs(desk).reduce((m, l) => Math.max(m, +l[0] || 0), 0), steps: [['İstek', ''], ['Kontrol ve emir', run]] });
     renderDeck();
@@ -1373,10 +1373,11 @@ function jobStep(J) {
         return no('sonuç gelmedi; bot notlarına bak');
     for (const l of jobLogs(J.desk).filter((l) => +l[0] > J.seen).sort((a, b) => +a[0] - +b[0])) {
         const t = String(l[2]), bad = (J.desk === 'lev' ? new RegExp(`^(?:ENGEL ${s} \\S+ \\(elle\\)|GERÇEK (?:EKLEME )?ENGEL ${s}(?: \\S+)?|GERÇEK ${s} (?:eklenemedi|açılamadı)): (.+)$`)
-            : new RegExp(`^(?:${s}: elle alım yapılmadı ·|ENGEL ${s}:|HATA alım ${s}:) (.+)$`)).exec(t);
+            : J.desk === 'deneme' ? new RegExp(`^ENGEL ${s}(?: \\S+)? \\(elle\\): (.+)$`)
+                : new RegExp(`^(?:${s}: elle alım yapılmadı ·|ENGEL ${s}:|HATA alım ${s}:) (.+)$`)).exec(t);
         if (bad)
             return no(bad[1]);
-        if (new RegExp(J.desk === 'lev' ? `^GERÇEK (?:AÇ|EKLE) ${s}[ :]` : `^AL ${s} `).test(t)) {
+        if (new RegExp(J.desk === 'lev' ? `^GERÇEK (?:AÇ|EKLE) ${s}[ :]` : J.desk === 'deneme' ? `^(?:AÇ|EKLE) ${s} |^Kapatma emri ${s} ` : `^AL ${s} `).test(t)) {
             jobEnd(J, 1);
             return toast(`${J.n} · emir gerçekleşti`);
         }
@@ -1869,7 +1870,7 @@ document.addEventListener('click', async (e) => {
         }
     }
     b.disabled = true;
-    const req = { id: 'c' + Date.now().toString(36), ts: Date.now(), desk, act: desk === 'lev' ? 'close' : 'sell', sym };
+    const req = { id: 'c' + Date.now().toString(36), ts: Date.now(), desk, act: desk === 'lev' || desk === 'deneme' ? 'close' : 'sell', sym };
     const ok = await cloudPatch(o => { o.desk_cmd = [...(o.desk_cmd || []).filter((r) => r.id !== req.id && Date.now() - (r.ts || 0) < 600000), req]; }, 'Masa komutu: ' + desk + ' ' + sym);
     toast(ok ? 'İstek gönderildi; bot birkaç saniyede piyasa fiyatından kapatır' : 'İstek gönderilemedi, tekrar dene', ok ? '' : patchWhy());
     const w = b.closest('.swr');
@@ -3301,6 +3302,11 @@ document.addEventListener('click', e => {
     if (!c)
         return;
     const pf = (v) => nf(v, v >= 100 ? 2 : v >= 1 ? 4 : Math.min(8, 2 - Math.floor(Math.log10(v || 1))));
+    if (el.closest('#denv')) {
+        const b = sym(c.dataset.coin), p = ((S?.denr?.positions) || []).find((x) => x.sym === b);
+        openCoin(c.dataset.coin, 'sw', p ? [[+p.entry, 'Giriş', '#3B6FD8'], [+p.stop, 'Stop', '#C9473F'], ...(p.tp != null ? [[+p.tp, 'Hedef', '#178A5B']] : [])] : [], p ? [['Pozisyon', `${p.side} ${p.lev || ''}x · teminat ${U(+p.margin || 0, 2)}`], ['Kâr/zarar', `${p.pnl < 0 ? '−' : '+'}${U(Math.abs(+p.pnl || 0), 2)}${pTL(+p.pnl || 0)}`]] : undefined, p ? ['Ekle', () => openDnAdd(b)] : undefined);
+        return;
+    }
     if (el.closest('#futBody,#viopBody')) {
         const b = sym(c.dataset.coin), p = ((S?.levr?.positions) || []).find((x) => x.sym === b);
         openCoin(c.dataset.coin, 'sw', p ? [[+p.entry, 'Giriş', '#3B6FD8'], [+p.stop, 'Stop', '#C9473F'], [+p.tp, 'Hedef', '#178A5B']] : [], p ? [['Pozisyon', `${p.side} ${p.lev || ''}x · teminat ${U(+p.margin || 0, 2)}`], ['Kâr/zarar', `${p.pnl < 0 ? '−' : '+'}${U(Math.abs(+p.pnl || 0), 2)}`]] : undefined, p ? ['Ekle', () => openLevAdd(b)] : undefined);
@@ -3916,8 +3922,12 @@ document.addEventListener('click', e => { const b = e.target.closest('.ladd'); i
 }
 else if (b.dataset.g)
     openGBuy(b.dataset.g);
+else if (b.dataset.dnadd)
+    openDnAdd(b.dataset.dnadd);
 else
     openLevAdd(b.dataset.add || ''); }, true);
+swipeBox(document.getElementById('denv'), b => { if (b.dataset.dnclose && typeof openDnClose === 'function')
+    openDnClose(b.dataset.dnclose); });
 swipeBox(document.getElementById('futBody'), b => { if (b.dataset.nb)
     openLevOpen(b.dataset.nb, +b.dataset.ls || 1); });
 swipeBox(document.getElementById('now'), b => { if (b.dataset.nb)

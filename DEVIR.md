@@ -1,9 +1,10 @@
 # Masal · Devir notu
 
-Son güncelleme: 30.12.2026 · sürüm 1.213.2. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
+Son güncelleme: 30.12.2026 · sürüm 1.214.0. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
 Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 
 ## İş günlüğü (en yeni üstte; her iş biter bitmez yazılır, son 20 kayıt kalır)
+- 30.12 · BİTTİ · 1.214.0 (Mustafa: Atılım'da elle kapat / ekle / aç, TL, öteki masalarla aynı ekran): Atılım komutu ana turda emir vermez; işçi kendi kilidinde bir kez uygular. İşçi yoksa sebep kayda yazılır. Elle kapatılan coin aynı mumda yeniden açılmaz. Ekran Futures ile aynı kahraman, pozisyon satırı, bakiye seyri, işlem ve not düzeninde; TL karşılığı var. VWAP açık kalır. Al-kaç açıkken çıkış yazısı kâr %3,5, zarar %2,2, 16 saat. Sınanan: bütün testler, `tools/test_deneme_elle.py`, 360/393.
 - 30.12 · BİTTİ · 1.213.2 (yeniden denetim): Al-kaç turu `desk_fix` kaydını silmiyordu sanılıyordu, siliyordu; kapatılan masa sonraki turda yeniden açılıyordu. Kayıt korunur. Al-kaç kapalı kaydedilince yeniden başlatınca da kapalı kalır. Çevrimdışı aynı kayıtta uyarı ve yeniden deneme durur. Atılım "durmasına kalan" botun %95 sınırını kullanır. Futures Al-kaç çıkışı bölünme ayarını ve elle stop tutuşunu bekler. Sınanan: bütün testler, dosyadan yeniden yükleme ile `desk_once → tick → desk_once`.
 - 30.12 · BİTTİ · 1.213.1 (bağımsız denetim): Ayarlar › Uygulama'da Al-kaç bölümü çizilir. Aynı mumda kapanan coin yeniden alınmaz. Futures Al-kaç girişi seans, yön sınırı ve Global ters pozisyon korumasından geçer; kaldıraç masanın ayarıdır; eski ATR çıkışı bu modda çalışmaz. Simya kârda tamamını satar, süre mod açılışından sayılır, kazanç kapısı Al-kaç'ta yeni alımı kesmez. Atılım %2,2 zararı canlı fiyatta da kapatır; bütçe yetmezse açılmaz. Kilit tutarı açık özete yazılmaz. Kapatılan masa yeniden açılmaz. Sınanan: bütün testler, `tools/test_alkac_denetim.py`, uydurma hesapla Ayarlar › Al-kaç ve masa şeridi.
 - 30.12 · BİTTİ · 1.213.0 (Mustafa: bütün masaları aç, ayar ile ekran aynı olsun, yalnız al-kaç): Al-kaç açıkken Spot, Global, Futures, Hisse, Simya ve Atılım yeni işlemi yalnız al-kaç kuralıyla açar; eski uzun tutan strateji yeni alım açmaz. Eldeki pozisyon stopunu korur; kâr ve süre modun açıldığı andan sayılır, ilk turda toplu satış yok. Kâr kilidi moddan sonraki kâra bakar. Ortak sınır Atılım parasını da sayar. 180 gün, 11 coin, seçim 120 / doğrulama 60, ücret + kayma, vadelide fonlama: hiçbir kural artı değil; en az kötüleri kullanılıyor (Spot doğrulama −%15,5, Global −%5,1, Futures −%3,5, Hisse −%7,9). Simya için uzun mum yok. Para taşınmadı. Ayarlar › Al-kaç kapatılınca eski kapılar döner. Bir kez masalar açılır; bütçe uydurulmaz.
@@ -24,7 +25,7 @@ Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 - 29.12 18:35 · BİTTİ · 1.210.1: ilk denetimin 8 bulgusu; eğilim kuralının 5 yıllık testi (KALDI).
 
 ## Nerede kaldık
-- 1.213.2 aynı birleştirme isteğinde: https://github.com/tcmustafacelik/masal/pull/31 . Birleştirme ve yayın Mustafa'nın. Canlı bot birleşene kadar 1.211.2. Al-kaç anahtarı Ayarlar › Uygulama'dan kapanır; bot yeniden başlayınca kapalı kalır.
+- 1.213.2 `main`'e birleşti (https://github.com/tcmustafacelik/masal/pull/31). 1.214.0 Atılım elle işlem ve ortak masa ekranı. Al-kaç anahtarı Ayarlar › Uygulama'dan kapanır; bot yeniden başlayınca kapalı kalır.
 - Mustafa kararı: yalnız al-kaç; özellikle Futures, Hisse, Atılım ve Simya. Paranın kaybını kabul ediyor. Ölçüm eksi; en az kötü kural açık. Kapatmak Ayarlar › Uygulama › Al-kaç.
 - 1.213.0 denetiminin engelleri 1.213.1'de giderildi. Simya kârı %12: botun kendi kayması %1 ve ücreti %0,5, iki yön, gidiş-dönüş yaklaşık %3; %12 bunun üstünde ve pozisyonun tamamı satılır. Uzun Simya mum ölçümü yok.
 - Para: masa bakiyesi bu ortamda okunmadı. Spot en az 50 TL, Global en az 5 USDT, Atılım 3x'te 15 USDT (1x'te 45), Simya cüzdanda SOL. Bot para taşımadı.

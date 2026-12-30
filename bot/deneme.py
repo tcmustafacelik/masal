@@ -51,8 +51,9 @@ FRESH = 90             # sn: mum kapanışından sonra giriş için en geç sür
 SYNC = 10
 CL = "msld"            # açma emirlerinin kimlik öneki (Futures: mslf)
 TITLE = "Atılım"
-RULE = {"B": "kırılım", "A": "VWAP", "C": "fonlama dönüşü"}
+RULE = {"B": "kırılım", "A": "VWAP", "C": "fonlama dönüşü", "M": "elle"}
 _KEEP = ("back", "back_ts", "back_key", "lack", "lost", "lost_key")  # dönen paranın kaydı: masa kapalıyken de yazılır
+CMD_TTL = 600  # sn: bundan eski elle komut uygulanmaz
 FREE = {"v": 0.0}      # işlem hesabında bu masanın boş USDT'si: aktarımlar (transfer.g_buyable / g_trade_free) dokunmaz
 WAIT = {"v": 0.0}      # masa açıldı ama bütçesi Fon hesabına henüz gelmedi: bekleyen tutar. Futures bütçe tamamlarken almaz (Global spot yalnız kendi ayrılmış parasını, FUNDRES, kullanır)
 _W = {"t": None, "R": None, "cfg": None, "pub": "", "sync": 0.0, "try": 0.0, "orph": 0.0, "held": False}
@@ -119,6 +120,8 @@ def broken(p, k, sign=0):
         return k["n"] >= 8 and s * (k["c"] - k["vw"]) < 0
     if p["rule"] == "B":
         return s * (k["c"] - p["lvl"]) < 0
+    if p["rule"] == "M":
+        return False  # elle açılan: gerekçe yok; stop, hedef, süre ve Al-kaç çıkışı yönetir
     return bool(sign) and sign == -p["lvl"]
 
 
@@ -141,7 +144,7 @@ def cfg_of(S):
 
 def blank():
     return {"v": 1, "on": False, "funded": 0.0, "realized": 0.0, "pos": {}, "opening": {}, "mv": None, "filled": False, "start": 0, "dead": "",
-            "trades": [], "log": [], "equity": [], "err": "", "sync": 0, "bar": 0, "eq": 0.0, "fee": None}
+            "trades": [], "log": [], "equity": [], "err": "", "sync": 0, "bar": 0, "eq": 0.0, "fee": None, "cmd_done": [], "cool": {}}
 
 
 def active(R):
@@ -300,6 +303,8 @@ def _open(D, R, cfg, c, k, sg, live):
     rule, side, lvl = sg
     if holds(c):
         return False  # bu coinde zaten işlem var: sınamada da ikinci kez girilmez, not yazılmaz
+    if _cooled(R, c):
+        return False  # elle kapatılan coin aynı mumda yeniden açılmaz
     name = "UZUN" if side > 0 else "KISA"
     hb, hw = haber.banned(f"{c}-USDT")
     bad = (cfg["hold"] if cfg.get("hold") else "Futures masasında açık" if _fut_busy(c)
@@ -455,6 +460,11 @@ def sync(D, R, cfg):
                 p["stop_chk"], R["err"] = 0, f"{c} koruması kurulamadı, yeniden denenecek: {e}"[:200]
         if (stop or p.get("closing")) and time.time() - p.get("close_try", 0) > 30:
             _shut(D, R, c, stop or p["closing"])
+        if p.get("add_chk"):
+            try:
+                _add_pending(D, R, c)
+            except Exception as e:
+                R["err"] = f"{c} ekleme emri sorulamadı: {e}"[:200]
         _guard(D, R, c, p, x)
     _refresh(R)
     if R["funded"] > 0 and not R["dead"]:
@@ -604,16 +614,248 @@ def decide(D, R, cfg, bar, live):
     _refresh(R)
 
 
+def _bar_id():
+    return int(time.time() * 1000) // Q * Q
+
+
+def _cooled(R, c):
+    return (R.get("cool") or {}).get(c) == _bar_id()
+
+
+def _cool(R, c):
+    R.setdefault("cool", {})[c] = _bar_id()
+    # eski mumlar birikmesin
+    now = _bar_id()
+    R["cool"] = {k: v for k, v in R["cool"].items() if v == now}
+
+
+def _cmd_done(R, cid):
+    R["cmd_done"] = ((R.get("cmd_done") or []) + [cid])[-40:]
+
+
+def pending_cmds(S, R):
+    """Ayarlardaki Atılım komutları: işlenmemiş ve kimliği olanlar."""
+    done = set((R or {}).get("cmd_done") or [])
+    out = []
+    for c in (S or {}).get("desk_cmd") or []:
+        if not isinstance(c, dict) or c.get("desk") != "deneme":
+            continue
+        cid = str(c.get("id") or "")
+        if cid and cid not in done:
+            out.append(c)
+    return out
+
+
+def refuse_cmds(R, S, why):
+    """İşçi yokken komut sessizce kaybolmasın: görünür sebep yazılır ve komut bir kez kapanır."""
+    cmds = pending_cmds(S, R)
+    for c in cmds:
+        sym = str(c.get("sym") or "?").upper().split("-")[0]
+        _note(R, "risk", f"ENGEL {sym} (elle): {why}")
+        _cmd_done(R, str(c.get("id") or ""))
+    if cmds:
+        R["err"] = why[:200]
+
+
+def _stale(c):
+    try:
+        return time.time() - float(c.get("ts") or 0) / 1000.0 > CMD_TTL
+    except (TypeError, ValueError):
+        return True
+
+
+def _live_k(c):
+    rows = _candles(c)
+    return calc(rows) if rows else None
+
+
+def _manual_block(R, cfg, c, side, live, adding):
+    name = "UZUN" if side > 0 else "KISA"
+    hb, hw = haber.banned(f"{c}-USDT")
+    if not cfg.get("on") or R.get("dead"):
+        return "masa kapalı" if not cfg.get("on") else "masa durdu"
+    if not R.get("filled") or R.get("mv"):
+        return "bütçe henüz masada değil"
+    if cfg.get("hold"):
+        return cfg["hold"]
+    if c not in COINS:
+        return "bu coin Atılım listesinde değil"
+    if _fut_busy(c):
+        return "Futures masasında açık"
+    if c in live and not adding:
+        return "borsada bu coinde başka pozisyon var"
+    if not adding and len(R["pos"]) + len(R["opening"]) >= SLOT:
+        return f"en fazla {SLOT} pozisyon"
+    if config.banned("lev", c):
+        return "kara listede"
+    if hb:
+        return f"haber: {hw}"
+    if side < 0 and c in cfg.get("spot", ()):
+        return "Global spot'ta elde (ters pozisyon)"
+    if not adding and _cooled(R, c):
+        return "bu mumda elle kapatıldı; aynı mumda yeniden açılmaz"
+    if c in R["opening"] or (R["pos"].get(c) or {}).get("add_chk"):
+        return "önceki emrin sonucu doğrulanıyor"
+    return None
+
+
+def _manual_open(D, R, cfg, c, side, live):
+    bad = _manual_block(R, cfg, c, side, live, False)
+    if holds(c):
+        bad = bad or "bu coinde zaten işlem var"
+    if bad:
+        _note(R, "risk", f"ENGEL {c} {'UZUN' if side > 0 else 'KISA'} (elle): {bad}")
+        return
+    try:
+        k = _live_k(c)
+    except Exception as e:
+        _note(R, "risk", f"ENGEL {c} (elle): mum alınamadı · {str(e)[:80]}")
+        return
+    if not k:
+        _note(R, "risk", f"ENGEL {c} (elle): mumlar henüz yüklenmedi")
+        return
+    _open(D, R, cfg, c, k, ("M", side, None), live)
+
+
+def _manual_add(D, R, cfg, c, live):
+    p = R["pos"].get(c)
+    side = int(p["side"]) if p else 0
+    name = "UZUN" if side > 0 else "KISA"
+    bad = ("açık pozisyon yok" if not p else "pozisyon kapanıyor" if p.get("closing")
+           else _manual_block(R, cfg, c, side, live, True))
+    if bad:
+        _note(R, "risk", f"ENGEL {c} {name} (elle): {bad}")
+        return
+    lev = int(p.get("lev") or cfg["lev"])
+    sp = D.specs().get(f"{c}-USDT-SWAP")
+    px = float(p.get("now") or p["entry"])
+    if not sp or not px:
+        _note(R, "risk", f"ENGEL {c} {name} (elle): " + ("sözleşme bilgisi yok" if not sp else "fiyat yok"))
+        return
+    eq, free = money(R)
+    n = math.floor(min(eq / SLOT, free) * 0.97 * lev / px / sp["ctVal"] / sp["lotSz"] + 1e-9) * sp["lotSz"]
+    if n < sp["minSz"]:
+        _note(R, "risk", f"ENGEL {c} {name} (elle): borsanın en küçük işlemi için pay yetmiyor")
+        return
+    stop, tp = float(p["stop"]), float(p["tp"])
+    q_new = p["qty"] + n * sp["ctVal"]
+    avg = (p["entry"] * p["qty"] + px * n * sp["ctVal"]) / q_new
+    if side * (avg - stop) / avg >= 0.8 / lev:
+        _note(R, "risk", f"ENGEL {c} {name} (elle): eklenince stop {lev}x kaldıraçta tasfiyeye çok yakın kalır")
+        return
+    cl = CL + os.urandom(12).hex()
+    p["add_chk"], p["add_ts"], p["add_from"] = cl, int(time.time() * 1000), float(p["contracts"])
+    try:
+        fill, got = D.open(c, side, n, None, None, None, cl)
+    except Exception as e:
+        if K._rejected(e):
+            p.pop("add_chk", None)
+            _note(R, "risk", f"ENGEL {c} {name} (elle): borsa emri almadı · {str(e)[:100]}")
+        else:
+            _note(R, "risk", f"{c} {name}: ekleme emrinin sonucu öğrenilemedi (bağlantı); borsadan doğrulanacak, emir iki kez verilmez")
+        return
+    _add_book(D, R, c, fill, got, sp)
+
+
+def _add_book(D, R, c, fill, got, sp):
+    p = R["pos"][c]
+    p.pop("add_chk", None)
+    q_add = got * sp["ctVal"]
+    lev = int(p["lev"])
+    qty = p["qty"] + q_add
+    p.update(entry=(p["entry"] * p["qty"] + fill * q_add) / qty, qty=qty, contracts=p["contracts"] + got,
+             margin=float(p.get("margin") or 0) + q_add * fill / lev)
+    try:
+        D.protect(c, p["side"], p["stop"], p["tp"])
+    except Exception as e:
+        p["stop_chk"] = 0
+        R["err"] = f"{c} ekleme sonrası koruma kurulamadı, yeniden denenecek: {e}"[:200]
+    _note(R, "buy", f"EKLE {c} {'UZUN' if p['side'] > 0 else 'KISA'} {lev}x · +{got:g} sözleşme @ {fill:.6g} · yeni ortalama {p['entry']:.6g} · "
+                    f"teminat {config.usdt(p['margin'])} · zarar durdur {p['stop']:.6g} / hedef {p['tp']:.6g} (pozisyonun tamamı)")
+
+
+def _add_pending(D, R, c):
+    p = R["pos"].get(c)
+    if not p or not p.get("add_chk"):
+        return
+    o = D.find(c, p["add_chk"])
+    if o is None:
+        if time.time() * 1000 - int(p.get("add_ts") or 0) > K.OPEN_WAIT:
+            p.pop("add_chk", None)
+            _note(R, "info", f"{c}: ekleme emri borsaya ulaşmamış (doğrulandı)")
+        return
+    if o.get("state") not in ("filled", "canceled", "mmp_canceled"):
+        return
+    filled = float(o.get("accFillSz") or 0)
+    if filled <= 0:
+        p.pop("add_chk", None)
+        _note(R, "info", f"{c}: ekleme emri dolmadan iptal olmuş (doğrulandı)")
+        return
+    sp = D.specs().get(f"{c}-USDT-SWAP") or {"ctVal": p["qty"] / max(p["contracts"], 1e-9)}
+    base = float(p.get("add_from") or 0)
+    if float(p["contracts"]) + 1e-9 >= base + filled:
+        p.pop("add_chk", None)
+        p.pop("add_from", None)
+        try:
+            D.protect(c, p["side"], p["stop"], p["tp"])
+        except Exception as e:
+            R["err"] = f"{c} koruması kurulamadı: {e}"[:200]
+        _note(R, "buy", f"EKLE {c} {'UZUN' if p['side'] > 0 else 'KISA'} {p['lev']}x · borsadan doğrulandı · yeni ortalama {p['entry']:.6g}")
+    else:
+        _add_book(D, R, c, float(o.get("avgPx") or p["now"]), filled, sp)
+        p.pop("add_from", None)
+
+
+def _cmds(D, R, cfg, live):
+    """Elle komutlar yalnız burada, kilit altında, bir kez uygulanır."""
+    left = []
+    for c in list(_W.get("cmds") or []):
+        cid = str(c.get("id") or "")
+        if not cid or cid in (R.get("cmd_done") or []):
+            continue
+        sym = str(c.get("sym") or "").upper().split("-")[0]
+        act = str(c.get("act") or "")
+        if _stale(c):
+            _note(R, "risk", f"ENGEL {sym or '?'} (elle): komutun süresi doldu")
+            _cmd_done(R, cid)
+            continue
+        try:
+            if act == "close":
+                if sym not in R["pos"]:
+                    _note(R, "risk", f"ENGEL {sym} (elle): açık pozisyon yok")
+                elif R["pos"][sym].get("closing"):
+                    _note(R, "info", f"{sym}: kapatma zaten sürüyor")
+                else:
+                    _shut(D, R, sym, "elle kapatıldı")
+                    _cool(R, sym)
+            elif act == "add":
+                _manual_add(D, R, cfg, sym, live)
+            elif act == "open":
+                side = 1 if int(c.get("side") or 0) > 0 else -1
+                _manual_open(D, R, cfg, sym, side, live)
+            else:
+                _note(R, "risk", f"ENGEL {sym or '?'} (elle): bilinmeyen komut")
+        except Exception as e:
+            _note(R, "risk", f"ENGEL {sym or '?'} (elle): {str(e)[:120]}")
+        # sonucu öğrenilemeyen emir komutu bitmiş sayılır: ikinci kez verilmez, eşitleme doğrular
+        _cmd_done(R, cid)
+    _W["cmds"] = left
+    _W["sync"] = 0.0  # kapanış sonucu bir sonraki turda okunsun
+
+
 def turn(D, R, cfg):
     """İşçinin bir turu."""
     if not cfg["on"] and not active(R):
         FREE["v"] = 0.0
         return
     bar = fetch(R, cfg) if cfg["on"] or R["pos"] else None
-    if not bar and time.time() - _W["sync"] < SYNC and not (R["mv"] or {}).get("st") == "new":
+    pending = bool(_W.get("cmds"))
+    if not bar and not pending and time.time() - _W["sync"] < SYNC and not (R["mv"] or {}).get("st") == "new":
         return
     with K._LOCK:
         live = sync(D, R, cfg)
+        if pending or _W.get("cmds"):
+            _cmds(D, R, cfg, live)
         if cfg.get("ak") and R.get("pos"):
             _ak_live(D, R, cfg)
         if bar:
@@ -718,6 +960,9 @@ def prime(state, S=None):
 def step(state, S, N=None):
     R, cfg = prime(state, S), cfg_of(S)
     if not cfg["on"] and not active(R) and _W["t"] is None:
+        if pending_cmds(S, R):
+            refuse_cmds(R, S, "Atılım işçisi çalışmıyor; masa kapalı, elle komut uygulanmadı")
+            state["denr"] = json.loads(json.dumps(R))
         if state.get("denr") is not None and state["denr"].get("on"):
             state["denr"]["on"] = R["on"] = False
         if R.get("lost") and state.get("denr") is None:
@@ -729,6 +974,9 @@ def step(state, S, N=None):
                     state["denr"].pop(k, None)
         return  # hiç açılmadı ya da kapalı ve boş: iş parçacığı bile başlamaz
     if not transfer.Ex("https://www.okx.com", "OKXG").ok:
+        if pending_cmds(S, R):
+            refuse_cmds(R, S, "Atılım işçisi çalışmıyor; OKX anahtarı yok, elle komut uygulanmadı")
+            state["denr"] = json.loads(json.dumps(R))
         return
     from . import port
     G = state.get("gspotr") if isinstance(state.get("gspotr"), dict) else {}
@@ -746,9 +994,13 @@ def step(state, S, N=None):
     if _W["t"] is None or not _W["t"].is_alive():
         _W["t"] = threading.Thread(target=_loop, daemon=True, name="deneme")
         _W["t"].start()
+    if _W.get("cmds") and (_W["t"] is None or not _W["t"].is_alive()):
+        refuse_cmds(R, S, "Atılım işçisi çalışmıyor; elle komut uygulanmadı")
+        _W["cmds"] = []
     if not K._LOCK.acquire(False):
         return
     try:
+        _W["cmds"] = pending_cmds(S, R)
         R["on"] = cfg["on"]
         for kind, text in R.pop("out", []):
             if N:

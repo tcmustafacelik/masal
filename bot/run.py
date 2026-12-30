@@ -476,6 +476,8 @@ def desk_commands(state, S):
             old = True
         if not cid or cid in done or old:
             continue
+        if c.get("desk") == "deneme":
+            continue  # Atılım kendi işçisinde, kendi kilidinde işler; ana tur emir vermez
         done.append(cid)
         try:
             if c.get("desk") == "lev" and c.get("act") == "open":
