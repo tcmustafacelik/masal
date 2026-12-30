@@ -915,7 +915,9 @@ def _manual_apply(state, M, cfg, r, res, pairs, rug, ts):
         pos["cost"] += size
         pos["entry"] = pos["cost"] * (1 - fee) / pos["qty"]
         pos.update(now=price, peak=price, liq0=liq or pos.get("liq0") or 0, sold=0, adds=int(pos.get("adds") or 0) + 1)
-        pos.pop("part", None)
+        if pos.pop("part", None):
+            pos["add_ts"] = ts  # yarısı satılmış kalana ekleme yeni işlemdir: süre buradan sayılır, yoksa eski yaşıyla hemen satılırdı (1.218.1)
+        pos.pop("part_ts", None)
         pos.pop("be", None)
         pos.pop("nr", None)
         why = "elle eklendi"
@@ -1020,7 +1022,7 @@ def step(state, S):
             reason = f"iz süren stop (zirveden %{(1 - price / pos['peak']) * 100:.0f} geri)"
         elif want > sold + 0.01:
             reason = f"kâr al %{gain:.0f}"
-        elif ts - max(pos["ts"], int(cfg.get("_ak_since") or 0) * 1000) > cfg["max_hold_h"] * 3600_000 and not pos.get("part") and (cfg.get("_alkac") or peak_gain < cfg["trail_from"]):
+        elif ts - max(pos["ts"], pos.get("add_ts") or 0, int(cfg.get("_ak_since") or 0) * 1000) > cfg["max_hold_h"] * 3600_000 and not pos.get("part") and (cfg.get("_alkac") or peak_gain < cfg["trail_from"]):
             reason = f"süre doldu ({cfg['max_hold_h']} sa)"
         frac = (want - sold) / (100 - sold) if want > sold and sold < 100 else 1.0
         if reason and reason.startswith("kâr al") and frac < 0.999:

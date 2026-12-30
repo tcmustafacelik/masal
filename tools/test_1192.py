@@ -33,7 +33,7 @@ chk(len(sweep(3)["log"]) == 1 and not sweep(3)["jobs"], "eşik altı: günde bir
 chk(len(sweep(20)["jobs"]) == 1, "eşik üstü: aktarım eskisi gibi")
 
 class D:
-    def move_stop(self, c, s): return True
+    def move_stop(self, c, s, side=None): return True
 R = {"log": [], "pos": {c: {"side": 1, "stop": 90.0} for c in ("AAA", "BBB")}}
 for c, s in (("AAA", 92.0), ("BBB", 93.0), ("AAA", 95.0), ("AAA", 98.0)):
     K._trail(D(), R, ("trail", c, s))

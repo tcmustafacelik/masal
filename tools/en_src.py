@@ -2991,6 +2991,30 @@ for _s, _v in (
 ):
     EN.setdefault(_s, _v)
 
+# 1.218.1 · masa başına Al-kaç yazıları
+EN.update({
+    "Para yetmediği için açılamayan sinyal var.": "Some signals could not open: not enough money.",
+    "Futures ve Hisse açık · Atılım kapalı": "Futures and Stocks on · Atılım off", "Futures ve Hisse kapalı · Atılım açık": "Futures and Stocks off · Atılım on",
+    "Futures ve Hisse": "Futures and Stocks",
+    "Al-kaç açık masalarda aşağıdaki kayıtlar yeni alımı kapatmaz:": "On desks with quick exit on, the records below do not block new buys:",
+    "Al-kaç açık olan Global spot payını yenileyici kapısı kesmez.": "Quick exit is on for Global spot: the refresher gate does not cut its share.",
+    "Al-kaç açık olan Futures payını yenileyici kapısı kesmez.": "Quick exit is on for Futures: the refresher gate does not cut its share.",
+    "Borsada duran zarar durdur eski ayardaki yerinde kalır (alıştan": "The stop on the exchange stays where the old setting puts it (",
+    "aşağıda); bu zarar yüzdesinden önce o çalışır.": "below the buy price); it triggers before this loss limit.",
+    "kalan kısmın süresi doldu": "time limit for the rest is up",
+})
+for _s, _v in (
+    ("En ucuzu için masada en az 45 USDT olması gerekiyordu.", "The cheapest one needed at least {0} on the desk."),
+    ("BTC 5 günlük ortalamasının altında: Global yeni kademe almaz", "BTC is below its 5-day average: Global does not buy a new step"),
+    ("BTC 48.668 · 5 günlük ortalamanın (49.051) altında: Global'de yeni kademe yok", "BTC 48.668 · below the 5-day average (49.051): no new steps in Global"),
+    ("BTC 48.668 · 5 günlük ortalamanın (49.051) altında: Spot'ta yeni kademe yok", "BTC 48.668 · below the 5-day average (49.051): no new steps in Spot"),
+    ("kalan kısmın süresi doldu (24 sa)", "time limit for the rest is up (24 h)"),
+    ("SOL: Al-kaç kuralı değişti; borsadaki zarar durdur 88020, kâr al 94500 yapıldı", "SOL: quick exit rule changed; on the exchange stop-loss set to 88020, take-profit to 94500"),
+    ("SOL: yeni zarar kes bu kaldıraçta tasfiyeye çok yakın; borsadaki zarar durdur eski yerinde kaldı", "SOL: the new stop-loss is too close to liquidation at this leverage; the stop on the exchange stayed where it was"),
+):
+    EN.setdefault(_key(_s), _val(_s, _v))
+
+
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     bad = [k for k in EN if _re.fullmatch(r"[\s{}0-9·/:()\-]*", k)]  # yalnız yer tutucudan oluşan anahtar her şeyi çevirir

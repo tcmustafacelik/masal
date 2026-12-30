@@ -1,10 +1,17 @@
 {
-  "version": "1.218.0",
+  "version": "1.218.1",
   "date": "2026-12-30",
   "notes": [
-    "Al-kaç artık her masada ayrı açılıp kapanıyor. Kuralı değiştirince açık işlemin borsadaki zarar durduru da yenilenir. Para yetmediği için işlem açılamıyorsa ekran gereken tutarı yazar. Simya'da kalan yarı en çok 24 saat tutulur."
+    "Kural değişince kilitlenmiş kârın zarar durduru artık gevşemez; borsada stop kurulamazsa yeni kuralın yerinden tamamlanır. Yarısı satılmış Simya tokenine ekleme yapınca token hemen satılmaz. Ekranlar her masanın Al-kaç anahtarını ayrı gösterir."
   ],
   "history": [
+    {
+      "version": "1.218.1",
+      "date": "2026-12-30",
+      "notes": [
+        "Kural değişince kilitlenmiş kârın zarar durduru artık gevşemez; borsada stop kurulamazsa yeni kuralın yerinden tamamlanır. Yarısı satılmış Simya tokenine ekleme yapınca token hemen satılmaz. Ekranlar her masanın Al-kaç anahtarını ayrı gösterir."
+      ]
+    },
     {
       "version": "1.218.0",
       "date": "2026-12-30",
@@ -109,15 +116,6 @@
       "date": "2026-12-29",
       "notes": [
         "Ayarlar Al-kaç görünür."
-      ]
-    },
-    {
-      "version": "1.213.0",
-      "date": "2026-12-29",
-      "notes": [
-        "Al-kaç açıkken bütün masalar hızlı kâr ve süre kuralıyla işlem açar; eski kapılar bu modda yeni alımı kapatmaz.",
-        "Kâr kilidi mod açıldığından sayılır; Atılım marjı ortak sınırda kendi parasıyla ölçülür.",
-        "180 günlük ölçüm: denenen kuralların hiçbiri artı değil, her masada en az kötü kural kullanılıyor."
       ]
     }
   ]

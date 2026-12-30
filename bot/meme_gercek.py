@@ -1138,6 +1138,8 @@ def _buy(key, R, ev, cfg):
         p["sold"] = 0
         if p.pop("rest", None):
             p.pop("closing", None)  # önceki satışın gelmeyen kalanı: yeni eklemeyi sattırmasın
+        if p.get("part"):
+            p["hold_ts"] = int(time.time() * 1000)  # satılmış yarının kalanına ekleme: yedek süre sınırı da buradan sayılır (1.218.1)
         for k in ("part", "part_ts", "pkp", "be", "tp_due", "tp_due_ts"):
             p.pop(k, None)
         p["adds"] = int(p.get("adds") or 0) + 1
@@ -1426,7 +1428,7 @@ def _sync(R, cfg, prices, held_paper, key):
             ak_since = alkac.since(cfg.get("_state"), "simya") * 1000 if cfg.get("_alkac") else 0
         except Exception:
             ak_since = 0
-        held_from = max(int(p.get("ts") or 0), ak_since) if cfg.get("_alkac") else int(p.get("ts") or 0)
+        held_from = max(int(p.get("ts") or 0), int(p.get("hold_ts") or 0), ak_since if cfg.get("_alkac") else 0)
         if (time.time() * 1000 - held_from > cfg.get("max_hold_h", 4) * 3600_000 + 600_000 and not p.get("hand")
                 and not p.get("part") and (cfg.get("_alkac") or (
                 not (p.get("val") and p.get("cost") and p["val"] > p["cost"] * (1 + cfg.get("trail_from", 30) / 100))))):

@@ -162,7 +162,7 @@ class D:
         return {"SNXX": {"pos": str(s.n), "avgPx": str(s.avg), "markPx": str(s.mark), "upl": "0", "margin": "333",
                          "lever": "3", "mgnMode": "isolated", "liqPx": "0"}}
 
-    def has_stop(s, c):
+    def has_stop(s, c, side=None):
         return s.stop
 
     def has_algo(s, c):
@@ -176,7 +176,7 @@ class D:
         s.prot.append((round(st, 6), round(tp, 6)))
         s.stop = True
 
-    def move_stop(s, c, st):
+    def move_stop(s, c, st, side=None):
         s.moved.append(st)
         return True
 

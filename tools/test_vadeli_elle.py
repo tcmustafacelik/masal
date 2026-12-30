@@ -78,7 +78,7 @@ class ProtD:
         self.algos, self.protected, self.closed, self.stops = algos, [], [], []
     def has_algo(self, c):
         return self.algos
-    def has_stop(self, c):
+    def has_stop(self, c, side=None):
         return self.algos
     def protect(self, c, side, stop, tp):
         self.protected.append((c, stop, tp))

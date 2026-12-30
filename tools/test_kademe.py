@@ -122,7 +122,7 @@ class FD:
     def protect(self, c, side, stop, tp):
         self.prot.append((stop, tp))
 
-    def has_stop(self, c):
+    def has_stop(self, c, side=None):
         return True
 
 
@@ -233,7 +233,7 @@ chk(R["trades"][-1]["reason"].startswith("borsada küçüldü") and not R["pos"]
 class FT:
     def __init__(self):
         self.moved = []
-    def move_stop(self, c, px):
+    def move_stop(self, c, px, side=None):
         self.moved.append(px)
         return True
 for ladn, want in ((0, 99.0), (1, 102.0)):

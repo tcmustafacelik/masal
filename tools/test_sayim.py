@@ -95,7 +95,7 @@ class D:
     def protect(s, *a):
         pass
 
-    def has_stop(s, c):
+    def has_stop(s, c, side=None):
         return True
 
     def last_closed(s, c):

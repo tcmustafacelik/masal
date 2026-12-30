@@ -135,7 +135,7 @@ class Okx:
             s.algo[c] = {"sl": float(b["slTriggerPx"]), "tp": float(b.get("tpTriggerPx") or 0)}
             return [{}]
         if u.endswith("/cancel-algos"):
-            for row in body or []:
+            for row in b or []:
                 s.algo.pop(str(row.get("instId") or "").split("-")[0], None)
             return [{}]
         if u.endswith("/close-position"):

@@ -209,7 +209,7 @@ chk(len(sent) == 1, "bölünme / kapanış beklerken dokunulmaz")
 class Bad:
     n = 0
     def protect(self, *a): raise RuntimeError("x")
-    def has_stop(self, c): return False
+    def has_stop(self, c, side=None): return False
     def place_stop(self, c, s, st): self.n += 1
 
 

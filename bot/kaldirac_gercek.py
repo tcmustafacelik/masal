@@ -232,6 +232,8 @@ class _Desk:
         inst = f"{c}-USDT-SWAP"
         sp = self.specs()[inst]
         self.lever(c, side, lev)
+        if stop is not None:  # masanın kendi (izole) pozisyonu: koruma, kullanıcının eski çapraz pozisyonuna kurulmasın
+            self.mm = {**(getattr(self, "mm", None) or {}), c: "isolated"}
         body = {
             "instId": inst, "tdMode": "isolated", "side": "buy" if side > 0 else "sell", "ordType": "market",
             "sz": _fmt(contracts, sp["lotSz"]), **self._ps(side)}
@@ -312,22 +314,28 @@ class _Desk:
         self.ex.req("POST", "/api/v5/trade/close-position",
                     {"instId": f"{c}-USDT-SWAP", "mgnMode": self.md(c), "autoCxl": True, **self._ps(side)})
 
-    def move_stop(self, c, stop):
+    def algos(self, c, typ, side=None):
+        """Bu coinde masanın pozisyonuna ait bekleyen TP/SL emirleri. 1.218.1: kullanıcının aynı coindeki öteki teminat türünde
+        (ör. elle açtığı çapraz) ya da çift yön modunda ters yöndeki pozisyonunun emirleri masanın sayılmaz, silinmez."""
+        md, ps = self.md(c), self._ps(side).get("posSide") if side else None
+        return [a for a in self.ex.req("GET", f"/api/v5/trade/orders-algo-pending?instType=SWAP&instId={c}-USDT-SWAP&ordType={typ}")
+                if (a.get("tdMode") or md) == md and not (ps and a.get("posSide") in ("long", "short") and a["posSide"] != ps)]
+
+    def move_stop(self, c, stop, side=None):
         """Borsadaki bağlı zarar durdurmayı yeni seviyeye taşır (iz süren stop)."""
         inst = f"{c}-USDT-SWAP"
         sp = self.specs()[inst]
         for typ in ("oco", "conditional"):
-            for a in self.ex.req("GET", f"/api/v5/trade/orders-algo-pending?instType=SWAP&instId={inst}&ordType={typ}"):
+            for a in self.algos(c, typ, side):
                 if a.get("slTriggerPx"):
                     self.ex.req("POST", "/api/v5/trade/amend-algos",
                                 {"instId": inst, "algoId": a["algoId"], "newSlTriggerPx": _fmt(stop, sp["tickSz"]), "newSlOrdPx": "-1"})
                     return True
         return False
 
-    def has_stop(self, c):
-        inst = f"{c}-USDT-SWAP"
+    def has_stop(self, c, side=None):
         for typ in ("oco", "conditional"):
-            for a in self.ex.req("GET", f"/api/v5/trade/orders-algo-pending?instType=SWAP&instId={inst}&ordType={typ}"):
+            for a in self.algos(c, typ, side):
                 if a.get("slTriggerPx"):
                     return True
         return False
@@ -354,8 +362,7 @@ class _Desk:
         kaldırılır, yerine pozisyonun TAMAMINI kapatan tek zarar durdur + kâr al kurulur."""
         inst = f"{c}-USDT-SWAP"
         sp = self.specs()[inst]
-        ids = [a["algoId"] for typ in ("oco", "conditional")
-               for a in self.ex.req("GET", f"/api/v5/trade/orders-algo-pending?instType=SWAP&instId={inst}&ordType={typ}")]
+        ids = [a["algoId"] for typ in ("oco", "conditional") for a in self.algos(c, typ, side)]
         if ids:
             self.ex.req("POST", "/api/v5/trade/cancel-algos", [{"instId": inst, "algoId": i} for i in ids])
         self.ex.req("POST", "/api/v5/trade/order-algo", {
@@ -476,7 +483,7 @@ def _trail(D, R, ev):
     if _eski(p, ns):
         return  # 1.201.0: bölünmeden önce (eski fiyat düzeyinde) verilmiş taşıma: uygulanmaz
     if p["side"] * (ns - p["stop"]) > abs(p["stop"]) * 0.002:  # anlamlı ilerleme varsa
-        if D.move_stop(ev[1], ns):
+        if D.move_stop(ev[1], ns, p["side"]):
             p["stop"], p["trailed"] = ns, True
             head = f"{ev[1]} borsadaki stop "  # aynı coinin eski taşıma notu yenisiyle değişir (notlar dolmasın)
             R["log"] = [x for x in R["log"] if not (str(x[2]).startswith(head) and "taşındı" in str(x[2]))]
@@ -726,10 +733,12 @@ def _sync(D, R, cfg):
                 try:
                     if p.get("hand") and D.has_algo(c):
                         p["keep_prot"] = True  # kullanıcının TP/SL'si duruyor: bot kendi stopunu yazmaz, emirleri silmez
-                    elif not D.has_stop(c):
+                    elif not D.has_stop(c, p["side"]):
                         p.pop("keep_prot", None)  # kullanıcı kendi stopunu kaldırdı: bot koruması kurulabilir
                         avg = float(x.get("avgPx") or p["entry"])
-                        st = cfg.get("_stops", {}).get(c) or (p["stop"] if p.get("stop") and p["stop"] != avg else avg * (1 - p["side"] * 0.03))
+                        own = p["stop"] if p.get("stop") and p["stop"] not in (avg, p.get("tp")) else 0  # stop = hedef = giriş: sahiplenilen pozisyonda "bilinmiyor"
+                        # 1.218.1: Al-kaç'ta geçerli yer masanın kendi kaydıdır (ak_moves); motordaki, eski kuralın uzak stopu olabilir
+                        st = (own if cfg.get("ak") and p.get("ak_r") else 0) or cfg.get("_stops", {}).get(c) or own or avg * (1 - p["side"] * 0.03)
                         if p.get("stop") and _eski(p, st):
                             st = p["stop"]  # bölünmeden sonra motorun stopu henüz eski fiyat düzeyinde: masanın ayarlanmış stopu
                         mark = float(x.get("markPx") or avg)
@@ -1219,7 +1228,8 @@ def ak_moves(D, R, rule_of, protect):
     """Al-kaç kuralı ekrandan değişince açık işlemlerin borsadaki zarar durdur ve hedefi yeni yere taşınır. İlk görüşte yalnız
     kural not edilir (emir yok). Elle açılmış, kapanan, bölünme bekleyen ya da koruması yeniden kurulan işleme dokunulmaz; fiyat
     yeni seviyeyi geçmişse de dokunulmaz: masa o işlemi zaten kendi kuralıyla kapatır. Yeni stop tasfiyeye yakınsa (açılıştaki
-    0,8 / kaldıraç sınırı) eski yerinde kalır. "yapıldı" notu yalnız emir kurulduysa yazılır."""
+    0,8 / kaldıraç sınırı) eski yerinde kalır. İz sürerek taşınmış stop yeni kuraldan sıkıysa korunur: kilitlenen kâr gevşetilmez
+    (1.218.1). "yapıldı" notu yalnız emir kurulduysa yazılır."""
     for c, p in list(R["pos"].items()):
         r = rule_of(c)
         if not r or p.get("hand") or p.get("closing") or p.get("prot") or p.get("add_chk") or not p.get("entry") \
@@ -1230,6 +1240,9 @@ def ak_moves(D, R, rule_of, protect):
             continue
         sd, e, x = p["side"], p["entry"], float(p.get("now") or 0)
         st, tp = e * (1 - sd * r["sl"]), e * (1 + sd * r["tp"])
+        keep = p.get("trailed") and sd * (p["stop"] - st) > 0
+        if keep:
+            st = p["stop"]
         if not x or sd * (x - st) <= 0 or sd * (tp - x) <= 0:
             continue
         if r["sl"] >= 0.8 / float(p.get("lev") or 1):
@@ -1237,10 +1250,14 @@ def ak_moves(D, R, rule_of, protect):
                 p["ak_far"] = k
                 _note(R, "risk", f"{c}: yeni zarar kes bu kaldıraçta tasfiyeye çok yakın; borsadaki zarar durdur eski yerinde kaldı")
             continue
+        p["ak_old"] = [p["stop"], p["tp"]]  # yenileme borsada olmazsa kayda dönülecek yer (deneme._reprot)
         p["stop"], p["tp"], p["ak_r"] = st, tp, k
         protect(c, p)
+        p.pop("ak_old", None)
         if p.get("prot") or p["ak_r"] != k:
             continue  # kurulamadı: Futures'ta _sync, Atılım'da sonraki tur yeniden dener
+        if not keep:
+            p.pop("trailed", None)  # stop artık kuralın yeri: kullanıcı sonra genişletirse izler
         _note(R, "info", f"{c}: Al-kaç kuralı değişti; borsadaki zarar durdur {st:.6g}, kâr al {tp:.6g} yapıldı")
 
 
@@ -1250,6 +1267,14 @@ def _mk(D, R):
         a = R.setdefault("mk", [0, 0])
         a[0], a[1] = a[0] + 1, a[1] + bool(D.mk)
         D.mk = None
+
+
+def _ak_r(cfg, c, why, sl, tp):
+    """Emrin kurulduğu Al-kaç kuralı [zarar, kâr]: açılışla ilk eşitleme arasında kural değişirse ak_moves fark eder. Al-kaç girişi değilse None."""
+    r = (cfg.get("ak") or {}).get("hisse" if c in HISSE else "fut")
+    if not r or not str(why).startswith("Al-kaç"):
+        return None
+    return [a if abs(a - b) < 1e-6 else round(b, 6) for a, b in ((r["sl"], sl), (r["tp"], tp))]
 
 
 def _need(R, cfg, c, share, slots, lev, loss, mrg):
@@ -1325,7 +1350,7 @@ def _open(D, R, cfg, ev):
     # Emir kimliği gönderimden ÖNCE kayda geçer: yanıt kaybolsa da (ya da bot o an yeniden başlasa da) emir ve
     # pozisyonu bu kimlikle bulunur; pozisyon sahipsiz kalmaz, emir ikinci kez verilmez.
     R.setdefault("opening", {})[c] = {"cl": cl, "side": side, "ts": int(time.time() * 1000), "stop": stop, "tp": tp,
-                                      "lev": lev, "why": why, "ct": sp["ctVal"]}
+                                      "lev": lev, "why": why, "ct": sp["ctVal"], "ak_r": _ak_r(cfg, c, why, dist / px, tpd / px)}
     try:
         avg, filled = D.open(c, side, n, stop, tp, lev, cl, maker=bool(cfg.get("maker")))
     except Exception as e:
@@ -1335,8 +1360,10 @@ def _open(D, R, cfg, ev):
         R["opening"][c]["ask"] = int(time.time() * 1000)  # "ulaşmamış" sayma süresi belirsizliğin başladığı andan ölçülür
         _note(R, "risk", f"GERÇEK {c} {name}: açma emrinin sonucu öğrenilemedi (bağlantı); borsadan doğrulanacak, emir iki kez verilmez")
         return
-    R["opening"].pop(c, None)
+    w = R["opening"].pop(c, None) or {}
     _book(R, c, R_pos(side, avg, filled, sp["ctVal"], lev, stop, tp, why))
+    if w.get("ak_r"):
+        R["pos"][c]["ak_r"] = w["ak_r"]
     (R.get("need") or {}).pop("h" if c in HISSE else "k", None)
     _mk(D, R)
     if filled < n - 1e-9:
@@ -1434,7 +1461,7 @@ def _protect(D, R, c, p):
         p["stop_chk"] = 0
         R["err"] = f"{c} ekleme sonrası koruma kurulamadı, yeniden denenecek: {e}"[:200]
         try:
-            if not D.has_stop(c):
+            if not D.has_stop(c, p["side"]):
                 D.place_stop(c, p["side"], p["stop"])
         except Exception:
             pass
@@ -1521,6 +1548,8 @@ def _opening(D, R, cfg, live):
             continue  # pozisyon zaten masada
         p = R_pos(w["side"], float(o.get("avgPx") or 0), filled, w.get("ct") or 1, w.get("lev") or 2, w["stop"], w["tp"],
                   w.get("why") or "", ts=w["ts"])
+        if w.get("ak_r"):
+            p["ak_r"] = w["ak_r"]
         _book(R, c, p, " · emir borsadan doğrulandı")
         why = (w.get("close") or ("sinyal kapandı" if c not in cfg.get("_held", [c]) else "")
                or ("masa kapalı" if not cfg.get("real") else "") or ("zarar sınırı" if R["halt"] or R["dead"] else ""))

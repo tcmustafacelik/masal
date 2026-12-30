@@ -259,7 +259,8 @@ function dnLiveH(): string {
 /** Al-kaç açıkken botun kullanacağı çıkış; değilse pozisyonun borsa stopu ve hedefi */
 function dnExit(p: any): {stop: number, tp: number | null, note: string} {
   const ak = typeof akOn === 'function' && akOn('atilim'), side = p.side === 'UZUN' ? 1 : -1, e = +p.entry || 0;
-  if (ak && e) return {stop: e * (1 - side * akSaved('atilim', 'sl') / 100), tp: e * (1 + side * akSaved('atilim', 'tp') / 100), note: `Al-kaç: ${akEnd('atilim')}. Yeni işlemde borsa stopu da bu zarar seviyesindedir.`};
+  if (ak && e) return {stop: +p.stop > 0 ? +p.stop : e * (1 - side * akSaved('atilim', 'sl') / 100), tp: +p.tp > 0 ? +p.tp : e * (1 + side * akSaved('atilim', 'tp') / 100), // bot önce çalışacak yeri gönderir (deneme._levels)
+    note: `Al-kaç: ${akEnd('atilim')}. Yeni işlemde borsa stopu da bu zarar seviyesindedir.`};
   return {stop: +p.stop, tp: p.tp != null ? +p.tp : null, note: 'Bot kendi kuralıyla yönetir: borsa stopu, hedef ve süre.'};
 }
 function dnSend(act: string, sym: string, side?: number) {

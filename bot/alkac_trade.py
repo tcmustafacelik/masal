@@ -321,7 +321,12 @@ def lev(L, state, snap, px, ts, cfg):
                 continue  # elle katılırken stop zaten geçmişti: hemen kapatılmaz
         p["now"] = x
         if p.get("ak"):
-            p["stop"], p["tp"] = entry * (1 - side * r["sl"]), entry * (1 + side * r["tp"])  # kural değiştiyse ekran ve borsa (ak_moves) izler
+            st = entry * (1 - side * r["sl"])  # kural değiştiyse ekran ve borsa (ak_moves) izler; iz sürerek sıkılaşmış stop gevşemez
+            if p.get("trailed") and side * (float(p.get("stop") or st) - st) > 0:
+                st = p["stop"]
+            else:
+                p.pop("trailed", None)
+            p["stop"], p["tp"] = st, entry * (1 + side * r["tp"])
         move = side * (x / entry - 1)
         why = ""
         if move <= -r["sl"]:

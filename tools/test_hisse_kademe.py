@@ -100,7 +100,7 @@ for ver in (K.LAD_VER, None):   # None: kademe geçişi hiç yapılmamış eski 
 class FD:
     moved, orders = [], []
 
-    def move_stop(self, c, ns):
+    def move_stop(self, c, ns, side=None):
         self.moved.append(ns); return True
 
     def reduce(self, *a):

@@ -83,7 +83,7 @@ class Desk:
         return {"BTC": {"pos": self.n, "avgPx": "100", "markPx": "100", "upl": self.upl, "margin": "0.88",
                         "lever": "5", "mgnMode": "isolated", "liqPx": "0"}}
 
-    def has_stop(self, c):
+    def has_stop(self, c, side=None):
         return True
 
     def close(self, c, side):

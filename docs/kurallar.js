@@ -308,15 +308,15 @@ const akRules = (desk) => (S?.alkac?.rules || {})[desk] || {};
 function akRuleText(desk) {
     const r = akRules(desk), pc = (v) => '%' + nf(Math.abs(+v || 0) * 100, 1);
     if (desk === 'simya')
-        return `<span>kâr ${pc(r.tp_pct != null ? +r.tp_pct / 100 : 0.12)} · zarar ${pc(r.sl_pct != null ? +r.sl_pct / 100 : 0.08)} · en çok ${+r.hold_h || 2} saat · kârda ${+r.tp_part >= 100 || r.tp_part == null ? 'tamamı' : `%${nf(+r.tp_part, 0)} kadarı`} satılır</span>`;
+        return `<span>kâr ${pc(r.tp_pct != null ? +r.tp_pct / 100 : 0.12)} · zarar ${pc(r.sl_pct != null ? +r.sl_pct / 100 : 0.08)} · en çok ${hrs(+r.hold_h || 2)} saat · kârda ${+r.tp_part >= 100 || r.tp_part == null ? 'tamamı' : `%${nf(+r.tp_part, 0)} kadarı`} satılır</span>`;
     if (desk === 'atilim') {
         const s = typeof dnSet === 'function' ? dnSet() : {};
         const g = [s.brk ? 'kırılım' : '', s.vwap ? 'VWAP' : '', s.fund ? 'fonlama' : ''].filter(Boolean).join(' · ') || 'giriş kuralı yok';
-        return `<span>giriş: ${g}</span><br><span>çıkış: kâr ${pc(r.tp || 0.035)} · zarar ${pc(r.sl || 0.022)} · en çok ${+r.hold_h || 16} saat</span>`;
+        return `<span>giriş: ${g}</span><br><span>çıkış: kâr ${pc(r.tp || 0.035)} · zarar ${pc(r.sl || 0.022)} · en çok ${hrs(+r.hold_h || 16)} saat</span>`;
     }
     if (desk === 'spot' || desk === 'global')
-        return `<span>${+r.look || 16} saatlik kırılım · kâr ${pc(r.tp || 0.022)} · zarar ${pc(r.sl || 0.016)} · en çok ${+r.hold_h || 8} saat</span>`;
-    return `<span>${+r.brk || 20} saatlik kırılım · kâr ${pc(r.tp || 0.035)} · zarar ${pc(r.sl || 0.022)} · en çok ${+r.hold_h || 16} saat</span>`;
+        return `<span>${+r.look || 16} saatlik kırılım · kâr ${pc(r.tp || 0.022)} · zarar ${pc(r.sl || 0.016)} · en çok ${hrs(+r.hold_h || 8)} saat</span>`;
+    return `<span>${+r.brk || 20} saatlik kırılım · kâr ${pc(r.tp || 0.035)} · zarar ${pc(r.sl || 0.022)} · en çok ${hrs(+r.hold_h || 16)} saat</span>`;
 }
 function akStatus(desk) {
     const st = kmSt(), P = S?.port || {}, A = S?.alkac || {};
@@ -347,7 +347,7 @@ function akStatus(desk) {
         const F = S?.levr;
         if (F && !(F.positions || []).length && !(+F.funded > 0))
             return ['PARA YOK', 'hold'];
-        if (levNeed(desk === 'hisse' ? 'h' : 'k'))
+        if (levShort(desk === 'hisse' ? 'h' : 'k'))
             return ['PARA YETMİYOR', 'hold'];
     }
     if (desk === 'simya') {
@@ -471,8 +471,9 @@ function kmHistH() {
     const all = KM_HIST.slice().reverse(), rows = all.filter(x => !KM_HF || x.d === KM_HF);
     const F = [['', 'Tümü', 'i-clock', 'm'], ['kyen', 'Futures', 'i-layers', 'v'], ['gyen', 'Global', 'i-globe', 't'], ['hsec', 'Hisse', 'i-trend', 'b'], ['syen', 'Spot', 'i-coins', 'g'], ['smy', 'Simya', 'i-shield', 'a']];
     let h = `<div class="kmhf kmhf6" id="kmHf">${F.map(([k, n, i, c]) => `<button type="button" class="k-${c} ${KM_HF === k ? 'on' : ''}" data-hf="${k}"><span>${ic(i)}</span><b>${n}</b></button>`).join('')}</div>`;
-    if (typeof akOn === 'function' && akOn())
-        h = `<p class="kmn">${ic('i-info')}<span>Al-kaç açık. Aşağıdaki kayıtlar eski kural dönemindendir; yeni alımı kapatmaz.</span></p>` + h;
+    const ak = [...new Set(Object.values(KM_AK))].filter(d => akOn(d)), all_ = ak.length === new Set(Object.values(KM_AK)).size;
+    if (ak.length)
+        h = `<p class="kmn">${ic('i-info')}${all_ ? '<span>Al-kaç açık. Aşağıdaki kayıtlar eski kural dönemindendir; yeni alımı kapatmaz.</span>' : `<span>Al-kaç açık masalarda aşağıdaki kayıtlar yeni alımı kapatmaz:</span> <span>${ak.map(d => tx(AK_AD[d])).join(', ')}</span>`}</p>` + h;
     if (!rows.length)
         return h + `<div class="card"><div class="empty">${ic('i-clock')}<div>${all.length ? 'Bu süzgeçte kayıt yok' : 'Henüz kural değişikliği yok'}</div></div></div>`;
     h += nBar('krh', rows.length);

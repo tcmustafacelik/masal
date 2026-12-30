@@ -337,7 +337,7 @@ def _open(D, R, cfg, c, k, sg, live):
     D.lever(c, side, lev)
     cl = CL + os.urandom(12).hex()
     w = {"cl": cl, "side": side, "ts": int(time.time() * 1000), "stop": stop, "tp": tp, "lev": lev, "ct": sp["ctVal"], "rule": rule, "lvl": lvl,
-         "d": d, "bar": k["t"] + Q, "ak": bool(cfg.get("ak"))}
+         "d": d, "bar": k["t"] + Q, "ak": bool(cfg.get("ak")), "ak_r": [cfg["ak_sl"], cfg["ak_tp"]] if cfg.get("ak") else None}
     R["opening"][c] = w  # kimlik gönderimden önce kayda geçer: yanıt kaybolsa da emir bununla bulunur
     try:
         avg, filled = D.open(c, side, n, stop, tp, lev, cl, maker=bool(cfg.get("maker")))
@@ -363,6 +363,8 @@ def _book(R, c, w, avg, filled):
     R["opening"].pop(c, None)
     p = K.R_pos(w["side"], avg, filled, w["ct"], w["lev"], w["stop"], w["tp"], RULE[w["rule"]], ts=w["ts"])
     p.update(rule=w["rule"], lvl=w["lvl"], d=w["d"], bar=w["bar"], rpl=-p["qty"] * avg * 0.0005)
+    if w.get("ak_r"):
+        p["ak_r"] = w["ak_r"]  # emrin kurulduğu Al-kaç kuralı: sonra değişirse koruma yenilenir (K.ak_moves)
     R["pos"][c] = p
     _note(R, "buy", f"AÇ {c} {'UZUN' if p['side'] > 0 else 'KISA'} {p['lev']}x · {p['why']} · teminat {config.usdt(p['margin'])} · "
                     f"zarar durdur {p['stop']:.6g}" + (f" / hedef {p['tp']:.6g}" if w.get("ak") or w["rule"] != "A" else " (iz sürer)"))
@@ -400,7 +402,7 @@ def _guard(D, R, c, p, x):
         return
     p["stop_chk"] = time.time()
     try:
-        if D.has_stop(c):
+        if D.has_stop(c, p["side"]):
             return
         if p["side"] * (p["now"] - p["stop"]) <= 0:
             _shut(D, R, c, "borsada stop yoktu ve fiyat stopu geçti")
@@ -613,7 +615,7 @@ def decide(D, R, cfg, bar, live):
             ns = k["c"] - p["side"] * p["d"]
             if p["side"] * (ns - p["stop"]) > abs(p["stop"]) * 0.0005:
                 try:
-                    if D.move_stop(c, ns):
+                    if D.move_stop(c, ns, p["side"]):
                         p["stop"], p["trailed"] = ns, True
                 except Exception as e:
                     R["err"] = f"{c} stop taşınamadı: {e}"[:200]
@@ -777,6 +779,7 @@ def _manual_add(D, R, cfg, c, live):
         return
     if cfg.get("ak"):
         p["stop"], p["tp"] = stop, tp
+        p.pop("trailed", None)  # stop yeni ortalamaya göre kuralın yeri: iz sürmüş sayılmaz
     _add_book(D, R, c, fill, got, sp)
 
 
@@ -834,6 +837,7 @@ def _add_pending(D, R, c):
                 rr = alkac.rule("atilim")
                 q["stop"] = q["entry"] * (1 - q["side"] * rr["sl"])
                 q["tp"] = q["entry"] * (1 + q["side"] * rr["tp"])
+                q.pop("trailed", None)
                 D.protect(c, q["side"], q["stop"], q["tp"])
         except Exception as e:
             R["err"] = f"{c} ekleme sonrası Al-kaç koruması kurulamadı: {e}"[:200]
@@ -889,6 +893,12 @@ def _reprot(D, R, c, p):
     except Exception as e:
         p["ak_r"] = None  # kurulamadı: sonraki turda yeniden denenir
         R["err"] = f"{c} koruması yenilenemedi: {e}"[:200]
+        try:
+            kept = D.has_stop(c, p["side"])
+        except Exception:
+            kept = True  # sorulamadı: kayıt da eski yerde kalır
+        if kept and p.get("ak_old"):
+            p["stop"], p["tp"] = p["ak_old"]  # borsada hâlâ eski emir duruyor: kayıt ve ekran onu yazar (1.218.1)
         p["stop_chk"] = 0
         _guard(D, R, c, p, None)  # eski emir kaldırılıp yenisi kurulamadıysa hemen yalnız zarar durdur konur
 

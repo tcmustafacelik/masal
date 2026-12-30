@@ -92,7 +92,7 @@ class FD:
     def protect(self, *a):
         pass
 
-    def has_stop(self, c):
+    def has_stop(self, c, side=None):
         return True
 
 
