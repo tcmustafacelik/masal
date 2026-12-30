@@ -1,10 +1,17 @@
 {
-  "version": "1.217.0",
+  "version": "1.218.0",
   "date": "2026-12-30",
   "notes": [
-    "Al-kaç kuralını masa masa kendin ayarla: kâr, zarar, süre, kırılım. Futures, Hisse ve Atılım'da ucuz giriş. Simya kârda yarısını satar, kalanı koşar."
+    "Al-kaç artık her masada ayrı açılıp kapanıyor. Kuralı değiştirince açık işlemin borsadaki zarar durduru da yenilenir. Para yetmediği için işlem açılamıyorsa ekran gereken tutarı yazar. Simya'da kalan yarı en çok 24 saat tutulur."
   ],
   "history": [
+    {
+      "version": "1.218.0",
+      "date": "2026-12-30",
+      "notes": [
+        "Al-kaç artık her masada ayrı açılıp kapanıyor. Kuralı değiştirince açık işlemin borsadaki zarar durduru da yenilenir. Para yetmediği için işlem açılamıyorsa ekran gereken tutarı yazar. Simya'da kalan yarı en çok 24 saat tutulur."
+      ]
+    },
     {
       "version": "1.217.0",
       "date": "2026-12-30",
@@ -111,15 +118,6 @@
         "Al-kaç açıkken bütün masalar hızlı kâr ve süre kuralıyla işlem açar; eski kapılar bu modda yeni alımı kapatmaz.",
         "Kâr kilidi mod açıldığından sayılır; Atılım marjı ortak sınırda kendi parasıyla ölçülür.",
         "180 günlük ölçüm: denenen kuralların hiçbiri artı değil, her masada en az kötü kural kullanılıyor."
-      ]
-    },
-    {
-      "version": "1.212.0",
-      "date": "2026-12-29",
-      "notes": [
-        "Ekranlar masaların gerçek durumunu yazar: Spot yenileyicisi, Atılım, kilit ve İngilizce.",
-        "Al-kaç açılır: kârın bir kısmı kilitlenir, açık işlem sınırı yeni alımı durdurur. 90 günlük test eksi olduğu için kapılar açılmadı.",
-        "Atılım eksik parayla başlayınca kalan bütçe ona ayrılır; Simya bakiyesi ve Futures zarar sınırı düzeltildi."
       ]
     }
   ]

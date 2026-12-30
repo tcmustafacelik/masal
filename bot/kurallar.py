@@ -496,6 +496,9 @@ def _switches(k, S):
         k["sw"][who] = on
 
 
+AK_OF = {"kyen": "fut", "hsec": "fut", "gyen": "global", "syen": "spot", "atilim": "atilim", "simya": "simya"}  # masanın Al-kaç anahtarı
+
+
 def _do(state, S, k, r, N):
     act, who = r.get("act"), r.get("who")
     if act == "stop":
@@ -511,7 +514,7 @@ def _do(state, S, k, r, N):
         return
     if act == "test" and who in WHO + ("atilim", "simya"):
         from . import alkac
-        if alkac.on(S):
+        if alkac.on(S, AK_OF[who]):
             from . import alkac_test
             why = alkac_test.queue(state, who)
             _say(k, who, "Al-kaç ölçümü sıraya alındı; sonuç yalnız gösterilir, kural değişmez." if not why else why, ok=not why, tone="info")
@@ -525,7 +528,7 @@ def _do(state, S, k, r, N):
             _bump(k)
     elif act in ("apply", "reject") and who in WHO:
         from . import alkac
-        if alkac.on(S) and act == "apply":
+        if alkac.on(S, AK_OF[who]) and act == "apply":
             _say(k, who, "Al-kaç açıkken eski kural önerisi uygulanmaz; canlı kural değişmedi.", tone="warn")
             return
         p = k["pend"].get(who)
@@ -631,12 +634,12 @@ def _queue(state, S, k):
     """Sıradaki elle testler: yenileyicinin tarama yuvası boşsa başlatır (aynı anda tek tarama: otomatik test sürerken bekler)."""
     now = time.time()
     from . import alkac
-    if alkac.on(S):
-        return  # Al-kaç açıkken eski yenileyici elle testi başlamaz
     for who, q in list(k["q"].items()):
         if who not in WHO or not isinstance(q, dict) or not q.get("id"):
             k["q"].pop(who, None)
             continue
+        if alkac.on(S, AK_OF[who]):
+            continue  # bu masada Al-kaç açık: eski yenileyicinin elle testi başlamaz
         m = _mod(who)
         th = m._TH
         if th.get("man") == q["id"]:

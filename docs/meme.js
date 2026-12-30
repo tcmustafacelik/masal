@@ -140,7 +140,7 @@ function mmAgents() {
                 ln('Simya bekçisi', !gd ? '—' : gd.on ? `<span class="dn">payı küçülttü</span>` : 'izliyor') +
                 (gd?.on ? `<small class="arole">Son ${+gd.n || 10} satışın toplamı cüzdanın −${mmPct(+gd.loss || 0)} kadarı (eşik −${mmPct(+gd.lim || 0)}). Sonraki ${+gd.ok_n || 5} satış artıya dönünce pay ${mmPct(+v.size_pct || 0)} olur; ayarın değişmedi.</small>` : '')],
         ['mexit', 'i-pnl', 'Çıkışçı', 'Kâr alır, zirveden dönünce satar, zararı keser', st(pos.length > 0, 'KORUYOR', 'BEKLİYOR'),
-            ln('Elde', `${pos.length} token`) + ln('Kâr al', typeof akOn === 'function' && akOn() ? akEnd('simya') : v.ladder_on !== false ? mmTargets(v).map(t => '%' + nf(t[0], 0)).join(' · ') : `%${nf(+v.tp_pct || 0, 0)} · ${+v.tp_part >= 100 ? 'hepsi' : '%' + nf(+v.tp_part || 0, 0) + '\'i'}`) + ln('Zarar kes', typeof akOn === 'function' && akOn() ? `%${nf(akSaved('simya', 'sl'), 0)}` : `%${nf(+v.sl_pct || 0, 0)}`) +
+            ln('Elde', `${pos.length} token`) + ln('Kâr al', typeof akOn === 'function' && akOn('simya') ? akEnd('simya') : v.ladder_on !== false ? mmTargets(v).map(t => '%' + nf(t[0], 0)).join(' · ') : `%${nf(+v.tp_pct || 0, 0)} · ${+v.tp_part >= 100 ? 'hepsi' : '%' + nf(+v.tp_part || 0, 0) + '\'i'}`) + ln('Zarar kes', typeof akOn === 'function' && akOn('simya') ? `%${nf(akSaved('simya', 'sl'), 0)}` : `%${nf(+v.sl_pct || 0, 0)}`) +
                 ln('Son satış', sells[0] ? `${mmSym(sells[0].sym, sells[0].mint)} <span class="${cls(+sells[0].pnl || 0)}">${sgn(+sells[0].pnl || 0)}</span>` : '—')],
     ];
 }
@@ -439,7 +439,7 @@ function mmBuy(mint0) {
       <div class="xinfo">
         <div>${ic('i-wallet')}<span>Boşta</span><b>${U(free, 2)}${r ? ' · ' + tl(free * r, 0) : ''}</b></div>
         <div>${ic('i-shield')}<span>Bekçi</span><b>havuz kilidi · yetkiler · ilk 10 cüzdan</b></div>
-        <div>${ic('i-pnl')}<span>Sonrası</span><b>${typeof akOn === 'function' && akOn() ? `Al-kaç · ${akEnd('simya')}` : `${v.ladder_on !== false ? 'kademeli kâr al' : 'kâr al'} · zarar kes ${mmPct(+v.sl_pct || 0)}`}</b></div>
+        <div>${ic('i-pnl')}<span>Sonrası</span><b>${typeof akOn === 'function' && akOn('simya') ? `Al-kaç · ${akEnd('simya')}` : `${v.ladder_on !== false ? 'kademeli kâr al' : 'kâr al'} · zarar kes ${mmPct(+v.sl_pct || 0)}`}</b></div>
       </div>
       ${why ? `<div class="warn">${ic('i-info')}<div>${why}</div></div>` : ''}
       <p class="hint" style="margin:8px 2px 0">Gerçek parayla piyasa fiyatından alınır (USDT karşılığı SOL ile). Bekçi tuzak görürse alım yapılmaz; sebebi canlı akışta yazar.${held ? ' Eklemeden sonra kademeler yeni ortalama maliyete göre baştan kurulur.' : ' Adla aramada aynı adlı tokenlerden en likit olanı seçilir; emin olmak için adresi yapıştır.'}</p>

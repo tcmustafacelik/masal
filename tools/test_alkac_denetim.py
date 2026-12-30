@@ -98,7 +98,7 @@ chk("same&&!offlineData" in app, "çevrimdışıyken aynı kayıt çizimi atlama
 
 # ofis: alkac yoksa açık sayılmaz
 of = open(os.path.join(os.path.dirname(__file__), "..", "src", "ofis.ts"), encoding="utf-8").read()
-chk("alkac || {}).on === true" in of or "alkac||{}).on===true" in of.replace(" ", ""), "Ofis eksik Al-kaç ayarını açık saymaz")
+chk("akOn('fut') ? fe" in of and "a.d?.[k]!==false" in app and "o?.alkac?akIn(o,d):(S as any)?.alkac?.on===true" in app, "Ofis eksik Al-kaç ayarını açık saymaz")
 
 if bad:
     print("KALDI", len(bad))

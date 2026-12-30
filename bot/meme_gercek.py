@@ -37,7 +37,7 @@ import urllib.request
 
 from cryptography.hazmat.primitives import serialization
 
-from . import akis, config
+from . import akis, alkac, config
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 RPC = os.environ.get("MEME_SOL_RPC") or "https://api.mainnet-beta.solana.com"  # isteğe bağlı özel RPC (gizli ayar)
@@ -740,7 +740,8 @@ def _brake_ok(R, prices):
 def _ak_rest(R, cfg, prices):
     """Al-kaç'ta kârda yarısı satılmış tokenin kalanı: sanal masa görmese de (elle alınan token, veri kesintisi) zirveden zarar kes
     kadar dönünce satılır. Sanal masada olan tokende 5 puan geç çalışır (önce onun kararı). Fiyat 6 saat hiç gelmezse de satılır."""
-    now = time.time()
+    from . import alkac
+    now, ak0 = time.time(), alkac.since(cfg.get("_state"), "simya")
     for p_m, p in R["pos"].items():
         if prices.get(p_m) and p.get("px"):
             p["px_ts"], p["pkp"] = now, max(float(p.get("pkp") or 0), p["px"])
@@ -749,6 +750,8 @@ def _ak_rest(R, cfg, prices):
         wide = float(cfg.get("sl_pct") or 15) + (0 if p.get("hand") else 5)
         if p.get("pkp") and p.get("px") and p["px"] <= p["pkp"] * (1 - wide / 100):
             p["closing"] = f"iz süren stop (zirveden %{(1 - p['px'] / p['pkp']) * 100:.0f} geri)"
+        elif now - max(p.setdefault("part_ts", now), ak0) > float(cfg.get("rest_h") or 24) * 3600 + (0 if p.get("hand") else 600):
+            p["closing"] = "kalan kısmın süresi doldu"
         elif now - p.setdefault("px_ts", now) > 6 * 3600:
             p["closing"] = "fiyat 6 saattir gelmiyor"
 
@@ -1135,7 +1138,7 @@ def _buy(key, R, ev, cfg):
         p["sold"] = 0
         if p.pop("rest", None):
             p.pop("closing", None)  # önceki satışın gelmeyen kalanı: yeni eklemeyi sattırmasın
-        for k in ("part", "be", "tp_due", "tp_due_ts"):
+        for k in ("part", "part_ts", "pkp", "be", "tp_due", "tp_due_ts"):
             p.pop(k, None)
         p["adds"] = int(p.get("adds") or 0) + 1
         p["buy_ts"] = p["add_ts"] = int(time.time() * 1000)
@@ -1420,7 +1423,7 @@ def _sync(R, cfg, prices, held_paper, key):
     _hand_adopt(R, cfg, prices, h, sol_prev)
     for m, p in list(R["pos"].items()):  # deneme masası çalışmasa bile en uzun tutma süresi aşılırsa satılır
         try:
-            ak_since = int(((cfg.get("_state") or {}).get("alkac") or {}).get("since") or 0) * 1000 if cfg.get("_alkac") else 0
+            ak_since = alkac.since(cfg.get("_state"), "simya") * 1000 if cfg.get("_alkac") else 0
         except Exception:
             ak_since = 0
         held_from = max(int(p.get("ts") or 0), ak_since) if cfg.get("_alkac") else int(p.get("ts") or 0)
@@ -1898,7 +1901,7 @@ def public(state):
 def gate_text(state):
     """Yeni otomatik alımı kapatan kapı (gerçek işlemler ya da denemeler); açıksa None."""
     from . import meme
-    if (state.get("alkac") or {}).get("on") is True:
+    if alkac.live(state, "simya"):
         return None  # Al-kaç: deneme ve kazanç kapısı yeni alımı kapatmaz; likidite ve tuzak kontrolleri durur
     return _edge_bad(state.get("memer") or {}) or meme.paper_text(state.get("meme"))
 

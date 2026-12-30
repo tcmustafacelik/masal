@@ -1859,6 +1859,29 @@ for _s, _v in (
     ("Spot yenileyici: yeni alım açık", "Spot refresher: new buys open"),
 ):
     EN.setdefault(_key(_s), _val(_s, _v))
+# 1.218.0 · masa başına Al-kaç
+EN.update({
+    "Al-kaç · Futures ve Hisse": "Quick exit · Futures and Stocks", "Bütün masalarda ortak": "Shared by all desks", "Kalanın süresi": "Time limit for the rest",
+    "Satılmayan kısım en çok bu kadar tutulur": "The unsold part is held at most this long",
+    "Bu masada kapalı · eski kural geçerli": "Off on this desk · old rule applies", "Al-kaç kapalı masalar (eski kural)": "Desks with quick exit off (old rule)",
+    "Para yetmediği için işlem açılamıyor.": "No trade can open: not enough money.", "Para yetmiyor": "Not enough money",
+    "PARA YETMİYOR": "NOT ENOUGH",
+    "Kaydedince eldeki işlemlere de bu kural uygulanır: kârı ya da zararı sınırı geçmiş olanlar hemen satılır.": "After saving, this rule also applies to open trades: those already past the profit or loss limit are sold at once.", "Henüz denenmedi: ilk işlem bekleniyor": "Not tried yet: waiting for the first trade",
+    "Açık: yeni işlem aşağıdaki kuralla. Kapalı: bu masa eski stratejisine ve test kapısına döner. Bir yıllık ölçümde ücretten sonra artıda değil.":
+        "On: new trades use the rule below. Off: this desk goes back to its old strategy and test gate. Not profitable after fees in the one-year test.",
+})
+for _s, _v in (
+    ("Al-kaç · Spot", "Quick exit · Spot"),
+):
+    EN.setdefault(_s, _v)
+for _n in ("Global", "Atılım", "Simya"):
+    EN.setdefault("Al-kaç · " + _n, "Quick exit · " + EN.get(_n, _n))
+for _s, _v in (
+    ("Son sinyallerde en küçük işlem için masada en az 45 USDT olması gerekiyordu.", "Recent signals needed at least {0} on the desk for the smallest trade."),
+    ("En küçük işlem için masada en az 45 USDT olmalı", "The smallest trade needs at least {0} on the desk"),
+    ("Şimdiye kadar 12 emrin 5 tanesi ucuz doldu", "So far {1} of {0} orders filled at the cheaper fee"),
+):
+    EN.setdefault(_key(_s), _val(_s, _v))
 EN.setdefault("YENİLEYİCİ", "REFRESHER")  # büyük harfli rozet (Spot › alıma en yakın coinler): birebir aranır
 for _s, _v in (("VERİ BEKLİYOR", "WAITING FOR DATA"), ("PAYI KÜÇÜLTTÜ", "SHARE CUT")):
     EN.setdefault(_s, _v)  # büyük harfli rozetler kalıpsız, birebir aranır
@@ -2843,8 +2866,8 @@ for _s, _v in (
 
 # 1.215.0 Kurallar Al-kaç
 for _s, _v in (
-    ("Al-kaç açık. Kartlar botun şu an kullandığı kuralı gösterir. Ölçüm sonucu yalnız bilgidir; kural kendiliğinden değişmez, masa kapanmaz.",
-     "Quick exit is on. The cards show the rule the bot is using now. The measurement is information only; the rule does not change by itself and the desk does not close."),
+    ("Al-kaç açık. Kartlar botun şu an kullandığı kuralı gösterir; kuralı ve masanın anahtarını Ayarlar'dan değiştirirsin. Ölçüm sonucu yalnız bilgidir; kural kendiliğinden değişmez, masa kapanmaz.",
+     "Quick exit is on. The cards show the rule the bot is using now; change the rule and each desk switch in Settings. The measurement is information only; the rule does not change by itself and the desk does not close."),
     ("Al-kaç · botun kullandığı kural", "Quick exit · rule the bot uses"),
     ("İşlem gören hisseler", "Stocks being traded"),
     ("Simya için uzun mum geçmişi yok", "Simya has no long candle history"),

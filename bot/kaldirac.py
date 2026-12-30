@@ -22,7 +22,7 @@ başına %2–3 riskte en yüksek, üstünde azalıyor (%5: düşüş %80+): "da
 import threading
 import time
 
-from . import akis, bolunme, config, httpcache
+from . import akis, alkac, bolunme, config, httpcache
 
 BASE = "https://www.okx.com"
 DEFAULT = {
@@ -312,7 +312,7 @@ def step(state, S):
             continue
         if c in HISSE and _split(L, c, p, x, ts):
             continue  # hisse bölünmesi: OKX'in ayarlaması bitene kadar fiyat sıçraması stop / hedef sayılmaz
-        if (state.get("alkac") or {}).get("on") is True:
+        if alkac.live(state, "fut"):
             p["now"] = x  # Al-kaç çıkışı aşağıda; eski ATR stop / kademe bu modda çalışmaz
             continue
         _manage(L, c, p, x, ts, cfg)
@@ -322,14 +322,14 @@ def step(state, S):
 
     try:
         from . import alkac_trade
-        if (state.get("alkac") or {}).get("on") is True:
+        if alkac.live(state, "fut"):
             alkac_trade.lev(L, state, snap, px, ts, cfg)
             ak_done = True
         else:
             ak_done = False
     except Exception as e:
         print("Al-kaç Futures:", e)
-        ak_on = (state.get("alkac") or {}).get("on") is True
+        ak_on = alkac.live(state, "fut")
         ak_done = ak_on  # hata eski çekirdeğe düşmesin
         if ak_on:
             try:

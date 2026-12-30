@@ -1,9 +1,10 @@
 # Masal · Devir notu
 
-Son güncelleme: 30.12.2026 · sürüm 1.216.0. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
+Son güncelleme: 30.12.2026 · sürüm 1.218.0. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
 Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 
 ## İş günlüğü (en yeni üstte; her iş biter bitmez yazılır, son 20 kayıt kalır)
+- 30.12 12:27 · BİTTİ · 1.218.0 (Mustafa: ne gerekliyse yap düzelt hepsini): Al-kaç anahtarı masa başına (Futures ile Hisse ortak). Kural değişince açık Futures / Hisse / Atılım işleminin borsadaki stop ve hedefi de yenilenir; tasfiyeye yakınsa taşınmaz. Simya'da kalan yarı en çok 24 saat (ayarlanır). Futures / Hisse para yetmediği için açamıyorsa ekran gereken tutarı yazar. Ucuz giriş sayacı. Bildirim 11 dk denenir. Bağımsız denetimin 7 bulgusundan 5'i kodda düzeldi; Al-kaç açılınca eldekine hemen uygulanması ekranda uyarıyla kaldı; %70 ortak sınır bilerek ortak (Al-kaç'ı kapalı masayı da durdurur). Sınandı: bütün testler, sahte borsa, tarayıcıda anahtar, ekran 393 açık TR / 360 koyu EN. Denenmeyen: gerçek borsada stop yenileme, gerçek telefon; denetim sonrası düzeltmeler ikinci kez denetlenmedi.
 - 30.12 12:01 · BİTTİ · 1.217.0 (Mustafa: hızlı al-kaç sürsün, masa kapanmasın, her şeyi kendim açıp kapatayım, fazlayı temizle): Al-kaç kuralı masa masa Ayarlar'dan (alkac.r); bot artık kayıttaki eski kopyayı değil geçerli kuralı kullanır (hataydı). Ucuz giriş: vadeli açılış önce 8 sn kuyrukta (post_only), dolmazsa piyasa; belirsizlikte ikinci emir yok; açılışta sahipsiz kuyruk emri iptal. Simya: %12'de yarısı, kalan zirveden %8 dönünce (elle alınan token dahil). Kullanılmayan kod silindi. Bağımsız denetimin 10 bulgusu düzeltildi. Ölçüm: 1 yıl 15 dk mum, 26 sembol, 368 hızlı kural, hiçbiri ücretten sonra artı değil; kural sayıları bu yüzden değişmedi. Sınandı: bütün testler, sahte borsa, ekran 360/393. Denenmeyen: gerçek borsada kuyruk emri, gerçek telefon.
 - 30.12 11:08 · BİTTİ · 1.216.1 (Mustafa: Ayarlar'da bölüm başlığına basınca köşeli kutu çıkıyor): başlık basılınca küçülmez, zemini kartın köşesinde kalır; Uygulama sekmesinde kart arası 8 px. Bütün ekranlar basılı hâlde tarandı (393 açık, 360 koyu): başka yok. Yalnız ekran.
 - 30.12 10:58 · BİTTİ · 1.216.0 (Mustafa: menüler karmaşık, oklar bizimki gibi değil, yeni düzene geçelim): Ayarlar'ın işlem sekmeleri aynı sırada, bölümler başlık başına tek listede; dağılmış 'Al-kaç kapalıyken geçerli' alanları tek kartta; açılan kartın başlığı ile içi aynı kutuda. Alım satım kodu, ayar değerleri ve kayıt biçimi aynı. Sınandı: bütün testler; eski ve yeni ekranın bütün alanları Al-kaç açık / kapalı karşılaştırıldı (kayıp yok); 360/393 açık / koyu TR / EN. Denenmeyen: gerçek telefon.
@@ -34,9 +35,9 @@ Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 - 29.12 18:38 · BİTTİ · 1.210.2: eğilim notunun çevirisi. 1.210.1 bir çeviri testi takılıyken yayınlanmıştı.
 
 ## Nerede kaldık
-- Canlı sürüm 1.217.0 (30.12.2026). Yarım iş yok. Mustafa'nın kararı: hızlı al-kaç sürer, hiçbir masa kapatılmaz, masaları ve kuralı kendisi ekrandan yönetir; para kaybını kabul ediyor.
-- Al-kaç kuralı masa masa Ayarlar'dan değişir (kâr, zarar, süre, kırılım). Al-kaç aç / kapa anahtarı ise ORTAK: kapatınca bütün masalar eski kurala ve kapılara döner; masa başına ayrı anahtar yok.
-- Simya: %12 kârda yarısı satılır, kalan zirveden %8 dönünce; kalan yarıda süre sınırı yok. Geçmişle ölçülemedi.
+- Canlı sürüm 1.218.0 (30.12.2026). Yarım iş yok. Mustafa'nın kararı: hızlı al-kaç sürer, hiçbir masa kapatılmaz, masaları ve kuralı kendisi ekrandan yönetir; para kaybını kabul ediyor.
+- Al-kaç kuralı masa masa Ayarlar'dan değişir (kâr, zarar, süre, kırılım). Aç / kapa anahtarı da masa başına (Futures ile Hisse ortak); kapatılan masa eski kuralına ve kapısına döner. Yeniden açılınca kâr / zarar sınırı eldekilere hemen uygulanır, süre o andan sayılır.
+- Simya: %12 kârda yarısı satılır, kalan zirveden %8 dönünce; ya da en çok 24 saatte (rest). Geçmişle ölçülemedi.
 - Ucuz giriş (kuyruk emri) varsayılan AÇIK ve doğrudan gerçek parada; planlanan 30 günlük parasız deneme yapılmadı. Yalnız Futures, Hisse, Atılım; Spot ve Global'de yok.
 - Ölçüm: kripto 1 yıl, hisseler 8–10 ay (15 dk mum). 368 hızlı kuraldan ücretten sonra artı çıkan yok.
 - Denenmeyen: gerçek borsada ilk kuyruk emri, gerçek telefon. Denetimin 10 bulgusu düzeltildi; düzeltmelerin kendisi ikinci kez bağımsız denetlenmedi (testleri var).

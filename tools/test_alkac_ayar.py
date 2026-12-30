@@ -159,5 +159,92 @@ chk(alkac.rule("spot")["tp"] == alkac.RULES["spot"]["tp"] and alkac.rule("fut")[
 lv = deneme._levels({"alkac": {"on": True}}, {"entry": 100, "side": 1, "stop": 99, "tp": 110, "rule": "A"})
 chk(lv["stop"] == 99 and abs(lv["tp"] - 103.5) < 1e-9, "ekranda önce çalışacak stop ve hedef")
 
+# 5) masa başına anahtar (1.218.0)
+S = {"alkac": {"on": True, "fix": 1, "desk_fix": 1, "d": {"spot": False}}}
+alkac.fix(S)
+chk(alkac.on(S) and not alkac.on(S, "spot") and alkac.on(S, "fut") and not alkac.on(desk="spot") and alkac.on(desk="global"), "yalnız kapatılan masa kapanır")
+st = {}
+alkac.tick(st, S)
+chk(not alkac.live(st, "spot") and alkac.live(st, "simya") and alkac.public(st)["d"]["spot"] is False, "tur kaydı masayı yazar")
+st["alkac"]["since"] = 5
+S["alkac"]["d"] = {}
+alkac.tick(st, S)
+chk(alkac.live(st, "spot") and alkac.since(st, "spot") > time.time() - 5 and alkac.since(st, "fut") == 5, "yeniden açılan masada süre o andan sayılır")
+S["alkac"]["d"] = {k: False for k in alkac.DESKS}
+alkac.fix(S)
+chk(not alkac.on(S) and not alkac.on(), "hepsi kapalıysa mod kapalı")
+chk(alkac.on({"alkac": {"on": True, "d": {"fut": "x"}}}, "fut"), "bozuk alan masayı kapatmaz")
+m = settings._merge(settings.DEFAULTS, {"alkac": {"on": True, "d": {"spot": False}}})
+chk(m["alkac"]["d"] == {"spot": False, "global": True, "fut": True, "atilim": True, "simya": True}, "ayar dosyasından geçer (anahtar)")
+
+# 6) kural değişince borsadaki koruma yenilenir
+sent = []
+R = {"log": [], "pos": {"BTC": {"side": 1, "entry": 100.0, "now": 101.0, "stop": 97.8, "tp": 103.5}, "EL": {"side": 1, "entry": 100.0, "now": 101.0, "stop": 90, "tp": 120, "hand": True}}}
+rl = {"sl": 0.022, "tp": 0.035}
+pr = lambda c, p: sent.append((c, round(p["stop"], 4), round(p["tp"], 4)))
+K.ak_moves(None, R, lambda c: rl, pr)
+chk(sent == [], "ilk görüşte emir yok")
+rl = {"sl": 0.03, "tp": 0.05}
+K.ak_moves(None, R, lambda c: rl, pr)
+K.ak_moves(None, R, lambda c: rl, pr)
+chk(sent == [("BTC", 97.0, 105.0)], "bir kez yenilenir; elle açılana dokunulmaz")
+rl = {"sl": 0.005, "tp": 0.008}
+K.ak_moves(None, R, lambda c: rl, pr)
+chk(len(sent) == 1, "fiyat yeni hedefi geçmişse koruma oynatılmaz")
+
+BTC = R["pos"]["BTC"]
+BTC.update(lev=10, now=101.0)
+rl = {"sl": 0.12, "tp": 0.2}
+K.ak_moves(None, R, lambda c: rl, pr)
+K.ak_moves(None, R, lambda c: rl, pr)
+chk(len(sent) == 1 and BTC["stop"] == 97.0 and sum("tasfiyeye" in n[2] for n in R["log"]) == 1, "stop tasfiyenin ötesine taşınmaz, bir kez söylenir")
+rl, n0 = {"sl": 0.04, "tp": 0.06}, len(R["log"])
+for f in ("lv_ts", "ca_told", "gone_ts"):
+    BTC[f] = 1
+    K.ak_moves(None, R, lambda c: rl, pr)
+    del BTC[f]
+chk(len(sent) == 1, "bölünme / kapanış beklerken dokunulmaz")
+
+
+class Bad:
+    n = 0
+    def protect(self, *a): raise RuntimeError("x")
+    def has_stop(self, c): return False
+    def place_stop(self, c, s, st): self.n += 1
+
+
+B = Bad()
+K.ak_moves(B, R, lambda c: rl, lambda c, p: K._protect(B, R, c, p))
+chk(BTC.get("prot") and B.n == 1 and len(R["log"]) == n0, "Futures: kurulamazsa yalnız stop konur, 'yapıldı' yazılmaz")
+del BTC["prot"]
+from bot import deneme
+BTC["ak_r"] = [1, 1]
+K.ak_moves(B, R, lambda c: rl, lambda c, p: deneme._reprot(B, R, c, p))
+chk(B.n == 2 and BTC["ak_r"] is None and not any("yapıldı" in n[2] for n in R["log"][n0:]), "Atılım: kurulamazsa hemen stop, sonraki tur yeniden")
+src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bot", "kaldirac_gercek.py"), encoding="utf-8").read()
+i = src.index("_sync(D, R, cfg)\n                    if cfg.get(\"ak\")")
+chk(src.count("ak_moves(D, R, lambda") == 1 and "time.time() - last >= SYNC" in src[i - 400:i], "Futures'ta her düzenli eşitlemede bakılır")
+
+# 7) gereken para, sayaç, kalan süresi
+R = {}
+K._need(R, {"risk_pct": 2}, "BTC", 1, 5, 3, 0.6, 4.0)
+chk(R["need"]["k"][0] == 12.37, "gereken para teminattan")
+K._need(R, {"risk_pct": 1}, "ETH", 0.5, 5, 3, 0.3, 0.1)
+chk(R["need"]["k"][0] == 12.37, "en az tutan coin kalır")
+D = desk("fill")
+D.open("BTC", 1, 4, 98, 103, 3, "mslfab", maker=True)
+K._mk(D, R)
+D = desk("none")
+D.open("BTC", 1, 4, 98, 103, 3, "mslfab", maker=True)
+K._mk(D, R)
+K._mk(D, R)
+chk(R["mk"] == [2, 1], "ucuz giriş sayacı")
+P = {"pos": {"T": {"ui": 1, "px": 1.0, "part": True, "part_ts": time.time() - 25 * 3600}}}
+MG._ak_rest(P, {"_alkac": True, "sl_pct": 8, "rest_h": 24}, {"T": 1.0})
+chk("süresi doldu" in P["pos"]["T"].get("closing", ""), "kalan kısım rest_h dolunca satılır")
+P = {"pos": {"T": {"ui": 1, "px": 1.0, "part": True, "part_ts": time.time() - 90 * 3600}}}
+MG._ak_rest(P, {"_alkac": True, "sl_pct": 8, "rest_h": 24, "_state": {"alkac": {"on": True, "since": 5, "ds": {"simya": int(time.time()) - 60}}}}, {"T": 1.0})
+chk(not P["pos"]["T"].get("closing"), "yeni açılan masada kalan kısım hemen satılmaz")
+
 print(f"{ok} geçti" + (f" · KALDI: {bad}" if bad else ""))
 sys.exit(1 if bad else 0)

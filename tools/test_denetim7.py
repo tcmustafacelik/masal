@@ -77,17 +77,17 @@ if shutil.which("node"):
 const fs=require('fs'),R=process.argv[1],js=fs.readFileSync(R+'/docs/app.js','utf8'),k=fs.readFileSync(R+'/docs/kurallar.js','utf8'),out={};
 const cut=(s,a,b)=>{const i=s.indexOf(a);return s.slice(i,s.indexOf(b,i))};
 // nöbetçi kartları
-const nob=(P,sc)=>{const S={port:P,levr:{}};const f=new Function('S','orig','nf','escH','sym','hsSet','hsIsStock',cut(js,'const stopAll','\n')+'\n'+cut(js,'function pfHold()','function nobetH(x)')+';return [nobetRows,hsNobet]')
+const nob=(P,sc)=>{const S={port:P,levr:{}};const f=new Function('S','orig','nf','escH','sym','hsSet','hsIsStock',cut(js,'const stopAll','\n')+'\nconst akOn=()=>false;'+'\n'+cut(js,'function pfHold()','function nobetH(x)')+';return [nobetRows,hsNobet]')
   (S,null,String,x=>x,x=>x,()=>({on:false}),()=>true);return (sc==='hs'?f[1]():f[0](null,sc)).filter(r=>r[0]==='fr')[0].slice(3).map(x=>x.replace(/<\/?span>/g,''))};
 const D={hold:true,stop:true,why:'bütün masalar durduruldu (elle)',day_dd:-12,day_lim:8},P={hold:true,stop:false,why:'günlük'},O={hold:false,stop:false};
 out.nob=['all','gl','ft','hs'].map(s=>[nob(D,s),nob(P,s),nob(O,s)]);
 // Simya kartı ve birden çok neden (İngilizcesi parça parça çevrilir)
 const mm=fs.readFileSync(R+'/docs/meme.js','utf8');
-const smy=(P,R0)=>new Function('S','orig','mmSet','mmR','mmP','mmState','mmLocked','mmOuts','mmVal','U','sgn','escH',cut(js,'const stopAll','\n')+'\n'+cut(js,'function pfHold()','function nobetRows')+cut(mm,'function portWhy()','\n}')+'\n}\n'+cut(mm,'function mmNobet()','\n}')+'\n};return mmNobet().filter(r=>r[0]==="mf")[0].slice(3)')
+const smy=(P,R0)=>new Function('S','orig','mmSet','mmR','mmP','mmState','mmLocked','mmOuts','mmVal','U','sgn','escH',cut(js,'const stopAll','\n')+'\nconst akOn=()=>false;'+'\n'+cut(js,'function pfHold()','function nobetRows')+cut(mm,'function portWhy()','\n}')+'\n}\n'+cut(mm,'function mmNobet()','\n}')+'\n};return mmNobet().filter(r=>r[0]==="mf")[0].slice(3)')
   ({port:P},null,()=>({on:true,max_loss:10}),()=>R0,()=>({}),()=>['Kapı kapattı','',false],()=>false,()=>[],()=>1,String,String,x=>x);
 out.smy=[smy(D,{pnl:0,gate:'x'}),smy(P,{pnl:0}),smy(O,{pnl:0}),smy(D,{dead:'z'})];
 const tx=new Function('EN','LANG',cut(js,'const I18N_TOK','const I18N_DONE')+';return tx')(JSON.parse(fs.readFileSync(R+'/docs/en.json','utf8')),'en');
-{const S={port:D,levr:{dead:'x'},gspotr:{halt:'x'}};const f=new Function('S','orig','nf','escH','sym','hsSet',cut(js,'const stopAll','\n')+'\n'+cut(js,'function pfHold()','function usDst(')+';return nobetRows')(S,null,String,x=>x,x=>x,()=>({on:false}));
+{const S={port:D,levr:{dead:'x'},gspotr:{halt:'x'}};const f=new Function('S','orig','nf','escH','sym','hsSet',cut(js,'const stopAll','\n')+'\nconst akOn=()=>false;'+'\n'+cut(js,'function pfHold()','function usDst(')+';return nobetRows')(S,null,String,x=>x,x=>x,()=>({on:false}));
  out.cok=f({halted:1,blocked_today:1},'all').filter(r=>r[0]==='fr')[0][4].replace(/<[^>]*>/g,'\n').split('\n').map(x=>x.trim()).filter(x=>x&&x!=='·').concat('Futures günlük sınır').map(x=>[x,tx(x)])}
 // fren geçişi balonu: lossFix + cloudPatch_ gerçek kod, bulut taklit
 const src=cut(js,'let patchQ = Promise.resolve()','let SEAL_UP')+cut(js,'function cloudPatch(fn, msg)','const ghHead')+cut(js,'async function cloudPatch_(','function save(obj, msg');

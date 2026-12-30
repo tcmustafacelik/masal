@@ -208,7 +208,7 @@ function dnRadNo(c, side, x) {
         return 'haber yasağı';
     if (P.length >= 5)
         return 'yer yok: 5 işlem açık';
-    const ak = typeof akOn === 'function' && akOn();
+    const ak = typeof akOn === 'function' && akOn('atilim');
     const held = (A?.gspotr?.positions || []).some((g) => g.sym === c) || (A?.strategies?.live?.positions || []).some((g) => String(g.sym || g.inst || '').split('-')[0] === c);
     if (side < 0 && (ak || !(kmSt()?.lev?.cross_ok)) && held)
         return 'Spot\'ta elde, kısa açılmaz';
@@ -223,7 +223,7 @@ function dnRadH() {
     if (!s.brk && !s.vwap)
         return '';
     const P = dnR()?.positions || [], L = DN_COINS.filter(c => DN_RD.v[c]).map(c => ({ c, r: dnRadRow(DN_RD.v[c], s) })).sort((a, b) => +b.r[3] - +a.r[3] || b.r[0] - a.r[0]);
-    const left = Math.max(1, Math.ceil((9e5 - Date.now() % 9e5) / 6e4)), tv = dnTest({ ...s, vwap: true }, s.lev), can = s.brk || s.fund, ak = typeof akOn === 'function' && akOn();
+    const left = Math.max(1, Math.ceil((9e5 - Date.now() % 9e5) / 6e4)), tv = dnTest({ ...s, vwap: true }, s.lev), can = s.brk || s.fund, ak = typeof akOn === 'function' && akOn('atilim');
     return `<h2 class="mh">${ic('i-target')}Sinyal radarı<span class="hsum">karara ${left} dk</span></h2><div class="card dnrd">${L.length ? L.map(({ c, r }) => {
         const o = P.some(p => p.sym === c), no = o ? '' : dnRadNo(c, r[4], DN_RD.v[c]);
         return `<div class="dnrr${r[3] && !o && !no ? ' hot' : ''}${no ? ' no' : ''}"><b>${DN_CN[c] || c}</b><span>${o ? 'işlem açık' : no || (r[3] ? 'şart tamam, kapanış bekleniyor' : r[1])}</span><em>${r[2]}</em><i class="dnrb"><u style="width:${(r[0] * 100).toFixed(0)}%"></u></i>${o || no ? '' : `<span class="dnman"><button type="button" class="ladd" data-dnopen="${escH(c)}" data-sd="1">UZUN</button><button type="button" class="ladd" data-dnopen="${escH(c)}" data-sd="-1">KISA</button></span>`}</div>`;
@@ -317,7 +317,7 @@ function dnFormH() {
     <div class="dnl"><b>Bütçe</b><span>Global Fon hesabından geçer; en fazla bunu kaybedersin</span></div>
     <div class="dna"><input class="inp" id="dnAmt" type="text" inputmode="decimal" autocomplete="off" maxlength="9" placeholder="en az ${dnMin(d.lev)}" aria-label="Bütçe"><em>USDT</em></div>
     ${X.g_fund != null ? `<p class="dnn">Fon hesabında boşta: <b>${U(Math.max(0, +X.g_fund), 2)}</b>${+X.g_fund < dnMin(d.lev) ? '<span> · önce masayı açabilirsin; gelen para ona ayrılır</span>' : ''}</p>` : ''}
-    <div class="dnl"><b>Giriş kuralları</b><span>${typeof akOn === 'function' && akOn() ? `Al-kaç açık: giriş bu kurallar, çıkış ${akEnd('atilim')}` : 'Birini ya da birkaçını seç; yüzde, geçmiş testin sonucu'}</span></div>
+    <div class="dnl"><b>Giriş kuralları</b><span>${typeof akOn === 'function' && akOn('atilim') ? `Al-kaç açık: giriş bu kurallar, çıkış ${akEnd('atilim')}` : 'Birini ya da birkaçını seç; yüzde, geçmiş testin sonucu'}</span></div>
     <div class="lvt dnr">${DN_RULE.map(([k, n, i, c, v]) => `<button type="button" class="k-${c}${d[k] ? ' on' : ''}" data-dnr="${k}"><i>${ic(i)}</i><b>${n}</b><small>${dnPc(v)}</small></button>`).join('')}</div>
     ${on.map(x => `<p class="dnn"><b>${x[1]}:</b> <span>${x[5]}</span></p>`).join('')}
     <div class="dnl"><b>Kaldıraç</b><span>Altındaki yüzde, seçtiğin kurallarla testin sonucu</span></div>
@@ -349,10 +349,10 @@ function dnLiveH() {
     <p class="hint" style="margin:6px 2px 0">Kapatmak için satırı sola kaydır; grafiği görmek için dokun. Ekle aynı yön ve kaldıraçla yapılır.</p>
     ${eqCard(r.equity_series, +r.funded || 0)}${dnTradesH()}
     <h2 class="mh">${ic('i-gear')}Ayarlar<span class="hsum">değiştirmek için önce kapat</span></h2>
-    <div class="card"><div class="kmd"><span>Bütçe</span><b>${U(+s.budget || 0, 2)}${usdTL(+s.budget || 0) ? ' · ' + usdTL(+s.budget || 0) : ''}</b></div><div class="kmd"><span>Kaldıraç</span><b>${s.lev}×</b></div><div class="kmd"><span>Giriş kuralları</span><b>${rl}</b></div>${typeof akOn === 'function' && akOn() ? `<div class="kmd"><span>Al-kaç çıkış</span><b>${akEnd('atilim')}</b></div>` : ''}${r.fee != null ? `<div class="kmd"><span>OKX'in senden aldığı ücret</span><b>%${nf(+r.fee, 3)}</b></div>` : ''}<div class="kmd dnlast"><span>Zarar sınırı</span><b>%${s.stop_pct}</b></div></div>${dnTestH()}`;
+    <div class="card"><div class="kmd"><span>Bütçe</span><b>${U(+s.budget || 0, 2)}${usdTL(+s.budget || 0) ? ' · ' + usdTL(+s.budget || 0) : ''}</b></div><div class="kmd"><span>Kaldıraç</span><b>${s.lev}×</b></div><div class="kmd"><span>Giriş kuralları</span><b>${rl}</b></div>${typeof akOn === 'function' && akOn('atilim') ? `<div class="kmd"><span>Al-kaç çıkış</span><b>${akEnd('atilim')}</b></div>` : ''}${r.fee != null ? `<div class="kmd"><span>OKX'in senden aldığı ücret</span><b>%${nf(+r.fee, 3)}</b></div>` : ''}<div class="kmd dnlast"><span>Zarar sınırı</span><b>%${s.stop_pct}</b></div></div>${dnTestH()}`;
 }
 function dnExit(p) {
-    const ak = typeof akOn === 'function' && akOn(), side = p.side === 'UZUN' ? 1 : -1, e = +p.entry || 0;
+    const ak = typeof akOn === 'function' && akOn('atilim'), side = p.side === 'UZUN' ? 1 : -1, e = +p.entry || 0;
     if (ak && e)
         return { stop: e * (1 - side * akSaved('atilim', 'sl') / 100), tp: e * (1 + side * akSaved('atilim', 'tp') / 100), note: `Al-kaç: ${akEnd('atilim')}. Yeni işlemde borsa stopu da bu zarar seviyesindedir.` };
     return { stop: +p.stop, tp: p.tp != null ? +p.tp : null, note: 'Bot kendi kuralıyla yönetir: borsa stopu, hedef ve süre.' };
@@ -447,7 +447,7 @@ function openDnOpen(sym, side0) {
     document.getElementById('qTitle').textContent = `${sym} · Atılım`;
     const draw = () => {
         const up = side > 0, d = 4 * atr, stop = px - side * d, tp = px + side * 2 * d, eq = +r?.equity || +r?.funded || 0;
-        const ak = typeof akOn === 'function' && akOn(), aStop = ak && px ? px * (1 - side * akSaved('atilim', 'sl') / 100) : stop, aTp = ak && px ? px * (1 + side * akSaved('atilim', 'tp') / 100) : tp;
+        const ak = typeof akOn === 'function' && akOn('atilim'), aStop = ak && px ? px * (1 - side * akSaved('atilim', 'sl') / 100) : stop, aTp = ak && px ? px * (1 + side * akSaved('atilim', 'tp') / 100) : tp;
         document.getElementById('qText').innerHTML = `<div class="xfs">
       <div class="seg lseg"><button type="button" data-sd="1" class="${up ? 'on up' : ''}">${ic('i-buy')}<b>UZUN</b><small>yükselişe</small></button><button type="button" data-sd="-1" class="${!up ? 'on dn' : ''}">${ic('i-sell')}<b>KISA</b><small>düşüşe</small></button></div>
       <div class="xinfo">

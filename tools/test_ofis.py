@@ -46,7 +46,7 @@ def key(t):
 
 
 body = src[src.index("function ofDesks"):src.index("/* ---- izometrik")]
-txt = [t for t in re.findall(r"'([^'\\\n]{6,})'", body) if re.search(r"[a-zçğıöşü]{3}", t) and " " in t and "var(" not in t and not re.search(r"=|\w\(|\?\.", t)]
+txt = [t for t in re.findall(r"'([^'\\\n]{6,})'", body) if re.search(r"[a-zçğıöşü]{3}", t) and " " in t and "var(" not in t and not re.search(r"=|\w\(|\?\.|\? \(", t)]
 miss = [t for t in txt if t not in EN and key(t) not in EN]
 chk(len(txt) > 40 and not miss, f"İngilizcesi eksik: {miss[:4]}")
 print(f"{ok} geçti" + (f" · KALDI: {bad}" if bad else ""))

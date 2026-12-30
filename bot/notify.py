@@ -115,10 +115,10 @@ _OUTQ = []
 _SND = {"t": None}
 _SLOCK = threading.Lock()
 _WAKE = threading.Event()  # drain(): bekleyen yeniden denemeler beklemeyi bırakır (oturum kapanıyor)
-# Geçici hata / ntfy hız sınırı (429) / sunucu hatasında bildirim atılmaz: bu aralıklarla (~7 dk boyunca) yeniden denenir.
+# Geçici hata / ntfy hız sınırı (429) / sunucu hatasında bildirim atılmaz: bu aralıklarla (~11 dk boyunca) yeniden denenir.
 # Eskiden 2 sn arayla iki denemeden sonra siliniyordu: ntfy.sh, GitHub'ın ortak çıkış adresini sınırladığında
 # (ücretsiz kullanımda sınır IP başınadır) o anki alım/satım/para bildirimleri telefona hiç gitmiyordu.
-RETRY = (2, 20, 60, 120, 240)
+RETRY = (2, 20, 60, 120, 240, 240)
 MAXQ = 500
 MAX_AGE = 900  # sn: kuyrukta bundan uzun beklemiş bildirim gönderilmez
 # Gönderim durumu (tutar / konu adı içermez): özetteki "perf.nt" alanına yazılır, uygulama Ayarlar › Bildirimler'de gösterir

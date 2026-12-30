@@ -235,12 +235,12 @@ def setup_live(state, S):
     L["yen_hold"] = hold
     try:
         from . import alkac
-        L["ak"] = alkac.on(S)
+        L["ak"] = alkac.on(S, "spot")
         if L["ak"]:
             L["yen_hold"] = False
     except Exception as e:
         print("Al-kaç Spot anahtarı:", e)
-        L["ak"] = ((S.get("alkac") or {}).get("on") is True) if isinstance(S.get("alkac"), dict) else False
+        L["ak"] = isinstance(S.get("alkac"), dict) and S["alkac"].get("on") is True and (S["alkac"].get("d") or {}).get("spot") is not False
     try:
         from . import port
         port.tick(state, S)
@@ -427,7 +427,7 @@ def hisse_state(state):
     """Aylık hisse seçimi (arka planda) ve hisse tanıma için tur başı bilgisi: seçim, hisse sembolleri, açık pozisyonlar."""
     try:
         from . import settings, hisse_sec, alkac
-        if not alkac.on():
+        if not alkac.on(desk="fut"):
             hisse_sec.tick(state)
         h = state.get("hsec") if isinstance(state.get("hsec"), dict) else {}
         from . import kaldirac
@@ -1293,20 +1293,20 @@ def _turn(state, S, N, t_start):
         from . import alkac, alkac_test, kural_yen
         if alkac.on(S):
             alkac_test.tick(state, S)  # Al-kaç ölçümü; eski kural yazılmaz, masa kapanmaz
-        else:
+        if not alkac.on(S, "fut"):
             kural_yen.tick(state, S, N)
             kural_yen.apply(state)  # tarama bittiyse kapı aynı turda güncellensin
     except Exception as e:
         print("Kural yenileyici çalışmadı:", e)
     try:
         from . import alkac, global_yen
-        if not alkac.on(S):
+        if not alkac.on(S, "global"):
             global_yen.tick(state, S, N)
     except Exception as e:
         print("Global yenileyici çalışmadı:", e)
     try:
         from . import alkac, spot_yen
-        if not alkac.on(S):
+        if not alkac.on(S, "spot"):
             spot_yen.tick(state, S, N)
     except Exception as e:
         print("Spot yenileyici çalışmadı:", e)
@@ -1330,7 +1330,7 @@ def _turn(state, S, N, t_start):
             lv["hold"] = kural_yen.allow(lv) is not True
         try:
             from . import alkac
-            if alkac.on(S) and isinstance(lv, dict):
+            if alkac.on(S, "fut") and isinstance(lv, dict):
                 lv["hold"] = False
         except Exception:
             pass
@@ -1342,9 +1342,9 @@ def _turn(state, S, N, t_start):
             from . import hisse_sec
             S["lev"]["hisse_hold"] = not hisse_sec.allow(state, S)
             from . import alkac
-            if alkac.on(S):
+            if alkac.on(S, "fut"):
                 S["lev"]["hisse_hold"] = False
-            if not alkac.on(S):
+            else:
                 hisse_sec.tell(state, S, N)
     except Exception as e:
         print("Hisse kapısı okunamadı; yeni hisse girişi kapalı sayıldı:", e)
@@ -1373,7 +1373,7 @@ def _turn(state, S, N, t_start):
         print("Trend avcısı alım kontrolü yapılamadı:", e)
     try:
         from . import alkac, alkac_trade
-        live.s["ak"] = alkac.on(S)
+        live.s["ak"] = alkac.on(S, "spot")
         if live.s["ak"]:
             alkac_trade.spot(live, live_series, state)
     except Exception as e:
@@ -1521,13 +1521,13 @@ def _turn(state, S, N, t_start):
         Sm = S
         try:
             from . import alkac
-            if alkac.on(S):
+            if alkac.on(S, "simya"):
                 rr = alkac.rule("simya", state)
                 Sm = {**S, "meme": {**(S.get("meme") or {}), "tp_pct": rr["tp_pct"], "sl_pct": rr["sl_pct"],
-                                    "max_hold_h": rr["hold_h"], "tp_part": rr.get("tp_part") or 100, "ladder_on": False}}
+                                    "max_hold_h": rr["hold_h"], "tp_part": rr.get("tp_part") or 100, "rest_h": rr["rest_h"], "ladder_on": False}}
         except Exception as e:
             print("Al-kaç Simya:", e)
-            if isinstance(S.get("alkac"), dict) and S["alkac"].get("on") is True:
+            if isinstance(S.get("alkac"), dict) and S["alkac"].get("on") is True and (S["alkac"].get("d") or {}).get("simya") is not False:
                 from . import alkac
                 rr = alkac.rule("simya")
                 Sm = {**S, "meme": {**(S.get("meme") or {}), "tp_pct": rr["tp_pct"], "sl_pct": rr["sl_pct"],
@@ -1540,15 +1540,16 @@ def _turn(state, S, N, t_start):
         mc = {**meme.DEFAULT, **(S.get("meme") or {}), "_state": state}
         try:
             from . import alkac
-            if alkac.on(S):
+            if alkac.on(S, "simya"):
                 rr = alkac.rule("simya", state)
                 mc["tp_pct"], mc["sl_pct"], mc["max_hold_h"] = rr["tp_pct"], rr["sl_pct"], rr["hold_h"]
                 mc["tp_part"] = rr.get("tp_part") or 100
+                mc["rest_h"] = rr["rest_h"]
                 mc["ladder_on"] = False
                 mc["_alkac"] = True
         except Exception as e:
             print("Al-kaç Simya ayarı:", e)
-            if isinstance(S.get("alkac"), dict) and S["alkac"].get("on") is True:
+            if isinstance(S.get("alkac"), dict) and S["alkac"].get("on") is True and (S["alkac"].get("d") or {}).get("simya") is not False:
                 from . import alkac
                 rr = alkac.rule("simya")
                 mc["tp_pct"], mc["sl_pct"], mc["max_hold_h"] = rr["tp_pct"], rr["sl_pct"], rr["hold_h"]

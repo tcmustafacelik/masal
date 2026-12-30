@@ -209,7 +209,8 @@ function akStatus(desk: string): [string, string] {
   if (desk === 'global') {const G: any = typeof liveG === 'function' ? liveG((S as any)?.gspotr) : (S as any)?.gspotr;
     if (G && !(G.positions || []).length && typeof gReal === 'function' && gReal(G) < 5) return ['PARA YOK', 'hold']}
   if (desk === 'fut' || desk === 'hisse') {const F: any = (S as any)?.levr;
-    if (F && !(F.positions || []).length && !(+F.funded > 0)) return ['PARA YOK', 'hold']}
+    if (F && !(F.positions || []).length && !(+F.funded > 0)) return ['PARA YOK', 'hold'];
+    if (levNeed(desk === 'hisse' ? 'h' : 'k')) return ['PARA YETMİYOR', 'hold']}
   if (desk === 'simya') {const M: any = typeof mmR === 'function' ? mmR() : null, px = +M?.solpx || 0;
     const free = M && px > 0 ? Math.max(0, (+M.sol || 0) - 0.02) * px : +M?.value || 0;
     if (M && free < 1) return ['PARA YOK', 'hold']}
@@ -218,8 +219,9 @@ function akStatus(desk: string): [string, string] {
 }
 function kmAkH(): string {
   const A: any = (S as any)?.alkac || {}, meas = A.meas || {};
-  let h = `<p class="kmn">${ic('i-flag')}<span>Al-kaç açık. Kartlar botun şu an kullandığı kuralı gösterir. Ölçüm sonucu yalnız bilgidir; kural kendiliğinden değişmez, masa kapanmaz.</span></p>`;
+  let h = `<p class="kmn">${ic('i-flag')}<span>Al-kaç açık. Kartlar botun şu an kullandığı kuralı gösterir; kuralı ve masanın anahtarını Ayarlar'dan değiştirirsin. Ölçüm sonucu yalnız bilgidir; kural kendiliğinden değişmez, masa kapanmaz.</span></p>`;
   for (const [desk, name, icn, col, who] of AK_DESK) {
+    if (!akOn(AK_OF[desk])) continue; // bu masa eski kuralda: kartı aşağıda
     const [stt, stc] = akStatus(desk), m = meas[desk] || {}, sent = Date.now() - (KM_SENT[who] || 0) < 60000;
     const stocks = desk === 'hisse' && typeof hsSet === 'function' ? (hsSet().list || []).slice(0, 8).join(' · ') : '';
     h += `<div class="card kmc k-${col}"><div class="kmh"><span class="kmi">${ic(icn)}</span><div class="kmt"><b>${name}</b><small>Al-kaç · botun kullandığı kural</small></div><em class="kst s-${stc}"><i></i>${stt}</em></div>
@@ -233,13 +235,19 @@ function kmAkH(): string {
       <div class="kmd kmd2"><span>Ölçüm</span><b><span class="kmdl"><small>son</small>${m.ts ? kmDT(m.ts) : '<span>henüz yok</span>'}</span></b></div>
       <button type="button" class="btn kmgo" data-km="test" data-w="${who}"${sent || A.busy ? ' disabled' : ''}>${ic('i-refresh')}${sent ? 'İstek gönderildi…' : A.busy ? 'Ölçüm sürüyor…' : 'Şimdi test et'}</button></div>`;
   }
-  return h + kmSmyH() + kmEglH() + `<p class="hint kmhint">Al-kaç açıkken ölçüm 180 gün, seçim 120 gün / doğrulama 60 gün, ücret, kayma ve vadelide fonlama ile yapılır. Sonuç kuralı değiştirmez. Al-kaç kapanınca eski yenileyici ve 30 günlük kâğıt denemesi geri gelir.</p>`;
+  const old = KM_WHO.filter(w => !akOn(KM_AK[w]));
+  return h + (old.length ? `<p class="kmn">${ic('i-info')}<span>Al-kaç kapalı masalar (eski kural)</span></p>` + kmOldH(old) : '') + kmSmyH() + kmEglH() + `<p class="hint kmhint">Al-kaç açıkken ölçüm 180 gün, seçim 120 gün / doğrulama 60 gün, ücret, kayma ve vadelide fonlama ile yapılır. Sonuç kuralı değiştirmez. Al-kaç kapanınca eski yenileyici ve 30 günlük kâğıt denemesi geri gelir.</p>`;
 }
 function kmRulesH(): string {
-  if (typeof akOn === 'function' && akOn()) return kmAkH();
+  if (akOn()) return kmAkH();
+  return kmOldH(KM_WHO) + kmSmyH() + kmEglH() + `<p class="hint kmhint">Haftalık otomatik test şartları sağlayan kuralı önce 30 gün kâğıt üstünde dener; artıda biterse kendisi uygular. Elle testte bot uygulamaz: sonucu gösterir, kararı sen verirsin. Şartlar: iki yarı artı · komşular artı · 1,5 kat ücretle artı.</p>`;
+}
+const KM_AK: Record<string, string> = {kyen: 'fut', hsec: 'fut', gyen: 'global', syen: 'spot'};
+/** Eski kural (yenileyici) kartları */
+function kmOldH(list: KmWho[]): string {
   const k = kmK();
   let h = '';
-  for (const who of KM_WHO) {
+  for (const who of list) {
     const [name, icn, col, sub] = KM_DESK[who], [stt, stc] = kmStatus(who), rec: any = (S as any)?.[who], [res, note] = kmLast(who);
     const q = k.q?.[who], sent = Date.now() - (KM_SENT[who] || 0) < 60000, on = kmOn(who), m = k.msg?.[who], p = k.pend?.[who];
     const next = +k.next?.[who] || 0;
@@ -262,7 +270,7 @@ function kmRulesH(): string {
   }
   const nq = KM_WHO.filter(w => k.q?.[w]).length, allStop = nq > 1 && KM_WHO.every(w => !k.q?.[w] || KM_STOP[w]);
   if (nq > 1) h = `<div class="kmall"><span>${ic('i-clock')}${nq} elle test sırada / sürüyor</span><button type="button" class="btn sm kstop" data-km="stopall"${allStop ? ' disabled' : ''}>${ic('i-minus')}${allStop ? 'Durduruluyor…' : 'Hepsini durdur'}</button></div>` + h;
-  return h + kmSmyH() + kmEglH() + `<p class="hint kmhint">Haftalık otomatik test şartları sağlayan kuralı önce 30 gün kâğıt üstünde dener; artıda biterse kendisi uygular. Elle testte bot uygulamaz: sonucu gösterir, kararı sen verirsin. Şartlar: iki yarı artı · komşular artı · 1,5 kat ücretle artı.</p>`;
+  return h;
 }
 /** 1.203.0 · Eğilim izleme (bot/egilim.py): parasız kâğıt kaydı; düğmesi yok, hiçbir masayı etkilemez */
 const KM_EGL_DAYS = 90;

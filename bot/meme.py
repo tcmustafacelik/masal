@@ -957,9 +957,10 @@ def step(state, S):
     """Her OKX turunda çağrılır; ağ işi arka planda, burada sadece karar verilir."""
     step._state = state
     cfg = {**DEFAULT, **(S.get("meme") or {})}
-    if (state.get("alkac") or {}).get("on") is True:
+    from . import alkac
+    if alkac.live(state, "simya"):
         cfg["_alkac"] = True
-        cfg["_ak_since"] = (state.get("alkac") or {}).get("since") or 0
+        cfg["_ak_since"] = alkac.since(state, "simya")
     if not cfg.get("on"):
         return
     M = state.get("meme")
@@ -1011,8 +1012,10 @@ def step(state, S):
         elif L["on"] and pos.get("be") and gain <= 0:
             reason = f"başa baş stopu (zirve {config.pct_s(peak_gain)}, fiyat alışa döndü)"
         elif cfg.get("_alkac") and pos.get("part") and price <= pos["peak"] * (1 - cfg["sl_pct"] / 100):
-            # Al-kaç: kârda satılmayan kısım süresiz koşar, zirveden zarar kes kadar dönünce satılır
+            # Al-kaç: kârda satılmayan kısım koşar; zirveden zarar kes kadar dönünce ya da rest_h dolunca satılır
             reason = f"iz süren stop (zirveden %{(1 - price / pos['peak']) * 100:.0f} geri)"
+        elif cfg.get("_alkac") and pos.get("part") and ts - max(pos.setdefault("part_ts", ts), int(cfg.get("_ak_since") or 0) * 1000) > float(cfg.get("rest_h") or 24) * 3600_000:
+            reason = f"kalan kısmın süresi doldu ({cfg.get('rest_h') or 24} sa)"
         elif not cfg.get("_alkac") and peak_gain >= cfg["trail_from"] and price <= pos["peak"] * (1 - trail_of(cfg, pos) / 100):
             reason = f"iz süren stop (zirveden %{(1 - price / pos['peak']) * 100:.0f} geri)"
         elif want > sold + 0.01:
@@ -1029,7 +1032,7 @@ def step(state, S):
             M["cash"] += got
             pos["qty"] *= 1 - frac
             pos["cost"] -= c
-            pos["part"] = True
+            pos["part"], pos["part_ts"] = True, ts
             pos["sold"] = round(want, 2)
             n = sum(1 for g, _ in L["steps"] if gain >= g)
             last = gain >= cfg["tp_pct"] or n >= len(L["steps"])

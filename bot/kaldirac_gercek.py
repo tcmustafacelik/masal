@@ -101,6 +101,8 @@ def _fmt(x, step):
 
 
 class _Desk:
+    mk = None  # son açılışta ucuz giriş: True kuyrukta doldu, False piyasadan alındı, None denenmedi
+
     def __init__(self):
         self.ex = transfer.Ex("https://www.okx.com", "OKXG")
         self.spec = {}
@@ -243,6 +245,7 @@ class _Desk:
                 done = self._maker(c, side, body, sp["tickSz"])
             except (KeyError, IndexError, TypeError, ValueError) as e:
                 raise OSError(f"{c} kuyruk emri: beklenmeyen yanıt {e}")
+            self.mk = bool(done)
             if done:
                 return done
         d = self.ex.req("POST", "/api/v5/trade/order", body)
@@ -1212,6 +1215,56 @@ def _say(e):
     return s
 
 
+def ak_moves(D, R, rule_of, protect):
+    """Al-kaç kuralı ekrandan değişince açık işlemlerin borsadaki zarar durdur ve hedefi yeni yere taşınır. İlk görüşte yalnız
+    kural not edilir (emir yok). Elle açılmış, kapanan, bölünme bekleyen ya da koruması yeniden kurulan işleme dokunulmaz; fiyat
+    yeni seviyeyi geçmişse de dokunulmaz: masa o işlemi zaten kendi kuralıyla kapatır. Yeni stop tasfiyeye yakınsa (açılıştaki
+    0,8 / kaldıraç sınırı) eski yerinde kalır. "yapıldı" notu yalnız emir kurulduysa yazılır."""
+    for c, p in list(R["pos"].items()):
+        r = rule_of(c)
+        if not r or p.get("hand") or p.get("closing") or p.get("prot") or p.get("add_chk") or not p.get("entry") \
+                or p.get("gone_ts") or p.get("lv_ts") or p.get("ca_told"):
+            continue
+        k = [r["sl"], r["tp"]]
+        if p.setdefault("ak_r", k) == k:
+            continue
+        sd, e, x = p["side"], p["entry"], float(p.get("now") or 0)
+        st, tp = e * (1 - sd * r["sl"]), e * (1 + sd * r["tp"])
+        if not x or sd * (x - st) <= 0 or sd * (tp - x) <= 0:
+            continue
+        if r["sl"] >= 0.8 / float(p.get("lev") or 1):
+            if p.get("ak_far") != k:
+                p["ak_far"] = k
+                _note(R, "risk", f"{c}: yeni zarar kes bu kaldıraçta tasfiyeye çok yakın; borsadaki zarar durdur eski yerinde kaldı")
+            continue
+        p["stop"], p["tp"], p["ak_r"] = st, tp, k
+        protect(c, p)
+        if p.get("prot") or p["ak_r"] != k:
+            continue  # kurulamadı: Futures'ta _sync, Atılım'da sonraki tur yeniden dener
+        _note(R, "info", f"{c}: Al-kaç kuralı değişti; borsadaki zarar durdur {st:.6g}, kâr al {tp:.6g} yapıldı")
+
+
+def _mk(D, R):
+    """Ucuz giriş sayacı: [denenen, kuyrukta dolan]."""
+    if getattr(D, "mk", None) is not None:
+        a = R.setdefault("mk", [0, 0])
+        a[0], a[1] = a[0] + 1, a[1] + bool(D.mk)
+        D.mk = None
+
+
+def _need(R, cfg, c, share, slots, lev, loss, mrg):
+    """En küçük işlem için masada gereken en az para (USDT); ekranda gösterilir, karara girmez."""
+    try:
+        eq = max(mrg / 0.97 * min(slots, 3), loss * 100 / (3 * cfg["risk_pct"])) / (share or 1)
+        k, now = "h" if c in HISSE else "k", int(time.time() * 1000)
+        N = R.setdefault("need", {})
+        old = N.get(k)
+        if not old or now - old[1] > 86400_000 or eq <= old[0] or old[2] == c:
+            N[k] = [round(eq, 2), now, c]
+    except (TypeError, ValueError, ZeroDivisionError, KeyError):
+        pass
+
+
 def _open(D, R, cfg, ev):
     _, c, side, px, dist, tpd, why = ev
     name = "UZUN" if side > 0 else "KISA"
@@ -1263,6 +1316,7 @@ def _open(D, R, cfg, ev):
         # genişler (eski alt sınır; kullanılabilir teminatı aşamaz). Risk sınırı (hedefin 3 katı) aynen geçerlidir.
         cap = max(cap, min(eq / 3, free) * 0.97)
         if n * sp["ctVal"] * px / lev > cap or n * sp["ctVal"] * dist > 3 * risk:
+            _need(R, cfg, c, share, slots, lev, n * sp["ctVal"] * dist, n * sp["ctVal"] * px / lev)
             _note(R, "risk", f"GERÇEK ENGEL {c} {name}: en küçük işlem bile bütçe/risk sınırını aşıyor")
             return
     stop, tp = px - side * dist, max(px + side * tpd, sp["tickSz"])  # kısa yönde uzak kâr al (24 ATR) sıfırın altına inmesin: borsa emri reddederdi
@@ -1283,6 +1337,8 @@ def _open(D, R, cfg, ev):
         return
     R["opening"].pop(c, None)
     _book(R, c, R_pos(side, avg, filled, sp["ctVal"], lev, stop, tp, why))
+    (R.get("need") or {}).pop("h" if c in HISSE else "k", None)
+    _mk(D, R)
     if filled < n - 1e-9:
         _protect(D, R, c, R["pos"][c])  # kuyruk emri kısmen doldu: koruma eldeki miktarın tamamına yeniden kurulur
 
@@ -1664,6 +1720,8 @@ def _loop():
                 if time.time() - last >= SYNC or (ev and ev[0] in ("close", "kill", "sync")):
                     last = time.time()  # eşitleme hata verse de bir sonraki deneme SYNC kadar sonra (her saniye değil)
                     _sync(D, R, cfg)
+                    if cfg.get("ak") and cfg.get("real") and not R.get("dead"):
+                        ak_moves(D, R, lambda c: cfg["ak"]["hisse" if c in HISSE else "fut"], lambda c, p: _protect(D, R, c, p))
                     R["sync"] = int(time.time() * 1000)
                 R["err"] = "" if not R["err"].startswith(tuple(cfg.get("coins", []))) else R["err"]
         except Exception as e:
@@ -1715,6 +1773,7 @@ def _drop_rejected(L):
 def step(state, S, paper_cfg, N=None):
     cfg = {**paper_cfg, **DEFAULT, **{k: v for k, v in (S.get("lev") or {}).items() if k in DEFAULT}}
     cfg["maker"] = alkac.maker(S)
+    cfg["ak"] = {k: alkac.rule(k) for k in ("fut", "hisse")} if alkac.on(S, "fut") else None
     L = state.get("lev") or {}
     evs = L.pop("ev", [])
     _drop_rejected(L)
@@ -1880,7 +1939,7 @@ def public(state):
             "pnl": round(R.get("realized", 0.0) + upl, 2), "upl": round(upl, 2),
             # bugünkü işlem sonucu (gün başından beri gerçekleşen + açık; para giriş/çıkışı sayılmaz): Özet'te "bugün"
             "today": round(R.get("realized", 0.0) + upl - R["day_pl"], 2) if R.get("day_pl") is not None and R.get("day") == _day() else None, "loss_left": R.get("loss_left"), "loss_max": R.get("loss_max"),
-            "halt": R["halt"], "dead": R["dead"], "err": R["err"], "sync": R.get("sync"),
+            "halt": R["halt"], "dead": R["dead"], "err": R["err"], "sync": R.get("sync"), "need": R.get("need") or {}, "mk": R.get("mk") or [0, 0],
             "positions": [{"sym": c, "side": "UZUN" if p["side"] > 0 else "KISA", "ts": p["ts"], "entry": p["entry"],
                            "now": p["now"], "stop": p["stop"], "tp": p["tp"], "liq": p["liq"], "margin": round(p["margin"], 4),
                            "pnl": round(p.get("upl", 0), 4), "why": p["why"], "lev": p.get("lev"), "trailed": bool(p.get("trailed")),

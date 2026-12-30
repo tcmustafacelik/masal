@@ -120,11 +120,11 @@ def _age_h(ts_ms, since):
 
 def spot(live, series, state):
     """Spot: kademe alımı yok. Eldeki coin kâr, zarar ya da sürede satılır; boş yerde kırılım alınır."""
-    if not alkac.on():
+    if not alkac.on(desk="spot"):
         return
     live.s["ak"] = True
     r = alkac.rule("spot", state)
-    since = ((state.get("alkac") or {}).get("since") or 0)
+    since = alkac.since(state, "spot")
     ts = int(time.time() * 1000)
     prices = {}
     try:
@@ -233,7 +233,7 @@ def _opp_short(state, coin):
 def gspot_acts(G, c, snap, base, can_buy, ts, state, avoid=()):
     """Global spot kararları. Kademe ve trend alımı yok."""
     r = alkac.rule("global", state)
-    since = ((state.get("alkac") or {}).get("since") or 0)
+    since = alkac.since(state, "global")
     acts = []
     bid, ask = snap.get("bid") or {}, snap.get("ask") or {}
     for inst, pos in list((G.get("positions") or {}).items()):
@@ -300,7 +300,7 @@ def lev(L, state, snap, px, ts, cfg):
     from . import kaldirac
     r_f = alkac.rule("fut", state)
     r_h = alkac.rule("hisse", state)
-    since = ((state.get("alkac") or {}).get("since") or 0)
+    since = alkac.since(state, "fut")
     for c, p in list((L.get("positions") or {}).items()):
         x = px.get(c)
         if not x:
@@ -320,6 +320,8 @@ def lev(L, state, snap, px, ts, cfg):
                 p["now"] = x
                 continue  # elle katılırken stop zaten geçmişti: hemen kapatılmaz
         p["now"] = x
+        if p.get("ak"):
+            p["stop"], p["tp"] = entry * (1 - side * r["sl"]), entry * (1 + side * r["tp"])  # kural değiştiyse ekran ve borsa (ak_moves) izler
         move = side * (x / entry - 1)
         why = ""
         if move <= -r["sl"]:

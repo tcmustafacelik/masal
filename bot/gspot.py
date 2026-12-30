@@ -301,12 +301,12 @@ def decide(G, c, snap, base, can_buy, ts, avoid=()):
     try:
         from . import alkac, alkac_trade
         st = c.get("_state") or {}
-        if ((st.get("alkac") or {}).get("on") is True) or (alkac.on() and isinstance(st.get("alkac"), dict)):
+        if alkac.live(st, "global"):
             return alkac_trade.gspot_acts(G, c, snap, base, can_buy, ts, st, avoid)
     except Exception as e:
         print("Al-kaç Global:", e)
         st = c.get("_state") or {}
-        if (st.get("alkac") or {}).get("on") is True:
+        if alkac.live(st, "global"):
             try:
                 return alkac_trade.gspot_acts(G, {**c, "port_hold": True}, snap, base, False, ts, st, avoid)
             except Exception as e2:

@@ -24,11 +24,11 @@ RULES = {
               "note": "12 hisse: doğrulama −%5,8; seçim −%10,6; düşüş %9,7; hiçbiri artı değil"},
     "atilim": {"tp": 0.035, "sl": 0.022, "hold_h": 16,
                "note": "9 coin, 15 dk: kullanılan kural seçim −%8,6, doğrulama +%0,4; seçim yarısı eksi. Daha iyi aday %2,8 / %1,8 / 12 saat doğrulama +%1,3 ama seçim −%13,3; kural değişmedi"},
-    "simya": {"tp_pct": 12, "sl_pct": 8, "hold_h": 2, "tp_part": 50,
-              "note": "gidiş-dönüş kayma+ücret ~%3; kâr %12'de yarısı satılır, kalan zirveden zarar kes kadar dönünce satılır; geçmişle ölçülemedi"},
+    "simya": {"tp_pct": 12, "sl_pct": 8, "hold_h": 2, "tp_part": 50, "rest_h": 24,
+              "note": "gidiş-dönüş kayma+ücret ~%3; kâr %12'de yarısı satılır, kalan zirveden zarar kes kadar dönünce ya da en çok 24 saatte satılır; geçmişle ölçülemedi"},
 }
 
-MODE = {"on": False}
+MODE = {"on": False, "d": {}}
 _STATE = {"v": None}
 
 
@@ -51,7 +51,7 @@ def cfg(S):
     a = raw
     out = dict(DEF)
     out.update({k: a[k] for k in DEF if k in a})
-    out["on"] = out.get("on") is True
+    out["on"] = out.get("on") is True and any(flags(S).values())
     try:
         out["lock_pct"] = min(80.0, max(0.0, float(out.get("lock_pct") or 0)))
         out["cap_pct"] = min(95.0, max(20.0, float(out.get("cap_pct") or 70)))
@@ -60,17 +60,42 @@ def cfg(S):
     return out
 
 
-def on(S=None):
+DESKS = ("spot", "global", "fut", "atilim", "simya")  # Al-kaç anahtarı masa başına (ayar alkac.d); Hisse, Futures ile aynı motorda: "fut"
+
+
+def flags(S):
+    """Masa anahtarları: yalnız açık bir false kapatır (eksik / bozuk alan açık sayılır, eski kayıtla aynı davranış)."""
+    d = ((S or {}).get("alkac") or {}).get("d") if isinstance((S or {}).get("alkac"), dict) else None
+    d = d if isinstance(d, dict) else {}
+    return {k: d.get(k) is not False for k in DESKS}
+
+
+def on(S=None, desk=None):
+    """Al-kaç açık mı; desk verilirse o masada açık mı. S yoksa son okunan ayar."""
     if S is None:
-        return MODE["on"] is True
-    return cfg(S)["on"]
+        return MODE["on"] is True and (desk is None or MODE["d"].get(desk, True))
+    return cfg(S)["on"] and (desk is None or flags(S)[desk])
+
+
+def live(state, desk):
+    """Bu turun kaydına göre o masada Al-kaç açık mı (tick yazar)."""
+    A = (state or {}).get("alkac")
+    return isinstance(A, dict) and A.get("on") is True and (A.get("d") or {}).get(desk) is not False
+
+
+def since(state, desk):
+    """O masada Al-kaç'ın açıldığı an (sn): eldeki pozisyonun süresi bundan önce sayılmaz."""
+    A = (state or {}).get("alkac")
+    if not isinstance(A, dict):
+        return 0
+    return max(int(A.get("since") or 0), int((A.get("ds") or {}).get(desk) or 0))
 
 
 # Kullanıcının kural ayarı (Ayarlar › Al-kaç; settings alkac.r.<masa>): yüzdeler ekrandaki gibi, süre saat.
 # alan: (kuraldaki ad, çarpan, en az, en çok). Sınır dışı ya da bozuk değer kullanılmaz, kodun kuralı geçerli kalır.
 FIELDS = {
     "tp": ("tp", 0.01, 0.3, 50), "sl": ("sl", 0.01, 0.3, 30), "hold": ("hold_h", 1, 0.25, 72),
-    "look": ("look", 1, 2, 48), "coins": ("coins", 1, 1, 6), "part": ("tp_part", 1, 10, 100),
+    "rest": ("rest_h", 1, 0.5, 720), "look": ("look", 1, 2, 48), "coins": ("coins", 1, 1, 6), "part": ("tp_part", 1, 10, 100),
 }
 MIN_TP = {"spot": 0.8, "global": 0.4}  # daha küçük kâr hedefi gidiş-dönüş ücreti karşılamaz; ücret kapısı (gates.fee_ok) alımı keserdi
 _USER = {}
@@ -81,7 +106,7 @@ def defaults():
     out = {}
     for desk, r in RULES.items():
         d = {"tp": r.get("tp_pct", round(r.get("tp", 0) * 100, 4)), "sl": r.get("sl_pct", round(r.get("sl", 0) * 100, 4)), "hold": r["hold_h"]}
-        for k, n in (("look", r.get("look", r.get("brk"))), ("coins", r.get("coins")), ("part", r.get("tp_part"))):
+        for k, n in (("look", r.get("look", r.get("brk"))), ("coins", r.get("coins")), ("part", r.get("tp_part")), ("rest", r.get("rest_h"))):
             if n is not None:
                 d[k] = n
         out[desk] = d
@@ -114,9 +139,9 @@ def rule(desk, state=None):
     return {**(RULES.get(desk) or RULES["spot"]), **(_USER.get(desk) or {})}
 
 
-def maker(S):
+def maker(S, desk="fut"):
     """Ucuz giriş: vadeli masalarda emir önce kuyruğa konur (kaldirac_gercek._maker). Yalnız Al-kaç açıkken."""
-    return on(S) and ((S or {}).get("alkac") or {}).get("maker") is not False
+    return on(S, desk) and ((S or {}).get("alkac") or {}).get("maker") is not False
 
 
 def rules():
@@ -144,7 +169,7 @@ def fix(S):
         a.setdefault("cap_pct", 70)
         a["fix"] = 1
         changed = True
-    MODE["on"] = a.get("on") is True
+    MODE["on"], MODE["d"] = cfg(S)["on"], flags(S)
     return changed
 
 
@@ -278,6 +303,12 @@ def tick(state, S):
     if not A["since"]:
         A["since"] = int(time.time())
         A["base"] = round(_realized(state), 4)
+    was, now_d = prev.get("d") if isinstance(prev.get("d"), dict) else {}, flags(S)
+    ds = dict(prev.get("ds") or {})
+    for k in DESKS:
+        if now_d[k] and was.get(k) is False:
+            ds[k] = int(time.time())  # masa yeniden Al-kaç'a geçti: eldeki pozisyon ilk turda süreden satılmaz
+    A["d"], A["ds"] = now_d, ds
     try:
         base = float(A["base"])
     except (TypeError, ValueError):
@@ -318,7 +349,7 @@ def _clear_hold(state):
 def public(state):
     A = state.get("alkac") if isinstance(state.get("alkac"), dict) else {}
     # locked / gained USDT tutarıdır: açık özete yazılmaz, şifreli kutuda durur
-    out = {"on": A.get("on") is True, "hold": A.get("hold") is True, "why": str(A.get("why") or "")[:80], "rules": rules()}
+    out = {"on": A.get("on") is True, "hold": A.get("hold") is True, "why": str(A.get("why") or "")[:80], "rules": rules(), "d": A.get("d") or {}}
     try:
         from . import alkac_test
         out.update(alkac_test.public(state))

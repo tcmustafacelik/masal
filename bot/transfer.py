@@ -1293,7 +1293,7 @@ def _desk_live(S, desk):
             return False
         try:
             from . import alkac
-            if alkac.cfg(S)["on"]:
+            if alkac.on(S, "global"):
                 return True  # Al-kaç: yenileyici kapısı yeni alımı kapatmaz; bölüştürme de masayı kapalı saymaz
         except Exception:
             pass

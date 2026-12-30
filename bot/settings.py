@@ -86,8 +86,9 @@ DEFAULTS = {
     "notify": {"enabled": False, "topic": "", "trades": True, "alerts": True, "daily": True, "money": True, "rules": True, "daily_hour": 21, "cleared": 0},
     # Al-kaç: kilitli kâr ve ortak açık işlem sınırı. Kapıları açmaz (90 günlük test eksi). fix 1 olunca kullanıcının anahtarı geçerli.
     "alkac": {"on": True, "fix": 0, "desk_fix": 0, "lock_pct": 40, "cap_pct": 70, "maker": True,
+              "d": {k: True for k in ("spot", "global", "fut", "atilim", "simya")},  # Al-kaç anahtarı masa başına (Hisse, Futures ile)
               # masa başına kural (Ayarlar › Al-kaç): None = kodun kuralı (alkac.RULES); kullanıcı yazarsa o geçerli (alkac.FIELDS)
-              "r": {d: dict.fromkeys(("tp", "sl", "hold", "look", "coins", "part")) for d in ("spot", "global", "fut", "hisse", "atilim", "simya")}},
+              "r": {d: dict.fromkeys(("tp", "sl", "hold", "look", "coins", "part", "rest")) for d in ("spot", "global", "fut", "hisse", "atilim", "simya")}},
 }
 
 
@@ -406,7 +407,7 @@ def apply(s):
         alkac.fix(s)
         if alkac._STATE["v"] is not None:
             alkac.desk_once(s, alkac._STATE["v"])
-        alkac.MODE["on"] = alkac.cfg(s)["on"]
+        alkac.MODE["on"], alkac.MODE["d"] = alkac.cfg(s)["on"], alkac.flags(s)
     except Exception as e:
         print("Al-kaç ayarı okunamadı:", e)
     # ("Masa açık" anahtarı gerçek masayı açar/kapatır: kapalı futures pozisyonlarını kapatır, Global yeni alım yapmaz)
@@ -427,7 +428,7 @@ def apply(s):
             print("Global yenileyici okunamadı; Global yeni alıma kapalı sayıldı:", e)
     try:
         from . import alkac
-        if alkac.MODE["on"] and isinstance(g, dict) and g.get("on", True) is not False:
+        if alkac.on(desk="global") and isinstance(g, dict) and g.get("on", True) is not False:
             g["real"] = True  # Al-kaç açıkken eski yenileyici kapısı yeni alımı kapatmaz
     except Exception:
         pass
@@ -467,7 +468,7 @@ def apply(s):
         print("Spot yenileyici okunamadı; Spot yeni alıma kapalı sayıldı:", e)
     try:
         from . import alkac
-        if alkac.MODE["on"]:
+        if alkac.on(desk="spot"):
             sp["hold"] = False
     except Exception:
         pass
@@ -490,7 +491,7 @@ def apply(s):
             print("Kural yenileyici okunamadı; Futures yeni işleme kapalı sayıldı:", e)
     try:
         from . import alkac
-        if alkac.MODE["on"] and isinstance(lv, dict):
+        if alkac.on(desk="fut") and isinstance(lv, dict):
             lv["hold"] = False
     except Exception:
         pass
@@ -550,7 +551,7 @@ def hisse_list(S):
     base = list(AUTO_PICK) if h.get("auto", True) is not False and AUTO_PICK else manual
     try:
         from . import alkac
-        if alkac.MODE.get("on") and h.get("auto", True) is not False:
+        if alkac.on(desk="fut") and h.get("auto", True) is not False:
             from . import alkac_olc
             base = [x.replace("-USDT-SWAP", "") for x in alkac_olc.HISSE]
     except Exception:

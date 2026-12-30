@@ -350,6 +350,7 @@ def _open(D, R, cfg, c, k, sg, live):
             _note(R, "risk", f"{c} {name}: emrin sonucu öğrenilemedi (bağlantı); borsadan doğrulanacak, emir iki kez verilmez")
         return False
     _book(R, c, w, avg, filled)
+    K._mk(D, R)
     if filled < n - 1e-9:
         try:  # kuyruk emri kısmen doldu: zarar durdur ve hedef eldeki miktarın tamamına yeniden kurulur
             D.protect(c, side, stop, tp)
@@ -828,7 +829,7 @@ def _add_pending(D, R, c):
         p.pop("add_from", None)
         try:
             from . import alkac
-            if alkac.on() and c in R["pos"]:
+            if alkac.on(desk="atilim") and c in R["pos"]:
                 q = R["pos"][c]
                 rr = alkac.rule("atilim")
                 q["stop"] = q["entry"] * (1 - q["side"] * rr["sl"])
@@ -882,6 +883,16 @@ def _cmds(D, R, cfg, live):
     _W["sync"] = 0.0  # kapanış sonucu bir sonraki turda okunsun
 
 
+def _reprot(D, R, c, p):
+    try:
+        D.protect(c, p["side"], p["stop"], p["tp"])
+    except Exception as e:
+        p["ak_r"] = None  # kurulamadı: sonraki turda yeniden denenir
+        R["err"] = f"{c} koruması yenilenemedi: {e}"[:200]
+        p["stop_chk"] = 0
+        _guard(D, R, c, p, None)  # eski emir kaldırılıp yenisi kurulamadıysa hemen yalnız zarar durdur konur
+
+
 def turn(D, R, cfg):
     """İşçinin bir turu."""
     if not cfg["on"] and not active(R):
@@ -897,6 +908,7 @@ def turn(D, R, cfg):
             _cmds(D, R, cfg, live)
         if cfg.get("ak") and R.get("pos"):
             _ak_live(D, R, cfg)
+            K.ak_moves(D, R, lambda c: {"sl": cfg["ak_sl"], "tp": cfg["ak_tp"]}, lambda c, p: _reprot(D, R, c, p))
         if bar:
             decide(D, R, cfg, bar, live)
 
@@ -1022,21 +1034,21 @@ def step(state, S, N=None):
     cfg["hold"] = port.why(state) or "portföy düşüş freni" if port.hold(state) or port.stopped(state) or (S or {}).get("stop_all") is True else ""
     try:
         from . import alkac
-        if alkac.on(S):
+        if alkac.on(S, "atilim"):
             rr = alkac.rule("atilim", state)
             cfg["ak"], cfg["ak_tp"], cfg["ak_sl"], cfg["ak_hold"] = True, rr["tp"], rr["sl"], rr["hold_h"]
-            cfg["maker"] = alkac.maker(S)
-            cfg["ak_since"] = (state.get("alkac") or {}).get("since") or 0
+            cfg["maker"] = alkac.maker(S, "atilim")
+            cfg["ak_since"] = alkac.since(state, "atilim")
     except Exception as e:
         print("Al-kaç Atılım:", e)
-        if isinstance(S, dict) and isinstance(S.get("alkac"), dict) and S["alkac"].get("on") is True:
+        if isinstance(S, dict) and isinstance(S.get("alkac"), dict) and S["alkac"].get("on") is True and alkac.flags(S)["atilim"]:
             rr = {"tp": 0.035, "sl": 0.022, "hold_h": 16}
             cfg["ak"], cfg["ak_tp"], cfg["ak_sl"], cfg["ak_hold"] = True, rr["tp"], rr["sl"], rr["hold_h"]
             cfg["hold"] = cfg.get("hold") or "Al-kaç ayarı okunamadı"
     from . import alkac
     tr = ((state.get("live") or {}).get("positions") or {}) if isinstance(state.get("live"), dict) else {}
     held = {i.split("-")[0] for i in list(G.get("positions") or {}) + list(tr)}
-    cfg["spot"] = () if config.CROSS_OK and not alkac.on(S) else tuple(held)
+    cfg["spot"] = () if config.CROSS_OK and not alkac.on(S, "atilim") else tuple(held)
     _W["cfg"] = cfg
     if _W["t"] is None or not _W["t"].is_alive():
         _W["t"] = threading.Thread(target=_loop, daemon=True, name="deneme")
@@ -1099,9 +1111,9 @@ def resume():
 def _levels(state, p):
     """Ekrandaki zarar durdur ve hedef. Al-kaç açıkken kuralın yeri ile borsada kurulu olanın fiyata yakın olanı: kural sonradan
     değişse de açık işlemde önce çalışacak olan yazılır."""
-    if (state.get("alkac") or {}).get("on") is not True or not p.get("entry"):
-        return {"stop": p["stop"], "tp": p["tp"] if p["rule"] != "A" else None}
     from . import alkac
+    if not alkac.live(state, "atilim") or not p.get("entry"):
+        return {"stop": p["stop"], "tp": p["tp"] if p["rule"] != "A" else None}
     r, sd, e = alkac.rule("atilim"), p["side"], p["entry"]
     pick = max if sd > 0 else min
     far = min if sd > 0 else max
@@ -1118,7 +1130,7 @@ def public(state):
     m = R.get("mv") or {}
     return {"on": R.get("on"), "equity": round(R.get("eq") or 0, 2), "funded": R["funded"], "pnl": round((R.get("eq") or 0) - R["funded"], 2) if R["funded"] else 0,
             "upl": round(sum(p.get("upl", 0) for p in R["pos"].values()), 2), "dead": R["dead"], "err": R["err"], "sync": R["sync"], "filled": R["filled"],
-            "mv": m.get("way") or "", "wait": R.get("told") if not R["funded"] and R.get("on") else "",
+            "mk": R.get("mk") or [0, 0], "mv": m.get("way") or "", "wait": R.get("told") if not R["funded"] and R.get("on") else "",
             "positions": [{"sym": c, "side": "UZUN" if p["side"] > 0 else "KISA", "ts": p["ts"], "entry": p["entry"], "now": p["now"],
                            **_levels(state, p),
                            "liq": p["liq"], "margin": round(p["margin"], 4), "pnl": round(p.get("upl", 0), 4),
