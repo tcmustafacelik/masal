@@ -215,12 +215,112 @@ for lv in (10, 20, 50, 100, 125):
             s = T.lad_stop({"lev": lv, "pk": pk, "lad": k, "entry": 100.0, "side": 1})
             chk(s is not None and 100 < s < 100 * (1 + pk), f"{lv}x stop girişle fiyat arasında {pk} {s}")
 
+# 1.224.0 · 20x üstü: stop tasfiyenin önünde, gerçek girişe göre; coin sınırı geçilmez
+H.LEVER.update(SOL=100, DOGE=50, BTC=100, ZEC=75)
+for lv, mm in ((30, .0065), (50, .0065), (70, .004), (100, .004)):
+    for sd in (1, -1):
+        st, S, D, X, R = ac(lev=lv, sd=sd)
+        p = R["pos"].get("SOL")
+        chk(p and p["lev"] == lv and X.lev["SOL"] == lv, f"{lv}x açıldı {R['log'][-2:]}")
+        if not p:
+            continue
+        E0["SOL"] = e = p["entry"]
+        sl = T.lad_sl(lv, .022)
+        chk(abs(X.algo["SOL"]["sl"] / (e * (1 - sd * sl)) - 1) < 2e-5 and sl < 1 / lv - mm - .0009, f"{lv}x stop tasfiyeden önce {X.algo} {sl}")
+        chk(R["eq"] - p["margin"] > 0 and p["margin"] * lv * .0005 < R["eq"] / 5, "ücret payı kalır")
+        n0 = abs(X.pos["SOL"]["n"])
+        m = T.lad_moves(lv)
+        git(st, S, D, X, m[0] + .0001, sd); git(st, S, D, X, m[2] + .0002, sd)
+        chk(abs(abs(X.pos["SOL"]["n"]) / n0 - .35) < .02 and sd * (X.algo["SOL"]["sl"] - e) > 0, f"{lv}x üç kademe {X.pos['SOL']['n'] / n0} {X.algo}")
+        git(st, S, D, X, -.001, sd, sec=50)
+        chk("SOL" not in R["pos"] and R["realized"] > 0, f"{lv}x dönüşte kârla biter {R['realized']}")
+        st, S, D, X, R = ac(lev=lv, sd=sd)
+        E0["SOL"] = R["pos"]["SOL"]["entry"]
+        git(st, S, D, X, -sl - .0001, sd, sec=50)
+        chk("SOL" not in R["pos"] and R["eq"] > 38, f"{lv}x stop: kasanın küçük kısmı gider {R['eq']}")
+st, S, D, X, R = ac(lev=100, coin="DOGE")
+chk(R["pos"]["DOGE"]["lev"] == 50, "DOGE 100x seçilse de 50x açılır")
+st, S, D, X, R = ac(lev=100, ak=False)
+chk(R["pos"].get("SOL") and abs(1 - R["pos"]["SOL"]["stop"] / R["pos"]["SOL"]["entry"]) <= T.lad_sl(100, .022) + 1e-6, "Al-kaç kapalı 100x: stop yine dar")
+# giriş sinyal fiyatından kötü dolarsa stop girişten sayılır (sinyalden sayılsa tasfiyenin gerisinde kalırdı)
+st, S, D = H.fresh(fund=60.0, lev=100, stop_pct=100); S["alkac"] = {"on": True, "maker": False}; alkac.MODE.update(on=True)
+H.run(st, S, D, sec=40); H.nextbar()
+b = H.bar(SOL=(1, 8)); H.B["x"].tick("SOL", H.B["x"].px["SOL"] * 1.003)
+H.run(st, S, D, sec=6, bar=b)
+p = T._W["R"]["pos"]["SOL"]
+chk(abs(H.B["x"].algo["SOL"]["sl"] / (p["entry"] * (1 - T.lad_sl(100, .022))) - 1) < 2e-5, f"kaymalı giriş {p['entry']} {H.B['x'].algo}")
+# masa çalışırken kaldıraç değişir: açık işlem kendi kaldıracıyla sürer, yenisi yeniyle açılır
+st, S, D, X, R = ac(lev=20)
+a0, n0 = dict(X.algo["SOL"]), X.pos["SOL"]["n"]
+S["deneme"]["lev"] = 100
+H.run(st, S, D, sec=70)
+chk(X.pos["SOL"]["n"] == n0 and X.algo["SOL"]["sl"] == a0["sl"] and R["pos"]["SOL"]["lev"] == 20 and X.lev["SOL"] == 20, "açık 20x işleme dokunulmaz")
+H.nextbar(); H.run(st, S, D, sec=10, bar=H.bar(BTC=(1, 8)))
+R = T._W["R"]
+chk(R["pos"].get("BTC", {}).get("lev") == 100 and "SOL" in R["pos"], f"yeni işlem 100x {R['log'][-2:]}")
+chk(T.cfg_of({"deneme": {"on": True, "budget": 50, "lev": 120, "brk": True}})["lev"] == 100, "120 yazılsa da en çok 100x")
+for lv in T.LEVS:
+    chk(T.lad_sl(lv, .022) == .022 or lv > 20, f"{lv}x kural stopu aynı")
+
+# otomatik kaldıraç: sakin coin yüksek, oynak coin düşük; aynı anda farklı kaldıraçlar; kapatınca seçilen kaldıraç
+A = {"lev": 20, "lev_auto": True, "ak": True, "ak_sl": .022}
+prev = 101
+for at in (.0002, .0008, .0015, .002, .003, .004, .006, .02):
+    v = T.lev_for(A, at, 100)
+    chk(v in T.LEVS and 10 <= v <= prev and (v == 10 or T.lad_sl(v, .022) >= min(.022, T.LEV_K * at)), f"oynaklık {at}: {v}x")
+    prev = v
+chk(T.lev_for(A, .0002, 100) == 100 and T.lev_for(A, .02, 100) <= 20, "uçlar")
+chk(T.lev_for(A, .0002, 50) == 50 and T.lev_for(A, .0002, 75) == 70 and T.lev_for(A, 0, 100) == 10 and T.lev_for(A, .0002, 5) == 5, "coin sınırı, oynaklık yoksa 10x")
+chk(T.lev_for({**A, "lev_auto": False, "lev": 40}, .0002, 100) == 40, "kapalıyken seçilen kaldıraç")
+chk(T.cfg_of({"deneme": {"on": True, "budget": 50, "brk": True}})["lev_auto"] is True and T.cfg_of({"deneme": {"lev_auto": False}})["lev_auto"] is False, "varsayılan otomatik, kapatılabilir")
+st, S, D = H.fresh(fund=60.0, lev=20, stop_pct=100); S["alkac"] = {"on": True, "maker": False}; alkac.MODE.update(on=True); S["deneme"]["lev_auto"] = False
+H.run(st, S, D, sec=40); H.nextbar(); H.run(st, S, D, sec=10, bar=H.bar(XRP=(1, 8)))
+S["deneme"]["lev_auto"] = True
+H.nextbar(); b = H.bar(SOL=(1, 9), BTC=(1, 8), DOGE=(1, 7))
+b[1]["SOL"]["atr"] = b[1]["SOL"]["c"] * .0004; b[1]["BTC"]["atr"] = b[1]["BTC"]["c"] * .0035; b[1]["DOGE"]["atr"] = b[1]["DOGE"]["c"] * .0004
+H.run(st, S, D, sec=10, bar=b)
+R, X = T._W["R"], H.B["x"]
+L4 = {c: p["lev"] for c, p in R["pos"].items()}
+chk(L4 == {"XRP": 20, "SOL": 100, "BTC": 40, "DOGE": 50} and L4 == {c: int(v) for c, v in X.lev.items() if c in L4}, f"aynı anda farklı kaldıraçlar {L4}")
+S["deneme"]["lev_auto"] = False
+H.run(st, S, D, sec=70)
+chk({c: p["lev"] for c, p in T._W["R"]["pos"].items()} == L4 and len(X.pos) == 4, "otomatik kapanınca açık işlemler sürer")
+S["desk_cmd"] = [{"id": "e9", "ts": H.CLOCK["t"] * 1000, "desk": "deneme", "act": "add", "sym": "SOL"}]
+n0 = X.pos["SOL"]["n"]; RUN.desk_commands(st, S); H.run(st, S, D, sec=6)
+chk(X.pos["SOL"]["n"] > n0 and T._W["R"]["pos"]["SOL"]["lev"] == 100 and abs(X.algo["SOL"]["sl"] / (T._W["R"]["pos"]["SOL"]["entry"] * (1 - T.lad_sl(100, .022))) - 1) < 1e-4, f"100x'e elle ekleme: aynı kaldıraç, dar stop {X.algo['SOL']}")
+
+# kaldıraç 1x'e inince bütçe yetmese de açık işlem kapanmaz, yalnız yeni giriş durur
+st, S, D, X, R = ac(lev=20, budget=20.0)
+S["deneme"]["lev"] = 1
+H.run(st, S, D, sec=70)
+chk("SOL" in X.pos and "SOL" in R["pos"], "bütçe az: açık işlem sürer")
+H.nextbar(); H.run(st, S, D, sec=10, bar=H.bar(BTC=(1, 8)))
+chk("BTC" not in X.pos, "bütçe az: yeni işlem yok")
+# borsa bir coinin kaldıracını reddederse sıradaki coin yine açılır
+st, S, D, X, R = ac(coin="XRP")
+eski = G._Desk.lever
+def red(self, c, side, lev):
+    if c == "SOL":
+        raise RuntimeError("59102: Leverage exceeds the maximum limit")
+    return eski(self, c, side, lev)
+G._Desk.lever = red
+H.nextbar(); H.run(st, S, D, sec=10, bar=H.bar(SOL=(1, 9), DOGE=(1, 8)))
+G._Desk.lever = eski
+chk("SOL" not in X.pos and "DOGE" in X.pos, f"ret yalnız o coini geçer {R['log'][-3:]}")
+# kullanıcı OKX'te kaldıracı yükseltirse stop tasfiyenin önüne çekilir
+st, S, D, X, R = ac(lev=20)
+X.pos["SOL"]["lev"] = 100
+H.run(st, S, D, sec=40)
+p = R["pos"]["SOL"]
+chk(p["lev"] == 100 and abs(X.algo["SOL"]["sl"] / (p["entry"] * (1 - T.lad_sl(100, .022))) - 1) < 1e-4, f"borsada 100x yapıldı {p['lev']} {X.algo}")
+
 # ekran ile bot aynı kademeleri kullanır
 import re
 ts = open(os.path.join(os.path.dirname(__file__), "..", "src", "deneme.ts"), encoding="utf-8").read()
 m = re.search(r"DN_LAD: [^=]*= (\[\[.*?\]\]), DN_LADLEV = (\d+);", ts)
 L = json.loads(re.sub(r"(?<![\d])\.(\d)", r"0.\1", m.group(1)))
 chk(int(m.group(2)) == T.LAD_LEV and all(abs(a[0] / 100 - b[0]) < 1e-9 and abs(a[1] / 100 - b[1]) < 1e-9 and abs(a[2] / 100 - c) < 1e-9 for a, b, c in zip(L, T.LAD, T.LAD_MIN)), f"ekran = bot {L}")
+chk("DN_LV = " + str(list(T.LEVS)) in ts and "lev <= DN_HI ? base : Math.min(base, .7 * (1 / lev - (lev <= 50 ? .0065 : .004) - .001))" in ts and "DN_HI = 20" in ts and T.HI == 20, "kaldıraç listesi ve dar stop ekranla aynı")
 
 # rastgele yol: para kaydı borsayla aynı kalır, hiçbir pozisyon stopsuz kalmaz
 random.seed(11)

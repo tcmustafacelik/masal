@@ -1,10 +1,17 @@
 {
-  "version": "1.223.0",
+  "version": "1.224.0",
   "date": "2026-12-31",
   "notes": [
-    "Atılım masasında kaldıraç 10x ve üstü işlemler artık kârı üç kademede alır: teminata göre +%25, +%35 ve +%50'de parça parça satar; +%15'te zarar durdur girişin üstüne çekilir, kalan kısım iz süren stopla sürer. Açık işlemler kapanmadan sisteme girer."
+    "Atılım'da otomatik kaldıraç: bot her coine uygun kaldıracı 10x ile 100x arasında kendisi seçer; kapatırsan seçtiğin kaldıraç kullanılır. Kaldıraç masa çalışırken değişir, açık işlemler kendi kaldıracıyla sürer. 20x üstünde zarar durdur tasfiyeden önce kalacak şekilde yakına kurulur."
   ],
   "history": [
+    {
+      "version": "1.224.0",
+      "date": "2026-12-31",
+      "notes": [
+        "Atılım'da otomatik kaldıraç: bot her coine uygun kaldıracı 10x ile 100x arasında kendisi seçer; kapatırsan seçtiğin kaldıraç kullanılır. Kaldıraç masa çalışırken değişir, açık işlemler kendi kaldıracıyla sürer. 20x üstünde zarar durdur tasfiyeden önce kalacak şekilde yakına kurulur."
+      ]
+    },
     {
       "version": "1.223.0",
       "date": "2026-12-31",
@@ -106,13 +113,6 @@
       "date": "2026-12-30",
       "notes": [
         "Zil testi Playwright yokken tarayıcı kısmını atlar; statik kontroller zorunlu kalır."
-      ]
-    },
-    {
-      "version": "1.215.5",
-      "date": "2026-12-30",
-      "notes": [
-        "Zil yükleme bitene kadar yerinde kalır. Bulut ilk boyamada eşitlenmiş görünür ve ilk açılışta dönmez."
       ]
     }
   ]

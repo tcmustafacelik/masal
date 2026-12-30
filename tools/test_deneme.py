@@ -33,6 +33,9 @@ CT = {"BTC": .01, "ETH": .1, "SOL": 1, "HYPE": 1, "XRP": 100, "ZEC": 1, "DOGE": 
 PX0 = {"BTC": 90000, "ETH": 3000, "SOL": 150, "HYPE": 30, "XRP": 2, "ZEC": 400, "DOGE": .15, "CL": 65, "BZ": 70}
 
 
+LEVER = {}  # coin -> sözleşmenin en yüksek kaldıracı (yoksa 50)
+
+
 class Okx:
     """OKX'in vadeli + aktarım uçlarının küçük benzetimi (net pozisyon, yalıtılmış teminat)."""
     def __init__(s, fund=0.0, trade=0.0):
@@ -89,7 +92,7 @@ class Okx:
                      "margin": str(p["m"]), "lever": str(p["lev"]), "liqPx": "", "cTime": str(p["ts"]), "mgnMode": p.get("mgn", "isolated"), "realizedPnl": str(p["r"])}
                     for c, p in s.pos.items()]
         if u.endswith("/public/instruments"):
-            return [{"instId": f"{c}-USDT-SWAP", "ctVal": str(v), "lotSz": "0.01", "minSz": "0.01", "tickSz": "0.00001", "lever": "50"} for c, v in CT.items()]
+            return [{"instId": f"{c}-USDT-SWAP", "ctVal": str(v), "lotSz": "0.01", "minSz": "0.01", "tickSz": "0.00001", "lever": str(LEVER.get(c, 50))} for c, v in CT.items()]
         if u.endswith("/set-leverage"):
             s.lev[c] = float(b["lever"])
             return [{}]
@@ -206,7 +209,7 @@ def fresh(fund=100.0, trade=0.0, on=True, **kw):
     G._LEV_SET.clear(), G._ORPH.clear()
     G._W.update(R=None, cfg={})
     st = {}
-    S = {"deneme": {**settings.DEFAULTS["deneme"], "on": on, "budget": 50.0, "start": 1, **kw}}
+    S = {"deneme": {**settings.DEFAULTS["deneme"], "on": on, "budget": 50.0, "start": 1, "lev_auto": False, **kw}}
     return st, S, G._Desk()
 
 

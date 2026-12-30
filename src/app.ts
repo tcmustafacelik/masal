@@ -1,4 +1,4 @@
-const APP_VERSION='1.223.0';
+const APP_VERSION='1.224.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -3444,7 +3444,7 @@ function akEnd(desk: string): string {const p = (f: string) => '%' + String(+akS
 function akRuleLine(desk: string): string {
   const v = (f: string) => akVal(desk, f), pc = (f: string) => '%' + nf(v(f), 1), end = `kâr ${pc('tp')} · zarar ${pc('sl')} · en çok ${hrs(v('hold'))} saat`;
   if (desk === 'simya') return `kâr %${nf(v('tp'), 0)} · zarar %${nf(v('sl'), 0)} · en çok ${hrs(v('hold'))} saat · kârda ${v('part') >= 100 ? 'tamamı' : `%${nf(v('part'), 0)} kadarı`} satılır`;
-  return desk === 'atilim' ? (typeof dnSet === 'function' && dnSet().lev >= DN_LADLEV ? `çıkış: 3 kademeli kâr +%${DN_LAD[0][0]} / +%${DN_LAD[1][0]} / +%${DN_LAD[2][0]} · zarar ${pc('sl')} · en çok ${hrs(v('hold'))} saat` : `çıkış: ${end}`) : `${nf(v('look'), 0)} saatlik kırılım · ${end}`;
+  return desk === 'atilim' ? (typeof dnSet === 'function' && (dnSet().lev_auto || dnSet().lev >= DN_LADLEV) ? `çıkış: 3 kademeli kâr +%${DN_LAD[0][0]} / +%${DN_LAD[1][0]} / +%${DN_LAD[2][0]} · ${dnSet().lev_auto ? 'zarar kaldıraca göre' : `zarar %${nf(dnSl(dnSet().lev, v('sl') / 100) * 100, dnSet().lev > DN_HI ? 2 : 1)}`} · en çok ${hrs(v('hold'))} saat` : `çıkış: ${end}`) : `${nf(v('look'), 0)} saatlik kırılım · ${end}`;
 }
 /** Yalnız açık sekmenin masaları: altı masanın kuralı her sekmede tekrar etmez */
 const AK_TAB: Record<string, [string, string][]> = {spot: [['spot', 'Spot']], gspot: [['global', 'Global']], fut: [['fut', 'Futures'], ['hisse', 'Hisse'], ['atilim', 'Atılım']], meme: [['simya', 'Simya']]};

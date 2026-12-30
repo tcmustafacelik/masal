@@ -54,7 +54,7 @@ DEFAULTS = {
     "target": {"on": False, "amount": 20000, "mode": "profit"},  # açıksa hedefe ulaşınca her şey satılır ve bot durur
     # Atılım masası (bot.deneme): videodaki giriş fikirlerinin yorumu, kendi bütçesiyle. Kapalı ve bütçesiz gelir; açmak ve
     # bütçeyi yazmak kullanıcınındır. start: "Aç" anı (yeni çalışma). Bozuk değer: masa kapalı sayılır
-    "deneme": {"on": False, "budget": 0.0, "lev": 3, "brk": True, "vwap": False, "fund": False, "stop_pct": 50, "start": 0},
+    "deneme": {"on": False, "budget": 0.0, "lev": 3, "brk": True, "vwap": False, "fund": False, "stop_pct": 50, "start": 0, "lev_auto": True},
     "lev": {"loss_fix": 0, "hand_sync": True, "on": True, "preset": 0, "bank": 100.0, "lev": 3, "risk_pct": 1.0, "max_pos": 3, "sl_atr": 6.0, "tp_atr": 24.0, "auto": True, "daily_loss_pct": 5, "fee_pct": 0.05, "slip_pct": 0.05, "coins": ["BTC", "ETH", "SOL", "XRP", "DOGE", "HYPE", "ZEC", "PEPE"], "brk_h": 20, "trend_h": 200, "trend_on": True, "real": False, "real_budget": 30.0, "real_lev": 3, "max_loss": 10.0, "real_reset": 0, "cross_ok": False, "ret": 0,
             "kural_on": False, "kural": {"dir": "both", "long_in": [], "long_out": [], "short_in": [], "short_out": []},
             "add_fold": 0.0, "lad_on": True},  # futures masası (OKX Global); kural: kendi kuralım (kaldirac.kural_lev). 1.183.0: ters pozisyon varsayılan kapalı; 1.185.0: kademe varsayılan açık

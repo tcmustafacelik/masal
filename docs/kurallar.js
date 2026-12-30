@@ -312,7 +312,7 @@ function akRuleText(desk) {
     if (desk === 'atilim') {
         const s = typeof dnSet === 'function' ? dnSet() : {};
         const g = [s.brk ? 'kırılım' : '', s.vwap ? 'VWAP' : '', s.fund ? 'fonlama' : ''].filter(Boolean).join(' · ') || 'giriş kuralı yok';
-        return `<span>giriş: ${g}</span><br><span>çıkış: ${+s.lev >= DN_LADLEV ? `3 kademeli kâr +%${DN_LAD[0][0]} / +%${DN_LAD[1][0]} / +%${DN_LAD[2][0]}` : `kâr ${pc(r.tp || 0.035)}`} · zarar ${pc(r.sl || 0.022)} · en çok ${hrs(+r.hold_h || 16)} saat</span>`;
+        return `<span>giriş: ${g}</span><br><span>çıkış: ${s.lev_auto || +s.lev >= DN_LADLEV ? `3 kademeli kâr +%${DN_LAD[0][0]} / +%${DN_LAD[1][0]} / +%${DN_LAD[2][0]}` : `kâr ${pc(r.tp || 0.035)}`} · zarar ${s.lev_auto ? 'kaldıraca göre' : +s.lev > DN_HI ? '%' + nf(dnSl(+s.lev, +r.sl || 0.022) * 100, 2) : pc(r.sl || 0.022)} · en çok ${hrs(+r.hold_h || 16)} saat</span>`;
     }
     if (desk === 'spot' || desk === 'global')
         return `<span>${+r.look || 16} saatlik kırılım · kâr ${pc(r.tp || 0.022)} · zarar ${pc(r.sl || 0.016)} · en çok ${hrs(+r.hold_h || 8)} saat</span>`;

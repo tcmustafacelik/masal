@@ -28,8 +28,9 @@ import time
 from . import config, haber, httpcache, transfer
 from . import kaldirac_gercek as K
 
-DEFAULT = {"on": False, "budget": 0.0, "lev": 3, "brk": True, "vwap": False, "fund": False, "stop_pct": 50, "start": 0}
-LEVS = (1, 2, 3, 5, 10, 20)
+DEFAULT = {"on": False, "budget": 0.0, "lev": 3, "brk": True, "vwap": False, "fund": False, "stop_pct": 50, "start": 0, "lev_auto": True}
+LEVS = (1, 2, 3, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100)  # coin'in OKX sınırı daha düşükse o kullanılır (DOGE, HYPE 50x; ZEC 75x; 100x üstü yok)
+HI = 20                # bunun üstünde stop kaldıraca göre daralır (lad_sl): olağan stop tasfiyenin gerisinde kalırdı
 COINS = ("BTC", "ETH", "SOL", "HYPE", "XRP", "ZEC", "DOGE", "CL", "BZ")  # sınanan evren (CL, BZ: petrol)
 OIL = ("CL", "BZ")     # petrolde fonlama kuralı sınanmadı
 MIN_BUDGET = 15.0      # USDT, 3x için. 1x'te aynı teminatın üçte biri kadar işlem açılır; en küçük bütçe kaldıraçla büyür (min_budget)
@@ -61,6 +62,7 @@ LAD_MIN = (0.003, 0.004, 0.0055)
 LAD_BE, LAD_BE_MIN, LAD_FEE = 0.15, 0.0025, 0.0012  # +%15'te stop girişe çekilir (gidiş-dönüş ücret + kayma payıyla)
 LAD_TR_FROM, LAD_TR = 0.30, 0.18  # +%30'dan sonra stop zirvedeki değerin %18 altından izler (kâr 3 katı aşınca %25, 10 katı aşınca %35)
 LAD_FAR = 2.0          # üç kademe bitince borsadaki hedef bu kâra (teminata göre) çekilir: kalanı iz süren stop yönetir
+LEV_K = 3.0            # otomatik kaldıraç: stop en az bu kadar ATR (15 dk) uzakta kalmalı
 LAD_SYNC = 4           # sn: kademeli pozisyon varken eşitleme aralığı
 CMD_TTL = 600  # sn: bundan eski elle komut uygulanmaz
 FREE = {"v": 0.0}      # işlem hesabında bu masanın boş USDT'si: aktarımlar (transfer.g_buyable / g_trade_free) dokunmaz
@@ -144,10 +146,11 @@ def cfg_of(S):
         except (TypeError, ValueError):
             return float(DEFAULT[k])
         return min(hi, max(lo, v)) if math.isfinite(v) else float(DEFAULT[k])
-    c = {k: d.get(k, DEFAULT[k]) is True for k in ("brk", "vwap", "fund")}
+    c = {k: d.get(k, DEFAULT[k]) is True for k in ("brk", "vwap", "fund", "lev_auto")}
     c.update(budget=round(num("budget", 0, 100_000), 2), stop_pct=num("stop_pct", 10, 100), start=int(num("start", 0, 1e15)),
-             lev=max(x for x in LEVS if x <= num("lev", 1, 20)))
-    c["on"] = d.get("on") is True and c["budget"] >= min_budget(c["lev"]) and any(c[k] for k in ("brk", "vwap", "fund"))
+             lev=max(x for x in LEVS if x <= num("lev", 1, LEVS[-1])))
+    c["on"] = d.get("on") is True and c["budget"] >= MIN_BUDGET and any(c[k] for k in ("brk", "vwap", "fund"))
+    c["low"] = c["on"] and c["budget"] < min_budget(3 if c["lev_auto"] else c["lev"])  # düşük kaldıraca bütçe az: yalnız yeni işlem durur, açık işlemler kapanmaz
     return c
 
 
@@ -326,14 +329,18 @@ def _open(D, R, cfg, c, k, sg, live):
     if bad:
         _note(R, "risk", f"ENGEL {c} {name} ({RULE[rule]}): {bad}")
         return False
-    lev = min(cfg["lev"], max(1, int(sp.get("lever") or cfg["lev"])))
+    lev = lev_for(cfg, k["atr"] / k["c"] if k["c"] else 0, sp.get("lever"))
     px, d = k["c"], S_ATR * k["atr"]
-    stop_d = px * float(cfg.get("ak_sl") or 0.022) if cfg.get("ak") else d
+    if cfg.get("ak"):
+        cfg = {**cfg, "ak_sl": lad_sl(lev, float(cfg.get("ak_sl") or 0.022))}
+    elif px and d > 0:
+        d = px * lad_sl(lev, d / px)
+    stop_d = px * cfg["ak_sl"] if cfg.get("ak") else d
     if not stop_d > 0 or stop_d / px >= 0.8 / lev:
         _note(R, "risk", f"ENGEL {c} {name} ({RULE[rule]}): stop %{stop_d / px * 100:.1f} uzakta, {lev}x kaldıraçta tasfiyeye çok yakın")
         return False
     eq, free = money(R)
-    n = math.floor(min(eq / SLOT, free) * 0.97 * lev / px / sp["ctVal"] / sp["lotSz"] + 1e-9) * sp["lotSz"]
+    n = math.floor(_share(eq, free, lev) * lev / px / sp["ctVal"] / sp["lotSz"] + 1e-9) * sp["lotSz"]
     if n < sp["minSz"]:
         _note(R, "risk", f"ENGEL {c} {name} ({RULE[rule]}): borsanın en küçük işlemi için pay yetmiyor")
         return False
@@ -344,7 +351,11 @@ def _open(D, R, cfg, c, k, sg, live):
     else:
         stop = px - side * d
         tp = max(px + side * (FAR_ATR * k["atr"] if rule == "A" else 2 * d), sp["tickSz"])
-    D.lever(c, side, lev)
+    try:
+        D.lever(c, side, lev)
+    except Exception as e:  # emir gönderilmedi: yalnız bu coin geçilir, sıradakiler denenir
+        _note(R, "risk", f"ENGEL {c} {name} ({RULE[rule]}): borsa {lev}x kaldıracı ayarlamadı · {str(e)[:80]}")
+        return False
     cl = CL + os.urandom(12).hex()
     w = {"cl": cl, "side": side, "ts": int(time.time() * 1000), "stop": stop, "tp": tp, "lev": lev, "ct": sp["ctVal"], "rule": rule, "lvl": lvl,
          "d": d, "bar": k["t"] + Q, "ak": bool(cfg.get("ak")), "ak_r": [cfg["ak_sl"], cfg["ak_tp"]] if cfg.get("ak") else None}
@@ -361,9 +372,10 @@ def _open(D, R, cfg, c, k, sg, live):
         return False
     _book(R, c, w, avg, filled)
     K._mk(D, R)
-    if filled < n - 1e-9:
+    _hi_fix(D, R, cfg, c, R["pos"][c])
+    if filled < n - 1e-9 and not R["pos"][c].get("hi_ok"):
         try:  # kuyruk emri kısmen doldu: zarar durdur ve hedef eldeki miktarın tamamına yeniden kurulur
-            D.protect(c, side, stop, tp)
+            D.protect(c, side, R["pos"][c]["stop"], R["pos"][c]["tp"])
         except Exception as e:
             R["err"] = f"{c} koruması yenilenemedi: {e}"[:200]
     return True
@@ -428,6 +440,48 @@ def _guard(D, R, c, p, x):
 # ---------- kademeli kâr alma ----------
 def lad_on(p):
     return int(p.get("lev") or 1) >= LAD_LEV
+
+
+def lad_sl(lev, base):
+    """Stopun girişe en çok uzaklığı. HI ve altında masanın kuralı; üstünde tasfiyeye kalan yolun %70'i: 1/kaldıraç − bakım teminatı
+    (OKX ilk basamak: 50x coinlerde en çok %0,65, 75x-100x coinlerde %0,4; 31.12.2026'da okundu) − %0,1 kapanış ücreti payı."""
+    if int(lev or 1) <= HI:
+        return base
+    return min(base, 0.7 * (1 / lev - (0.0065 if lev <= 50 else 0.004) - 0.001))
+
+
+def lev_for(cfg, atr_pct, lever):
+    """Yeni işlemin kaldıracı. Otomatikte bot coine göre seçer: dar stopu coinin olağan 15 dakikalık oynaklığının LEV_K katını hâlâ
+    karşılayan en yüksek kaldıraç (sakin coin yüksek, oynak coin düşük); değilse kullanıcının seçtiği. Coinin borsa sınırı hiç geçilmez."""
+    top = max(1, int(lever or cfg["lev"]))
+    if not cfg.get("lev_auto"):
+        return min(cfg["lev"], top)
+    base = float(cfg.get("ak_sl") or 0.022) if cfg.get("ak") else S_ATR * atr_pct
+    ok = [x for x in LEVS if LAD_LEV <= x <= top and lad_sl(x, base) >= min(base, LEV_K * atr_pct) and lad_sl(x, base) < 0.8 / x]
+    return max(ok) if ok and atr_pct > 0 else min(LAD_LEV, top)
+
+
+def _share(eq, free, lev):
+    """Bir işlemin teminatı; HI üstünde büyüyen giriş-çıkış ücreti teminatın dışında kalsın diye pay küçülür."""
+    return min(eq / SLOT, free) * 0.97 / (1 + 0.0012 * lev if lev > HI else 1)
+
+
+def _hi_fix(D, R, cfg, c, p):
+    """HI üstü kaldıraçta stop ve hedef, sinyalin değil GERÇEK girişin fiyatına göre yeniden kurulur: girişteki küçük kayma bile stopu
+    tasfiyenin gerisine düşürebilir. Pozisyon başına bir kez."""
+    lev, sd, e = int(p.get("lev") or 1), p["side"], p.get("entry")
+    if lev <= HI or p.get("hi_ok") or p.get("closing") or p.get("add_chk") or not e:
+        return
+    p["hi_ok"] = 1
+    ak = bool(cfg.get("ak"))
+    sl = lad_sl(lev, float(cfg.get("ak_sl") or 0.022) if ak else float(p.get("d") or 0) / e or 0.022)
+    st, old = e * (1 - sd * sl), [p["stop"], p["tp"]]
+    if p.get("trailed") and sd * (old[0] - st) > 0 or abs(st / old[0] - 1) < 0.0002:
+        return
+    p["stop"] = st
+    _lad_prot(D, R, c, p, old)
+    if "lad_prot" in p:
+        p.pop("hi_ok", None)  # kurulamadı: yeniden denenir
 
 
 def lad_moves(lev):
@@ -614,6 +668,16 @@ def sync(D, R, cfg):
             continue
         p.pop("gone_ts", None)
         _mark(p, x)
+        lx = int(float(x.get("lever") or 0))
+        if lx == int(p.get("lev") or 0) or lx < 1:
+            p.pop("lev_lo", None)
+        elif lx < int(p.get("lev") or 0) and p.get("lev_lo") != lx:
+            p["lev_lo"] = lx  # düşüş stopu gevşetir: art arda ikinci okuma da aynıysa kabul edilir
+        elif time.time() * 1000 - p["ts"] > 15_000:
+            p.pop("lev_lo", None)
+            _note(R, "info", f"{c}: kaldıraç borsada {p.get('lev')}x yerine {lx}x; kayıt ve zarar durdur ona göre yenilenir")
+            p["lev"] = lx  # kullanıcı OKX'te değiştirmiş: tasfiye yeri de değişti
+            p.pop("hi_ok", None), p.pop("ak_v", None)
         n = abs(float(x.get("pos") or 0))
         less = p["contracts"] - n
         if n > 0 and less > 1e-9 and p.get("red_try") and abs(less - float(p.get("red_sz") or -1)) < 1e-6 and not p.get("closing"):
@@ -623,7 +687,7 @@ def sync(D, R, cfg):
             pass  # kademe satışından hemen sonra: borsa listesi hâlâ eski miktarı gösteriyor
         elif n > 0 and abs(less) > 1e-9 and not p.get("closing"):
             if less < 0:
-                for f in ("pk", "lad", "c0", "ak_v", "red_try", "red_sz", "red_k"):
+                for f in ("pk", "lad", "c0", "ak_v", "hi_ok", "red_try", "red_sz", "red_k"):
                     p.pop(f, None)  # dışarıdan eklendi, ortalama değişti: kademe ve zirve yeni ortalamadan baştan (eski zirve yanlış stop verir)
             elif lad_on(p):
                 p.setdefault("c0", p["contracts"])
@@ -669,7 +733,7 @@ def sync(D, R, cfg):
         elif cfg["on"] and not R["dead"] and (not R["filled"] or (flat and R["funded"] + 0.5 < cfg["budget"])):
             need = cfg["budget"] - R["funded"]
             amt = math.floor(min(need, _fund_free(D)) * 100) / 100 if need >= 0.01 else 0.0
-            mb = min_budget(cfg.get("lev"))
+            mb = min_budget(3 if cfg.get("lev_auto") else cfg.get("lev"))
             if R["funded"] + amt >= mb and amt >= 0.01:
                 _plan(R, "in", amt)
             elif R["funded"] >= mb:
@@ -740,7 +804,7 @@ def _ak_live(D, R, cfg):
         move = side * (px / entry - 1) if entry else 0
         born = max(int(p.get("bar") or 0) / 1000.0, float(since or 0))
         age_h = (now - born) / 3600.0 if born else 0
-        if move <= -float(cfg.get("ak_sl") or 0.022):
+        if move <= -lad_sl(p.get("lev"), float(cfg.get("ak_sl") or 0.022)):
             _shut(D, R, c, "Al-kaç zarar")
         elif move >= lad_tp(p, float(cfg.get("ak_tp") or 0.035)):
             _shut(D, R, c, "Al-kaç kâr")
@@ -760,7 +824,7 @@ def decide(D, R, cfg, bar, live):
             side, entry, px = p["side"], float(p["entry"]), float(k["c"])
             move = side * (px / entry - 1) if entry else 0
             age_h = (t0 + Q - max(p["bar"], int(cfg.get("ak_since") or 0) * 1000)) / 3_600_000
-            if move <= -float(cfg.get("ak_sl") or 0.022):
+            if move <= -lad_sl(p.get("lev"), float(cfg.get("ak_sl") or 0.022)):
                 _shut(D, R, c, "Al-kaç zarar")
             elif move >= lad_tp(p, float(cfg.get("ak_tp") or 0.035)):
                 _shut(D, R, c, "Al-kaç kâr")
@@ -912,17 +976,19 @@ def _manual_add(D, R, cfg, c, live):
         _note(R, "risk", f"ENGEL {c} {name} (elle): " + ("sözleşme bilgisi yok" if not sp else "fiyat yok"))
         return
     eq, free = money(R)
-    n = math.floor(min(eq / SLOT, free) * 0.97 * lev / px / sp["ctVal"] / sp["lotSz"] + 1e-9) * sp["lotSz"]
+    n = math.floor(_share(eq, free, lev) * lev / px / sp["ctVal"] / sp["lotSz"] + 1e-9) * sp["lotSz"]
     if n < sp["minSz"]:
         _note(R, "risk", f"ENGEL {c} {name} (elle): borsanın en küçük işlemi için pay yetmiyor")
         return
     q_new = p["qty"] + n * sp["ctVal"]
     avg = (p["entry"] * p["qty"] + px * n * sp["ctVal"]) / q_new
     if cfg.get("ak"):
-        stop = avg * (1 - side * float(cfg.get("ak_sl") or 0.022))
+        stop = avg * (1 - side * lad_sl(lev, float(cfg.get("ak_sl") or 0.022)))
         tp = avg * (1 + side * float(cfg.get("ak_tp") or 0.035))
     else:
         stop, tp = float(p["stop"]), float(p["tp"])
+        if lev > HI:  # dar stop: eski stop yeni ortalamadan uzak kalırsa tasfiyenin gerisine düşer
+            stop = avg - side * min(abs(avg - stop), avg * lad_sl(lev, 1)) if side * (avg - stop) > 0 else stop
     if side * (avg - stop) / avg >= 0.8 / lev:
         _note(R, "risk", f"ENGEL {c} {name} (elle): eklenince stop {lev}x kaldıraçta tasfiyeye çok yakın kalır")
         return
@@ -952,7 +1018,7 @@ def _add_book(D, R, c, fill, got, sp):
     p.update(entry=(p["entry"] * p["qty"] + fill * q_add) / qty, qty=qty, contracts=p["contracts"] + got,
              margin=float(p.get("margin") or 0) + q_add * fill / lev)
     if lad_on(p):  # kademeler ve zirve yeni ortalamaya göre baştan (Simya ile aynı); hedef eşitlemede yeniden denetlenir
-        for x in ("pk", "lad", "c0", "ak_v"):
+        for x in ("pk", "lad", "c0", "ak_v", "hi_ok"):
             p.pop(x, None)
     try:
         D.protect(c, p["side"], p["stop"], p["tp"])
@@ -998,7 +1064,7 @@ def _add_pending(D, R, c):
             if alkac.on(desk="atilim") and c in R["pos"]:
                 q = R["pos"][c]
                 rr = alkac.rule("atilim")
-                q["stop"] = q["entry"] * (1 - q["side"] * rr["sl"])
+                q["stop"] = q["entry"] * (1 - q["side"] * lad_sl(q.get("lev"), rr["sl"]))
                 q["tp"] = q["entry"] * (1 + q["side"] * rr["tp"])
                 q.pop("trailed", None)
                 D.protect(c, q["side"], q["stop"], q["tp"])
@@ -1085,9 +1151,11 @@ def turn(D, R, cfg):
         if cfg.get("ak") and R.get("pos"):
             _ak_live(D, R, cfg)
         if cfg["on"] and not R["dead"] and R.get("pos"):
+            for c, p in list(R["pos"].items()):
+                _hi_fix(D, R, cfg, c, p)
             _ladder(D, R)
         if cfg.get("ak") and R.get("pos"):
-            K.ak_moves(D, R, lambda c: {"sl": cfg["ak_sl"], "tp": lad_tp(R["pos"][c], cfg["ak_tp"])}, lambda c, p: _reprot(D, R, c, p))
+            K.ak_moves(D, R, lambda c: {"sl": lad_sl(R["pos"][c].get("lev"), cfg["ak_sl"]), "tp": lad_tp(R["pos"][c], cfg["ak_tp"])}, lambda c, p: _reprot(D, R, c, p))
         elif not cfg.get("ak"):
             K.ak_off(R)
         if bar:
@@ -1212,7 +1280,7 @@ def step(state, S, N=None):
         return
     from . import port
     G = state.get("gspotr") if isinstance(state.get("gspotr"), dict) else {}
-    cfg["hold"] = port.why(state) or "portföy düşüş freni" if port.hold(state) or port.stopped(state) or (S or {}).get("stop_all") is True else ""
+    cfg["hold"] = port.why(state) or "portföy düşüş freni" if port.hold(state) or port.stopped(state) or (S or {}).get("stop_all") is True else "bütçe bu kaldıraç için az" if cfg.get("low") else ""
     try:
         from . import alkac
         if alkac.on(S, "atilim"):
@@ -1300,9 +1368,10 @@ def _levels(state, p):
     if not alkac.live(state, "atilim") or not p.get("entry"):
         return {"stop": p["stop"], "tp": p["tp"] if p["rule"] != "A" else None}
     r, sd, e = alkac.rule("atilim"), p["side"], p["entry"]
+    sl = lad_sl(p.get("lev"), r["sl"])
     pick = max if sd > 0 else min
     far = min if sd > 0 else max
-    return {"stop": pick(e * (1 - sd * r["sl"]), p["stop"] or e * (1 - sd * r["sl"])), "tp": far(e * (1 + sd * lad_tp(p, r["tp"])), p["tp"] or e * (1 + sd * r["tp"]))}
+    return {"stop": pick(e * (1 - sd * sl), p["stop"] or e * (1 - sd * sl)), "tp": far(e * (1 + sd * lad_tp(p, r["tp"])), p["tp"] or e * (1 + sd * r["tp"]))}
 
 
 def _lad_pub(p):

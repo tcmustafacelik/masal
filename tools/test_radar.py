@@ -53,11 +53,11 @@ for _ in range(4000):
     lev, sl = rnd.choice(T.LEVS), rnd.choice((0, 50, 125, 5, 3))
     sp = {"ct": rnd.choice((.01, .1, 1, 10)), "lot": rnd.choice((.01, .1, 1)), "lev": sl}; sp["min"] = sp["lot"]
     px = rnd.choice((.05, 1, 60, 800, 1500, 48000)); at = px * rnd.uniform(.001, .03); P = [{"sym": f"X{i}", "margin": rnd.uniform(1, 5), "pnl": rnd.uniform(-1, 1)} for i in range(rnd.randrange(5))]
-    eq = rnd.uniform(5, 60); L = min(lev, max(1, int(sl or lev))); free = max(0.0, eq - sum(p["margin"] + p["pnl"] for p in P))
-    want = "stop" if T.S_ATR * at / px >= 0.8 / L else "pay" if T.math.floor(min(eq / T.SLOT, free) * 0.97 * L / px / sp["ct"] / sp["lot"] + 1e-9) * sp["lot"] < sp["min"] else ""
-    H2.append([lev, sp, {"px": px, "atr": at}, P, eq, want])
-k2 = "let SET,R,S={};const DN_SP={},dnSet=()=>SET,dnR=()=>R,kmSt=()=>({lev:{cross_ok:S.cr}}),banAll=()=>[],banKey=x=>x;" + fn("dnRadNo") + """
-const H=JSON.parse(require('fs').readFileSync(0,'utf8'));const o=H.map(([lev,sp,x,P,eq])=>{SET={lev};DN_SP.A=sp;R={equity:eq,positions:P};return dnRadNo('A',1,x)});
+    eq = rnd.uniform(5, 60); auto = rnd.random() < .5; L = T.lev_for({'lev': lev, 'lev_auto': auto}, at / px, sl); free = max(0.0, eq - sum(p["margin"] + p["pnl"] for p in P))
+    want = "stop" if T.lad_sl(L, T.S_ATR * at / px) >= 0.8 / L else "pay" if T.math.floor(T._share(eq, free, L) * L / px / sp["ct"] / sp["lot"] + 1e-9) * sp["lot"] < sp["min"] else ""
+    H2.append([{'lev': lev, 'lev_auto': auto}, sp, {"px": px, "atr": at}, P, eq, want])
+k2 = "const DN_HI=20,dnSl=(l,b)=>l<=20?b:Math.min(b,.7*(1/l-(l<=50?.0065:.004)-.001));let SET,R,S={};const DN_SP={},dnSet=()=>SET,dnR=()=>R,DN_LADLEV=10,DN_LV=[1,2,3,5,10,20,30,40,50,60,70,80,90,100],kmSt=()=>({lev:{cross_ok:S.cr}}),banAll=()=>[],banKey=x=>x;" + js[js.index("const DN_LEVK"):js.index("const dnCoinLev")] + fn("dnRadNo") + """
+const H=JSON.parse(require('fs').readFileSync(0,'utf8'));const o=H.map(([lev,sp,x,P,eq])=>{SET=lev;DN_SP.A=sp;R={equity:eq,positions:P};return dnRadNo('A',1,x)});
 SET={lev:1};R={equity:1e6,positions:[]};S.gspotr={positions:[{sym:'A'}]};const x={px:1,atr:.001};DN_SP.A={ct:1,lot:1,min:1,lev:0};
 const g=[dnRadNo('A',-1,x),dnRadNo('A',1,x)];S.cr=true;g.push(dnRadNo('A',-1,x));console.log(JSON.stringify([o,g]))"""
 o2, g2 = json.loads(subprocess.run(["node", "-e", k2], input=json.dumps(H2), capture_output=True, text=True, check=True).stdout)
