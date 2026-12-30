@@ -67,7 +67,8 @@ class Okx:
     def req(s, m, path, body=None, _try=0):
         u, q = path.split("?")[0], dict(x.split("=") for x in path.split("?")[1].split("&")) if "?" in path else {}
         s.calls.append((m, u, body))
-        c = (body or q).get("instId", "").split("-")[0] if isinstance(body or q, dict) else ""
+        src = body if isinstance(body, dict) else q
+        c = src.get("instId", "").split("-")[0] if isinstance(src, dict) else ""
         fl = s.fail.get(u)
         if fl == "drop":
             raise OSError("bağlantı")
@@ -99,11 +100,20 @@ class Okx:
             fee, mg = no * .0005, no / s.lev[c]
             if fee + mg > s.t + 1e-9:
                 raise RuntimeError("1: All operations failed 51008 bakiye yetersiz")
-            assert c not in s.pos, "aynı coinde ikinci pozisyon"
             s.t -= fee + mg
-            s.pos[c] = {"n": sd * n, "avg": px, "m": mg, "lev": s.lev[c], "ts": int(time.time() * 1000), "r": -fee}
-            a = b["attachAlgoOrds"][0]
-            s.algo[c] = {"sl": float(a["slTriggerPx"]), "tp": float(a["tpTriggerPx"])}
+            if c in s.pos:  # elle ekleme: aynı yön, ortalama yenilenir
+                p = s.pos[c]
+                assert (p["n"] > 0) == (sd > 0), "ekleme ters yön"
+                q0, q1 = abs(p["n"]), abs(p["n"]) + n
+                p["avg"] = (p["avg"] * q0 + px * n) / q1
+                p["n"] = (1 if sd > 0 else -1) * q1
+                p["m"] += mg
+                p["r"] -= fee
+            else:
+                s.pos[c] = {"n": sd * n, "avg": px, "m": mg, "lev": s.lev[c], "ts": int(time.time() * 1000), "r": -fee}
+            if b.get("attachAlgoOrds"):
+                a = b["attachAlgoOrds"][0]
+                s.algo[c] = {"sl": float(a["slTriggerPx"]), "tp": float(a["tpTriggerPx"])}
             o = {"ordId": str(s.n), "instId": b["instId"], "clOrdId": b.get("clOrdId"), "state": "filled", "avgPx": str(px), "accFillSz": str(n), "reduceOnly": "false",
                  "fillTime": str(int(time.time() * 1000))}
             s.orders.append(o)
@@ -123,6 +133,10 @@ class Okx:
             return [{}]
         if u.endswith("/order-algo"):
             s.algo[c] = {"sl": float(b["slTriggerPx"]), "tp": float(b.get("tpTriggerPx") or 0)}
+            return [{}]
+        if u.endswith("/cancel-algos"):
+            for row in body or []:
+                s.algo.pop(str(row.get("instId") or "").split("-")[0], None)
             return [{}]
         if u.endswith("/close-position"):
             if c in s.pos:
@@ -168,7 +182,7 @@ T.threading = type("t", (), {"Thread": _Th})
 
 def fresh(fund=100.0, trade=0.0, on=True, **kw):
     B["x"] = Okx(fund, trade)
-    T._W.update(t=None, R=None, cfg=None, pub="", sync=0.0, orph=0.0, held=False)
+    T._W.update(t=None, R=None, cfg=None, pub="", sync=0.0, orph=0.0, held=False, cmds=[])
     T._W["try"] = 0.0
     T.FREE["v"] = 0.0
     G._LEV_SET.clear(), G._ORPH.clear()

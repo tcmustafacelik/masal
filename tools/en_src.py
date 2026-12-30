@@ -2814,6 +2814,35 @@ for _s, _v in (
 ):
     EN.setdefault(_s, _v)
 
+# 1.214.0 Atılım elle işlem ve ortak masa ekranı
+for _s, _v in (
+    ("Elle açmak için satırdaki UZUN ya da KISA.", "To open by hand, use LONG or SHORT on the row."),
+    ("Al-kaç açık: giriş yine 15 dk mum kapanınca bakılır; çıkış kâr %3,5, zarar %2,2, en çok 16 saat, anlık fiyatta da kapanır.", "Quick exit is on: entries are still checked when the 15-minute candle closes; exit is profit 3.5%, loss 2.2%, at most 16 hours, and also on the live price."),
+    ("Bot 15 dakikada bir, mum kapanınca karar verir.", "The bot decides every 15 minutes, when the candle closes."),
+    ("Al-kaç çıkışı geçerli; ", "Quick-exit rules apply; "),
+    ("eski çıkış testinde", "in the old exit test"),
+    ("Kapatmak için satırı sola kaydır; grafiği görmek için dokun. Ekle aynı yön ve kaldıraçla yapılır.", "Swipe the row left to close; tap to see the chart. Add uses the same side and leverage."),
+    ("Al-kaç: zarar %2,2 · kâr %3,5 · en çok 16 saat. Borsadaki stop da durur.", "Quick exit: loss 2.2% · profit 3.5% · at most 16 hours. The exchange stop stays in place."),
+    ("Bot kendi kuralıyla yönetir: borsa stopu, hedef ve süre.", "The bot manages it with its own rule: exchange stop, target and time."),
+    ("Piyasa fiyatından kapanır. Aynı mumda bu coin yeniden açılmaz.", "Closes at the market price. This coin is not opened again on the same candle."),
+    ("Aynı yön ve kaldıraçla bir giriş payı eklenir; ortalama yenilenir, koruma pozisyonun tamamına kurulur.", "Adds one entry share at the same side and leverage; the average is updated and protection covers the whole position."),
+    ("Al-kaç açık: bot kâr %3,5, zarar %2,2 veya 16 saatte kapatır. Borsada 4 ATR stop ve 8 ATR hedef de kurulur.", "Quick exit is on: the bot closes at profit 3.5%, loss 2.2% or after 16 hours. A 4 ATR stop and an 8 ATR target are also placed on the exchange."),
+    ("Açtıktan sonra bot kendi kuralıyla yönetir: 4 ATR stop, 8 ATR hedef, 24 saat.", "After opening, the bot manages it with its own rule: 4 ATR stop, 8 ATR target, 24 hours."),
+    ("kapatma isteği gönderildi", "close request sent"),
+    ("ekleme isteği gönderildi", "add request sent"),
+    ("açma isteği gönderildi", "open request sent"),
+    ("Atılım'da açık değil", "is not open on Atılım"),
+    ("Atılım'da açık değil; ekleme yalnız açık pozisyona yapılır", "is not open on Atılım; add works only on an open position"),
+    ("Şu an eklenemez:", "Cannot add now:"),
+    ("boş teminat yetmiyor", "free margin is not enough"),
+    ("pozisyona ekle", "add to position"),
+    ("Eklenebilir", "Can add"),
+    ("Stop / hedef", "Stop / target"),
+    ("Kapat", "Close"),
+    ("Pozisyona ekle", "Add to position"),
+):
+    EN.setdefault(_s, _v)
+
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     bad = [k for k in EN if _re.fullmatch(r"[\s{}0-9·/:()\-]*", k)]  # yalnız yer tutucudan oluşan anahtar her şeyi çevirir

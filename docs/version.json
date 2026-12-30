@@ -1,12 +1,21 @@
 {
-  "version": "1.213.2",
-  "date": "2026-12-29",
+  "version": "1.214.0",
+  "date": "2026-12-30",
   "notes": [
-    "Kapatılan masa Al-kaç turunda yeniden açılmaz.",
-    "Çevrimdışı uyarı aynı kayıtta da görünür; Atılım kalan zararı botun %95 sınırıyla yazar.",
-    "Al-kaç Futures çıkışı bölünme ve elle stop tutuşunu bekler."
+    "Atılım pozisyonu elle kapatılır, eklenir ve radardan açılır.",
+    "Atılım ekranı öteki masalarla aynı düzende; tutarların TL karşılığı görünür.",
+    "Al-kaç açıkken Atılım çıkış yazısı kâr, zarar ve süre kuralını söyler."
   ],
   "history": [
+    {
+      "version": "1.214.0",
+      "date": "2026-12-30",
+      "notes": [
+        "Atılım pozisyonu elle kapatılır, eklenir ve radardan açılır.",
+        "Atılım ekranı öteki masalarla aynı düzende; tutarların TL karşılığı görünür.",
+        "Al-kaç açıkken Atılım çıkış yazısı kâr, zarar ve süre kuralını söyler."
+      ]
+    },
     {
       "version": "1.213.2",
       "date": "2026-12-29",
@@ -114,14 +123,6 @@
         "Ekran tutarlılığı: parası yetmeyen Spot \"para yetersiz\" yazar, kapanış sayıları aynı hesapla, Hisse sekmesi kuruşlu",
         "Atılım: test sonucu gerçek ücret ve temkinli hesap aralığıyla, en büyük düşüşle birlikte",
         "Simya toplamı hangi tarihten beri sayıldığını yazar"
-      ]
-    },
-    {
-      "version": "1.209.3",
-      "date": "2026-12-28",
-      "notes": [
-        "Atılım: temkinli test sonucunun yanında gerçeğe yakın maliyetli sonuç da yazar",
-        "Atılım: OKX'in senden aldığı gerçek işlem ücreti ekranda"
       ]
     }
   ]

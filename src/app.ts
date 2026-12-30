@@ -1,4 +1,4 @@
-const APP_VERSION='1.213.2';
+const APP_VERSION='1.214.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -832,7 +832,7 @@ const jobSave = () => localStore('masal_jobs', JSON.stringify(JOBS));
 const jobOf = (d: string) => JOBS.find(j => j.desk === d && !j.end);
 function jobAdd(j: Job) {JOBS = [...JOBS.filter(x => !(x.desk === j.desk && (j.desk === 'meme' || x.sym === j.sym))), j].slice(-4); jobSave()}
 function jobEnd(J: Job|undefined, st: number, err?: string) {if (!J) return; J.st = st; J.end = Date.now(); if (err) J.err = err.slice(0, 90); jobSave()}
-const jobLogs = (d: string): any[] => (d === 'lev' ? [...((S as any)?.lev?.log || []), ...((S as any)?.levr?.log || [])] : (S as any)?.gspotr?.log || []).filter((l: any) => Array.isArray(l));
+const jobLogs = (d: string): any[] => (d === 'lev' ? [...((S as any)?.lev?.log || []), ...((S as any)?.levr?.log || [])] : d === 'deneme' ? ((S as any)?.denr?.log || []) : (S as any)?.gspotr?.log || []).filter((l: any) => Array.isArray(l));
 function jobStart(desk: string, sym: string, n: string, run: string) {
   jobAdd({desk, sym, n, ts: Date.now(), st: 1, seen: jobLogs(desk).reduce((m: number, l: any) => Math.max(m, +l[0] || 0), 0), steps: [['İstek', ''], ['Kontrol ve emir', run]]}); renderDeck();
 }
@@ -844,9 +844,10 @@ function jobStep(J: Job) {
   if (Date.now() - J.ts > 240000) return no('sonuç gelmedi; bot notlarına bak');
   for (const l of jobLogs(J.desk).filter((l: any) => +l[0] > J.seen).sort((a: any, b: any) => +a[0] - +b[0])) {
     const t = String(l[2]), bad = (J.desk === 'lev' ? new RegExp(`^(?:ENGEL ${s} \\S+ \\(elle\\)|GERÇEK (?:EKLEME )?ENGEL ${s}(?: \\S+)?|GERÇEK ${s} (?:eklenemedi|açılamadı)): (.+)$`)
+      : J.desk === 'deneme' ? new RegExp(`^ENGEL ${s}(?: \\S+)? \\(elle\\): (.+)$`)
       : new RegExp(`^(?:${s}: elle alım yapılmadı ·|ENGEL ${s}:|HATA alım ${s}:) (.+)$`)).exec(t);
     if (bad) return no(bad[1]);
-    if (new RegExp(J.desk === 'lev' ? `^GERÇEK (?:AÇ|EKLE) ${s}[ :]` : `^AL ${s} `).test(t)) {jobEnd(J, 1); return toast(`${J.n} · emir gerçekleşti`)}
+    if (new RegExp(J.desk === 'lev' ? `^GERÇEK (?:AÇ|EKLE) ${s}[ :]` : J.desk === 'deneme' ? `^(?:AÇ|EKLE) ${s} |^Kapatma emri ${s} ` : `^AL ${s} `).test(t)) {jobEnd(J, 1); return toast(`${J.n} · emir gerçekleşti`)}
   }
 }
 function jobCard(desk: string, stk?: boolean): string {
@@ -1164,7 +1165,7 @@ document.addEventListener('click', async e => {
   const b = (e.target as HTMLElement).closest?.('[data-desk]') as HTMLButtonElement; if (!b) return;
   if (!token) { toast('Önce Ayarlar\'dan GitHub bağlantısını kur'); return; }
   const desk = b.dataset.desk, sym = b.dataset.sym, lbl = b.textContent; DESK_BUSY[desk + ':' + sym] = Date.now(); swOpen = ''; {const r = b.closest('.swr'); if (r) {r.classList.remove('open', 'drag', 'sx'); r.classList.add('busy')}} b.disabled = true; // satır yerine döner, 'Kapanıyor' rozetiyle bekler if (b.classList.contains('swb')) b.innerHTML = '<i class="spn"></i>Gönderildi'; else b.textContent = 'Gönderildi…';
-  const req = {id: 'c' + Date.now().toString(36), ts: Date.now(), desk, act: desk === 'lev' ? 'close' : 'sell', sym};
+  const req = {id: 'c' + Date.now().toString(36), ts: Date.now(), desk, act: desk === 'lev' || desk === 'deneme' ? 'close' : 'sell', sym};
   const ok = await cloudPatch(o => { (o as any).desk_cmd = [...((o as any).desk_cmd || []).filter((r: any) => r.id !== req.id && Date.now() - (r.ts || 0) < 600000), req]; }, 'Masa komutu: ' + desk + ' ' + sym);
   toast(ok ? 'İstek gönderildi; bot birkaç saniyede piyasa fiyatından kapatır' : 'İstek gönderilemedi, tekrar dene', ok ? '' : patchWhy());
   // kaydırılan satır geri kayar ("Kapanıyor" durumu satırın kendisinde görünür); başka satır açıldıysa ona dokunulmaz
@@ -2034,6 +2035,9 @@ document.addEventListener('click',e=>{
   if(el.closest('.swr.open'))return;
   const c=el.querySelector<HTMLElement>('[data-coin]');if(!c)return;
   const pf=(v: number)=>nf(v,v>=100?2:v>=1?4:Math.min(8,2-Math.floor(Math.log10(v||1))));
+  if(el.closest('#denv')){const b=sym(c.dataset.coin),p: any=(((S as any)?.denr?.positions)||[]).find((x: any)=>x.sym===b);
+    openCoin(c.dataset.coin,'sw',p?[[+p.entry,'Giriş','#3B6FD8'],[+p.stop,'Stop','#C9473F'],...(p.tp!=null?[[+p.tp,'Hedef','#178A5B'] as [number,string,string]]:[])]:[],
+      p?[['Pozisyon',`${p.side} ${p.lev||''}x · teminat ${U(+p.margin||0,2)}`],['Kâr/zarar',`${p.pnl<0?'−':'+'}${U(Math.abs(+p.pnl||0),2)}${pTL(+p.pnl||0)}`]]:undefined,p?['Ekle',()=>openDnAdd(b)]:undefined);return}
   if(el.closest('#futBody,#viopBody')){const b=sym(c.dataset.coin),p: any=(((S as any)?.levr?.positions)||[]).find((x: any)=>x.sym===b);
     openCoin(c.dataset.coin,'sw',p?[[+p.entry,'Giriş','#3B6FD8'],[+p.stop,'Stop','#C9473F'],[+p.tp,'Hedef','#178A5B']]:[],
       p?[['Pozisyon',`${p.side} ${p.lev||''}x · teminat ${U(+p.margin||0,2)}`],['Kâr/zarar',`${p.pnl<0?'−':'+'}${U(Math.abs(+p.pnl||0),2)}`]]:undefined,p?['Ekle',()=>openLevAdd(b)]:undefined);return}
@@ -2371,7 +2375,8 @@ swipeBox(document.getElementById('gspotBody'),b=>{if(b.dataset.nb)openGBuy(b.dat
 swipeBox(document.getElementById('memeBody'),b=>{if(b.dataset.sell)mmSell(b.dataset.sell)}); // Simya: sola kaydır → Sat
 swipeBox(document.getElementById('viopBody'),()=>{});
 // Pozisyona elle ekleme: satırdaki görünür "Ekle" düğmesi (Futures ve Hisse); satıra dokunmak grafiği açmaya devam eder
-document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest<HTMLElement>('.ladd');if(!b)return;e.preventDefault();e.stopPropagation();if(b.dataset.mm!=null){if(typeof mmBuy==='function')mmBuy(b.dataset.mm)}else if(b.dataset.g)openGBuy(b.dataset.g);else openLevAdd(b.dataset.add||'')},true); // Hisse: Kapat masa komutu (data-desk), satırın kendi düğmesi
+document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest<HTMLElement>('.ladd');if(!b)return;e.preventDefault();e.stopPropagation();if(b.dataset.mm!=null){if(typeof mmBuy==='function')mmBuy(b.dataset.mm)}else if(b.dataset.g)openGBuy(b.dataset.g);else if(b.dataset.dnadd)openDnAdd(b.dataset.dnadd);else openLevAdd(b.dataset.add||'')},true); // Hisse: Kapat masa komutu (data-desk), satırın kendi düğmesi
+swipeBox(document.getElementById('denv'), b => {if (b.dataset.dnclose && typeof openDnClose === 'function') openDnClose(b.dataset.dnclose)}); // Atılım: Kapat önce onay sayfası
 swipeBox(document.getElementById('futBody'),b=>{if(b.dataset.nb)openLevOpen(b.dataset.nb,+b.dataset.ls||1)}); // Futures: "Kapat" masa komutu (data-desk), izlenen coinde "Aç"
 swipeBox(document.getElementById('now'),b=>{if(b.dataset.nb)openBuy(b.dataset.nb)}); // Spot adayları: sola kaydır → Al
 swipeBox(document.getElementById('setForm'),b=>{const d=BAN_DESK[STAB],v=b.dataset.unban;if(!d||v==null)return;banSet(draft,banKey(v),false);swOpen='';renderForm()});
