@@ -48,7 +48,7 @@ function dnEntry(home?: boolean): string {
 }
 function showDen(on: boolean) {
   if (!on && DN_ON && OF_OV) {ofBack(); return} // Canlı Ofis'ten açıldıysa oraya dönülür
-  DN_ON = on; overlayView(on); document.getElementById('mainv').hidden = on; document.getElementById('denv').hidden = !on;
+  DN_ON = on; overlayView(on); mainShow(on); document.getElementById('denv').hidden = !on;
   document.querySelector('header').hidden = on; scrollTo(0, 0);
   clearInterval(DN_T); if (on) {DN_D = null; dnDraw(); dnCandles(); dnRadar(); DN_T = setInterval(() => {dnCandles(); dnRadar()}, 2500)} else pollMarket();
 }

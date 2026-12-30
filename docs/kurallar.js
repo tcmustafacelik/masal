@@ -161,7 +161,7 @@ function showKural(on) {
     }
     KM_ON = on;
     overlayView(on);
-    document.getElementById('mainv').hidden = on;
+    mainShow(on);
     document.getElementById('kuralv').hidden = !on;
     document.querySelector('header').hidden = on;
     scrollTo(0, 0);
@@ -336,19 +336,10 @@ function akStatus(desk) {
         return ['SAHİBİ KAPATTI', 'off'];
     if (P.hold && P.alkac)
         return ['AL-KAÇ SINIRI', 'hold'];
-    if (desk === 'spot' && typeof spotEmpty === 'function' && spotEmpty(S?.strategies?.live))
-        return ['PARA YOK', 'hold'];
-    if (desk === 'global') {
-        const G = typeof liveG === 'function' ? liveG(S?.gspotr) : S?.gspotr;
-        if (G && !(G.positions || []).length && typeof gReal === 'function' && gReal(G) < 5)
-            return ['PARA YOK', 'hold'];
-    }
-    if (desk === 'fut' || desk === 'hisse') {
-        const F = S?.levr;
-        if (F && !(F.positions || []).length && !(+F.funded > 0))
-            return ['PARA YOK', 'hold'];
-        if (levShort(desk === 'hisse' ? 'h' : 'k'))
-            return ['PARA YETMİYOR', 'hold'];
+    if (desk === 'spot' || desk === 'global' || desk === 'fut' || desk === 'hisse') {
+        const l = deskLack(desk);
+        if (l)
+            return [l[1], 'hold'];
     }
     if (desk === 'simya') {
         const M = typeof mmR === 'function' ? mmR() : null, px = +M?.solpx || 0;

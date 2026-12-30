@@ -50,7 +50,7 @@ const hsBrk = (): string => {if (akOn('fut')) return `${hrs(akSaved('hisse', 'lo
 const hsIsStock = (s: string): boolean => {const r = (S as any)?.hsec?.r; return hsSet().list.includes(s) || HS_INS.some(i => i.s === s) || !!(r && Object.prototype.hasOwnProperty.call(r, s))};
 
 /** 1.196.0: ileriye dönük test artıda değilse bot yeni hisse girişini kapatır (bot: hisse_sec.allow); elle listede de geçerli, hisse.gate ile kapatılır */
-const hsHold = (): boolean => {if (akOn('fut')) return false; const v = hsSet(); return !!v.on && v.gate !== false && (S as any)?.hsec?.closed === true};
+const hsHold = (): boolean => {if (akOn('fut')) return false; const v = hsSet(); return !!v.on && v.gate !== false && (!(S as any)?.hsec || (S as any).hsec.closed === true)} // ölçüm hiç yoksa bot da açmaz (hisse_sec.allow);
 const hsFwd = (): string => {const f: any = (S as any)?.hsec?.fwd; return !f ? 'ilk test sürüyor' : f.err ? 'yapılamadı; yeniden denenecek' : `${f.pnl >= 0 ? '+' : '−'}%${nf(Math.abs(+f.pnl || 0), 1)} · ${+f.weeks || 0} hafta · ${+f.n || 0} işlem`};
 
 function renderHisse(): string {
@@ -61,7 +61,7 @@ function renderHisse(): string {
     [n > 0, 'Hisseler', n ? n + (v.isAuto ? ' hisse · otomatik seçim' : ' hisse seçili') : 'izlenecek hisseleri seç', 'hsPick'],
   ].map(([ok, t, s, id]) => `<button type="button" class="vistep${ok ? ' ok' : ''}" id="${id}"><span>${ic(ok ? 'i-check' : 'i-list')}</span><div><b>${t}</b><small>${s}</small></div>${ic('i-chev')}</button>`).join('')
     // Masa: açık/kapalı tek bakışta anlaşılsın diye anahtar düğme (yeşil AÇIK / gri KAPALI)
-    + `<button type="button" class="hson${v.on ? ' on' : ''}" id="hsOn"><span>${ic('i-power')}</span><div><b>Masa ${v.on ? 'AÇIK' : 'KAPALI'}</b><small>${v.on ? (hsHold() ? 'ileriye dönük test artıda değil; yeni otomatik giriş yok' : 'sinyal gelince işlem açar') : 'yeni işlem açmaz'}</small></div><i class="track"><i></i></i></button>`;
+    + `<button type="button" class="hson${v.on ? ' on' : ''}" id="hsOn"><span>${ic('i-power')}</span><div><b>Masa ${v.on ? 'AÇIK' : 'KAPALI'}</b><small>${v.on ? (hsHold() ? ((S as any)?.hsec ? 'ileriye dönük test artıda değil; yeni otomatik giriş yok' : 'ilk test bitmedi; yeni otomatik giriş yok') : 'sinyal gelince işlem açar') : 'yeni işlem açmaz'}</small></div><i class="track"><i></i></i></button>`;
   const tiles = n ? `<div class="hsgrid hsmine">${v.list.map((s: string) => hsTile(s, false)).join('')}</div>` : '';
   const info = `<div class="xfs"><div class="xinfo">
       <div class="hspct" id="hsPct" role="button">${ic('i-wallet')}<span>Hisse payı</span><b>${(() => {const p = hsPct(); return !v.on ? 'masa kapalı' : p ? `%${Math.round(p * 100)} · şu an ${U(futSplit()[1], 2)}` : 'Futures ile ortak'})()} ›</b></div>

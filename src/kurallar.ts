@@ -118,7 +118,7 @@ function kmStatus(who: string): [string, string] {
 
 function showKural(on: boolean) {
   if (!on && KM_ON && OF_OV) {ofBack(); return} // Canlı Ofis'ten açıldıysa oraya dönülür
-  KM_ON = on; overlayView(on); document.getElementById('mainv').hidden = on; document.getElementById('kuralv').hidden = !on;
+  KM_ON = on; overlayView(on); mainShow(on); document.getElementById('kuralv').hidden = !on;
   document.querySelector('header').hidden = on; scrollTo(0, 0);
   if (on) {kmDraw(); kmLoad(true)} else pollMarket();
 }
@@ -205,12 +205,7 @@ function akStatus(desk: string): [string, string] {
   if (desk === 'atilim' && st.deneme?.on !== true) return ['SAHİBİ KAPATTI', 'off'];
   if (desk === 'simya' && st.meme?.real !== true) return ['SAHİBİ KAPATTI', 'off'];
   if (P.hold && P.alkac) return ['AL-KAÇ SINIRI', 'hold'];
-  if (desk === 'spot' && typeof spotEmpty === 'function' && spotEmpty((S as any)?.strategies?.live)) return ['PARA YOK', 'hold'];
-  if (desk === 'global') {const G: any = typeof liveG === 'function' ? liveG((S as any)?.gspotr) : (S as any)?.gspotr;
-    if (G && !(G.positions || []).length && typeof gReal === 'function' && gReal(G) < 5) return ['PARA YOK', 'hold']}
-  if (desk === 'fut' || desk === 'hisse') {const F: any = (S as any)?.levr;
-    if (F && !(F.positions || []).length && !(+F.funded > 0)) return ['PARA YOK', 'hold'];
-    if (levShort(desk === 'hisse' ? 'h' : 'k')) return ['PARA YETMİYOR', 'hold']}
+  if (desk === 'spot' || desk === 'global' || desk === 'fut' || desk === 'hisse') {const l = deskLack(desk); if (l) return [l[1], 'hold']} // öteki ekranlarla aynı söz
   if (desk === 'simya') {const M: any = typeof mmR === 'function' ? mmR() : null, px = +M?.solpx || 0;
     const free = M && px > 0 ? Math.max(0, (+M.sol || 0) - 0.02) * px : +M?.value || 0;
     if (M && free < 1) return ['PARA YOK', 'hold']}

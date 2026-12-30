@@ -59,7 +59,7 @@ function ofDesks() {
     const fd = F?.dead ? ['Zarar sınırında durdu', `<span>Durdu:</span> <span>${escH(F.dead)}</span>`] : F?.halt ? day : s.lev?.halt ? ['Günlük zarar sınırı', 'Sinyal motoru günlük zarar sınırında; bugün yeni işlem yok', 'BUGÜN DURDU'] : null;
     const ort = (a, t) => a && [a[0], `${a[1]}<br><span>${t}</span>`, a[2] || ''];
     const fe = F && !(+F.funded > 0) && !fp.length ? ['Masada para yok', 'Masada para yok; hata ya da zarar değil'] : null;
-    const nd = (k) => { const v = levShort(k); return v ? ['Para yetmiyor', `En küçük işlem için masada en az ${U(v, 0)} olmalı`] : null; };
+    const nd = (k) => { const v = levShort(k); return v ? ['Para yetersiz', `En küçük işlem için masada en az ${U(v, 0)} olmalı`] : null; };
     add('fut', 'Futures', 'i-layers', 'var(--violet)', 'fut', 'kyen', { has: !!F, off: fo, old: old(F), pos: pn(fp.filter(p => !isStk(p.sym))), idle: 'OKX Global vadeli · kripto sinyali aranıyor', err: F?.err, dead: ort(fd, 'Sınır Hisse masasıyla ortak'),
         rest: all || (akOn('fut') ? fe || nd('k') : (s.kyen?.closed === true ? ['Kural testi kapalı tutuyor', 'Futures kuralı testte artıda değil ya da sınanıyor: yeni kripto girişi yok'] : fe || nd('k'))) });
     const hv = hsSet(), hp = fp.filter(p => isStk(p.sym));
@@ -180,7 +180,7 @@ function showOfis(on) {
     OF_ON = on;
     OF_RET = OF_OV = false;
     overlayView(on);
-    document.getElementById('mainv').hidden = on;
+    mainShow(on);
     document.getElementById('ofisv').hidden = !on;
     document.querySelector('header').hidden = on;
     clearInterval(OF_T);
@@ -218,9 +218,9 @@ function ofGo(k) {
         showDen(true);
     else {
         VIEW = { spot: 'spot', gspot: 'gspot', fut: 'fut', hisse: 'viop', simya: 'meme' }[k] || 'home';
-        document.getElementById('mainv').hidden = false;
         document.querySelector('header').hidden = false;
         overlayView(false);
+        mainShow(false);
     }
     OF_RET = true;
     OF_OV = k === 'kural' || k === 'atilim';

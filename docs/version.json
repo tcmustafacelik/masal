@@ -1,10 +1,17 @@
 {
-  "version": "1.221.2",
+  "version": "1.222.0",
   "date": "2026-12-30",
   "notes": [
-    "Oturum sonunda GitHub hata verirse botun son kaydı kaybolmasın diye 2 dakikaya kadar yeniden gönderilir"
+    "Para yetmeyen ya da testin kapattığı masa her ekranda bunu yazar; pencere kapanınca bir an Spot görünmez; Al-kaç bilgisi uyarı sayılmaz"
   ],
   "history": [
+    {
+      "version": "1.222.0",
+      "date": "2026-12-30",
+      "notes": [
+        "Para yetmeyen ya da testin kapattığı masa her ekranda bunu yazar; pencere kapanınca bir an Spot görünmez; Al-kaç bilgisi uyarı sayılmaz"
+      ]
+    },
     {
       "version": "1.221.2",
       "date": "2026-12-30",
@@ -106,13 +113,6 @@
       "date": "2026-12-30",
       "notes": [
         "Al-kaç girişi saatlik yüksek ve hacimle ölçülen kurala uydu; ters pozisyon, haber ve kullanım payı yeni alımı keser."
-      ]
-    },
-    {
-      "version": "1.215.2",
-      "date": "2026-12-30",
-      "notes": [
-        "Al-kaç kırılımı saatlik mumla ölçülen kurala indi; haber, eşitleme ve ters pozisyon kapıları yeni alımı keser."
       ]
     }
   ]

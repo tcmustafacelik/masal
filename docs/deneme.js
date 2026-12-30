@@ -49,7 +49,7 @@ function showDen(on) {
     }
     DN_ON = on;
     overlayView(on);
-    document.getElementById('mainv').hidden = on;
+    mainShow(on);
     document.getElementById('denv').hidden = !on;
     document.querySelector('header').hidden = on;
     scrollTo(0, 0);

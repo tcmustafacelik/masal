@@ -50,7 +50,7 @@ function ofDesks(): OfD[] {
   const fd: string[] | null = F?.dead ? ['Zarar sınırında durdu', `<span>Durdu:</span> <span>${escH(F.dead)}</span>`] : F?.halt ? day : s.lev?.halt ? ['Günlük zarar sınırı', 'Sinyal motoru günlük zarar sınırında; bugün yeni işlem yok', 'BUGÜN DURDU'] : null; // motorun kendi günlük sınırı (kaldirac._daily) gerçek masadan ayrı dolabilir
   const ort = (a: string[] | null, t: string) => a && [a[0], `${a[1]}<br><span>${t}</span>`, a[2] || '']; // tek borsa hesabı: iki masa birlikte durur
   const fe: [string, string] | null = F && !(+F.funded > 0) && !fp.length ? ['Masada para yok', 'Masada para yok; hata ya da zarar değil'] : null;
-  const nd = (k: 'k'|'h'): [string, string] | null => {const v = levShort(k); return v ? ['Para yetmiyor', `En küçük işlem için masada en az ${U(v, 0)} olmalı`] : null};
+  const nd = (k: 'k'|'h'): [string, string] | null => {const v = levShort(k); return v ? ['Para yetersiz', `En küçük işlem için masada en az ${U(v, 0)} olmalı`] : null};
   add('fut', 'Futures', 'i-layers', 'var(--violet)', 'fut', 'kyen', {has: !!F, off: fo, old: old(F), pos: pn(fp.filter(p => !isStk(p.sym))), idle: 'OKX Global vadeli · kripto sinyali aranıyor', err: F?.err, dead: ort(fd, 'Sınır Hisse masasıyla ortak'),
     rest: all || (akOn('fut') ? fe || nd('k') : (s.kyen?.closed === true ? ['Kural testi kapalı tutuyor', 'Futures kuralı testte artıda değil ya da sınanıyor: yeni kripto girişi yok'] : fe || nd('k')))});
   const hv: any = hsSet(), hp = fp.filter(p => isStk(p.sym));
@@ -170,7 +170,7 @@ const ofEntry = (): string => ofLocked() ? '' : `<button type="button" class="ca
 function ofClear() {const b = document.getElementById('ofisBody') as any; b.innerHTML = ''; b._m = null}
 function showOfis(on: boolean) {
   OF_ON = on; OF_RET = OF_OV = false; overlayView(on);
-  document.getElementById('mainv').hidden = on; document.getElementById('ofisv').hidden = !on; document.querySelector('header').hidden = on;
+  mainShow(on); document.getElementById('ofisv').hidden = !on; document.querySelector('header').hidden = on;
   clearInterval(OF_T); if (on) {ofDraw(); scrollTo(0, OF_Y); OF_T = setInterval(ofTick, 5000)} else {OF_Y = 0; ofClear(); scrollTo(0, 0); pollMarket()}
   navSave();
 }
@@ -182,7 +182,7 @@ function ofGo(k: string) {
   if (ofLocked()) return;
   OF_Y = scrollY; OF_ON = false; clearInterval(OF_T); document.getElementById('ofisv').hidden = true; ofClear();
   if (k === 'kural') showKural(true); else if (k === 'atilim') showDen(true);
-  else {VIEW = ({spot: 'spot', gspot: 'gspot', fut: 'fut', hisse: 'viop', simya: 'meme'} as Record<string, string>)[k] || 'home'; document.getElementById('mainv').hidden = false; document.querySelector('header').hidden = false; overlayView(false)}
+  else {VIEW = ({spot: 'spot', gspot: 'gspot', fut: 'fut', hisse: 'viop', simya: 'meme'} as Record<string, string>)[k] || 'home'; document.querySelector('header').hidden = false; overlayView(false); mainShow(false)}
   OF_RET = true; OF_OV = k === 'kural' || k === 'atilim'; ofBar(); navSave();
 }
 /** Ofisten açılan ekran kapanıyor mu: öyleyse ofise dönülür (true) */
