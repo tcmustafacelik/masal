@@ -551,6 +551,8 @@ class _Mask:
                       r"|(?<![A-Za-z0-9])[+\-−]?\d[\d.,]*(?:e[+\-]?\d+)? (?=[A-Z0-9]*[A-Z])[A-Z0-9]{1,12}\b"  # "12.5 1INCH", "3 S", "1e-05 ETH"
                       r"|\d[\d.,]*(?:e[+\-]?\d+)?(?=\s?→\s?\d[\d.,]*(?:e[+\-]?\d+)?\s?(?:USDT|USDC|TL|EUR|sözleşme|kontrat))"  # "12.50 → 3.00 USDT": ilk sayının birimi yok
                       )
+    # borsanın İngilizce ret yazısı: "size: 120 contracts", "Available balance is 12.34"
+    ENG = _re.compile(r"((?:balance|available|size|amount)(?: usd[tc])?(?: is)?:? )[+\-−]?\d[\d.,]*(?:e[+\-]?\d+)?|()[+\-−]?\d[\d.,]*(?= (?:contracts?|usd[tc]|lamports)\b)", _re.I)
     # ([$€₺](?!\d): "AL G005 $5.00" yazısında coin adının sonundaki rakam "005 $" diye eşleşip asıl tutarı açıkta bırakmasın)
 
     def __init__(self, out):
@@ -560,7 +562,8 @@ class _Mask:
 
     @classmethod
     def mask(cls, s):
-        return cls.NUM.sub(lambda m: "•••" + ("" if m.group(0)[-1].isdigit() else " " + m.group(0).split()[-1].lstrip("0123456789.,+-−$€₺")), s)
+        s = cls.NUM.sub(lambda m: "•••" + ("" if m.group(0)[-1].isdigit() else " " + m.group(0).split()[-1].lstrip("0123456789.,+-−$€₺")), s)
+        return cls.ENG.sub(lambda m: (m.group(1) or "") + "•••", s)
 
     def write(self, s):
         s = str(s)

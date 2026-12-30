@@ -53,6 +53,20 @@ z = _Mask.mask(yaz(lambda: gspot._note({"log": []}, "info", "Kayıt borsaya gör
 chk("153" not in z and "100" not in z, f"kayıttaki bakiye {z!r}")
 chk(not any(x in y for x in ("0.5", "0.3", "1234", "1000", "100.1", "123", "300", "276")) and "ETH" in y and "0.51234" in R0["log"][0][2], f"eşleştirme notu {y!r}")
 
+# 1.221.1: Spot'un eşleştirme notu ve borsanın İngilizce ret yazısı
+from bot import live as LV
+LP = LV.LivePortfolio.__new__(LV.LivePortfolio)
+LP.log = []
+for s, gizli in (("OKX'te ETH kalmamış (kayıtta 0.51234); pozisyon kayıttan çıkarıldı.", ("0.5",)),
+                 ("OKX'te PEPE 1.25e+06, kayıtta 3.5e+06 görünüyordu; miktar düzeltildi", ("1.25", "3.5", "e+06"))):
+    y = _Mask.mask(yaz(lambda: LP._note(0, s)))
+    chk(not any(g in y for g in gizli) and "kayıt" in y and LP.log[-1][1] == s, f"Spot eşleştirme {y!r}")
+y = _Mask.mask(yaz(lambda: LP._note(0, "SAT ETH 5,00 TL · fiyat 3400,5 · sonuç +1,00 TL")))
+chk("3400,5" in y and "5,00" not in y, f"Spot satışı {y!r}")
+for s, gizli in (("current order size: 120 contracts, position 40 contracts", ("120", "40")), ("Your available balance is 12.34", ("12.34",)),
+                 ("Available: 12.34", ("12.34",)), ("Balance: 1.2e-05", ("1.2", "e-05")), ("Available USDT: -12.34", ("12.34",))):
+    chk(not any(g in _Mask.mask(s) for g in gizli), f"borsa yazısı {_Mask.mask(s)}")
+
 # 3) sinyal gelip alınmayınca sebep saatte bir kez, durum yalnız değişince
 config.CROSS_OK = False
 alkac.fix({"alkac": {"on": True, "fix": 1, "desk_fix": 1}})
@@ -125,6 +139,15 @@ for l, st, w in ((L(oda=False), None, "Spot ENGEL ZZZ: masanın kullanım payı 
                  (L(yen_hold=True), None, "kapalı · yenileyici kapalı tutuyor")):
     y = spo(l, st)
     chk(y.count(w) == 1 and not l.s["positions"] and "10.0" not in y, f"Spot {w}: {y!r}")
+l = L()
+l.risk = {"trade_size": 6}
+y = spo(l)
+chk(l.n == 0 and "alım tutarı 10 TL'nin altında" in y, f"Spot küçük tutar {y!r}")
+l = L()
+l.risk = {"trade_size": 9.996}
+spo(l)
+chk(l.n == 1, "9,996 TL yuvarlanınca 10: eskisi gibi alınır")
+chk(_Mask.mask("ETH-USDT 3400,5 · HTTP 429 · OKX 1/51008: x · 18:05") == "ETH-USDT 3400,5 · HTTP 429 · OKX 1/51008: x · 18:05", "fiyat ve kodlar açık")
 okx.SPREAD[I] = 1.0
 chk("alış satış farkı yüksek" in spo(L()), "Spot farkı")
 

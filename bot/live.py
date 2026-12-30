@@ -399,7 +399,7 @@ class LivePortfolio(Portfolio):
     def _note(self, ts, text):
         self.log.append([int(time.time() * 1000), text])
         del self.log[:-100]
-        print(text)
+        print(config.gizle(text) if "kayıtta " in text else text)  # "OKX'te ETH 0.31, kayıtta 0.51": miktarın birimi yok, maske görmez
 
     def _buy(self, ts, inst, price, amount, reason):
         if config.banned("spot", inst):

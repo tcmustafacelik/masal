@@ -1,12 +1,19 @@
 {
-  "version": "1.221.0",
+  "version": "1.221.1",
   "date": "2026-12-30",
   "notes": [
-    "Spot ve Global masasının alım, satış ve reddi günlükte izlenir; sinyal gelip alınmadıysa sebebi yazılır (tutarlar gizli)",
-    "Oturum sonunda botun nadiren çökmesine yol açabilecek hata giderildi",
-    "Al-kaç kuralı eskisine döndürülünce borsadaki stop beklemeden taşınır"
+    "Spot'ta bot dışında satılan coinin miktarı herkese açık günlükte gizlenir",
+    "Alım tutarı çok küçükse Spot sebebini günlüğe yazar"
   ],
   "history": [
+    {
+      "version": "1.221.1",
+      "date": "2026-12-30",
+      "notes": [
+        "Spot'ta bot dışında satılan coinin miktarı herkese açık günlükte gizlenir",
+        "Alım tutarı çok küçükse Spot sebebini günlüğe yazar"
+      ]
+    },
     {
       "version": "1.221.0",
       "date": "2026-12-30",
@@ -109,15 +116,6 @@
         "Kasalar yüzde aktarımı masa nakdini de sayar; alınan kadar bütçe düşer.",
         "Kurallar parasız masada PARA YOK yazar; ölçüm 180 gün olarak yazılır.",
         "Hisse 12 hisse ve Atılım ölçümü kayda geçti; kural kendiliğinden değişmedi."
-      ]
-    },
-    {
-      "version": "1.215.0",
-      "date": "2026-12-30",
-      "notes": [
-        "Kurallar, Ayarlar ve Kasalar Al-kaç açıkken botun gerçek kuralını ve paranın nerede durduğunu yazar.",
-        "Aynı mum koruması kayıtta durur; Al-kaç hatasında eski stratejiye dönülmez.",
-        "Bağımsız borsa okumaları birlikte sorulur; uygulama betikleri önceden iner."
       ]
     }
   ]

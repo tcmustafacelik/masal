@@ -208,7 +208,7 @@ def _note(G, kind, text, ts=None):
     if not G.get("scan"):
         # öteki masalar gibi günlükte izlensin: herkese açık, tutar ve coin miktarını loop._Mask gizler (birimine bakar).
         # Eşleştirme notu birimsiz miktar ve bakiye taşır: sayıları burada hepten gizlenir
-        print("[gspot]", re.sub(r"\d[\d.,]*(?:e[+\-]?\d+)?", "•••", text) if "→" in text or "(kayıtta" in text else text)
+        print("[gspot]", config.gizle(text) if "→" in text or "(kayıtta" in text else text)
     if kind in ("buy", "exit") and not G.get("scan"):
         G.setdefault("out", []).append([kind, text])  # telefona alım/satım bildirimi (step'te gönderilir)
 

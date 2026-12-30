@@ -213,6 +213,9 @@ def spot(live, series, state):
         except Exception:
             px = hourly[-1][1]
         amt = live._lot(0) if live.s.get("key") == "grid" else float((live.risk or {}).get("trade_size") or 0)
+        if round(amt, 2) < 10:  # live._buy bu tutarı sessizce geçer
+            engel("Spot", inst, bar, "alım tutarı 10 TL'nin altında (masadaki para ya da alım yüzdesi küçük)")
+            continue
         if not live._room(amt):
             engel("Spot", inst, bar, "masanın kullanım payı dolu")
             continue

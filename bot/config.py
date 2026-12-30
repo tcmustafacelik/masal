@@ -23,6 +23,7 @@ EXCLUDED = {"USDT", "USDC", "XAUT", "PAXG", "EURT", "DAI", "FDUSD", "TUSD", "PYU
             "EURC", "EUROC", "USD1", "BUSD", "USDP", "USDD", "TRY", "EUR", "WBTC", "STETH", "WETH", "BETH", "OKSOL"}
 
 import os as _os
+import re as _re
 BAR_MIN = int(_os.environ.get("MASAL_BAR_MIN", "15"))  # mum süresi (dakika): kararlar bu aralıkla verilir
 BAR = {15: "15m", 30: "30m", 60: "1H"}[BAR_MIN]
 BPH = 60 // BAR_MIN  # saatteki mum sayısı; göstergeler saat cinsinden aynı kalsın diye pencereler bununla çarpılır
@@ -143,6 +144,11 @@ def _tr_num(v, nd):
     """(işaret eksi mi, "0,32"): Türkçe ondalık virgül; yuvarlanınca sıfır olan değer eksi sayılmaz."""
     s = f"{abs(float(v)):.{nd}f}"
     return float(v) < 0 and float(s) != 0, s.replace(".", ",")
+
+
+def gizle(text):
+    """Herkese açık günlük için: yazıdaki bütün sayılar gizlenir (birimsiz miktar taşıyan eşleştirme notları)."""
+    return _re.sub(r"\d[\d.,]*(?:e[+\-]?\d+)?", "•••", text)
 
 
 def usdt(v, sign=False, nd=2):
