@@ -82,6 +82,7 @@ Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 6. (1.220.0'da yapıldı) Ters pozisyon izni ilgili iki masanın Al-kaç anahtarına bağlı.
 
 ## Bilinen sınırlar
+- Kurallar'da Al-kaç'ı KAPALI masaların eski kartları (`kmStatus`) masanın değil yenileyicinin durumunu yazar: "Hepsini durdur", fren ya da para eksikken de "İZLİYOR" görünebilir. 1.222.1 yalnız Al-kaç kartlarını düzeltti. Yalnız yazı.
 - Spot'un defter tutulmadan önceki sonucu kayıtta yok; Spot toplamına girmez. Global'in eski satışları masa toplamında durur.
 - Bot ekrana son 40 işlemi gönderir; listeler daha eskisini göstermez. Atılım sayımı artık özetteki kapanış sayısını kullanır.
 - Gerçek bakiye ve ayarlar şifreli: ekran görüntüsü olmadan görülemez.
