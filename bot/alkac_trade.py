@@ -32,6 +32,40 @@ def _fire(closes, look, mode):
 
 
 _SEEN = {}  # (masa, coin) -> son karar verilen mum. Aynı mumda kapanan coin yeniden alınmaz.
+_SEEN_MAX = 80
+_ST = {"v": None}
+
+
+def bind_seen(state):
+    """Yeniden başlamada aynı mum koruması kaybolmasın. Kayıt state.alkac.seen, en çok _SEEN_MAX."""
+    _ST["v"] = state if isinstance(state, dict) else None
+    bag = ((state or {}).get("alkac") or {}).get("seen") if isinstance(state, dict) else None
+    if not isinstance(bag, dict):
+        return
+    for k, v in bag.items():
+        if isinstance(k, str) and "|" in k:
+            desk, coin = k.split("|", 1)
+            try:
+                _SEEN[(desk, coin)] = int(v)
+            except (TypeError, ValueError):
+                pass
+
+
+def _remember(desk, coin, bar):
+    _SEEN[(desk, coin)] = bar
+    st = _ST["v"]
+    if not isinstance(st, dict):
+        return
+    A = st.get("alkac")
+    if not isinstance(A, dict):
+        A = st["alkac"] = {}
+    bag = A.get("seen")
+    if not isinstance(bag, dict):
+        bag = A["seen"] = {}
+    bag[f"{desk}|{coin}"] = int(bar)
+    if len(bag) > _SEEN_MAX:
+        for old in sorted(bag, key=lambda x: bag[x])[: len(bag) - _SEEN_MAX]:
+            bag.pop(old, None)
 
 
 def _bar(rows):
@@ -50,7 +84,7 @@ def _fresh(desk, coin, bar):
     key = (desk, coin)
     if _SEEN.get(key) == bar:
         return False
-    _SEEN[key] = bar
+    _remember(desk, coin, bar)
     return True
 
 
@@ -63,7 +97,7 @@ def _age_h(ts_ms, since):
 
 def spot(live, series, state):
     """Spot: kademe alımı yok. Eldeki coin kâr, zarar ya da sürede satılır; boş yerde kırılım alınır."""
-    if not alkac.on() or live.s.get("key") != "grid":
+    if not alkac.on():
         return
     live.s["ak"] = True
     r = alkac.rule("spot", state)
@@ -117,7 +151,7 @@ def spot(live, series, state):
             px = okx.ASK.get(inst) or closes[-1]
         except Exception:
             px = closes[-1]
-        amt = live._lot(0)
+        amt = live._lot(0) if live.s.get("key") == "grid" else float((live.risk or {}).get("trade_size") or 0)
         if live._buy(ts, inst, px, amt, "Al-kaç kırılım"):
             pos = live.s["positions"].get(inst)
             if pos:

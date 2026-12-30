@@ -3,7 +3,7 @@
  * Bir videoda anlatılan giriş fikirlerinin yorumu (bot/deneme.py): kendi bütçesi, kendi kaldıracı, kendi aç / kapa düğmesi.
  * Ayar: buluttaki şifreli ayarlarda "deneme"; kayıt: şifreli kutudaki "denr". Kapalı ve bütçesiz gelir; yalnız "Kaydet ve aç" ile başlar. */
 const DN_DEF = {on: false, budget: 0, lev: 3, brk: true, vwap: false, fund: false, stop_pct: 50, start: 0}, DN_MIN = 15;
-const dnMin = (lev?: number) => Math.round(DN_MIN * 3 / Math.max(1, +(lev || 3)) * 100) / 100;
+const dnMin = (lev?: number) => Math.max(DN_MIN, Math.round(DN_MIN * 3 / Math.max(1, +(lev || 3)) * 100) / 100);
 /** Geçmiş test (1.04–24.12.2026, 9 coin, gerçek fonlama, her alım ve satışta %0,1 ücret + kayma): seçili kurallar (b kırılım, v VWAP, f fonlama)
  *  → DN_LV sırasıyla kaldıraca göre [kayıp %, 90 günde paranın yarısını kaybetme olasılığı %,
  *  gerçeğe yakın maliyetle (%0,05 ücret + %0,01 kayma) sonuç %, aynı olasılık %, yolda en büyük düşüş %, temkinli hesapta en büyük düşüş %] */
@@ -219,7 +219,7 @@ function dnFormH(): string {
     <div class="dnl"><b>Bütçe</b><span>Global Fon hesabından geçer; en fazla bunu kaybedersin</span></div>
     <div class="dna"><input class="inp" id="dnAmt" type="text" inputmode="decimal" autocomplete="off" maxlength="9" placeholder="en az ${dnMin(d.lev)}" aria-label="Bütçe"><em>USDT</em></div>
     ${X.g_fund != null ? `<p class="dnn">Fon hesabında boşta: <b>${U(Math.max(0, +X.g_fund), 2)}</b>${+X.g_fund < dnMin(d.lev) ? '<span> · önce masayı açabilirsin; gelen para ona ayrılır</span>' : ''}</p>` : ''}
-    <div class="dnl"><b>Giriş kuralları</b><span>Birini ya da birkaçını seç; yüzde, geçmiş testin sonucu</span></div>
+    <div class="dnl"><b>Giriş kuralları</b><span>${typeof akOn === 'function' && akOn() ? 'Al-kaç açık: giriş bu kurallar, çıkış kâr %3,5 · zarar %2,2 · 16 saat' : 'Birini ya da birkaçını seç; yüzde, geçmiş testin sonucu'}</span></div>
     <div class="lvt dnr">${DN_RULE.map(([k, n, i, c, v]) => `<button type="button" class="k-${c}${d[k] ? ' on' : ''}" data-dnr="${k}"><i>${ic(i)}</i><b>${n}</b><small>${dnPc(v)}</small></button>`).join('')}</div>
     ${on.map(x => `<p class="dnn"><b>${x[1]}:</b> <span>${x[5]}</span></p>`).join('')}
     <div class="dnl"><b>Kaldıraç</b><span>Altındaki yüzde, seçtiğin kurallarla testin sonucu</span></div>
@@ -251,12 +251,12 @@ function dnLiveH(): string {
     <p class="hint" style="margin:6px 2px 0">Kapatmak için satırı sola kaydır; grafiği görmek için dokun. Ekle aynı yön ve kaldıraçla yapılır.</p>
     ${eqCard(r.equity_series, +r.funded || 0)}${dnTradesH()}
     <h2 class="mh">${ic('i-gear')}Ayarlar<span class="hsum">değiştirmek için önce kapat</span></h2>
-    <div class="card"><div class="kmd"><span>Bütçe</span><b>${U(+s.budget || 0, 2)}${usdTL(+s.budget || 0) ? ' · ' + usdTL(+s.budget || 0) : ''}</b></div><div class="kmd"><span>Kaldıraç</span><b>${s.lev}×</b></div><div class="kmd"><span>Giriş kuralları</span><b>${rl}</b></div>${r.fee != null ? `<div class="kmd"><span>OKX'in senden aldığı ücret</span><b>%${nf(+r.fee, 3)}</b></div>` : ''}<div class="kmd dnlast"><span>Zarar sınırı</span><b>%${s.stop_pct}</b></div></div>${dnTestH()}`;
+    <div class="card"><div class="kmd"><span>Bütçe</span><b>${U(+s.budget || 0, 2)}${usdTL(+s.budget || 0) ? ' · ' + usdTL(+s.budget || 0) : ''}</b></div><div class="kmd"><span>Kaldıraç</span><b>${s.lev}×</b></div><div class="kmd"><span>Giriş kuralları</span><b>${rl}</b></div>${typeof akOn === 'function' && akOn() ? `<div class="kmd"><span>Al-kaç çıkış</span><b>kâr %3,5 · zarar %2,2 · 16 saat</b></div>` : ''}${r.fee != null ? `<div class="kmd"><span>OKX'in senden aldığı ücret</span><b>%${nf(+r.fee, 3)}</b></div>` : ''}<div class="kmd dnlast"><span>Zarar sınırı</span><b>%${s.stop_pct}</b></div></div>${dnTestH()}`;
 }
 /** Al-kaç açıkken botun kullanacağı çıkış; değilse pozisyonun borsa stopu ve hedefi */
 function dnExit(p: any): {stop: number, tp: number | null, note: string} {
   const ak = typeof akOn === 'function' && akOn(), side = p.side === 'UZUN' ? 1 : -1, e = +p.entry || 0;
-  if (ak && e) return {stop: e * (1 - side * 0.022), tp: e * (1 + side * 0.035), note: 'Al-kaç: zarar %2,2 · kâr %3,5 · en çok 16 saat. Borsadaki stop da durur.'};
+  if (ak && e) return {stop: e * (1 - side * 0.022), tp: e * (1 + side * 0.035), note: 'Al-kaç: zarar %2,2 · kâr %3,5 · en çok 16 saat. Yeni işlemde borsa stopu da bu zarar seviyesindedir.'};
   return {stop: +p.stop, tp: p.tp != null ? +p.tp : null, note: 'Bot kendi kuralıyla yönetir: borsa stopu, hedef ve süre.'};
 }
 function dnSend(act: string, sym: string, side?: number) {

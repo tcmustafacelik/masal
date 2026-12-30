@@ -31,6 +31,7 @@ import re
 import threading
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone, timedelta
 
 from .config import usdt
@@ -1255,7 +1256,15 @@ def _desk_live(S, desk):
     S = S or {}
     if desk == "gs":
         g = S.get("gspot") or {}
-        return g.get("on", True) is not False and bool(g.get("real"))
+        if g.get("on", True) is False:
+            return False
+        try:
+            from . import alkac
+            if alkac.cfg(S)["on"]:
+                return True  # Al-kaç: yenileyici kapısı yeni alımı kapatmaz; bölüştürme de masayı kapalı saymaz
+        except Exception:
+            pass
+        return bool(g.get("real"))
     if desk == "fut":
         lv = S.get("lev") or {}
         if lv.get("on", True) is False:
@@ -1945,15 +1954,35 @@ def _balances(C, o, bot_cash):
         print("TR bakiye özeti:", e)
     if C["g"].ok:
         try:
-            out["g_val"] = round(float(C["g"].req("GET", "/api/v5/asset/asset-valuation?ccy=USDT")[0].get("totalBal") or 0), 2)
+            # Üç okuma ayrı uçlar: aynı anda sorulur, yazı eski sırayla yapılır. Biri düşerse öncekiler yazılmış kalır.
+            got, bad = {}, {}
+
+            def _gget(item):
+                key, path = item
+                try:
+                    got[key] = C["g"].req("GET", path)
+                except Exception as e:
+                    bad[key] = e
+
+            with ThreadPoolExecutor(3) as ex:
+                list(ex.map(_gget, (("val", "/api/v5/asset/asset-valuation?ccy=USDT"),
+                                    ("bal", "/api/v5/asset/balances?ccy=USDT"),
+                                    ("trd", "/api/v5/account/balance?ccy=USDT"))))
+            if "val" in bad:
+                raise bad["val"]
+            out["g_val"] = round(float(got["val"][0].get("totalBal") or 0), 2)
+            if "bal" in bad:
+                raise bad["bal"]
             from . import gspot
-            fb = C["g"].req("GET", "/api/v5/asset/balances?ccy=USDT")  # tek okuma (eskiden aynı bakiye iki kez soruluyordu)
+            fb = got["bal"]  # tek okuma (eskiden aynı bakiye iki kez soruluyordu)
             f_all = float(fb[0].get("bal") or 0) if fb else 0.0
             f_free = f_all - (float(fb[0].get("frozenBal") or 0) if fb else 0.0)
             out["g_fund"] = round(max(0.0, f_free - gspot.FUNDRES["v"] - MRES["v"] - HOLD["v"]), 2)  # gönderilebilir: fondaki boş USDT
             out["g_fund_all"] = round(f_all, 2)  # fon (Funding) hesabındaki bütün USDT
             out["g_res"] = round(max(0.0, gspot.FUNDRES["v"]), 2)  # fon hesabında Global spot'a ayrılmış (henüz kullanmadığı)
-            for x in C["g"].req("GET", "/api/v5/account/balance?ccy=USDT")[0].get("details", []):
+            if "trd" in bad:
+                raise bad["trd"]
+            for x in got["trd"][0].get("details", []):
                 if x.get("ccy") == "USDT":
                     out["g_trade"] = round(float(x.get("eq") or 0), 2)  # işlem (Trading) hesabı: futures/hisse teminatı + kâr/zarar, Global spot'un boş USDT'si
                     # İşlem hesabındaki boş USDT (teminat ve Global spot'un nakdi hariç): aktarımlar bunu da kullanabilir

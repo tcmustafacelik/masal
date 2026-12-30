@@ -298,6 +298,8 @@ class Portfolio:
         if pos:
             pos["bars"] += 1
             pos["peak"] = max(pos["peak"], price)
+        if self.s.get("ak"):
+            return  # Al-kaç: eski strateji yeni alım ve eski çıkış yapmaz; çıkışı alkac_trade yönetir
         getattr(self, "_" + self.s["key"])(ts, inst, closes, price, pos)
 
     # ---------- trend avcısı (bot.trend): eldeki trend pozisyonunun çıkışı ----------

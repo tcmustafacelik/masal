@@ -76,6 +76,12 @@ def scanning(me=None):
                 return True
         except Exception:
             pass
+    try:
+        from . import alkac_test
+        if alkac_test.busy():
+            return True
+    except Exception:
+        pass
     return False
 
 
@@ -496,14 +502,32 @@ def _do(state, S, k, r, N):
         # 1.185.1: elle testi durdur (who: bir masa ya da "all"); otomatik haftalık test ve takvimi etkilenmez
         for w in (list(WHO) if who == "all" else [who] if who in WHO else []):
             _stop_one(k, w)
+        try:
+            from . import alkac_test
+            alkac_test.stop(state)
+        except Exception:
+            pass
         _bump(k)
         return
-    if act == "test" and who in WHO:
+    if act == "test" and who in WHO + ("atilim", "simya"):
+        from . import alkac
+        if alkac.on(S):
+            from . import alkac_test
+            why = alkac_test.queue(state, who)
+            _say(k, who, "Al-kaç ölçümü sıraya alındı; sonuç yalnız gösterilir, kural değişmez." if not why else why, ok=not why, tone="info")
+            _bump(k)
+            return
+        if who not in WHO:
+            return
         if who not in k["q"]:
             k["q"][who] = {"id": r["id"], "ts": int(time.time()), "n": 0}
             k["msg"].pop(who, None)
             _bump(k)
     elif act in ("apply", "reject") and who in WHO:
+        from . import alkac
+        if alkac.on(S) and act == "apply":
+            _say(k, who, "Al-kaç açıkken eski kural önerisi uygulanmaz; canlı kural değişmedi.", tone="warn")
+            return
         p = k["pend"].get(who)
         if not isinstance(p, dict) or p.get("id") != r.get("pid"):
             return      # öneri yok / başka öneri: hiçbir şey değişmez
@@ -553,6 +577,10 @@ def _do(state, S, k, r, N):
         if len(k["bak"]) != n:
             _say(k, "yedek", "Yedek silindi.", ok=True)
     elif act == "restore":
+        from . import alkac
+        if alkac.on(S):
+            _say(k, "yedek", "Al-kaç açıkken yedek kuralları geri yüklenmez; Al-kaç kuralı aynı kaldı.", tone="warn")
+            return
         if "rules" in r:
             rules, name = valid_rules(r.get("rules")), _name(r.get("name"), "dosya")
         else:
@@ -602,6 +630,9 @@ def _restore(state, k, rules, name, N):
 def _queue(state, S, k):
     """Sıradaki elle testler: yenileyicinin tarama yuvası boşsa başlatır (aynı anda tek tarama: otomatik test sürerken bekler)."""
     now = time.time()
+    from . import alkac
+    if alkac.on(S):
+        return  # Al-kaç açıkken eski yenileyici elle testi başlamaz
     for who, q in list(k["q"].items()):
         if who not in WHO or not isinstance(q, dict) or not q.get("id"):
             k["q"].pop(who, None)

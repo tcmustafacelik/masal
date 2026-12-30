@@ -1031,6 +1031,8 @@ def _buy(key, R, ev, cfg):
     opt = ev[4] if len(ev) > 4 and isinstance(ev[4], dict) else {}
     man = "usd" in opt  # uygulamadan elle alım / ekleme: tutar olayda
     add = man and m in R["pos"]
+    if cfg.get("_no_new") and not man:
+        return  # Al-kaç ayarı okunamadı: yeni otomatik alım yok, eldeki çıkış sürer
     if man:
         rid = str(opt.get("id") or "")
         if not rid or rid in (R.get("mdone") or []):

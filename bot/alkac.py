@@ -34,6 +34,11 @@ _STATE = {"v": None}
 
 def bind(state):
     _STATE["v"] = state if isinstance(state, dict) else None
+    try:
+        from . import alkac_trade
+        alkac_trade.bind_seen(state)
+    except Exception:
+        pass
 
 
 def cfg(S):
@@ -267,4 +272,10 @@ def public(state):
     A = state.get("alkac") if isinstance(state.get("alkac"), dict) else {}
     rules = A.get("rules") if isinstance(A.get("rules"), dict) else RULES
     # locked / gained USDT tutarıdır: açık özete yazılmaz, şifreli kutuda durur
-    return {"on": A.get("on") is True, "hold": A.get("hold") is True, "why": str(A.get("why") or "")[:80], "rules": rules}
+    out = {"on": A.get("on") is True, "hold": A.get("hold") is True, "why": str(A.get("why") or "")[:80], "rules": rules}
+    try:
+        from . import alkac_test
+        out.update(alkac_test.public(state))
+    except Exception:
+        pass
+    return out

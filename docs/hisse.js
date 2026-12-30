@@ -64,6 +64,9 @@ async function hsLoad(force = false) {
 }
 const hsLev = (s) => HS_INS.find(i => i.s === s)?.l || 0;
 const hsBrk = () => {
+    const a = (orig || S?.settings)?.alkac || S?.alkac;
+    if (a && a.on !== false)
+        return '20 sa · Al-kaç';
     const h = S?.hsec, b = h && 'hbrk' in h ? h.hbrk : 48;
     return b ? `${b} sa · hisseye özel` : `${S?.kyen?.core?.brk_h || 36} sa · ortak`;
 };
@@ -84,7 +87,7 @@ function renderHisse() {
       <div class="hspct" id="hsPct" role="button">${ic('i-wallet')}<span>Hisse payı</span><b>${(() => { const p = hsPct(); return !v.on ? 'masa kapalı' : p ? `%${Math.round(p * 100)} · şu an ${U(futSplit()[1], 2)}` : 'Futures ile ortak'; })()} ›</b></div>
       <div class="hspct" id="hsMax" role="button">${ic('i-coins')}<span>Pozisyon hakkı</span><b>${hsPct() ? `${hsMx(v.max_pos)} hisse · ${hsMx(v.kripto_max)} kripto` : `ortak · toplam ${escH(lvs.max_pos ?? 8)}`} ›</b></div>
       <div>${ic('i-trend')}<span>Kırılım</span><b>${hsBrk()}</b></div>
-      <div class="hspct" id="hsGate" role="button">${ic('i-shield')}<span>Test kapısı</span><b>${v.gate !== false ? 'açık' : 'kapalı'} ›</b></div>
+      <div class="hspct" id="hsGate" role="button">${ic('i-shield')}<span>Test kapısı</span><b>${(() => { const a = (orig || S?.settings)?.alkac || S?.alkac; return a && a.on !== false ? 'Al-kaç açık · kapı yeni alımı kesmez' : v.gate !== false ? 'açık' : 'kapalı'; })()} ›</b></div>
       <div>${ic('i-trend')}<span>İleriye dönük test</span><b>${hsFwd()}</b></div>
       <div>${ic('i-layers')}<span>Kaldıraç</span><b>${escH(lvs.real_lev ?? 3)}x izole</b></div>
       <div>${ic('i-stop')}<span>Toplam zarar sınırı</span><b>${U(levRisk(lvs)[1], 2)} · ortak</b></div>
@@ -97,7 +100,7 @@ function renderHisse() {
     <div class="card mdesk">
       <div class="vihd"><b>${st}</b><em class="${v.on ? 'on' : ''}">${v.on ? 'AÇIK' : 'KAPALI'}</em></div>
       <div class="visteps">${steps}</div>${tiles}${info}
-      <p class="mnote">${ic('i-shield')}Futures masasının stop, hedef ve korumaları geçerli (kırılım hisseye özel, haftada bir test edilir): zarar durdur borsada kayıtlı, günlük ve toplam zarar sınırı ortak. Hisse sınırı seçilen kaldıraçtan düşükse o kullanılır.</p></div>
+      <p class="mnote">${ic('i-shield')}${(() => { const a = (orig || S?.settings)?.alkac || S?.alkac; return a && a.on !== false ? 'Al-kaç açık: hisse 20 saatlik kırılımla alınır; kâr %3,5, zarar %2,2, en çok 16 saat. Günlük ve toplam zarar sınırı Futures ile ortak.' : 'Futures masasının stop, hedef ve korumaları geçerli (kırılım hisseye özel, haftada bir test edilir): zarar durdur borsada kayıtlı, günlük ve toplam zarar sınırı ortak. Hisse sınırı seçilen kaldıraçtan düşükse o kullanılır.'; })()}</p></div>
     ${jobCard('lev', true)}${prow ? `<h2 class="mh">${ic('i-coins')}Hisse pozisyonları<span class="hsum ${cls(upl)}">${pos.length} açık · ${sgnU(upl)}</span></h2><div class="card list gpos">${prow}</div><p class="hint" style="margin:6px 2px 0">Eklemek için satırdaki Ekle'ye, kapatmak için satırı sola kaydır. Yeni pozisyon için yukarıdaki hisse kutusuna dokun.</p>` : ''}
     ${v.on ? levFlow(true) : ''}${deskTrades('hstr', trades, 'lev', v.on ? 'Henüz kapanan hisse işlemi yok; sinyal gelince açılır' : '')}`;
 }
@@ -271,7 +274,7 @@ function hsOpenPct() {
 }
 function hsOpenGate() {
     const cur = hsSet().gate !== false;
-    hsSheet('i-shield', 'Test kapısı', `<div class="xfs"><p class="hint" style="margin-top:0">Açıkken bot yalnız ileriye dönük test artıdaysa yeni hisse alır. Son sonuç: ${hsFwd()}. Kapatırsan bot test zarardayken de gerçek parayla yeni hisse alır.</p>
+    hsSheet('i-shield', 'Test kapısı', `<div class="xfs"><p class="hint" style="margin-top:0">${(() => { const a = (orig || S?.settings)?.alkac || S?.alkac; return a && a.on !== false ? 'Al-kaç açıkken bu kapı yeni hisse alımını kesmez. Kayıtlı seçim durur; Al-kaç kapanınca yeniden geçerli olur. Son sonuç: ' + hsFwd() + '.' : 'Açıkken bot yalnız ileriye dönük test artıdaysa yeni hisse alır. Son sonuç: ' + hsFwd() + '. Kapatırsan bot test zarardayken de gerçek parayla yeni hisse alır.'; })()}</p>
     <div class="hsf hspc hsmx">${[[true, 'Açık', 'önerilen'], [false, 'Kapalı', 'teste bakmaz']].map(([g, n, d]) => `<button type="button" data-g="${g ? 1 : 0}" class="${g === cur ? 'on' : ''}"><b>${n}</b><small>${d}</small></button>`).join('')}</div></div>`);
     document.querySelectorAll('.hspc [data-g]').forEach(e => e.onclick = async () => {
         if (!token) {

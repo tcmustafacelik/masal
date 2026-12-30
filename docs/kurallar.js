@@ -290,7 +290,71 @@ function kmPendH(who, p) {
     <div class="kmb">${none ? `<button type="button" class="btn" data-km="reject" data-w="${who}">${ic('i-check')}Tamam</button>`
         : `<button type="button" class="btn ${p.ok ? 'primary' : 'kwarn'}" data-km="apply" data-w="${who}">${ic('i-check')}${p.ok ? 'Uygula' : arm ? 'Emin misin? Tekrar dokun' : 'Yine de uygula'}</button><button type="button" class="btn" data-km="reject" data-w="${who}">${ic('i-minus')}Öneriyi geç</button>`}</div></div>`;
 }
+const AK_DESK = [
+    ['fut', 'Futures', 'i-layers', 'v', 'kyen'], ['global', 'Global', 'i-globe', 't', 'gyen'],
+    ['hisse', 'Hisse', 'i-trend', 'p', 'hsec'], ['spot', 'Spot', 'i-coins', 'b', 'syen'],
+    ['atilim', 'Atılım', 'i-flag', 'e', 'atilim'], ['simya', 'Simya', 'i-bolt', 'a', 'simya']
+];
+const akRules = (desk) => (S?.alkac?.rules || {})[desk] || {};
+function akRuleText(desk) {
+    const r = akRules(desk), pc = (v) => '%' + nf(Math.abs(+v || 0) * 100, 1);
+    if (desk === 'simya')
+        return `<span>kâr ${pc(r.tp_pct != null ? +r.tp_pct / 100 : 0.12)} · zarar ${pc(r.sl_pct != null ? +r.sl_pct / 100 : 0.08)} · en çok ${+r.hold_h || 2} saat · pozisyonun tamamı</span>`;
+    if (desk === 'atilim') {
+        const s = typeof dnSet === 'function' ? dnSet() : {};
+        const g = [s.brk ? 'kırılım' : '', s.vwap ? 'VWAP' : '', s.fund ? 'fonlama' : ''].filter(Boolean).join(' · ') || 'giriş kuralı yok';
+        return `<span>giriş: ${g}</span><br><span>çıkış: kâr ${pc(r.tp || 0.035)} · zarar ${pc(r.sl || 0.022)} · en çok ${+r.hold_h || 16} saat</span>`;
+    }
+    if (desk === 'spot' || desk === 'global')
+        return `<span>${+r.look || 16} saatlik kırılım · kâr ${pc(r.tp || 0.022)} · zarar ${pc(r.sl || 0.016)} · en çok ${+r.hold_h || 8} saat</span>`;
+    return `<span>${+r.brk || 20} saatlik kırılım · kâr ${pc(r.tp || 0.035)} · zarar ${pc(r.sl || 0.022)} · en çok ${+r.hold_h || 16} saat</span>`;
+}
+function akStatus(desk) {
+    const st = kmSt(), P = S?.port || {}, A = S?.alkac || {};
+    if (A.q && (A.busy || (A.q || []).includes(desk)))
+        return ['ÖLÇÜM SÜRÜYOR', 'run'];
+    if (desk === 'fut' && st.lev?.on === false)
+        return ['SAHİBİ KAPATTI', 'off'];
+    if (desk === 'global' && st.gspot?.on === false)
+        return ['SAHİBİ KAPATTI', 'off'];
+    if (desk === 'spot' && S?.strategies?.live?.paused)
+        return ['SAHİBİ KAPATTI', 'off'];
+    if (desk === 'hisse' && st.hisse?.on !== true)
+        return ['SAHİBİ KAPATTI', 'off'];
+    if (desk === 'atilim' && st.deneme?.on !== true)
+        return ['SAHİBİ KAPATTI', 'off'];
+    if (desk === 'simya' && st.meme?.real !== true)
+        return ['SAHİBİ KAPATTI', 'off'];
+    if (P.hold && P.alkac)
+        return ['AL-KAÇ SINIRI', 'hold'];
+    if (desk === 'spot' && typeof spotEmpty === 'function' && spotEmpty(S?.strategies?.live))
+        return ['PARA YOK', 'hold'];
+    if (desk === 'atilim' && !(S?.denr?.funded > 0))
+        return ['PARA YOK', 'hold'];
+    return ['AÇIK', 'ok'];
+}
+function kmAkH() {
+    const A = S?.alkac || {}, meas = A.meas || {};
+    let h = `<p class="kmn">${ic('i-flag')}<span>Al-kaç açık. Kartlar botun şu an kullandığı kuralı gösterir. Ölçüm sonucu yalnız bilgidir; kural kendiliğinden değişmez, masa kapanmaz.</span></p>`;
+    for (const [desk, name, icn, col, who] of AK_DESK) {
+        const [stt, stc] = akStatus(desk), m = meas[desk] || {}, sent = Date.now() - (KM_SENT[who] || 0) < 60000;
+        const stocks = desk === 'hisse' && typeof hsSet === 'function' ? (hsSet().list || []).slice(0, 8).join(' · ') : '';
+        h += `<div class="card kmc k-${col}"><div class="kmh"><span class="kmi">${ic(icn)}</span><div class="kmt"><b>${name}</b><small>Al-kaç · botun kullandığı kural</small></div><em class="kst s-${stc}"><i></i>${stt}</em></div>
+      <div class="kmd"><span>Şu anki kural</span><b>${akRuleText(desk)}</b></div>
+      ${stocks ? `<div class="kmd"><span>İşlem gören hisseler</span><b>${escH(stocks)}</b></div>` : ''}
+      ${desk === 'simya' ? `<div class="kmd"><span>Ölçüm</span><b><span>Simya için uzun mum geçmişi yok</span></b></div>`
+            : m.err ? `<div class="kmd"><span>Ölçüm</span><b><span>${escH(m.err)}</span></b></div>`
+                : m.ts ? `<div class="kmd kmdb"><span>Al-kaç ölçümü</span>${kmTiles({ tot: m.test, h1: m.train, h2: m.test, dd: m.dd })}<small>seçim ${kmPc(m.train)} · doğrulama ${kmPc(m.test)}${m.n != null ? ` · ${nf(+m.n, 1)} işlem` : ''}</small></div>`
+                    : `<div class="kmd"><span>Ölçüm</span><b><span>henüz yok</span></b></div>`}
+      ${m.better && m.best ? `<p class="kmn">${ic('i-info')}<span>Daha iyi aday: ${escH(m.best)} · doğrulama ${kmPc(m.best_test)}. Yalnız öneri; uygulanmaz.</span></p>` : ''}
+      <div class="kmd kmd2"><span>Ölçüm</span><b><span class="kmdl"><small>son</small>${m.ts ? kmDT(m.ts) : '<span>henüz yok</span>'}</span></b></div>
+      <button type="button" class="btn kmgo" data-km="test" data-w="${who}"${sent || A.busy ? ' disabled' : ''}>${ic('i-refresh')}${sent ? 'İstek gönderildi…' : A.busy ? 'Ölçüm sürüyor…' : 'Şimdi test et'}</button></div>`;
+    }
+    return h + kmSmyH() + kmEglH() + `<p class="hint kmhint">Al-kaç açıkken ölçüm 180 saatlik mum, seçim 120 gün / doğrulama 60 gün, ücret, kayma ve vadelide fonlama ile yapılır. Sonuç kuralı değiştirmez. Al-kaç kapanınca eski yenileyici ve 30 günlük kâğıt denemesi geri gelir.</p>`;
+}
 function kmRulesH() {
+    if (typeof akOn === 'function' && akOn())
+        return kmAkH();
     const k = kmK();
     let h = '';
     for (const who of KM_WHO) {
@@ -373,6 +437,8 @@ function kmHistH() {
     const all = KM_HIST.slice().reverse(), rows = all.filter(x => !KM_HF || x.d === KM_HF);
     const F = [['', 'Tümü', 'i-clock', 'm'], ['kyen', 'Futures', 'i-layers', 'v'], ['gyen', 'Global', 'i-globe', 't'], ['hsec', 'Hisse', 'i-trend', 'b'], ['syen', 'Spot', 'i-coins', 'g'], ['smy', 'Simya', 'i-shield', 'a']];
     let h = `<div class="kmhf kmhf6" id="kmHf">${F.map(([k, n, i, c]) => `<button type="button" class="k-${c} ${KM_HF === k ? 'on' : ''}" data-hf="${k}"><span>${ic(i)}</span><b>${n}</b></button>`).join('')}</div>`;
+    if (typeof akOn === 'function' && akOn())
+        h = `<p class="kmn">${ic('i-info')}<span>Al-kaç açık. Aşağıdaki kayıtlar eski kural dönemindendir; yeni alımı kapatmaz.</span></p>` + h;
     if (!rows.length)
         return h + `<div class="card"><div class="empty">${ic('i-clock')}<div>${all.length ? 'Bu süzgeçte kayıt yok' : 'Henüz kural değişikliği yok'}</div></div></div>`;
     h += nBar('krh', rows.length);
@@ -422,7 +488,7 @@ function kmBakH() {
     if (!list.length)
         return h + `<div class="card"><div class="empty">${ic('i-vault')}<div>${KM_BAK == null ? 'Yükleniyor…' : 'Henüz yedek yok. Bot bir kuralı değiştirmeden önce kendisi yedek alır.'}</div></div></div></section>`;
     return h + `<div class="card kml">${nBar('krb', list.length)}${nCut('krb', list).map(b => kmBakRow(b)).join('')}</div>
-    <p class="hint kmhint">Geri dön: bot kuralları yedekteki hâline getirir, önce şimdiki hâli yedekler, geçmişe yazar. Testi 75 günden eski bir yedek Global'i ya da Spot'u yeni alıma açmaz. Futures'ta geri dönüş ve şartları sağlamayan öneriyi zorla uygulamak yeni kripto girişini hemen açmaz; bot kuralı hemen yeniden sınar, sağlam bulursa açılır. Haftalık otomatik test sürer.</p></section>`;
+    <p class="hint kmhint">${typeof akOn === 'function' && akOn() ? 'Al-kaç açıkken yedekten geri dönüş Al-kaç kuralını değiştirmez; bot geri yüklemeyi uygulamaz. ' : ''}Geri dön: bot kuralları yedekteki hâline getirir, önce şimdiki hâli yedekler, geçmişe yazar. Testi 75 günden eski bir yedek Global'i ya da Spot'u yeni alıma açmaz. Futures'ta geri dönüş ve şartları sağlamayan öneriyi zorla uygulamak yeni kripto girişini hemen açmaz; bot kuralı hemen yeniden sınar, sağlam bulursa açılır. Haftalık otomatik test sürer.</p></section>`;
 }
 function kmBind() {
     const root = document.getElementById('kuralv');

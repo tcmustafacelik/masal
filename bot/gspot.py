@@ -304,6 +304,13 @@ def decide(G, c, snap, base, can_buy, ts, avoid=()):
             return alkac_trade.gspot_acts(G, c, snap, base, can_buy, ts, st)
     except Exception as e:
         print("Al-kaç Global:", e)
+        st = c.get("_state") or {}
+        if (st.get("alkac") or {}).get("on") is True:
+            try:
+                return alkac_trade.gspot_acts(G, {**c, "port_hold": True}, snap, base, False, ts, st)
+            except Exception as e2:
+                print("Al-kaç Global çıkış:", e2)
+                return []
     bid, ask = snap["bid"], snap["ask"]
     cool = G.get("cool") or {}
     for k in [k for k, v in cool.items() if v <= ts]:
