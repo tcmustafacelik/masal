@@ -1286,7 +1286,7 @@ def ak_moves(D, R, rule_of, move):
     for c, p in list(R["pos"].items()):
         r = rule_of(c)
         if not r or p.get("hand") or p.get("closing") or p.get("prot") or p.get("add_chk") or not p.get("entry") \
-                or p.get("gone_ts") or p.get("lv_ts") or p.get("ca_told") or time.time() < (p.get("ak_next") or 0):
+                or p.get("gone_ts") or p.get("lv_ts") or p.get("ca_told") or (p.get("ak_fk") == [r["sl"], r["tp"]] and time.time() < (p.get("ak_next") or 0)):
             continue
         k = [r["sl"], r["tp"]]
         same = p.get("ak_r") == k
@@ -1312,10 +1312,13 @@ def ak_moves(D, R, rule_of, move):
             continue
         p["ak_old"] = old  # borsadaki emir bu yerden tanınır; taşınamazsa kayıt buraya döner
         p["stop"], p["tp"], p["ak_r"], p["ak_v"] = st, tp, k, 1
+        if p.get("ak_fk") != k:
+            p.pop("ak_n", None)  # yeni kural: bekleme baştan sayılır
         res = move(c, p)
         p.pop("ak_old", None)
         if p.get("prot") or p["ak_r"] != k:
             p.pop("ak_v", None)
+            p["ak_fk"] = k  # bekleme yalnız bu kural için: kullanıcı kuralı değiştirirse hemen denenir
             continue  # kurulamadı: Futures'ta _sync, Atılım'da sonraki tur yeniden dener
         p.pop("ak_redo", None)
         p.pop("ak_n", None)
@@ -1337,7 +1340,7 @@ def ak_later(p):
 def ak_off(R):
     """Al-kaç kapalıyken kural notu silinir: yeniden açılınca eldeki işlemlerin koruması yine kuralın yerine taşınsın."""
     for p in R["pos"].values():
-        for f in ("ak_r", "ak_v", "ak_far", "ak_next", "ak_n"):
+        for f in ("ak_r", "ak_v", "ak_far", "ak_next", "ak_n", "ak_fk"):
             p.pop(f, None)
 
 

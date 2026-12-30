@@ -208,9 +208,9 @@ function dnRadNo(c, side, x) {
         return 'haber yasağı';
     if (P.length >= 5)
         return 'yer yok: 5 işlem açık';
-    const ak = typeof akOn === 'function' && akOn('atilim');
-    const held = (A?.gspotr?.positions || []).some((g) => g.sym === c) || (A?.strategies?.live?.positions || []).some((g) => String(g.sym || g.inst || '').split('-')[0] === c);
-    if (side < 0 && (ak || !(kmSt()?.lev?.cross_ok)) && held)
+    const on = (d) => typeof akOn === 'function' && akOn(d), ak = on('atilim'), no = (d) => ak || on(d) || !kmSt()?.lev?.cross_ok;
+    const held = no('global') && (A?.gspotr?.positions || []).some((g) => g.sym === c) || no('spot') && (A?.strategies?.live?.positions || []).some((g) => String(g.sym || g.inst || '').split('-')[0] === c);
+    if (side < 0 && held)
         return 'Spot\'ta elde, kısa açılmaz';
     const lev = p?.lev ? Math.min(s.lev, Math.max(1, Math.floor(p.lev))) : s.lev, eq = +r?.equity || 0, free = Math.max(0, eq - P.reduce((a, q) => a + (+q.margin || 0) + (+q.pnl || 0), 0));
     const sl = ak ? +(((A?.alkac?.rules || {}).atilim || {}).sl || 0.022) : (x.atr > 0 ? 4 * x.atr / x.px : 0);

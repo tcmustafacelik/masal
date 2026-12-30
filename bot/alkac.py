@@ -77,6 +77,13 @@ def on(S=None, desk=None):
     return cfg(S)["on"] and (desk is None or flags(S)[desk])
 
 
+def cross(*desks):
+    """Bu masalar aynı coinde ters pozisyon tutabilir mi: kullanıcının izni (Ayarlar › Futures) açık ve hiçbirinde Al-kaç
+    açık değil. Al-kaç açık masada izin uygulanmaz (ölçülen kural, 1.215.2); 1.220.0'dan beri masa başına."""
+    from . import config
+    return config.CROSS_OK and not any(on(desk=d) for d in desks)
+
+
 def live(state, desk):
     """Bu turun kaydına göre o masada Al-kaç açık mı (tick yazar)."""
     A = (state or {}).get("alkac")

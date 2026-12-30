@@ -7,7 +7,7 @@ import time
 import urllib.error
 import urllib.request
 
-from . import vault
+from . import config, vault
 
 
 _TOK = re.compile(r"[+−-]?%?\d[\d.,:]*%?|\b[A-Z][A-Z0-9]{1,11}\b")
@@ -60,6 +60,97 @@ def to_en(text):
     return "\n".join(out)
 
 
+# 1.220.0: gidemeyen bildirimler. ntfy sınırı makinenin adresine göre işler ve sınırlı adreste bütün oturum (~50 dk) sürebilir
+# (30.12.2026 günlükleri): 11 dk'lık yeniden deneme yetmiyor, bildirim siliniyordu. Artık burada bekler, şifreli kayıtla
+# sonraki oturuma geçer (state["ntfy"]) ve ntfy yeniden kabul edince tek mesajda, saatleriyle gider.
+_LATE = {"q": [], "fly": [], "en": False}
+LATE_AGE = 6 * 3600  # sn: bundan eski olan gönderilmez (uygulamadaki zilde durur)
+LATE_MAX = 60
+
+
+def _late_add(t, m):
+    """_SLOCK tutulurken çağrılır."""
+    _LATE["q"].append([int(t), m])
+    STAT["drop"] += max(0, len(_LATE["q"]) - LATE_MAX)
+    del _LATE["q"][:-LATE_MAX]
+
+
+def late_dump(son=False):
+    """Kayda yazılacak bekleyenler (yoksa None). run.SEALED içinde: şifreli durur. son: oturum kapanıyor; elde gönderilen ve
+    kuyruktaki de yazılır (o anda gitmişse iki kez düşebilir, hiç gitmemesinden iyidir)."""
+    with _SLOCK:
+        q = _LATE["fly"] + _LATE["q"]
+        if son:
+            q = q + [[int(t), m] for t, m in ([_SND["m"]] if _SND.get("m") else []) + _OUTQ]
+        return [list(x) for x in q[-LATE_MAX:]] or None
+
+
+def late_load(q):
+    """Oturum başında önceki oturumdan kalanlar. Bozuk kayıt atılır."""
+    ok, now = [], time.time()
+    for x in q if isinstance(q, list) else []:
+        try:
+            t, m = float(x[0]), x[1]
+            if 0 <= now - t < LATE_AGE and isinstance(m["topic"], str) and m["topic"] and m["title"]:
+                ok.append([int(t), {"topic": m["topic"], "title": str(m["title"]), "message": str(m.get("message") or ""),
+                                    "priority": min(5, max(1, int(m.get("priority") or 3))), "tags": []}])
+        except (TypeError, ValueError, KeyError, IndexError, OverflowError):
+            continue
+    with _SLOCK:
+        _LATE["q"] = (ok + _LATE["q"])[-LATE_MAX:]
+
+
+def late_send(n=None):
+    """Bekleyenleri tek mesajda gönderir (sınırı yeniden doldurmasın). Gidemezse yerinde bekler. n: güncel ayar (Notifier);
+    bildirim kapatıldıysa bekleyenler silinir."""
+    with _SLOCK:
+        if _LATE["fly"] or not _LATE["q"]:
+            return False
+        if n is not None and not (n.on and n.topic):
+            if not n.on:  # kanal okunamadıysa beklerler
+                _LATE["q"] = []
+            return False
+        new = [x for x in _LATE["q"] if time.time() - x[0] < LATE_AGE]
+        STAT["drop"] += len(_LATE["q"]) - len(new)
+        _LATE["fly"], _LATE["q"] = new, []
+    ok = keep = False
+    try:
+        if new:
+            _post(_late_msg(new, n.topic if n is not None else new[-1][1]["topic"]))
+            ok = True
+    except Exception as e:
+        STAT["fail"] += 1
+        STAT["fail_ts"], STAT["err"] = int(time.time() * 1000), _err(e)
+        code = getattr(e, "code", None)
+        keep = not isinstance(code, int) or code == 429 or code >= 500  # açık ret: yeniden denemek sonucu değiştirmez
+    finally:
+        with _SLOCK:
+            if keep:
+                _LATE["q"] = (new + _LATE["q"])[-LATE_MAX:]
+            elif not ok:
+                STAT["drop"] += len(new)
+            _LATE["fly"] = []
+    if ok:
+        STAT["ok"] += 1
+        STAT["ok_ts"] = int(time.time() * 1000)
+        print("Geciken bildirimler gönderildi:", len(new))
+    return ok
+
+
+def _late_msg(new, topic):
+    en, lines, size = _LATE["en"], [], 0
+    for i, (t, m) in enumerate(new):
+        line = f"{time.strftime('%H:%M', time.gmtime(t + config.TZ_OFFSET_HOURS * 3600))} · {m['title']}: {' '.join(str(m.get('message') or '').split())}"[:300]
+        if size + len(line.encode("utf-8", "replace")) > 3300:  # ntfy sınırı 4096 bayt: uzunu dosya eki olurdu
+            k = len(new) - i
+            lines.append(f"+{k} more in the app's bell" if en else f"+{k} bildirim daha, uygulamadaki zilde")
+            break
+        lines.append(line)
+        size += len(line.encode("utf-8", "replace")) + 1
+    return {"topic": topic, "title": f"{len(new)} delayed notification(s)" if en else f"Geciken {len(new)} bildirim",
+            "message": "\n".join(lines), "priority": max(int(m.get("priority") or 3) for _, m in new), "tags": ["hourglass"]}
+
+
 class Notifier:
     def __init__(self, S):
         n = S.get("notify") or {}
@@ -83,7 +174,7 @@ class Notifier:
             _TOKEN["app"], _TOKEN["bad"] = tok, False  # yeni anahtar: önceki ret unutulur
         STAT["acct"] = ("red" if _TOKEN["bad"] else "uygulama") if tok else ("red" if _TOKEN["bad"] else "gizli") if os.environ.get("NTFY_TOKEN") else "yok"
         self.queue = []
-        self.en = S.get("lang") == "en"
+        self.en = _LATE["en"] = S.get("lang") == "en"
         try:
             self.daily_hour = min(23, max(0, int(n.get("daily_hour", 21))))
         except (TypeError, ValueError):
@@ -112,7 +203,7 @@ class Notifier:
 
 
 _OUTQ = []
-_SND = {"t": None}
+_SND = {"t": None, "m": None}
 _SLOCK = threading.Lock()
 _WAKE = threading.Event()  # drain(): bekleyen yeniden denemeler beklemeyi bırakır (oturum kapanıyor)
 # Geçici hata / ntfy hız sınırı (429) / sunucu hatasında bildirim atılmaz: bu aralıklarla (~11 dk boyunca) yeniden denenir.
@@ -157,22 +248,29 @@ def open_url(url, data=None, method="POST", base=None, timeout=10):
 
 
 def _post(m):
-    open_url("https://ntfy.sh/", json.dumps(m).encode(), base={"Content-Type": "application/json"}).read()
+    open_url("https://ntfy.sh/", json.dumps(m, ensure_ascii=False).encode("utf-8", "replace"), base={"Content-Type": "application/json"}).read()
 
 
 def _sender(own=True, until=None):
     """own=False: drain() çağıranın iş parçacığında çalışır (oturum kapanıyor; until = en geç bitiş anı)."""
     down = False  # bir bildirim bütün denemelerde gidemediyse sıradakiler uzun beklemez (ntfy dönünce eski bildirim yağmasın)
     while True:
+        if own and not down and _LATE["q"] and not _OUTQ and STAT["ok_ts"] >= STAT["fail_ts"]:
+            late_send()  # ntfy az önce kabul etti
         with _SLOCK:
-            if not _OUTQ or (until and time.time() > until):
+            _SND["m"] = None  # önceki bildirim ya gitti ya bekleyenlere geçti
+            if until and time.time() > until:  # oturum kapanıyor, süre doldu: kalanlar sonraki oturuma
+                while _OUTQ:
+                    _late_add(*_OUTQ.pop(0))
+            if not _OUTQ:
                 if own:
                     _SND["t"] = None  # çıkış kilit altında işaretlenir: bu andan sonra eklenen bildirim yeni gönderici başlatır
                 return
-            t_add, m = _OUTQ.pop(0)
-        sent = False
+            t_add, m = _SND["m"] = _OUTQ.pop(0)
+        sent = refused = False
         if time.time() - t_add > MAX_AGE:
-            STAT["drop"] += 1  # çok bekledi: saatler sonra "alındı" bildirimi yanıltır (uygulamadaki zil listesinde zaten var)
+            with _SLOCK:
+                _late_add(t_add, m)  # çok bekledi: tek başına "alındı" demesi yanıltır, saatiyle birlikte gecikenlerde gider
             continue
         for n, wait in enumerate((0,) + RETRY):  # sıra bozulmaz: bildirim gidene (ya da süre dolana) kadar sıradakiler bekler
             if wait:
@@ -193,12 +291,17 @@ def _sender(own=True, until=None):
                 STAT["fail_ts"], STAT["err"] = int(time.time() * 1000), _err(e)
                 code = getattr(e, "code", None)
                 if isinstance(code, int) and 400 <= code < 500 and code != 429:
+                    refused = True
                     break  # ntfy isteği açıkça reddetti (biçim / yetki): yeniden denemek sonucu değiştirmez
         else:
             down = True
         if not sent:
-            STAT["drop"] += 1
-            print("Bildirim gönderilemedi:", STAT["err"])
+            print("Bildirim gönderilemedi:", STAT["err"], "" if refused else "(sonra yeniden denenecek)")
+            if refused:
+                STAT["drop"] += 1
+            else:
+                with _SLOCK:
+                    _late_add(t_add, m)
 
 
 def _start_sender():
@@ -222,7 +325,7 @@ def drain(timeout=25):
 
 def stat():
     """Gönderim durumunun kopyası (özet için) + kuyrukta bekleyen sayısı."""
-    return dict(STAT, q=len(_OUTQ))
+    return dict(STAT, q=len(_OUTQ) + len(_LATE["q"]))
 
 
 HB_ID = "masal-nabiz"

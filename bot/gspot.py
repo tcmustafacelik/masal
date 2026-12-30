@@ -285,13 +285,11 @@ def _equity(G, px):
 def _fut_short(state):
     """Futures masasının KISA olduğu coinler (gerçek masa varsa onun, yoksa sinyal motorunun): Global spot bu coinlerde
     alım yapmaz; biri yükselişe biri düşüşe oynayıp kâr ve zararı birbirini götürmesin, ücret iki kez ödenmesin."""
-    from . import alkac
-    if config.CROSS_OK and not alkac.on():
-        return set()  # ayarlardan serbest; Al-kaç açıkken ters pozisyon yine kapalı
     R = (state or {}).get("levr") or {}
     pos = R.get("pos") if R.get("pos") else ((state or {}).get("lev") or {}).get("positions") or {}
     den = ((state or {}).get("denr") or {}).get("pos") or {}  # Atılım masasının kısaları da
-    return {f"{c}-USDT" for q in (pos, den) for c, p in q.items() if (p.get("side") or 0) < 0}
+    return {f"{c}-USDT" for q, d in ((pos, "fut"), (den, "atilim")) if not alkac.cross("global", d)
+            for c, p in q.items() if (p.get("side") or 0) < 0}
 
 
 def decide(G, c, snap, base, can_buy, ts, avoid=()):
@@ -677,6 +675,10 @@ def _guard_off(ex, inst, g):
     Kaldırılamazsa hata yükselir (stop borsada durur; satış yapılmaz, sonra yeniden denenir)."""
     if not g or not (g.get("id") or g.get("cl")):
         return None
+    if g.get("was"):
+        r = _guard_off(ex, inst, {"id": g["was"]})
+        if r:
+            return r
     a = _algo(ex, aid=g.get("id"), cl=None if g.get("id") else g.get("cl"))
     if a and a.get("state") in ("live", "pause", "partially_effective"):
         try:
@@ -714,9 +716,54 @@ def _guard_on(ex, inst, qty, px, cl):
         return a["algoId"]
 
 
+def _guard_amend(ex, inst, g, px):
+    """1.220.0: miktar aynıysa stop kaldırılmadan yerinde taşınır; coin hiçbir an stopsuz kalmaz. Dönüş: "" taşındı (borsadan
+    okunup doğrulandı) · yazı: yeni yer fiyat yüzünden reddedildi, eski stop duruyor · None: borsa yerinde değiştirmedi
+    (kaldır-koy yolu denenir). Sonucu öğrenilemezse hata yükselir; eski ya da yeni yerdeki stop borsada durur."""
+    tick = _TICK.get(inst) or 0
+    trig = _floor(px, tick) if tick else float(f"{px:.6g}")
+    try:
+        ex.req("POST", "/api/v5/trade/amend-algos", {"instId": inst, "algoId": g["id"], "newSlTriggerPx": _fmt(trig, tick) if tick else f"{trig:.6g}",
+                                                     "newSlOrdPx": "-1"})
+    except Exception as e:
+        if _rejected(e):
+            if re.search(r"512(7[6-9]|80)\b", str(e)):
+                return str(e)[:90]
+            print("Global spot: borsa stopu yerinde değiştirmedi, kaldırılıp yeniden konuyor:", str(e)[:120])
+            return None
+        print("Global spot: stop taşıma yanıtı belirsiz, borsadan okunuyor:", str(e)[:120])  # işlenmiş de olabilir
+    for n in range(4):
+        a = _algo(ex, aid=g["id"])
+        if not a or a.get("state") not in ("live", "pause"):
+            return None  # tetiklenmiş / kalkmış: kaldırma yolu sonucu kayda geçirir
+        if abs(float(a.get("slTriggerPx") or 0) - trig) <= max(tick, trig * 1e-5):
+            print("Global spot: borsa stopu yerinde taşındı")
+            return ""
+        time.sleep(0.4)
+    return None
+
+
 def _guard_job(ex, job):
-    """Borsa stopunu güncel miktar/fiyata getirir: eskisi kaldırılır, yenisi konur."""
+    """Borsa stopunu güncel miktar/fiyata getirir: yalnız yeri değiştiyse yerinde taşınır, değilse eskisi kaldırılır, yenisi konur."""
     inst = job["inst"]
+    old, want = dict(job.get("old") or {}), job.get("want")
+    if want and old.get("id") and abs(old["qty"] - want[0]) <= max(_INST.get(inst, (0, 0))[0], want[0] * 0.005):
+        try:
+            if (old.get("px") or 0) <= 0:  # önceki taşımanın sonucu okunamamıştı: gerçek yeri öğrenilir
+                a = _algo(ex, aid=old["id"])
+                if a and a.get("state") in ("live", "pause"):
+                    old["px"] = float(a.get("slTriggerPx") or 0) or -1.0
+                if old["px"] > 0 and job.get("keep"):  # Al-kaç yerine taşınamıyor: duran stop gevşetilmez, yalnız yeri öğrenilir
+                    return {"ok": True, "guard": old}
+                tick = _TICK.get(inst) or 0
+                if tick and abs(old["px"] - _floor(want[1], tick)) < tick / 2:
+                    return {"ok": True, "guard": {**old, "px": want[1]}}
+            r = _guard_amend(ex, inst, old, want[1])
+        except Exception as e:
+            return {"ok": False, "fail": str(e), "bare": True, "yer": True}  # stop borsada, yeri okunamadı: kayıtta yeri bilinmiyor sayılır
+        if r is not None:
+            g = {**old, "px": want[1]} if not r else dict(old)
+            return {"ok": True, "guard": g, **({"back": r} if r else {})}
     try:
         fired = _guard_off(ex, inst, job.get("old"))
     except Exception as e:
@@ -735,7 +782,7 @@ def _guard_job(ex, job):
             aid = _guard_put(ex, inst, q, px, job["gcl"])
         except RuntimeError as e:
             # yeni yer reddedildi (ör. fiyat o arada altına indi): coin stopsuz kalmasın, stop eski yerine konur
-            px0 = float((job.get("old") or {}).get("px") or 0)
+            px0 = float(old.get("px") or 0)
             if not _rejected(e) or px0 <= 0 or abs(px0 / px - 1) < 0.0005:
                 raise
             aid, px, back = _guard_put(ex, inst, q, px0, job["gcl"]), px0, str(e)[:90]
@@ -845,6 +892,8 @@ def _work():
                 for gi, g in (job.get("guards") or {}).items():
                     try:
                         a = _algo(ex, aid=g.get("id"), cl=None if g.get("id") else g.get("cl"))
+                        if g.get("was") and (a is None or a.get("state") in ("canceled", "order_failed", "partially_failed")):
+                            a = _algo(ex, aid=g["was"])  # yerinde taşınırken bot yeniden başladı: eski emir duruyor ya da satmış olabilir
                         if a is None or a.get("state") in ("canceled", "order_failed", "partially_failed"):
                             gone.append((gi, g.get("id"), g.get("cl")))
                         elif a.get("state") == "effective":
@@ -963,7 +1012,7 @@ def recon(R, force=False):
     R.setdefault("recon", {})["ts"] = int(now * 1000)
     _start_worker()
     G = R.get("guard") or {}
-    known = {x for g in G.values() for x in (g.get("id"), g.get("cl")) if x}
+    known = {x for g in G.values() for x in (g.get("id"), g.get("cl"), g.get("was")) if x}
     _Q.put({"act": "recon", "inst": "RECON-USDT", "insts": list(R["positions"]), "usdt": R.get("phys", 0.0), "force": force,
             "guards": {i: dict(g) for i, g in G.items()}, "known": sorted(known)})
 
@@ -1241,7 +1290,9 @@ def _guard_sync(R, c, ts, bid=None):
     G, P, cool = R.setdefault("guard", {}), R.setdefault("gpend", {}), R.setdefault("gcool", {})
     for inst in [i for i, p in P.items() if p["ts"] < _BOOT]:
         # önceki oturumda yarım kalan iş: konmuş olabilecek stop kimliğiyle tanınır, sonraki adımda kaldırılır/yenilenir
-        G[inst] = {"id": None, "cl": P.pop(inst)["gcl"], "qty": -1.0, "px": -1.0}
+        # yerinde taşınırken kalan işte eski stop borsada olabilir: onun kimliği de tutulur (was)
+        p = P.pop(inst)
+        G[inst] = {"id": None, "cl": p["gcl"], "qty": -1.0, "px": -1.0, **({"was": p["old"]} if p.get("old") else {})}
     for inst in sorted(set(G) | set(R["positions"])):
         if inst in R["pending"] or inst in P or cool.get(inst, 0) > ts:
             continue
@@ -1261,9 +1312,9 @@ def _guard_sync(R, c, ts, bid=None):
                 and ((keep and g["px"] > 0) or abs(g["px"] - want[1]) <= want[1] * (0.0005 if ak else 0.003))):
             continue
         gcl = GUARD_CL + os.urandom(12).hex()
-        P[inst] = {"ts": ts, "gcl": gcl}
+        P[inst] = {"ts": ts, "gcl": gcl, **({"old": g.get("id") or g["was"]} if g and (g.get("id") or g.get("was")) else {})}
         _start_worker()
-        _Q.put({"act": "guard", "inst": inst, "old": dict(g) if g else None, "want": want, "gcl": gcl})
+        _Q.put({"act": "guard", "inst": inst, "old": dict(g) if g else None, "want": want, "gcl": gcl, "keep": keep})
 
 
 def _start_worker():
@@ -1310,6 +1361,8 @@ def _apply_results(R):
                 else:
                     G.pop(inst, None)
             else:
+                if r.get("yer") and inst in G:
+                    G[inst]["px"] = -1.0
                 # stop konamadı/kaldırılamadı: 5 dk sonra yeniden denenir (eski kayıt durur: kaldırma yeniden denenir)
                 R.setdefault("gcool", {})[inst] = ts + (20_000 if r.get("bare") else 300_000)
                 if ts - (R.get("gerr_ts") or {}).get(inst, 0) > 3600_000:
@@ -1756,7 +1809,7 @@ def public(G):
                     "val": round(qty * b, 2), "pnl": round(qty * b - cost, 2), "avg": cost / qty if qty else 0, "px": b,
                     "pending": inst in G["pending"], "ts": p.get("ts"), "trend": bool(p.get("trend")), "hand": any(l.get("hand") for l in p["lots"]),
                     "est": any(l.get("hand") and l.get("est") for l in p["lots"]),
-                    "gs": ((G.get("guard") or {}).get(inst) or {}).get("px") if ((G.get("guard") or {}).get(inst) or {}).get("id") else None})
+                    "gs": gd["px"] if (gd := (G.get("guard") or {}).get(inst) or {}).get("id") and gd["px"] > 0 else None})
     sells = [t for t in G["trades"] if t["side"] == "SAT"]
     wins = [t for t in sells if t["pnl"] > 0]
     eq = G.get("eq", G["cash"])

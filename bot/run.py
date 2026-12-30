@@ -17,7 +17,7 @@ from .report import tr
 STATE_FILE = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "state.json")
 
 
-SEALED = ("live", "okx", "xfer", "lev", "levr", "denr", "gspotr", "money", "memer", "krl", "meme", "gspot", "port", "pnl", "kiyas", "alkac")  # 1.183.2: port (portföy toplamı) ve pnl (net defter) da  # herkese açık depoda bakiye ve cüzdan bilgisi şifreli durur
+SEALED = ("live", "okx", "xfer", "lev", "levr", "denr", "gspotr", "money", "memer", "krl", "meme", "gspot", "port", "pnl", "kiyas", "alkac", "ntfy")  # 1.183.2: port (portföy toplamı) ve pnl (net defter) da  # herkese açık depoda bakiye ve cüzdan bilgisi şifreli durur
 # lev: sinyal çekirdeği (kasa, pozisyon, işlem). levr gibi şifreli; açık özette yalnız tarama sayacı kalır (report.build)
 # meme (Simya sinyal kaydı: token adresi + saat → sıcak cüzdan bulunur) ve gspot (aday listesi: gerçek masanın lot sayısı,
 # son alım fiyatı) da şifreli: güvenlik taraması F4/F5/F6
@@ -1587,6 +1587,11 @@ def _turn(state, S, N, t_start):
     try:  # bildirim gönderim durumu (sayaç ve son hata türü; tutar / konu adı yok): uygulama Ayarlar › Bildirimler'de gösterir
         from . import notify
         PERF["nt"] = notify.stat()
+        late = notify.late_dump()  # gidemeyen bildirimler şifreli kayıtla sonraki oturuma geçer
+        if late:
+            state["ntfy"] = late
+        else:
+            state.pop("ntfy", None)
     except Exception:
         pass
     try:

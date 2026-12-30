@@ -12,6 +12,7 @@ import hmac
 import json
 import math
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -43,6 +44,7 @@ def _fill_avg(fills, inst, qty, side="buy"):
 
 
 _INST = {}
+PX_RET = re.compile(r"512(7[6-9]|80)\b")  # borsa: tetik fiyatı anlık fiyata göre yanlış tarafta
 ALGO_CL = "mslp"  # botun koyduğu koruma emirlerinin kimlik öneki (algoClOrdId): yalnız bu önekli emirler botundur
 
 
@@ -132,6 +134,35 @@ class OkxPrivate:
         # kullanıcının OKX'ten elle koyduğu emirlerde bu önek olmaz, onlara dokunulmaz.
         body["algoClOrdId"] = ALGO_CL + os.urandom(12).hex()
         return self._req("POST", "/api/v5/trade/order-algo", body)[0]["algoId"]
+
+    def amend(self, inst, algo_id, sl):
+        """Bekleyen zarar durdurun yerini emri kaldırmadan değiştirir ve borsadan okuyup doğrular. True: yeni yerinde · False: borsa
+        değiştirmedi (ya da emir artık beklemiyor). Fiyat reddi (5127x) yükselir; sonuç okunamazsa OSError yükselir."""
+        try:
+            tick = self.instrument(inst)[2]
+        except Exception as e:
+            raise OSError(f"emir ölçüleri okunamadı: {e}") from e
+        trig = math.floor(sl / tick) * tick
+        try:
+            self._req("POST", "/api/v5/trade/amend-algos", {"instId": inst, "algoId": algo_id, "newSlTriggerPx": fmt(trig, tick), "newSlOrdPx": "-1"})
+        except Exception as e:
+            if isinstance(e, RuntimeError) and not str(e).startswith("OKX 50"):
+                if PX_RET.search(str(e)):
+                    raise
+                print("Spot: borsa stopu yerinde değiştirmedi:", str(e)[:120])
+                return False
+            print("Spot: stop taşıma yanıtı belirsiz, borsadan okunuyor:", str(e)[:120])  # işlenmiş de olabilir
+        for n in range(3):
+            try:
+                a = self.algo(algo_id)
+            except Exception as e:
+                raise OSError(f"stopun yeri okunamadı: {e}") from e
+            if a.get("state") != "live":
+                return False
+            if abs(float(a.get("slTriggerPx") or 0) - trig) <= tick:
+                return True
+            time.sleep(0.3)
+        return False
 
     def algo(self, algo_id):
         return self._req("GET", f"/api/v5/trade/order-algo?algoId={algo_id}")[0]
@@ -641,6 +672,37 @@ class LivePortfolio(Portfolio):
         sl = self._targets(lot.get("entry_q") or lot["entry"])[1]
         return not sl or px > sl * 1.0005
 
+    def _yerinde(self, ts, inst, lot):
+        """1.220.0: kâr al emri yoksa zarar durdur kaldırılmadan yeni yerine taşınır; coin hiçbir an stopsuz kalmaz.
+        True: iş bitti (taşındı ya da eski emir duruyor, sonra yeniden) · False: kaldırıp yeniden kurma yolu denenir."""
+        eq_ = lot.get("entry_q") or lot["entry"]
+        ak = self._ak_stop(inst)
+        tp, sl = (None, ak[0]) if ak else self._targets(eq_)
+        if tp or lot.get("tp") or not sl or (self.s.get("ak") and not ak):
+            return False
+        try:
+            if not self.api.amend(inst, lot["algo"], sl):
+                return False
+        except RuntimeError:  # yeni yer fiyat yüzünden reddedildi: eski emir durur, satışı bot yapar
+            lot["ak_next"] = time.time() + 300
+            return True
+        except OSError as e:
+            # emir eski ya da yeni yerinde duruyor, hangisi bilinmiyor: -1 hiçbir yere uymaz, 30 sn sonra yeniden taşınır
+            lot["ak_next"], lot["ak_sl"] = time.time() + 30, -1
+            lot.pop("ak_tl", None)
+            print("Spot:", str(e)[:120])
+            return True
+        lot["sl"] = sl * (lot["entry"] / eq_ if eq_ else 1)
+        lot.pop("ak_next", None)
+        if ak:
+            lot["ak_sl"], lot["ak_tl"] = ak
+        else:
+            lot.pop("ak_sl", None)
+            lot.pop("ak_tl", None)
+        print("Spot: borsa stopu yerinde taşındı")
+        self._note(ts, f"Borsa stopu taşındı: {inst.split('-')[0]} · zarar durdur {fiyat(lot['sl'])} TL")
+        return True
+
     def _koy(self, inst, lot, tp, sl):
         """Koruma emri. Az önce iptal edilen emrin tuttuğu coin borsada geç serbest kalabilir (51008): kısa aralıkla yeniden."""
         n = 3 if lot.pop("cx", None) else 0
@@ -954,11 +1016,14 @@ class LivePortfolio(Portfolio):
                 if not lot.get("algo"):
                     self._protect(now, inst, lot)
                     continue
+                tasi = pending is not None and lot["algo"] in pending and self._ak_move(inst, lot)
+                if tasi and self._yerinde(now, inst, lot):
+                    continue
                 hedef = self._targets(lot.get("entry_q") or lot["entry"])[0] if want_tp else None
                 if hedef and lot.get("tp") and lot.get("entry_q"):
                     hedef *= lot["entry"] / lot["entry_q"]  # lot["tp"] TL karşılığı tutulur
                 if (pending is not None and lot["algo"] in pending
-                        and (self._ak_move(inst, lot)
+                        and (tasi
                              or (self.s.get("key") == "grid" and not self.s.get("ak") and not lot.get("ak_sl")
                                  and ((lot.get("tp") is not None) != want_tp
                                       or (want_tp and hedef and lot.get("tp") and abs(lot["tp"] / hedef - 1) > 0.002))))):

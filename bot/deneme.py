@@ -1062,8 +1062,7 @@ def step(state, S, N=None):
             cfg["hold"] = cfg.get("hold") or "Al-kaç ayarı okunamadı"
     from . import alkac
     tr = ((state.get("live") or {}).get("positions") or {}) if isinstance(state.get("live"), dict) else {}
-    held = {i.split("-")[0] for i in list(G.get("positions") or {}) + list(tr)}
-    cfg["spot"] = () if config.CROSS_OK and not alkac.on(S, "atilim") else tuple(held)
+    cfg["spot"] = tuple({i.split("-")[0] for q, d in ((G.get("positions") or {}, "global"), (tr, "spot")) if not alkac.cross("atilim", d) for i in q})
     _W["cfg"] = cfg
     if _W["t"] is None or not _W["t"].is_alive():
         _W["t"] = threading.Thread(target=_loop, daemon=True, name="deneme")

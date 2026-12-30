@@ -380,13 +380,13 @@ def lev(L, state, snap, px, ts, cfg):
             continue
         if kaldirac._seans(c, None if not L.get("replay") else ts):
             continue
-        cross_ok = config.CROSS_OK and not alkac.on()
+        # ters pozisyon izni burada bakılmaz: Futures'ta Al-kaç açık (alkac.cross)
         held_tr = {i.split("-")[0] for i in ((state.get("live") or {}).get("positions") or {})}
-        if side < 0 and not cross_ok and (f"{c}-USDT" in ((state.get("gspotr") or {}).get("positions") or {}) or c in held_tr):
+        if side < 0 and (f"{c}-USDT" in ((state.get("gspotr") or {}).get("positions") or {}) or c in held_tr):
             continue
         other = ((state.get("denr") or {}).get("pos") or {}) if not hisse else {}
         op = other.get(c) if isinstance(other, dict) else None
-        if isinstance(op, dict) and (op.get("side") or 0) * side < 0 and not cross_ok:
+        if isinstance(op, dict) and (op.get("side") or 0) * side < 0:
             continue
         bar = _bar(rows)
         if not _fresh("lev", c, bar):

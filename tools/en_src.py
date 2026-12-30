@@ -2176,7 +2176,7 @@ for _s, _v in (
     ("Portföy haftalık düşüş", "Portfolio weekly drawdown"),
     ("Haftalık birleşik düşüş bu sınırı aşınca yeni alım durur (Futures, hisse ve Simya'da elle açılış da). 0 = kapalı", "When the combined weekly drawdown exceeds this limit, new buys stop (manual opens in Futures, stocks and Simya too). 0 = off"),
     ("Ters pozisyona izin", "Allow opposing positions"),
-    ("Açık: Global spot uzun + Futures kısa aynı coinde durabilir (çift ücret) · kapalı: aynı coinde ters pozisyon açılmaz · Al-kaç açıkken bu izin uygulanmaz, ters pozisyon açılmaz", "On: Global spot long + Futures short may sit on the same coin (double fees) · Off: no opposing position on the same coin · While Quick exit is on this permission is ignored and no opposing position is opened"),
+    ("Açık: Global spot uzun + Futures kısa aynı coinde durabilir (çift ücret) · kapalı: aynı coinde ters pozisyon açılmaz · iki masadan birinde Al-kaç açıksa bu izin uygulanmaz", "On: Global spot long + Futures short may sit on the same coin (double fees) · Off: no opposing position on the same coin · Not applied if quick exit is on for either desk"),
     ("Masalar", "Desks"),
     ("net kâr, kazanma, durum", "net PnL, win rate, status"),
     ("Nöbet / Korumalar", "Watch / Guards"),

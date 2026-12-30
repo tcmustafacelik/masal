@@ -639,7 +639,7 @@ def _decide(L, state, c, rows, px, ts, cfg, lev, win, coins, mod, rule):
         bad = _seans(c, ts if L.get("replay") else None)
     elif not px.get(c):
         bad = "fiyat yok"
-    elif side < 0 and not config.CROSS_OK and f"{c}-USDT" in ((state.get("gspotr") or {}).get("positions") or {}):
+    elif side < 0 and not alkac.cross("fut", "global") and f"{c}-USDT" in ((state.get("gspotr") or {}).get("positions") or {}):
         bad = "Global spot'ta elde (yükselişe oynuyor); ters pozisyon açılmaz"
     if not L.get("replay"):
         akis.note(L, c, ts, bad, FLOW)

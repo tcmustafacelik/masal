@@ -236,9 +236,10 @@ def prices_tl():
                 SPREAD[inst] = 1.0
                 ASK.pop(inst, None)
                 BID.pop(inst, None)
-    for inst in [i for i in BID if i not in out]:  # listede yok ya da kuru okunamadı: eski fiyat taze sayılmasın
+    for inst in (set(SPREAD) | set(BID)) - set(out):  # listede yok ya da kuru okunamadı: eski fiyat taze sayılmasın
         BID.pop(inst, None)
         ASK.pop(inst, None)
+        SPREAD[inst] = 1.0  # tahta bilinmiyor: Bekçi bu coini aldırmaz
     BID_T["v"] = time.monotonic()
     return out
 

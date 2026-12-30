@@ -77,6 +77,8 @@ with contextlib.redirect_stdout(out):
                 if not r:
                     raise RuntimeError("51603: yok")
                 return r
+            if p.endswith("amend-algos"):  # bu testler kaldır-koy yolunu sınar; yerinde taşıma: tools/test_1220.py
+                raise RuntimeError("1: 51000 ret")
             if p.endswith("cancel-algos"):
                 s.a.pop(b[0]["algoId"])
                 return [{}]
@@ -152,6 +154,7 @@ with contextlib.redirect_stdout(out):
             for a, _ in it:
                 del s.a[a]
         def pending_algo_ids(s): return set(s.a)
+        def amend(s, *a): return False
 
     def spot(ak, lots=((1.0, 100.0), (2.0, 91.0)), cfg=None):
         st = {"key": "grid", "cash": 0.0, "positions": {I: {"lots": [{"qty": q, "entry": e * 40, "entry_q": e, "cost": q * e * 40, "ts": 1, "algo": None} for q, e in lots]}}, "ak": ak, "day": {}, "trades": [], "last_prices": {}}

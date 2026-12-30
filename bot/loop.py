@@ -341,8 +341,14 @@ def flush_desks():
     except Exception as e:
         print("Masalar kaydedilemedi:", e)
     try:
-        from .notify import drain
-        drain()
+        from . import notify
+        notify.drain()
+        st, late = run.load_state(), notify.late_dump(son=True)
+        if late != st.get("ntfy"):  # son anda gidemeyenler de sonraki oturuma geçsin
+            st.pop("ntfy", None)
+            if late:
+                st["ntfy"] = late
+            run.save_state(st)
     except Exception as e:
         print("Bildirimler gönderilemedi:", e)
 
@@ -415,6 +421,11 @@ def main():
     except Exception as e:
         print("Eski taramalar kapatılamadı:", e)
     try:
+        from . import notify
+        notify.late_load(run.load_state().get("ntfy"))
+    except Exception as e:
+        print("Bekleyen bildirimler okunamadı:", e)
+    try:
         recovery_note()
     except Exception as e:
         print("Yeniden başlama notu gönderilemedi:", e)
@@ -485,6 +496,11 @@ def main():
                         print("Nabız kurulamadı:", e)
                     if _HB["ok"]:
                         _HB["last"], _HB["streak"] = int(time.time() * 1000), 0
+                        try:
+                            from .notify import late_send
+                            late_send(n_)  # ntfy bu makineden kabul ediyor
+                        except Exception as e:
+                            print("Geciken bildirimler gönderilemedi:", type(e).__name__)
                     else:
                         _HB["fail"] += 1
                         _HB["streak"] += 1
