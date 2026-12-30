@@ -2834,7 +2834,7 @@ for _s, _v in (
      "Quick exit is on. The records below are from the old-rule period; they do not stop new buys."),
     ("Al-kaç açıkken yedekten geri dönüş Al-kaç kuralını değiştirmez; bot geri yüklemeyi uygulamaz.",
      "While quick exit is on, restoring a backup does not change the quick-exit rule; the bot does not apply the restore."),
-    ("Al-kaç açıkken ölçüm 180 saatlik mum, seçim 120 gün / doğrulama 60 gün, ücret, kayma ve vadelide fonlama ile yapılır. Sonuç kuralı değiştirmez. Al-kaç kapanınca eski yenileyici ve 30 günlük kâğıt denemesi geri gelir.",
+    ("Al-kaç açıkken ölçüm 180 gün, seçim 120 gün / doğrulama 60 gün, ücret, kayma ve vadelide fonlama ile yapılır. Sonuç kuralı değiştirmez. Al-kaç kapanınca eski yenileyici ve 30 günlük kâğıt denemesi geri gelir.",
      "While quick exit is on, the measurement uses 180 days of hourly candles, 120 days to choose and 60 days to check, with fees, slippage and futures funding. The result does not change the rule. When quick exit is turned off, the old refresher and the 30-day paper trial return."),
     ("OKX TR · Al-kaç", "OKX TR · quick exit"),
     ("OKX Global spot · Al-kaç", "OKX Global spot · quick exit"),

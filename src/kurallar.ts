@@ -206,6 +206,13 @@ function akStatus(desk: string): [string, string] {
   if (desk === 'simya' && st.meme?.real !== true) return ['SAHİBİ KAPATTI', 'off'];
   if (P.hold && P.alkac) return ['AL-KAÇ SINIRI', 'hold'];
   if (desk === 'spot' && typeof spotEmpty === 'function' && spotEmpty((S as any)?.strategies?.live)) return ['PARA YOK', 'hold'];
+  if (desk === 'global') {const G: any = typeof liveG === 'function' ? liveG((S as any)?.gspotr) : (S as any)?.gspotr;
+    if (G && !(G.positions || []).length && typeof gReal === 'function' && gReal(G) < 5) return ['PARA YOK', 'hold']}
+  if (desk === 'fut' || desk === 'hisse') {const F: any = (S as any)?.levr;
+    if (F && !(F.positions || []).length && !(+F.funded > 0)) return ['PARA YOK', 'hold']}
+  if (desk === 'simya') {const M: any = typeof mmR === 'function' ? mmR() : null, px = +M?.solpx || 0;
+    const free = M && px > 0 ? Math.max(0, (+M.sol || 0) - 0.02) * px : +M?.value || 0;
+    if (M && free < 1) return ['PARA YOK', 'hold']}
   if (desk === 'atilim' && !((S as any)?.denr?.funded > 0)) return ['PARA YOK', 'hold'];
   return ['AÇIK', 'ok'];
 }
@@ -226,7 +233,7 @@ function kmAkH(): string {
       <div class="kmd kmd2"><span>Ölçüm</span><b><span class="kmdl"><small>son</small>${m.ts ? kmDT(m.ts) : '<span>henüz yok</span>'}</span></b></div>
       <button type="button" class="btn kmgo" data-km="test" data-w="${who}"${sent || A.busy ? ' disabled' : ''}>${ic('i-refresh')}${sent ? 'İstek gönderildi…' : A.busy ? 'Ölçüm sürüyor…' : 'Şimdi test et'}</button></div>`;
   }
-  return h + kmSmyH() + kmEglH() + `<p class="hint kmhint">Al-kaç açıkken ölçüm 180 saatlik mum, seçim 120 gün / doğrulama 60 gün, ücret, kayma ve vadelide fonlama ile yapılır. Sonuç kuralı değiştirmez. Al-kaç kapanınca eski yenileyici ve 30 günlük kâğıt denemesi geri gelir.</p>`;
+  return h + kmSmyH() + kmEglH() + `<p class="hint kmhint">Al-kaç açıkken ölçüm 180 gün, seçim 120 gün / doğrulama 60 gün, ücret, kayma ve vadelide fonlama ile yapılır. Sonuç kuralı değiştirmez. Al-kaç kapanınca eski yenileyici ve 30 günlük kâğıt denemesi geri gelir.</p>`;
 }
 function kmRulesH(): string {
   if (typeof akOn === 'function' && akOn()) return kmAkH();

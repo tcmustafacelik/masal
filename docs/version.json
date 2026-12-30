@@ -1,12 +1,21 @@
 {
-  "version": "1.215.0",
+  "version": "1.215.1",
   "date": "2026-12-30",
   "notes": [
-    "Kurallar, Ayarlar ve Kasalar Al-kaç açıkken botun gerçek kuralını ve paranın nerede durduğunu yazar.",
-    "Aynı mum koruması kayıtta durur; Al-kaç hatasında eski stratejiye dönülmez.",
-    "Bağımsız borsa okumaları birlikte sorulur; uygulama betikleri önceden iner."
+    "Kasalar yüzde aktarımı masa nakdini de sayar; alınan kadar bütçe düşer.",
+    "Kurallar parasız masada PARA YOK yazar; ölçüm 180 gün olarak yazılır.",
+    "Hisse 12 hisse ve Atılım ölçümü kayda geçti; kural kendiliğinden değişmedi."
   ],
   "history": [
+    {
+      "version": "1.215.1",
+      "date": "2026-12-30",
+      "notes": [
+        "Kasalar yüzde aktarımı masa nakdini de sayar; alınan kadar bütçe düşer.",
+        "Kurallar parasız masada PARA YOK yazar; ölçüm 180 gün olarak yazılır.",
+        "Hisse 12 hisse ve Atılım ölçümü kayda geçti; kural kendiliğinden değişmedi."
+      ]
+    },
     {
       "version": "1.215.0",
       "date": "2026-12-30",
@@ -116,13 +125,6 @@
       "date": "2026-12-29",
       "notes": [
         "Masaların toplamı daha sağlam sayılıyor; Spot neden almadığını yazıyor. Eğilim kuralı 5 yıllık testte kaldı."
-      ]
-    },
-    {
-      "version": "1.210.0",
-      "date": "2026-12-29",
-      "notes": [
-        "Masaların toplam kâr/zararı bütün ekranlarda aynı; Özet toplamı Simya'nın eski zararını da içerir. Tutarlar artık saydırılmaz. Spot alım yapamıyorsa ŞART TAMAM yerine sebebi yazar."
       ]
     }
   ]

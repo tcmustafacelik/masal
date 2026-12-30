@@ -279,6 +279,28 @@ def _rate():
     return okx.rate("USDT")
 
 
+def _desk_idle_g(state):
+    """Global spot'un boş nakdi (coinler hariç). Yüzde tabanına yalnız src bot iken eklenir."""
+    R = (state or {}).get("gspotr") if isinstance(state, dict) else None
+    cash = max(0.0, float((R or {}).get("cash") or 0)) if isinstance(R, dict) else 0.0
+    from . import gspot
+    reserved = max(0.0, float(gspot.FUNDRES.get("v") or 0))
+    if not gspot.PHYS.get("busy"):
+        reserved += max(0.0, float(gspot.PHYS.get("v") or 0))
+    if cash > 0 and reserved > 0:
+        return min(cash, reserved)
+    return cash or reserved
+
+
+def g_trade_free_bot(g):
+    """src bot: Global spot'un işlem hesabındaki boş nakdi de alınabilir. Emir sürerken alınmaz."""
+    from . import gspot
+    free = g_trade_free(g)
+    if gspot.PHYS.get("busy"):
+        return free
+    return free + max(0.0, float(gspot.PHYS.get("v") or 0))
+
+
 def _free_tr(ex, state):
     """TR'de bota ait olmayan boş para (TL karşılığı): TL + USDT (işlem + fon hesabı) − botun nakdi."""
     r = _rate()
@@ -513,7 +535,7 @@ def _prepare(ex, side, amt, job, X=None, state=None):
         return True
     if side == "g" and X is not None and job.get("src") != "kar":
         # 1.178.0: Fon yetmezse İşlem hesabındaki boş USDT (teminat ve Global spot'un nakdi hariç) Fon'a alınır
-        t = g_trade_free(ex)
+        t = g_trade_free_bot(ex) if job.get("src") == "bot" else g_trade_free(ex)
         if max(0.0, f) + t >= need - 0.005:
             pull = min(t, math.ceil((need - max(0.0, f)) * 100) / 100)
             first = not (job.get("mv") or {}).get("t")
@@ -1023,19 +1045,30 @@ def _run_jobs(X, C, cfg, state, N, now):
                 if job.get("hold"):
                     continue  # bu turda açıldı: kayıt diske yazılmadan gönderilmez (bkz. _split_step)
                 pct = pct_of(job)
-                if pct and job.get("rel") and not job.get("pct_ok") and now * 1000 - float(job.get("ts") or 0) < 60_000:
+                # src bot: masa nakdi yüzdeye girer, bütçe düşüşü botun kendisi yapar. 60 sn bırakma beklenmez.
+                if pct and job.get("rel") and job.get("src") != "bot" and not job.get("pct_ok") and now * 1000 - float(job.get("ts") or 0) < 60_000:
                     job["msg"] = "Global spot boştaki nakdini bırakınca gönderilir"
                     continue
                 if pct and not job.get("pct_ok") and not job.get("net_ts"):
                     # %25 / %50 / Hepsi: tutar şimdi, canlı boş bakiyeden (uygulamadaki tahmin değil)
                     cap = None if job.get("link") else float(cfg["daily_max"]) - float(X.get("day_sum", 0))
+                    use_desk = job.get("src") == "bot"
                     if src == "g":
-                        free = g_fund_free(ex) + g_trade_free(ex) - (ex.chain()[1] if dest is None else 0.0)
+                        free0 = g_fund_free(ex) + g_trade_free(ex)
+                        free = free0 + (_desk_idle_g(state) if use_desk else 0.0) - (ex.chain()[1] if dest is None else 0.0)
                     else:
                         r = _rate()
-                        free = (max(0.0, _free_tr(ex, state)) - 1) / (r * 1.006) - (ex.chain()[1] if dest is None else 0.0)
+                        free_tl = max(0.0, _free_tr(ex, state))
+                        if use_desk:
+                            free_tl += max(0.0, float((state.get("live") or {}).get("cash") or 0))
+                        free = (free_tl - 1) / (r * 1.006) - (ex.chain()[1] if dest is None else 0.0)
+                        free0 = free
                     job["amt"] = pct_amt(free, pct, cap)
                     job["pct_ok"] = 1
+                    if use_desk and src == "g":
+                        job["gs_wd"] = round(max(0.0, job["amt"] - max(0.0, free0)), 2)
+                    if use_desk and src == "tr":
+                        job["bot_tl"] = round(max(0.0, job["amt"] * _rate() - max(0.0, _free_tr(ex, state))), 2)
                     if job["amt"] < 1:
                         raise RuntimeError(f"{NAMES[src]}'de boşta gönderilecek para yok ({max(0.0, free):.2f} USDT)")
                     for nx in X["jobs"]:

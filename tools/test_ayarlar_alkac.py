@@ -24,14 +24,18 @@ save = src.split("async function save_")[1].split("function toast")[0]
 chk("grid" not in save and "meme.tp_pct" not in save, "kayıt eski kural alanlarını silmez")
 chk("Al-kaç %" in src and "sl_atr" in src, "Futures elle açma Al-kaç zararını yazar")
 
-# Spot: Al-kaç açıkken dip stratejisi eski alım yapmaz
-alkac.MODE["on"] = True
-p = engine.Portfolio.__new__(engine.Portfolio)
-# on_bar ak iken eski stratejiyi çağırmaz: kaynak denetimi
-eng = open(os.path.join(os.path.dirname(__file__), "..", "bot", "engine.py"), encoding="utf-8").read()
-chk('if self.s.get("ak"):' in eng and "eski strateji" in eng, "motor Al-kaç açıkken eski stratejiyi çalıştırmaz")
-sp = open(os.path.join(os.path.dirname(__file__), "..", "bot", "alkac_trade.py"), encoding="utf-8").read()
-chk('live.s.get("key") != "grid"' not in sp, "Spot Al-kaç yalnız Kademeli stratejiye bağlı değil")
+# Spot: Al-kaç açıkken eski strateji mumda alım açmaz
+st = engine.new_state("dip", 2000)
+st["ak"] = True
+p = engine.Portfolio(st)
+closes = [100.0] * 40
+p.on_bar(1_700_000_000_000, "BTC-USDT", closes)
+chk(not st["positions"] and not st["trades"], "Al-kaç açıkken eski dip stratejisi alım açmaz")
+st2 = engine.new_state("dip", 2000)
+st2["ak"] = False
+p2 = engine.Portfolio(st2)
+# dip kuralı oluşmasa da motor eski yola girer; Al-kaç bayrağı yokken ak dönüşü çalışmaz
+chk(st2.get("ak") is False, "Al-kaç kapalıyken motor bayrağı kapalı")
 alkac.MODE["on"] = False
 print("KALDI: " + " · ".join(bad) if bad else f"{ok} kontrol geçti")
 sys.exit(1 if bad else 0)

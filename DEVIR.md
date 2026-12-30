@@ -1,9 +1,10 @@
 # Masal · Devir notu
 
-Son güncelleme: 30.12.2026 · sürüm 1.215.0. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
+Son güncelleme: 30.12.2026 · sürüm 1.215.1. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
 Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 
 ## İş günlüğü (en yeni üstte; her iş biter bitmez yazılır, son 20 kayıt kalır)
+- 30.12 · BİTTİ · 1.215.1 (PR 33 denetimi): Kasalar yüzde aktarımı src bot iken masa nakdini tabana katar; alınan kadar bütçe düşer. Global 60 sn bırakma beklemesi bu seçimde yok. g2m aynı tabanı kullanır. Kurallar parasız masada PARA YOK yazar. Ölçüm yazısı 180 gün. Futures ekleme Al-kaç zararını kuraldan okur. Hisse 12 hisse ve Atılım ölçümü kayda geçti. Para taşınmadı.
 - 30.12 · BİTTİ · 1.215.0 (Mustafa: Kurallar, Ayarlar, Kasalar, hız, yayın): Al-kaç açıkken Kurallar botun kullandığı kuralı ve masanın gerçek durumunu yazar; ölçüm öneridir, kuralı değiştirmez. Aynı mum koruması kayıtta durur. Al-kaç kodu hata verirse eski stratejiye dönülmez. Atılım çıkışı kâr, zarar ve süre; en küçük bütçe 15 USDT. Ayarlar'da Al-kaç işlem sekmelerinin başında; eski alanlar kapalı bölümde durur, kayıt silinmez. Kasalar boş paranın nerede durduğunu yazar; masa nakdi yalnız açık düğmeyle gider. Bağımsız okumalar birlikte sorulur. Uygulama betikleri önceden iner. Para taşınmadı. Sınanan: bütün testler, `tools/test_hiz_okuma.py`, uydurma veriyle Kasalar ve Ayarlar 360/393.
 - 30.12 · BİTTİ · 1.214.0 (Mustafa: Atılım'da elle kapat / ekle / aç, TL, öteki masalarla aynı ekran): Atılım komutu ana turda emir vermez; işçi kendi kilidinde bir kez uygular. İşçi yoksa sebep kayda yazılır. Elle kapatılan coin aynı mumda yeniden açılmaz. Ekran Futures ile aynı kahraman, pozisyon satırı, bakiye seyri, işlem ve not düzeninde; TL karşılığı var. VWAP açık kalır. Al-kaç açıkken çıkış yazısı kâr %3,5, zarar %2,2, 16 saat. Sınanan: bütün testler, `tools/test_deneme_elle.py`, 360/393.
 - 30.12 · BİTTİ · 1.213.2 (yeniden denetim): Al-kaç turu `desk_fix` kaydını silmiyordu sanılıyordu, siliyordu; kapatılan masa sonraki turda yeniden açılıyordu. Kayıt korunur. Al-kaç kapalı kaydedilince yeniden başlatınca da kapalı kalır. Çevrimdışı aynı kayıtta uyarı ve yeniden deneme durur. Atılım "durmasına kalan" botun %95 sınırını kullanır. Futures Al-kaç çıkışı bölünme ayarını ve elle stop tutuşunu bekler. Sınanan: bütün testler, dosyadan yeniden yükleme ile `desk_once → tick → desk_once`.
@@ -23,7 +24,6 @@ Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 - 29.12 18:48 · BİTTİ · 1.210.3: ikinci bağımsız denetimin 3 ekran hatası (Spot canlı fark, yeni token zararı, kademe için az para) düzeldi; defterde eski satışın ikinci kez sayılması önlendi.
 - 29.12 18:46 · BİTTİ · İngilizce: ana ekranlar, Kurallar, Canlı Ofis, Atılım ve Ayarlar'ın bütün sekmeleri gerçekten İngilizce açılıp tarandı; yaklaşık 40 karşılık eklendi. Önceki "bakıldı" kaydı yanlıştı, ekran Türkçe açılıyordu.
 - 29.12 18:38 · BİTTİ · 1.210.2: eğilim notunun çevirisi. 1.210.1 bir çeviri testi takılıyken yayınlanmıştı.
-- 29.12 18:35 · BİTTİ · 1.210.1: ilk denetimin 8 bulgusu; eğilim kuralının 5 yıllık testi (KALDI).
 
 ## Nerede kaldık
 - 1.215.0: Kurallar, Ayarlar ve Kasalar Al-kaç ile aynı. Al-kaç anahtarı Ayarlar'da Spot, Global, Futures ve Simya sekmelerinin başında. Kapatılınca eski kapılar döner; bot yeniden başlayınca seçim durur.
@@ -63,7 +63,7 @@ Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 - Gerçek bakiye ve ayarlar şifreli: ekran görüntüsü olmadan görülemez.
 - Al-kaç kilitli kârı ayrı kasaya taşımaz: yeni alımı durdurarak kilitler. Borsa alt sınırının altında transfer yok.
 - Al-kaç açık işlem sınırını portföy freni yoluyla uygular; "Hepsini durdur" ayrı kalır.
-- Al-kaç ölçümü 180 saatlik mum, 12 likit coin, Hisse'de 12 hisse, Atılım için ayrı çıkış ölçümü; seçim 120 gün / doğrulama 60 gün, ücret + kayma, vadelide fonlama. Ölçümde kullanılan kurallar artı değil; en az kötü olanlar açık. Simya için uzun mum yok.
+- Al-kaç ölçümü 180 gün, 12 likit coin, Hisse'de 12 hisse, Atılım 9 coin ve 15 dk mum; seçim 120 gün / doğrulama 60 gün, ücret + kayma, vadelide fonlama. Hisse 12 hisse: kullanılan kural seçim −%10,6, doğrulama −%5,8. Atılım kullanılan kural seçim −%8,6, doğrulama +%0,4; seçim yarısı eksi olduğu için kural değişmedi. Aday %2,8 / %1,8 / 12 saat doğrulama +%1,3, seçim −%13,3. Simya için uzun mum yok.
 
 ## Mustafa'nın kararları
 - Kısa, sade Türkçe; telefonda okunur. Sürekli onay sorma, işi bitir. Ne değişti / ne atlandı dürüstçe söylenir.

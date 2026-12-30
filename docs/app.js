@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.215.0';
+const APP_VERSION = '1.215.1';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -1678,7 +1678,7 @@ function openLevAdd(sym) {
       <div>${ic('i-chart')}<span>Giriş / şimdi</span><b>${nf(+p.entry, +p.entry >= 100 ? 2 : 4)} / ${nf(+p.now, +p.now >= 100 ? 2 : 4)}</b></div>
       <div>${ic('i-layers')}<span>Teminat</span><b>${U(+p.margin || 0, 2)}</b></div>
       <div>${ic('i-plus')}<span>Eklenebilir</span><b>≈ ${U(mg, 2)}</b></div>
-      <div>${ic('i-stop')}<span>Zarar durdur</span><b>${akOn() ? `Al-kaç · ${nf(+p.entry * (1 - (p.side === 'UZUN' ? 1 : -1) * 0.022), +p.entry >= 100 ? 2 : 4)}` : nf(+p.stop, +p.stop >= 100 ? 2 : 4)}</b></div></div>
+      <div>${ic('i-stop')}<span>Zarar durdur</span><b>${akOn() ? `Al-kaç · ${nf(+p.entry * (1 - (p.side === 'UZUN' ? 1 : -1) * (+((S?.alkac?.rules || {}).fut || {}).sl || 0.022)), +p.entry >= 100 ? 2 : 4)}` : nf(+p.stop, +p.stop >= 100 ? 2 : 4)}</b></div></div>
     ${levChartH(p)}
     ${why ? `<div class="warn">${ic('i-info')}<div>Şu an eklenemez: ${why}.</div></div>` : ''}
     ${hi ? `<div class="warn">${ic('i-info')}<div>Dikkat: pozisyon ${lev}x. Önerilen en çok 5x; eklersen ${lev}x kaldıraçla eklenir, tasfiye fiyatı daha yakın olur.</div></div>` : ''}
@@ -2530,7 +2530,7 @@ async function kvSend(pct) {
         toast('Önce Ayarlar\'dan GitHub bağlantısını kur');
         return;
     }
-    const id = 'kv' + Date.now().toString(36), ts = Date.now(), amt = Math.max(1, est), reqs = [], useDesk = KV_DESK && (f === 'tr' || f === 'g'), rel = f === 'g' && gsIdle() >= 1 && (pct === 100 || useDesk);
+    const id = 'kv' + Date.now().toString(36), ts = Date.now(), amt = Math.max(1, est), reqs = [], useDesk = KV_DESK && (f === 'tr' || f === 'g'), rel = f === 'g' && gsIdle() >= 1 && pct === 100 && !useDesk;
     const b = { ts, amt, src: useDesk ? 'bot' : 'bos', pct };
     if (f === 'tr') {
         if (t === 'g')
