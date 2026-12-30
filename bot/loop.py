@@ -227,10 +227,15 @@ def _push_cmd(repo):
             "push", "-q", "-f", f"https://github.com/{repo}.git", "data"]
 
 
-def _push_dir(d, token, repo, tries=3, timeout=90):
+SON_PUSH = 120  # sn: oturum sonundaki son gönderim bu kadar ısrar eder. Daha uzunu, borsada stopu olmayan Simya'yı bekçisiz bırakır
+
+
+def _push_dir(d, token, repo, tries=3, timeout=90, sure=0):
     """Arka plandaki gönderim tek kez ve kısa süre sınırıyla denenir (tries=1): takılan bir gönderim aynı eski kopyayı
     dakikalarca yeniden denemez; ana döngü birkaç saniye sonra güncel kayıtla yenisini başlatır.
-    Oturum sonu / yeniden başlama öncesi son gönderim (bekleyerek) 3 kez denenir."""
+    Yeniden başlama öncesi gönderim (bekleyerek) 3 kez denenir; kayıt diskte de durur. sure: oturum sonu. Sıradaki oturum başka
+    makinede yalnız GitHub'daki kaydı görür: GitHub birkaç dakika hata verirse son alım / satım kayıttan düşmesin diye bu
+    süre dolana kadar denenir."""
     ok, r = False, None
     env = os.environ.copy()
     env["GH_TOKEN"] = token
@@ -240,13 +245,17 @@ def _push_dir(d, token, repo, tries=3, timeout=90):
         sh("git", "add", "-A", cwd=d)
         sh("git", "-c", "user.name=masal-bot", "-c", "user.email=masal-bot@users.noreply.github.com",
            "commit", "-qm", "Bot turu " + time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), cwd=d)
-        for i in range(tries):
-            r = sh(*_push_cmd(repo), cwd=d, timeout=timeout, env=env)
-            if r.returncode == 0:
-                ok = True
+        t0, i = time.monotonic(), 0
+        while True:
+            kalan = sure - (time.monotonic() - t0)
+            r = sh(*_push_cmd(repo), cwd=d, timeout=max(5, min(45, kalan)) if sure else timeout, env=env)
+            i += 1
+            ok = r.returncode == 0
+            if ok or (i >= tries and sure - (time.monotonic() - t0) <= 8):
                 break
-            if i + 1 < tries:
-                time.sleep(3)
+            time.sleep(min(3 * i, 15) if sure else 3)
+        if ok and i > 3:
+            print(f"Son kayıt {i}. denemede gönderildi")
         if not ok:
             _PUSH["fail"] = time.time()
             print("Kayıt gönderilemedi:", ((r.stderr if r else "") or "")[-300:].replace(token, "***"))
@@ -258,7 +267,7 @@ def _push_dir(d, token, repo, tries=3, timeout=90):
         _PUSH["ok"] = ok
 
 
-def push_data(wait=False):
+def push_data(wait=False, sure=0):
     """Kayıtların o anki kopyası alınır, gönderim arka planda yapılır (tur 1-2 sn beklemesin).
     Önceki gönderim sürüyorsa bu tur atlanır, bir sonraki turda yeniden denenir."""
     token, repo = os.environ.get("GH_TOKEN"), os.environ.get("GITHUB_REPOSITORY")
@@ -275,7 +284,7 @@ def push_data(wait=False):
     os.makedirs(d + "/docs")
     shutil.copytree("docs/data", d + "/docs/data", ignore=shutil.ignore_patterns("*.tmp"))
     if wait:
-        _push_dir(d, token, repo)
+        _push_dir(d, token, repo, sure=sure)
         return _PUSH["ok"]
     _PUSH["t"] = threading.Thread(target=_push_dir, args=(d, token, repo, 1, 30), daemon=True)
     _PUSH["t"].start()
@@ -527,7 +536,7 @@ def main():
             traceback.print_exc()
             if errors >= 5:
                 flush_desks()
-                push_data(wait=True)  # bitmeden önce son kayıt mutlaka gönderilsin
+                push_data(wait=True, sure=SON_PUSH)  # bitmeden önce son kayıt mutlaka gönderilsin
                 raise  # üst üste hata: oturum biter, bir dakika sonra yenisi başlar
         took = time.time() - t0
         run.PERF["turn"] = round(took, 2)
@@ -535,7 +544,7 @@ def main():
             print(f"Uzun tur: {took:.1f} sn")
         time.sleep(max(0.1, STEP - took))
     flush_desks()
-    push_data(wait=True)
+    push_data(wait=True, sure=SON_PUSH)
     _mark_next(_NEXT["ok"] and not wf_new)
     print(f"Oturum bitti: {n} tur.")
 
@@ -552,12 +561,12 @@ class _Mask:
                       r"|\d[\d.,]*(?:e[+\-]?\d+)?(?=\s?→\s?\d[\d.,]*(?:e[+\-]?\d+)?\s?(?:USDT|USDC|TL|EUR|sözleşme|kontrat))"  # "12.50 → 3.00 USDT": ilk sayının birimi yok
                       )
     # borsanın İngilizce ret yazısı: "size: 120 contracts", "Available balance is 12.34"
-    ENG = _re.compile(r"((?:balance|available|size|amount)(?: usd[tc])?(?: is)?:? )[+\-−]?\d[\d.,]*(?:e[+\-]?\d+)?|()[+\-−]?\d[\d.,]*(?= (?:contracts?|usd[tc]|lamports)\b)", _re.I)
+    ENG = _re.compile(r"((?:balance|available|size|amount|margin|lamports|need|required|(?<![\w\-/])usd[tc])(?: usd[tc])?(?: is| of)?(?:[:=] ?| )\(?)[+\-−]?\d[\d.,]*(?:e[+\-]?\d+)?|()[+\-−]?\d[\d.,]*(?= (?:contracts?|usd[tc]|lamports)\b)", _re.I)
     # ([$€₺](?!\d): "AL G005 $5.00" yazısında coin adının sonundaki rakam "005 $" diye eşleşip asıl tutarı açıkta bırakmasın)
 
     def __init__(self, out):
         self.out = out
-        self.buf = ""
+        self.own = threading.local()  # yarım satır iş parçacığı başına: iki parçacık aynı anda yazınca sayı ile birimi ayrılmasın
         self.lock = threading.Lock()
 
     @classmethod
@@ -567,19 +576,21 @@ class _Mask:
 
     def write(self, s):
         s = str(s)
-        with self.lock:
-            self.buf += s
-            if "\n" in self.buf:
-                head, _, self.buf = self.buf.rpartition("\n")
-                self.out.write(self.mask(head + "\n"))
+        buf = getattr(self.own, "buf", "") + s
+        if "\n" in buf:
+            head, _, buf = buf.rpartition("\n")
+            head = self.mask(head + "\n")
+            with self.lock:
+                self.out.write(head)
+        self.own.buf = buf
         return len(s)
 
     def flush(self):
+        buf, self.own.buf = getattr(self.own, "buf", ""), ""
         with self.lock:
-            if self.buf:  # yarım satır (ör. süreç bitiyor): süzülmüş olarak yazılır
-                self.out.write(self.mask(self.buf))
-                self.buf = ""
-        self.out.flush()
+            if buf:  # yarım satır (ör. süreç bitiyor): süzülmüş olarak yazılır
+                self.out.write(self.mask(buf))
+            self.out.flush()
 
     def __getattr__(self, k):
         return getattr(self.out, k)

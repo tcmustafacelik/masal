@@ -178,6 +178,45 @@ for son, kod in (("pass", 0), ("raise RuntimeError('x')", 1), ("sys.exit(3)", 3)
     p = subprocess.run([sys.executable, "-c", KOD % (KOK, son)], capture_output=True, text=True, timeout=25)
     chk(p.returncode == kod and "son satır" in p.stdout and time.time() - t < 20 and (kod != 1 or "RuntimeError" in p.stderr), f"kapanış {son}: {p.returncode} {p.stdout!r} {p.stderr[-300:]}")
 
+# 5) 1.221.2: oturum sonunda GitHub üst üste hata verirse son kayıt ısrarla gönderilir; hiç olmazsa süre dolunca bırakılır
+import tempfile
+from bot import loop
+for kac, sure, son, en_az in ((2, 0, True, 3), (5, 0, False, 3), (5, loop.SON_PUSH, True, 6), (10 ** 6, loop.SON_PUSH, False, 3)):
+    d, u = tempfile.mkdtemp(), tempfile.mkdtemp()
+    sayac, saat, istek = [0], [0.0], []
+
+    def sh_(*a, cwd=None, timeout=None, env=None):
+        if "push" not in a:
+            return subprocess.CompletedProcess(a, 0, "", "")
+        sayac[0] += 1
+        istek.append(timeout)
+        saat[0] += 1 if kac < 100 else timeout  # zaman aşımı: bütün süreyi yer
+        return subprocess.CompletedProcess(a, 0 if sayac[0] > kac else 1, "", "Internal Server Error")
+    eski = loop.sh, loop.time
+    loop.sh = sh_
+    loop.time = type("T", (), {"time": time.time, "monotonic": lambda: saat[0], "strftime": time.strftime, "gmtime": time.gmtime,
+                               "sleep": lambda s: saat.__setitem__(0, saat[0] + s)})
+    yaz(lambda: loop._push_dir(d, "x", "a/b", sure=sure))
+    loop.sh, loop.time = eski
+    chk(loop._PUSH["ok"] is son and (sayac[0] >= en_az if sure and not son else sayac[0] == en_az) or (kac > 100 and not loop._PUSH["ok"] and 3 <= sayac[0]),
+        f"son kayıt {kac} ret, süre {sure}: {loop._PUSH['ok']} {sayac[0]}")
+    chk(saat[0] <= 135 and not os.path.exists(d), f"süre sınırı {saat[0]}")
+loop._PUSH["ok"] = True
+
+# 6) iki iş parçacığı aynı anda parçalı yazınca tutar birimiyle birlikte süzülür
+import threading
+o = io.StringIO()
+M = _Mask(o)
+sys.setswitchinterval(1e-6)
+T = [threading.Thread(target=lambda k: [print("bakiye", f"{k}7.31", "USDT", "tamam", file=M) for _ in range(3000)], args=(k,)) for k in (1, 2, 3, 4)]
+[t.start() for t in T]
+[t.join() for t in T]
+sys.setswitchinterval(0.005)
+L_ = o.getvalue().splitlines()
+chk(len(L_) == 12000 and set(L_) == {"bakiye ••• USDT tamam"}, f"parçacıklar {len(L_)} {list(set(L_))[:4]}")
+for s in ("insufficient lamports 1234567, need 7654321", "Available margin: 12.34", "balance (12.34)", "size=12.34", "available: USDT 12.34"):
+    chk(not any(c.isdigit() for c in _Mask.mask(s)), f"borsa yazısı {_Mask.mask(s)}")
+
 print(ok, "geçti" + (f" · KALDI: {bad}" if bad else ""))
 sys.stdout.flush()
 os._exit(1 if bad else 0)
