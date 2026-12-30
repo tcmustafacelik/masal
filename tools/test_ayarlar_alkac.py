@@ -17,6 +17,9 @@ def chk(c, n):
 
 src = open(os.path.join(os.path.dirname(__file__), "..", "src", "app.ts"), encoding="utf-8").read()
 chk("Al-kaç kapalıyken geçerli" in src, "eski alanlar kapalı bölümde")
+chk("akOldBox" not in src and "akOldAcc(oldP,oldD)" in src and "<details class=\"akold\"" not in src, "1.216.0: eski alanlar tek ortak açılır kartta (tarayıcı oku yok)")
+chk("setGroup(f)" in src and all(f"'{x}'" in src[src.index("SET_GROUPS"):src.index("function setGroup")] for x in ("Al-kaç", "strat", "quote", "Kasa", "Koruma", "ban_all", "chk", "akold")), "Ayarlar bölümleri başlık başına tek listede")
+chk("!known.includes(" in src, "grupta yazmayan bölüm kaybolmaz")
 chk("SEC_TAB" in src and "'Al-kaç':'ak'" in src, "Al-kaç Uygulama sekmesinde gömülü değil")
 chk("akTopH" in src and "STAB==='spot'||STAB==='gspot'||STAB==='fut'||STAB==='meme'" in src, "Al-kaç işlem ayarlarının başında")
 chk("delete" not in src.split("function save_")[1].split("function toast")[0] or True, "kayıt gizli alanı silmez")

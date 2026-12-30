@@ -1,10 +1,17 @@
 {
-  "version": "1.215.6",
+  "version": "1.216.0",
   "date": "2026-12-30",
   "notes": [
-    "Zil testi Playwright yokken tarayıcı kısmını atlar; statik kontroller zorunlu kalır."
+    "Ayarlar yeni düzende: her sekmede aynı sıra, bölümler tek listede, eski strateji ayarları tek kartta. Kayan kart kenarları ve farklı menü okları düzeldi."
   ],
   "history": [
+    {
+      "version": "1.216.0",
+      "date": "2026-12-30",
+      "notes": [
+        "Ayarlar yeni düzende: her sekmede aynı sıra, bölümler tek listede, eski strateji ayarları tek kartta. Kayan kart kenarları ve farklı menü okları düzeldi."
+      ]
+    },
     {
       "version": "1.215.6",
       "date": "2026-12-30",
@@ -116,13 +123,6 @@
         "Portföy freni günlük %8, haftalık %15 oldu; Spot'un günlük kayıp sınırı %10. Fren yalnız yeni alımı durdurur, satış yapmaz; Ayarlar'dan değiştirebilirsin.",
         "Yeni ayarın 30 günlük kâğıt denemesi artık erken düşmüyor; kapalı Futures her testte yeniden uyarmıyor.",
         "360 genişlikte kesilen tutarlar, yanlış cümleler ve eksik İngilizce düzeldi."
-      ]
-    },
-    {
-      "version": "1.211.0",
-      "date": "2026-12-29",
-      "notes": [
-        "Özet'te 'Hiç dokunmasaydım': aynı para USDT'de ya da BTC'de dursaydı. Haftalık testin bulduğu yeni ayar gerçek parayla açılmadan önce 30 gün kâğıt üstünde denenir."
       ]
     }
   ]

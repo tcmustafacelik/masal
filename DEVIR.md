@@ -1,9 +1,10 @@
 # Masal · Devir notu
 
-Son güncelleme: 30.12.2026 · sürüm 1.215.6. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
+Son güncelleme: 30.12.2026 · sürüm 1.216.0. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
 Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 
 ## İş günlüğü (en yeni üstte; her iş biter bitmez yazılır, son 20 kayıt kalır)
+- 30.12 10:58 · BİTTİ · 1.216.0 (Mustafa: menüler karmaşık, oklar bizimki gibi değil, yeni düzene geçelim): Ayarlar'ın işlem sekmeleri aynı sırada, bölümler başlık başına tek listede; dağılmış 'Al-kaç kapalıyken geçerli' alanları tek kartta; açılan kartın başlığı ile içi aynı kutuda. Alım satım kodu, ayar değerleri ve kayıt biçimi aynı. Sınandı: bütün testler; eski ve yeni ekranın bütün alanları Al-kaç açık / kapalı karşılaştırıldı (kayıp yok); 360/393 açık / koyu TR / EN. Denenmeyen: gerçek telefon.
 - 30.12 · BİTTİ · 1.215.6: tools/test_bell.py Playwright yokken tarayıcı kısmını atlar, statik kontroller zorunlu. CI bot işi bu yüzden düşüyordu. Para taşınmadı.
 - 30.12 · BİTTİ · 1.215.5 (Mustafa: zil yine kayboluyor, bulut gri ve dönüyor): nBadge konu bilinmeden zili gizlemez ve masal_bell silmez. Ayar okunamazsa hatırlanan zil kalır. Bulut ilk boyamada cok; ilk yüklemede dönmez; kırmızı yalnız eşitleme düşünce. Son canlı saat masal_live ile ilk satırda. Mod ve kural noktası da hatırlanır. Para taşınmadı.
 - 30.12 · BİTTİ · 1.215.4 (Mustafa: zil geç geliyor): Bildirim zili, bildirim açık sahibin cihazında ilk boyamada yerinde. Bayrak masal_bell; misafir, kilit ve bildirim kapalıyken silinir. Zile notlar gelmeden basmak bildirim sayfasını açar. Mod düğmesi ve Canlı saati ilk satırda yer tutar. Misafir başlık düğmeleri ilk boyamada gizlenir. Para taşınmadı.
