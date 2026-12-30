@@ -3060,7 +3060,7 @@ for _s, _v in (
     ('Al-kaç açık: giriş bu kurallar, çıkış 3 kademeli kâr +%25 / +%35 / +%50 · zarar kaldıraca göre · en çok 16 saat', 'Quick exit is on: entries use these rules, exit: 3-step profit +%25 / +%35 / +%50 · loss by leverage · at most 16 hours'),
     ('Sağdaki sayı, son mumun hacminin normale göre katı; mum yeni açıldıysa düşük görünür. Al-kaç açık: giriş yine 15 dk mum kapanınca bakılır; çıkış anlık fiyatla: 3 kademeli kâr +%25 / +%35 / +%50 · zarar kaldıraca göre · en çok 16 saat. Elle açmak için satırdaki UZUN ya da KISA.', "The number on the right is the last candle's volume against normal; it looks low if the candle has just opened. Quick exit is on: entries are still checked at the 15-minute close; exit on the live price: 3-step profit +%25 / +%35 / +%50 · loss by leverage · at most 16 hours. To open by hand use LONG or SHORT in the row."),
     ('Otomatik', 'Automatic'),
-    ('Bot her coine uygun kaldıracı seçer: sakin coin yüksek, oynak coin düşük (10× – 100×)', 'The bot picks a leverage for each coin: calm coins high, wild coins low (10× – 100×)'),
+    ('Bot her coine uygun kaldıracı seçer: sakin coin yüksek, oynak coin düşük', 'The bot picks a leverage for each coin: calm coins high, wild coins low'),
     ('yeni işlemler otomatik', 'new trades automatic'),
     ('Yeni işlemler otomatik olsun', 'Use automatic for new trades'),
     ('Yalnız bundan sonra açılacak işlemlere uygulanır; açık işlemler kendi kaldıracıyla sürer. Bir sayıya dokunursan otomatik kapanır ve hep o kaldıraç kullanılır.', 'Applies only to trades opened from now on; open trades keep their own leverage. Tapping a number turns automatic off and that leverage is always used.'),
@@ -3121,7 +3121,10 @@ for _s, _v in (
     ('Açılırsa 20× ve üstünde eski çıkış testinde %23 ile %63 arası kayıp; 90 günde paranın yarısını kaybetme olasılığı %26 ile %41 arası', 'If turned on, at 20× and above in the old exit test: %23 to %63 loss; chance of losing half the money in 90 days %26 to %41'),
     ('Açılırsa 20× ve üstünde eski çıkış testinde +%2 ile −%24 arası; 90 günde paranın yarısını kaybetme olasılığı %100', 'If turned on, at 20× and above in the old exit test: +%2 to −%24; chance of losing half the money in 90 days %100'),
     ('Açılırsa 20× ve üstünde eski çıkış testinde +%2 ile −%24 arası; 90 günde paranın yarısını kaybetme olasılığı %26 ile %41 arası', 'If turned on, at 20× and above in the old exit test: +%2 to −%24; chance of losing half the money in 90 days %26 to %41'),
-    ("2.374 geçmiş sinyalde işlem başına ortalama sonuç, teminata göre: 10× +%0,4 · 20× %0 · 30× −%0,6 · otomatik −%2 · 50× −%4,6 · 100× −%9,1. Kaldıraç büyüdükçe kayıp büyüyor.", "Average result per trade over 2.374 past signals, on margin: 10× +%0,4 · 20× %0 · 30× −%0,6 · automatic −%2 · 50× −%4,6 · 100× −%9,1. Higher leverage loses more."),
+    ("2.374 geçmiş sinyalde işlem başına ortalama sonuç, teminata göre:", "Average result per trade over 2.374 past signals, on margin:"),
+    ("otomatik −%2", "automatic −%2"),
+    ("Kaldıraç büyüdükçe kayıp büyüyor.", "Higher leverage loses more."),
+    ("Altındaki yüzde, zarar durdurun girişe uzaklığı", "The percentage below is how far the stop is from entry"),
 ):
     EN.setdefault(_key(_s), _val(_s, _v))
 EN["PARA YETERSİZ"] = "NOT ENOUGH MONEY"

@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.225.0';
+const APP_VERSION = '1.225.1';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -1418,7 +1418,7 @@ function levRow(p, fx = '') {
     const nx = lad.find((t) => +t[1] > sold + 1e-6), prv = nx ? Math.max(sold, ...lad.filter((t) => +t[1] < +nx[1]).map((t) => +t[1])) : 0;
     const k = (v) => Math.max(0, Math.min(100, (v - p.stop) / ((p.tp - p.stop) || 1) * 100)), key = 'lev:' + p.sym, busy = DESK_BUSY[key] && Date.now() - DESK_BUSY[key] < 60000;
     const row = `<div class="row pos swc">${cico(p.sym + '-USDT')}
-      <div class="mid"><b><span class="sy">${esc(p.sym)}</span><i class="kd ${up ? 'lu' : 'ls'}">${p.side} ${p.lev || ''}x</i>${p.hand ? '<i class="kd hd">borsadan alındı</i>' : ''}</b><span>Giriş ${pf(p.entry)} → şimdi ${pf(now)}<br><span class="nwr">${ago(p.ts)} açıldı</span> <span class="nwr">teminat ${usd(p.margin)}</span></span>
+      <div class="mid"><b><span class="sy">${esc(p.sym)}</span><i class="kd ${up ? 'lu' : 'ls'}">${p.side} ${p.lev || ''}x</i>${p.hand ? '<i class="kd hd">borsadan alındı</i>' : ''}</b><span>Giriş ${pf(p.entry)} → şimdi ${pf(now)}<br><span class="nw1">${ago(p.ts)} açıldı</span> <span class="nw1">teminat ${usd(p.margin)}</span></span>
         <div class="rng">${lad.map((t) => `<i class="tk${got > 0 && +t[1] <= sold + 1e-6 ? ' ok' : ''}" style="left:${k(+t[0]).toFixed(1)}%"></i>`).join('')}<i class="av" style="left:${k(p.entry).toFixed(1)}%"></i><i class="mk ${cls(p.pnl)}" style="left:${k(now).toFixed(1)}%"></i></div>
         <div class="rngl"><em class="dn">Stop ${pf(p.stop)}</em><em class="up">Hedef ${pf(p.tp)}</em></div>${nx ? `<div class="rngk">${ic('i-target')}Kâr al ${pf(+nx[0])} · %${nf((+nx[1] - prv) * 100, 0)}${got > 0 ? ` <span>· %${nf(got * 100, 0)} alındı</span>` : ''}</div>` : got > 0 ? `<div class="rngk">${ic('i-check')}Kâr alındı · %${nf(got * 100, 0)} <span>· kalan iz süren stopla</span></div>` : ''}</div>
       <div class="end"><b>${usd((+p.margin || 0) + (+p.pnl || 0))}</b><small class="etl">${usdTL((+p.margin || 0) + (+p.pnl || 0))}</small>${busy ? `<span class="sellst"><i class="spn"></i>Kapanıyor</span>` : `<span class="pill ${cls(p.pnl) || 'z'}"><i>${p.pnl >= 0 ? '▲' : '▼'}</i>${usd(Math.abs(p.pnl))}</span><span class="est ${cls(p.pnl)}">${spc(g, 1)}${pTL(p.pnl)}</span><button type="button" class="ladd" data-add="${esc(p.sym)}">${ic('i-plus')}Ekle</button>`}</div></div>`;

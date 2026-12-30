@@ -281,13 +281,14 @@ async function dnVwap() {
         render();
 }
 const dnHiH = (lev) => `<p class="kmn bad">${ic('i-info')}<span>${lev}×: fiyat yaklaşık %${nf((1 / lev - (lev <= 50 ? .0065 : .004)) * 100, 1)} ters giderse borsa pozisyonu siler. Zarar durdur bu yüzden %${dnSlS(lev)} uzağa kurulur; küçük dalgalanmada sık çalışır.</span></p>${lev > 50 ? `<p class="dnn">OKX sınırı daha düşük olan coin kendi sınırıyla açılır: DOGE ve HYPE 50×, ZEC 70×.</p>` : ''}`;
-const dnAutoB = (on, at) => `<button type="button" ${at} class="dnau${on ? ' on' : ''}"${DN_BUSY ? ' disabled' : ''}><i>${ic('i-spark')}</i><span><b>Otomatik</b><small>Bot her coine uygun kaldıracı seçer: sakin coin yüksek, oynak coin düşük (10× – 100×)</small></span>${on ? ic('i-check') : ''}</button>`;
+const dnOlcH = () => `<p class="dnn"><span>2.374 geçmiş sinyalde işlem başına ortalama sonuç, teminata göre:</span> ${['10× +%0,4', '20× %0', '30× −%0,6', 'otomatik −%2', '50× −%4,6', '100× −%9,1'].map(x => `<span class="nw1">${x}</span>`).join(' · ')}. <span>Kaldıraç büyüdükçe kayıp büyüyor.</span></p>`;
+const dnAutoB = (on, at) => `<button type="button" ${at} class="dnau${on ? ' on' : ''}"${DN_BUSY ? ' disabled' : ''}><i>${ic('i-spark')}</i><span><b>Otomatik</b><small>Bot her coine uygun kaldıracı seçer: sakin coin yüksek, oynak coin düşük <span class="nw1">(10× – 100×)</span></small></span>${on ? ic('i-check') : ''}</button>`;
 let DN_LARM = -1, DN_LT = 0;
 function dnLevH(s) {
     const arm = DN_LARM >= 0, cur = dnL(s), a = arm ? DN_LARM : cur, ad = (v) => v ? v + '×' : 'otomatik';
     return `<h2 class="mh">${ic('i-bolt')}Kaldıraç<span class="hsum">yeni işlemler ${ad(cur)}</span></h2><div class="card dnkx">${dnAutoB(!a, 'data-dnlv="0"')}<div class="lvt lv4">${DN_LV.map(v => `<button type="button" data-dnlv="${v}" class="${v === a ? 'on' : ''}${v > 3 ? ' hi' : ''}"${DN_BUSY ? ' disabled' : ''}><b>${v}×</b><small>stop %${dnSlS(v)}</small></button>`).join('')}</div>
     ${a > DN_HI ? dnHiH(a) : ''}${arm ? `<button type="button" class="btn kwarn dnlgo" data-dnlv="${a}" data-ok="1">${ic('i-check')}Yeni işlemler ${ad(a)} olsun</button>` : ''}
-    <p class="dnn">2.374 geçmiş sinyalde işlem başına ortalama sonuç, teminata göre: 10× +%0,4 · 20× %0 · 30× −%0,6 · otomatik −%2 · 50× −%4,6 · 100× −%9,1. Kaldıraç büyüdükçe kayıp büyüyor.</p>
+    ${dnOlcH()}
     <p class="dnn">Yalnız bundan sonra açılacak işlemlere uygulanır; açık işlemler kendi kaldıracıyla sürer.${a ? '' : ' Bir sayıya dokunursan otomatik kapanır ve hep o kaldıraç kullanılır.'}</p></div>`;
 }
 async function dnLevSet(v, go) {
@@ -356,7 +357,7 @@ function dnTestH() {
     <p class="kmy">Gerçek fonlama ve her alım satımda %0,1 maliyetle, kaldıraçsız. Denenen 40 ayarın hepsi bu dönemde zarar etti. Yalnız kaybetmeyi göze aldığın parayla aç.</p></div>`;
 }
 function dnFormH() {
-    const d = DN_D, X = S?.xfer || {}, tst = dnTest(d, d.lev), st = dnSt()[0];
+    const d = DN_D, X = S?.xfer || {}, tst = dnTest(d, d.lev), st = dnSt()[0], akf = typeof akOn === 'function' && akOn('atilim');
     const lv = DN_LV, on = DN_RULE.filter(x => d[x[0]]);
     return `<h2 class="mh">${ic('i-gear')}Ayarlar<button class="mset" type="button" data-dn="def">${ic('i-refresh')}Varsayılan</button></h2><div class="card dnf">
     <div class="dnl"><b>Bütçe</b><span>Global Fon hesabından geçer; en fazla bunu kaybedersin</span></div>
@@ -365,9 +366,9 @@ function dnFormH() {
     <div class="dnl"><b>Giriş kuralları</b><span>${typeof akOn === 'function' && akOn('atilim') ? `Al-kaç açık: giriş bu kurallar, çıkış ${dnEnd(dnL(d))}` : 'Birini ya da birkaçını seç; yüzde, geçmiş testin sonucu'}</span></div>
     <div class="lvt dnr">${DN_RULE.map(([k, n, i, c, v]) => `<button type="button" class="k-${c}${d[k] ? ' on' : ''}" data-dnr="${k}"><i>${ic(i)}</i><b>${n}</b><small>${dnPc(v)}</small></button>`).join('')}</div>
     ${on.map(x => `<p class="dnn"><b>${x[1]}:</b> <span>${x[5]}</span></p>`).join('')}
-    <div class="dnl"><b>Kaldıraç</b><span>Altındaki yüzde, seçtiğin kurallarla testin sonucu</span></div>
-    ${dnAutoB(d.lev_auto, 'data-dnl="0"')}<div class="lvt lv4${d.lev_auto ? ' dim' : ''}">${lv.map(v => `<button type="button" data-dnl="${v}" class="${v === d.lev && !d.lev_auto ? 'on' : ''}${v > 3 ? ' hi' : ''}"><b>${v}×</b><small>${v > DN_HI ? `stop %${dnSlS(v)}` : tst ? dnPc(-dnTest(d, v)[0]) : '—'}</small></button>`).join('')}</div>${!d.lev_auto && d.lev > DN_HI ? dnHiH(d.lev) : ''}
-    ${tst && !d.lev_auto ? `<p class="kmn${d.lev > 3 ? ' bad' : ''}">${ic('i-info')}<span>${d.lev}× testte sonuç: ${dnRng(tst)} (gerçek ücret – temkinli hesap); yolda en büyük düşüş ${dnTwo(tst[4], tst[5])}; 90 günde paranın yarısını kaybetme olasılığı ${dnOdd(tst)}</span></p>` : ''}
+    <div class="dnl"><b>Kaldıraç</b><span>${akf ? 'Altındaki yüzde, zarar durdurun girişe uzaklığı' : 'Altındaki yüzde, seçtiğin kurallarla testin sonucu'}</span></div>
+    ${dnAutoB(d.lev_auto, 'data-dnl="0"')}<div class="lvt lv4${d.lev_auto ? ' dim' : ''}">${lv.map(v => `<button type="button" data-dnl="${v}" class="${v === d.lev && !d.lev_auto ? 'on' : ''}${v > 3 ? ' hi' : ''}"><b>${v}×</b><small>${akf || v > DN_HI ? `stop %${dnSlS(v)}` : tst ? dnPc(-dnTest(d, v)[0]) : '—'}</small></button>`).join('')}</div>${!d.lev_auto && d.lev > DN_HI ? dnHiH(d.lev) : ''}
+    ${akf ? dnOlcH() : tst && !d.lev_auto ? `<p class="kmn${d.lev > 3 ? ' bad' : ''}">${ic('i-info')}<span>${d.lev}× testte sonuç: ${dnRng(tst)} (gerçek ücret – temkinli hesap); yolda en büyük düşüş ${dnTwo(tst[4], tst[5])}; 90 günde paranın yarısını kaybetme olasılığı ${dnOdd(tst)}</span></p>` : ''}
     <div class="dnl"><b>Zarar sınırı</b><span>Bütçenin bu kadarı gidince masa durur, kalan para geri döner</span></div>
     <div class="lvt dns">${[30, 50, 70, 100].map(v => `<button type="button" data-dns="${v}" class="${v === d.stop_pct ? 'on' : ''}${v > 50 ? ' hi' : ''}"><b>%${v}</b><small>${v === 50 ? 'varsayılan' : v === 100 ? 'tamamı' : v < 50 ? 'temkinli' : 'gevşek'}</small></button>`).join('')}</div>
     <div class="kmb"><button type="button" class="btn" data-dn="save"${DN_BUSY ? ' disabled' : ''}>${ic('i-check')}Kaydet</button><button type="button" class="btn primary" data-dn="go"${DN_BUSY ? ' disabled' : ''}>${ic('i-power')}${st === 'DURDU' ? 'Yeniden aç' : 'Kaydet ve aç'}</button></div>

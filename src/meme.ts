@@ -75,7 +75,7 @@ function mmRow(p: any, real: boolean, fx = ''): string {
   const stopL = sk === 'be' ? '<em>Stop alışta</em>' : sk === 'trail' ? `<em class="${sg >= 0 ? 'up' : 'dn'}">İz süren stop ${spc(sg, 0)}</em>` : `<em class="dn">Zarar kes ${spc(sg, 0)}</em>`;
   // düzen: üstte simge · ad/zaman/maliyet · değer ve kâr/zarar; altta (adın hizasından sağ kenara) kutucuklar + Ekle, çubuk, etiketler
   return `<div class="swr${swOpen === p.mint ? ' open' : ''}" data-i="${escH(p.mint)}"${fx}><button class="swb" type="button" data-sell="${escH(p.mint)}">${ic('i-sell')}Sat</button>
-      <div class="row pos swc mmrow">${mmTok(p.sym)}<div class="mid"><b><span class="sy">${mmSym(p.sym, p.mint)}</span>${gv}</b><span><span class="nwr">${ago(+p.ts)} alındı</span> <span class="nwr">maliyet ${U(cost, 2)}</span></span></div>
+      <div class="row pos swc mmrow">${mmTok(p.sym)}<div class="mid"><b><span class="sy">${mmSym(p.sym, p.mint)}</span>${gv}</b><span><span class="nw1">${ago(+p.ts)} alındı</span> <span class="nw1">maliyet ${U(cost, 2)}</span></span></div>
       <div class="end"><b>${U(nowV, 2)}</b><small class="etl">${usdTL(nowV)}</small><span class="pill ${cls(g) || 'z'}"><i>${g >= 0 ? '▲' : '▼'}</i>${U(Math.abs(g), 2)}</span><span class="est ${cls(g)}">${spc(gp, 1)}${pTL(g)}</span></div>
       <div class="mext"><div class="mxr"><div class="mchips">${chips}</div><button type="button" class="ladd" data-mm="${escH(p.mint)}">${ic('i-plus')}Ekle</button></div>
         <div class="rng">${T.map(t => `<i class="tk${t[1] <= sold + 0.01 ? ' ok' : ''}" style="left:${k(t[0])}%"></i>`).join('')}${sk === 'trail' ? `<i class="st" style="left:${k(sg)}%"></i>` : ''}<i class="av" style="left:${k(0)}%"></i><i class="mk ${cls(g)}" style="left:${k(gp)}%"></i></div>

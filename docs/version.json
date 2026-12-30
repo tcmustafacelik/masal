@@ -1,10 +1,17 @@
 {
-  "version": "1.225.0",
+  "version": "1.225.1",
   "date": "2026-12-31",
   "notes": [
-    "Atılım'da üç kademe daha geniş aralıklı: teminata göre +%40, +%70 ve +%100. Zarar durdur ikinci kademeden sonra kâra çekilir; erken çekme geçmiş sinyallerde sonucu bozuyordu. Kaldıraç kartındaki ölçüm 2.374 sinyalle yenilendi."
+    "Atılım formunda kaldıraçların altında artık zarar durdur uzaklığı ve yeni ölçüm yazar; eski testin sonucu karışıklık yaratıyordu."
   ],
   "history": [
+    {
+      "version": "1.225.1",
+      "date": "2026-12-31",
+      "notes": [
+        "Atılım formunda kaldıraçların altında artık zarar durdur uzaklığı ve yeni ölçüm yazar; eski testin sonucu karışıklık yaratıyordu."
+      ]
+    },
     {
       "version": "1.225.0",
       "date": "2026-12-31",
@@ -106,13 +113,6 @@
       "date": "2026-12-30",
       "notes": [
         "Ayarlar'da bölüm başlığına basınca çıkan köşeli gri kutu kalktı; Uygulama sekmesinde yapışık kartların arası açıldı."
-      ]
-    },
-    {
-      "version": "1.216.0",
-      "date": "2026-12-30",
-      "notes": [
-        "Ayarlar yeni düzende: her sekmede aynı sıra, bölümler tek listede, eski strateji ayarları tek kartta. Kayan kart kenarları ve farklı menü okları düzeldi."
       ]
     }
   ]
