@@ -34,13 +34,16 @@ Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 - 29.12 18:38 · BİTTİ · 1.210.2: eğilim notunun çevirisi. 1.210.1 bir çeviri testi takılıyken yayınlanmıştı.
 
 ## Nerede kaldık
-- 1.215.0: Kurallar, Ayarlar ve Kasalar Al-kaç ile aynı. Al-kaç anahtarı Ayarlar'da Spot, Global, Futures ve Simya sekmelerinin başında. Kapatılınca eski kapılar döner; bot yeniden başlayınca seçim durur.
-- Mustafa kararı: yalnız al-kaç. Paranın kaybını kabul ediyor. Ölçüm eksi; en az kötü kural açık.
-- Simya kârı %12, pozisyonun tamamı satılır. Uzun Simya mum ölçümü yok; Kurallar bunu yazar.
-- Para: masa bakiyesi bu ortamda okunmadı. Spot en az 50 TL, Global en az 5 USDT, Atılım en az 15 USDT, Simya cüzdanda SOL. Bot para taşımadı.
-- Yenileyiciler eski stratejiyi ölçer; Al-kaç açıkken kapıyı kapatamaz. Al-kaç ölçümü kuralı kendiliğinden değiştirmez.
-- Süren kâğıt denemesi yok. Sıradaki yenileyici testleri Al-kaç kapanınca yeniden anlam kazanır.
-- Bakılmayan: gerçek telefon, gerçek hesap, canlı bot turu.
+- Canlı sürüm 1.217.0 (30.12.2026). Yarım iş yok. Mustafa'nın kararı: hızlı al-kaç sürer, hiçbir masa kapatılmaz, masaları ve kuralı kendisi ekrandan yönetir; para kaybını kabul ediyor.
+- Al-kaç kuralı masa masa Ayarlar'dan değişir (kâr, zarar, süre, kırılım). Al-kaç aç / kapa anahtarı ise ORTAK: kapatınca bütün masalar eski kurala ve kapılara döner; masa başına ayrı anahtar yok.
+- Simya: %12 kârda yarısı satılır, kalan zirveden %8 dönünce; kalan yarıda süre sınırı yok. Geçmişle ölçülemedi.
+- Ucuz giriş (kuyruk emri) varsayılan AÇIK ve doğrudan gerçek parada; planlanan 30 günlük parasız deneme yapılmadı. Yalnız Futures, Hisse, Atılım; Spot ve Global'de yok.
+- Ölçüm: kripto 1 yıl, hisseler 8–10 ay (15 dk mum). 368 hızlı kuraldan ücretten sonra artı çıkan yok.
+- Denenmeyen: gerçek borsada ilk kuyruk emri, gerçek telefon. Denetimin 10 bulgusu düzeltildi; düzeltmelerin kendisi ikinci kez bağımsız denetlenmedi (testleri var).
+- Zarar yüzdesi sonradan değişirse açık işlemin borsadaki stopu yerinde kalır; önce yakın olan çalışır.
+- ntfy bildirim sınırı ara sıra doluyor (HTTP 429, son oturumda görüldü): o sırada telefona bildirim düşmeyebilir.
+- Para: masa bakiyeleri bu ortamda okunmaz. Spot en az 50 TL, Global en az 5 USDT, Atılım en az 15 USDT, Simya cüzdanda SOL.
+- Yenileyiciler eski stratejiyi ölçer; Al-kaç açıkken kapıyı kapatamaz. Süren kâğıt denemesi yok.
 - Kalıcı dallar `main` ve `data`; ikisi de silinmez.
 
 ## 1.210.3'te yapılanlar
@@ -61,7 +64,7 @@ Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 ## Sıradaki iş
 1. Al-kaç açık kalsın; kapatmak Ayarlar'daki işlem sekmesinin başından.
 2. Al-kaç ölçümü yalnız öneri. Daha iyi aday çıksa da kural kendiliğinden değişmez.
-3. Simya için uzun mum geçmişi yok.
+3. İlk Futures / Atılım açılışından sonra kuyruk emrini doğrula (oturum günlüğü, Atılım / Futures notları). Simya için uzun mum geçmişi yok.
 4. Eğilim izleme yalnız bilgi; 5 yıllık testte kaldı, gerçek paraya geçirme.
 5. APK sonraya bırakıldı. İmza anahtarı depoda yok, Mustafa'da olmalı.
 
