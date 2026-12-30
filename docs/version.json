@@ -1,10 +1,17 @@
 {
-  "version": "1.215.5",
+  "version": "1.215.6",
   "date": "2026-12-30",
   "notes": [
-    "Zil yükleme bitene kadar yerinde kalır. Bulut ilk boyamada eşitlenmiş görünür ve ilk açılışta dönmez."
+    "Zil testi Playwright yokken tarayıcı kısmını atlar; statik kontroller zorunlu kalır."
   ],
   "history": [
+    {
+      "version": "1.215.6",
+      "date": "2026-12-30",
+      "notes": [
+        "Zil testi Playwright yokken tarayıcı kısmını atlar; statik kontroller zorunlu kalır."
+      ]
+    },
     {
       "version": "1.215.5",
       "date": "2026-12-30",
@@ -116,13 +123,6 @@
       "date": "2026-12-29",
       "notes": [
         "Özet'te 'Hiç dokunmasaydım': aynı para USDT'de ya da BTC'de dursaydı. Haftalık testin bulduğu yeni ayar gerçek parayla açılmadan önce 30 gün kâğıt üstünde denenir."
-      ]
-    },
-    {
-      "version": "1.210.5",
-      "date": "2026-12-29",
-      "notes": [
-        "Simya ve Futures'ta cüzdan geç güncellenince olabilecek yanlış satış ve yanlış sayım önlendi."
       ]
     }
   ]
