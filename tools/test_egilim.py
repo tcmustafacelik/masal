@@ -1,6 +1,6 @@
 """1.203.0: eğilim izleme (bot.egilim) parasız kayıttır: emir modüllerine dokunmaz, ileriye bakmaz, gün atlamaz, maliyeti sayar.
 Ağ yok. Çalıştır: python3 tools/test_egilim.py"""
-import math, os, random, sys, time
+import math, os, random, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from bot import egilim as E
 

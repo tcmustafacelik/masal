@@ -426,6 +426,9 @@ def stop_of(cfg, pos):
     g, kind = -float(cfg["sl_pct"]), "sl"
     if ladder_of(cfg)["on"] and pos.get("be"):
         g, kind = 0.0, "be"
+    if cfg.get("_alkac"):
+        t = ((1 + pk / 100) * (1 - float(cfg["sl_pct"]) / 100) - 1) * 100
+        return (round(t, 1), "trail") if pos.get("part") and t > g else (round(g, 1), kind)
     if pk >= cfg["trail_from"]:
         t = ((1 + pk / 100) * (1 - trail_of(cfg, pos) / 100) - 1) * 100
         if t > g:
@@ -1007,11 +1010,14 @@ def step(state, S):
             reason = f"zarar kes %{gain:.0f}"
         elif L["on"] and pos.get("be") and gain <= 0:
             reason = f"başa baş stopu (zirve {config.pct_s(peak_gain)}, fiyat alışa döndü)"
+        elif cfg.get("_alkac") and pos.get("part") and price <= pos["peak"] * (1 - cfg["sl_pct"] / 100):
+            # Al-kaç: kârda satılmayan kısım süresiz koşar, zirveden zarar kes kadar dönünce satılır
+            reason = f"iz süren stop (zirveden %{(1 - price / pos['peak']) * 100:.0f} geri)"
         elif not cfg.get("_alkac") and peak_gain >= cfg["trail_from"] and price <= pos["peak"] * (1 - trail_of(cfg, pos) / 100):
             reason = f"iz süren stop (zirveden %{(1 - price / pos['peak']) * 100:.0f} geri)"
         elif want > sold + 0.01:
             reason = f"kâr al %{gain:.0f}"
-        elif ts - max(pos["ts"], int(cfg.get("_ak_since") or 0) * 1000) > cfg["max_hold_h"] * 3600_000 and (cfg.get("_alkac") or (not pos.get("part") and peak_gain < cfg["trail_from"])):
+        elif ts - max(pos["ts"], int(cfg.get("_ak_since") or 0) * 1000) > cfg["max_hold_h"] * 3600_000 and not pos.get("part") and (cfg.get("_alkac") or peak_gain < cfg["trail_from"]):
             reason = f"süre doldu ({cfg['max_hold_h']} sa)"
         frac = (want - sold) / (100 - sold) if want > sold and sold < 100 else 1.0
         if reason and reason.startswith("kâr al") and frac < 0.999:

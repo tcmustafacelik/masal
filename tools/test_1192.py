@@ -1,6 +1,6 @@
 """1.192.0: Simya kapısı eski işlemleri saymaz ama yeni zararda yine kapanır; süpürme notu kâr yokken yazılmaz;
 iz süren stop notu coin başına tek satır; listeden çıkan hisse kripto sayılmaz. python3 tools/test_1192.py"""
-import os, sys, time
+import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from bot import meme_gercek as M, transfer as T, kaldirac_gercek as K, settings as S
 

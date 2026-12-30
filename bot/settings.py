@@ -85,7 +85,9 @@ DEFAULTS = {
     "kural": {"long_in": [], "long_out": []},  # kendi kuralım (şema: config.STRATEGIES["kural"]); boş liste = varsayılan örnek
     "notify": {"enabled": False, "topic": "", "trades": True, "alerts": True, "daily": True, "money": True, "rules": True, "daily_hour": 21, "cleared": 0},
     # Al-kaç: kilitli kâr ve ortak açık işlem sınırı. Kapıları açmaz (90 günlük test eksi). fix 1 olunca kullanıcının anahtarı geçerli.
-    "alkac": {"on": True, "fix": 0, "desk_fix": 0, "lock_pct": 40, "cap_pct": 70},
+    "alkac": {"on": True, "fix": 0, "desk_fix": 0, "lock_pct": 40, "cap_pct": 70, "maker": True,
+              # masa başına kural (Ayarlar › Al-kaç): None = kodun kuralı (alkac.RULES); kullanıcı yazarsa o geçerli (alkac.FIELDS)
+              "r": {d: dict.fromkeys(("tp", "sl", "hold", "look", "coins", "part")) for d in ("spot", "global", "fut", "hisse", "atilim", "simya")}},
 }
 
 

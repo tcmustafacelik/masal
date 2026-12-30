@@ -112,7 +112,7 @@ class Masa:
     def lever(self, *a):
         pass
 
-    def open(self, *a):
+    def open(self, *a, **k):
         self.n += 1
         raise OSError("bağlantı koptu")
 

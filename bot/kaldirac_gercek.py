@@ -22,7 +22,7 @@ import re
 import threading
 import time
 
-from . import akis, bolunme, config, transfer, haber
+from . import akis, alkac, bolunme, config, transfer, haber
 
 DEFAULT = {"real": False, "real_budget": 30.0, "real_lev": 3, "max_loss": 10.0, "real_reset": 0, "ret": 0, "hand_sync": True}
 LEVS = (1, 2, 3, 5, 10, 20)  # 5: uygulamadaki kaldıraç seçenekleri (varsayılan 3x)
@@ -44,6 +44,9 @@ SYNC = 10
 CL = "mslf"  # masanın açma emirlerinin kimlik öneki (clOrdId): emir ve ondan doğan pozisyon bu önekle tanınır
 GHOST_MS = 10 * 60_000  # ms: çekirdekte olup gerçek masada bu süre sonra hâlâ olmayan pozisyon bırakılır (_release)
 _GHOST = {}  # coin -> çekirdekte olup gerçek masada olmadığının ilk görüldüğü an (ms)
+_SWEPT = {}  # masa öneki -> bir daha bakılacak an
+MAKER_WAIT = 8  # sn: ucuz giriş emri kuyrukta en çok bu kadar bekler; masanın kilidi bu sürede tutulduğu için kısa
+ORD_END = ("filled", "canceled", "mmp_canceled")  # borsada sonuçlanmış emir durumları
 OPEN_WAIT = 20_000  # ms: yanıtı kaybolan açma emri borsada bu süre bulunamazsa "ulaşmamış" sayılır
 ADD_MAX_LEV = 20  # elle eklemede en yüksek kaldıraç (5x üstü uygulamada uyarıyla, kullanıcının elle kararı; botun açtığı işlemde 5x aynı)
 _Q = queue.Queue()
@@ -160,7 +163,70 @@ class _Desk:
                         {"instId": inst, "lever": str(lev), "mgnMode": "isolated", **self._ps(side)})
             self.lev_set[lk] = lev
 
-    def open(self, c, side, contracts, stop, tp, lev, cl=None):
+    def _maker(self, c, side, body, tick):
+        """Ucuz giriş (Al-kaç): emir önce alış / satış kuyruğunun başına "yalnız kuyruk" (post_only) olarak konur, en çok
+        MAKER_WAIT sn beklenir, dolmazsa iptal edilir. Dönen: (ortalama fiyat, dolan sözleşme); hiç dolmadıysa None (çağıran
+        aynı işlemi piyasa emriyle açar). Borsa sonucu bildirmezse OSError: piyasa emri VERİLMEZ, emir kimliğiyle (cl + "m",
+        bkz. find) izlenir; aynı işlem iki kez açılmaz."""
+        inst, oid = body["instId"], None
+        k = self.ex.req("GET", f"/api/v5/market/ticker?instId={inst}")[0]
+        px = float(k["bidPx"] if side > 0 else k["askPx"])
+        try:
+            oid = self.ex.req("POST", "/api/v5/trade/order",
+                              {**body, "ordType": "post_only", "px": _fmt(px, tick), "clOrdId": body["clOrdId"] + "m"})[0]["ordId"]
+        except RuntimeError as e:
+            if not _rejected(e):
+                raise OSError(f"{c} kuyruk emri: {e}")
+            # borsa almadı: yine de kendi kimliğiyle sorulur (ret yazısının altında "sistem hatası" olabilir); yoksa piyasa emri verilir
+            try:
+                time.sleep(0.5)
+                oid = self.ex.req("GET", f"/api/v5/trade/order?instId={inst}&clOrdId={body['clOrdId']}m")[0]["ordId"]
+            except RuntimeError as e2:
+                if "51603" in str(e2):
+                    return None
+                raise OSError(f"{c} kuyruk emri doğrulanamadı: {e2}")
+            except Exception as e2:
+                raise OSError(f"{c} kuyruk emri doğrulanamadı: {e2}")
+        o, end = {}, time.time() + MAKER_WAIT
+        while time.time() < end and o.get("state") not in ORD_END:
+            time.sleep(0.8)
+            try:
+                o = self.ex.req("GET", f"/api/v5/trade/order?instId={inst}&ordId={oid}")[0]
+            except Exception:
+                o = {}  # okunamadı: süre dolana kadar yeniden sorulur, sonunda her durumda iptal edilir
+        if o.get("state") not in ORD_END:
+            try:
+                o = self._cancel(inst, oid)
+            except Exception as e:
+                raise OSError(f"{c} kuyruk emrinin sonucu okunamadı: {e}")
+        got = float(o.get("accFillSz") or 0)
+        if got <= 0:
+            return None
+        return float(o["avgPx"]), got
+
+    def _cancel(self, inst, oid):
+        """Kuyruktaki emri iptal eder ve kesinleşmiş son durumunu döndürür; kesinleşmediyse OSError."""
+        try:
+            self.ex.req("POST", "/api/v5/trade/cancel-order", {"instId": inst, "ordId": oid})
+        except RuntimeError:
+            pass  # o arada dolmuş ya da iptal olmuş olabilir: durumu aşağıda okunur
+        for _ in range(6):
+            time.sleep(0.4)
+            o = self.ex.req("GET", f"/api/v5/trade/order?instId={inst}&ordId={oid}")[0]
+            if o["state"] in ORD_END:
+                return o
+        raise OSError("iptal kesinleşmedi")
+
+    def sweep(self, prefix, opening):
+        """Bot yeniden başlayınca bir kez: önceki süreçten kalmış, kayıtta izi olmayan kuyruk emirleri iptal edilir
+        (saatler sonra dolup sahipsiz pozisyon açmasın). Yalnız masanın kendi kimliği; kullanıcının emirlerine dokunulmaz."""
+        mine = {str(w.get("cl") or "") + "m" for w in (opening or {}).values()}
+        for o in self.ex.req("GET", "/api/v5/trade/orders-pending?instType=SWAP&ordType=post_only&limit=100"):
+            k = str(o.get("clOrdId") or "")
+            if k.startswith(prefix) and k.endswith("m") and len(k) == len(prefix) + 25 and k not in mine:
+                self._cancel(o["instId"], o["ordId"])
+
+    def open(self, c, side, contracts, stop, tp, lev, cl=None, maker=False):
         inst = f"{c}-USDT-SWAP"
         sp = self.specs()[inst]
         self.lever(c, side, lev)
@@ -172,6 +238,13 @@ class _Desk:
                                        "slTriggerPx": _fmt(stop, sp["tickSz"]), "slOrdPx": "-1", "slTriggerPxType": "last"}]
         if cl:
             body["clOrdId"] = cl  # kendi emir kimliğimiz: yanıt kaybolursa emir (ve pozisyonu) bu kimlikle bulunur
+        if maker and cl and stop is not None:
+            try:
+                done = self._maker(c, side, body, sp["tickSz"])
+            except (KeyError, IndexError, TypeError, ValueError) as e:
+                raise OSError(f"{c} kuyruk emri: beklenmeyen yanıt {e}")
+            if done:
+                return done
         d = self.ex.req("POST", "/api/v5/trade/order", body)
         oid = d[0]["ordId"]
         o = {"state": "?"}
@@ -189,18 +262,27 @@ class _Desk:
 
     def find(self, c, cl):
         """Açma emrini kendi kimliğiyle arar. Emir yoksa None; borsaya sorulamadıysa hata yükselir."""
-        try:
-            d = self.ex.req("GET", f"/api/v5/trade/order?instId={c}-USDT-SWAP&clOrdId={cl}")
-        except RuntimeError as e:
-            if "51603" in str(e):
-                return None
-            raise
-        return d[0] if d else None
+        inst = f"{c}-USDT-SWAP"
+        for k in (cl, cl + "m"):  # "m": aynı işlemin kuyruk (post_only) denemesi
+            try:
+                d = self.ex.req("GET", f"/api/v5/trade/order?instId={inst}&clOrdId={k}")
+            except RuntimeError as e:
+                if "51603" in str(e):
+                    continue
+                raise
+            if not d:
+                continue
+            o = d[0]
+            if k != cl and o.get("state") not in ORD_END:
+                o = self._cancel(inst, o["ordId"])  # sahipsiz kalan kuyruk emri borsada beklemesin
+            if float(o.get("accFillSz") or 0) > 0 or k == cl:
+                return o
+        return None  # hiç dolmamış kuyruk emri "sonuç" değildir: ardından verilen piyasa emri henüz listelenmemiş olabilir
 
     def ours(self, c, since):
         """Bu coinde masanın kendi kimliğiyle (CL) verilmiş, `since` (ms) sonrasında dolmuş açma emri var mı?
         Varsa emri döndürür. Kayıtta olmayan bir pozisyonun masaya ait olduğunu kanıtlamak için kullanılır."""
-        for o in self.ex.req("GET", f"/api/v5/trade/orders-history?instType=SWAP&instId={c}-USDT-SWAP&ordType=market&state=filled&limit=20"):
+        for o in self.ex.req("GET", f"/api/v5/trade/orders-history?instType=SWAP&instId={c}-USDT-SWAP&limit=20"):
             if (str(o.get("clOrdId") or "").startswith(CL) and float(o.get("accFillSz") or 0) > 0
                     and str(o.get("reduceOnly")) != "true" and int(o.get("fillTime") or o.get("uTime") or 0) >= since):
                 return o
@@ -627,6 +709,7 @@ def _sync(D, R, cfg):
         R["day_eq"] = max(0.0, R["day_eq"] - d)
         _note(R, "info", f"Hesaptan {d:.2f} USDT çıkmış (çekim/aktarım); zarar sayılmadı")
     R["eq"], R["avail"] = round(eq, 4), round(avail, 4)
+    sweep_once(D, CL, R)
     _opening(D, R, cfg, live)  # yanıtı kaybolan açma emirleri: önce onlar kayda geçer
     for c, p in list(R["pos"].items()):
         _booked(R, c, p)
@@ -1190,15 +1273,18 @@ def _open(D, R, cfg, ev):
     R.setdefault("opening", {})[c] = {"cl": cl, "side": side, "ts": int(time.time() * 1000), "stop": stop, "tp": tp,
                                       "lev": lev, "why": why, "ct": sp["ctVal"]}
     try:
-        avg, filled = D.open(c, side, n, stop, tp, lev, cl)
+        avg, filled = D.open(c, side, n, stop, tp, lev, cl, maker=bool(cfg.get("maker")))
     except Exception as e:
         if _rejected(e):
             R["opening"].pop(c, None)  # borsa emri açıkça reddetti: pozisyon yok
             raise
+        R["opening"][c]["ask"] = int(time.time() * 1000)  # "ulaşmamış" sayma süresi belirsizliğin başladığı andan ölçülür
         _note(R, "risk", f"GERÇEK {c} {name}: açma emrinin sonucu öğrenilemedi (bağlantı); borsadan doğrulanacak, emir iki kez verilmez")
         return
     R["opening"].pop(c, None)
     _book(R, c, R_pos(side, avg, filled, sp["ctVal"], lev, stop, tp, why))
+    if filled < n - 1e-9:
+        _protect(D, R, c, R["pos"][c])  # kuyruk emri kısmen doldu: koruma eldeki miktarın tamamına yeniden kurulur
 
 
 def manual_add(sym):
@@ -1341,6 +1427,18 @@ def _rejected(e):
     return bool(m) and not m.group(1).startswith("50")
 
 
+def sweep_once(D, prefix, R):
+    """Süreç başına bir kez; borsaya sorulamazsa sonraki eşitlemede yeniden denenir, eşitlemeyi durdurmaz."""
+    if time.time() < _SWEPT.get(prefix, 0):
+        return
+    try:
+        D.sweep(prefix, R.get("opening"))
+        _SWEPT[prefix] = float("inf")
+    except Exception as e:
+        _SWEPT[prefix] = time.time() + 60
+        print("[kaldirac_gercek] bekleyen kuyruk emirleri okunamadı:", str(e)[:120])
+
+
 def _opening(D, R, cfg, live):
     """Sonucu öğrenilemeyen açma emirlerini kendi kimliğiyle borsaya sorar. Dolmuşsa pozisyon masaya alınır; motor
     masası o pozisyonu bu arada kapattıysa (ya da masa durduysa) borsadaki pozisyon da hemen kapatılır. Emir borsaya
@@ -1350,14 +1448,14 @@ def _opening(D, R, cfg, live):
             o = D.find(c, w["cl"])
         except Exception:
             continue
-        age = time.time() * 1000 - w["ts"]
+        age = time.time() * 1000 - w.get("ask", w["ts"])
         if o is None:
             if age > OPEN_WAIT:
                 del R["opening"][c]
                 _note(R, "info", f"{c}: açma emri borsaya ulaşmamış (doğrulandı)")
             continue
         filled = float(o.get("accFillSz") or 0)
-        if o.get("state") not in ("filled", "canceled", "mmp_canceled"):
+        if o.get("state") not in ORD_END:
             continue  # emir henüz sonuçlanmadı
         del R["opening"][c]
         if filled <= 0:
@@ -1616,6 +1714,7 @@ def _drop_rejected(L):
 
 def step(state, S, paper_cfg, N=None):
     cfg = {**paper_cfg, **DEFAULT, **{k: v for k, v in (S.get("lev") or {}).items() if k in DEFAULT}}
+    cfg["maker"] = alkac.maker(S)
     L = state.get("lev") or {}
     evs = L.pop("ev", [])
     _drop_rejected(L)
@@ -1727,6 +1826,7 @@ def trim_log(trades=False):
 def quiesce(timeout=20):
     """Yeniden başlamadan önce: sıradaki emirler bitsin, işçi yeni emir başlatmasın; son kayıt döner."""
     t = time.time()
+    _W["quit"] = True  # Atılım bu andan sonra yeni emir başlatmaz (kilidi uzun tutmasın)
     while not _Q.empty() and time.time() - t < timeout:
         time.sleep(0.2)
     if _W["R"] is None:
@@ -1739,6 +1839,7 @@ def quiesce(timeout=20):
 
 def resume():
     """Yeniden başlama olmadıysa masa çalışmaya devam etsin."""
+    _W.pop("quit", None)
     if _W.pop("held", None):
         _LOCK.release()
 

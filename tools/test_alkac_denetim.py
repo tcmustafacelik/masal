@@ -16,7 +16,7 @@ chk("'Al-kaç':()" in src and "'Al-kaç':'gold'" in src and "akTopH" in src and 
 alkac_trade._SEEN.clear()
 bars = [(1_700_000_000_000 + i * 3_600_000, 100 + i) for i in range(20)]
 bars[-1] = (bars[-1][0], 200)
-chk(alkac_trade._fire([c for _, c in bars], 16, "mom"), "kırılım ateşlenir")
+chk(alkac_trade._fire_h([(t, c, 2.0 if c == 200 else 1.0, c) for t, c in bars], 16, "mom"), "kırılım ateşlenir")
 n = 0
 for _ in range(8):
     if alkac_trade._fresh("spot", "BTC-USDT", alkac_trade._bar(bars)):
@@ -65,9 +65,9 @@ n0 = len(L["positions"])
 alkac_trade.lev(L, st, snap, snap["px"], rows[-1][0], cfg)
 chk(len(L["positions"]) == n0, "futures aynı mumda ikinci giriş yok")
 
-# simya kuralı: tamamı satılır, maliyetin üstünde kâr
+# simya kuralı: yarısı satılır (1.217.0), kâr maliyetin üstünde
 r = alkac.RULES["simya"]
-chk(r["tp_part"] == 100 and r["tp_pct"] > 2 * (1.0 + 0.5), "Simya kârı gidiş-dönüş maliyetinin üstünde ve tamamı satılır")
+chk(r["tp_part"] == 50 and r["tp_pct"] > 2 * (1.0 + 0.5), "Simya kârı gidiş-dönüş maliyetinin üstünde ve yarısı satılır")
 chk(meme_gercek.gate_text({"alkac": {"on": True}, "memer": {"trades": []}}) is None, "Al-kaç açıkken Simya kazanç kapısı yeni alımı kesmez")
 
 # Atılım: zarar stopu ve bütçe kapısı

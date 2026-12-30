@@ -1,6 +1,6 @@
 """1.211.2: 1.211.1'in ikinci bağımsız denetimi (yalnız ekran, bildirim ve yazı): "Hepsini durdur" açıkken nöbetçi, fren geçişi balonu,
 yedekten dönüş, fren bildirimi, deneme cümlesi, eksik İngilizce, dar telefonda tutar boyu. Çalıştır: python3 tools/test_denetim7.py"""
-import json, os, re, shutil, subprocess, sys, time
+import json, os, re, shutil, subprocess, sys
 R = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, R)
 from bot import hisse_sec, kagit, notify, port, settings

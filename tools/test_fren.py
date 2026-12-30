@@ -1,7 +1,7 @@
 """1.194.2: portföy düşüş freni masa başlangıcı sıfırlanınca yanlış devreye girmez, gerçek zararda yine çalışır; çekilen Simya
 kârı kayıp sayılmaz; fren telefona bir kez bildirilir; nabız yenilenemezse yedek iş istenir. Ağ yok.
 Çalıştır: python3 tools/test_fren.py"""
-import copy, os, sys, time
+import os, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from bot import meme_gercek as G, nabiz, notify, port
 

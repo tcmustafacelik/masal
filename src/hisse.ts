@@ -44,7 +44,7 @@ async function hsLoad(force = false): Promise<void> {
 }
 const hsLev = (s: string) => HS_INS.find(i => i.s === s)?.l || 0;
 /** Hisse kırılımı: haftalık hisse testi seçer (hsec.hbrk); null → Futures kuralının kırılımı (ortak) */
-const hsBrk = (): string => {const a: any = ((orig || S?.settings) as any)?.alkac || (S as any)?.alkac; if (a && a.on !== false) return '20 sa · Al-kaç';
+const hsBrk = (): string => {const a: any = ((orig || S?.settings) as any)?.alkac || (S as any)?.alkac; if (a && a.on !== false) return `${hrs(akSaved('hisse', 'look'))} sa · Al-kaç`;
   const h: any = (S as any)?.hsec, b = h && 'hbrk' in h ? h.hbrk : 48;
   return b ? `${b} sa · hisseye özel` : `${(S as any)?.kyen?.core?.brk_h || 36} sa · ortak`};
 /** Hisse mi: seçili liste, OKX hisse listesi ya da botun haftalık testindeki semboller (OKX listesi inmeden de, listeden çıkan hisse kripto sayılmaz) */
@@ -82,7 +82,7 @@ function renderHisse(): string {
     <div class="card mdesk">
       <div class="vihd"><b>${st}</b><em class="${v.on ? 'on' : ''}">${v.on ? 'AÇIK' : 'KAPALI'}</em></div>
       <div class="visteps">${steps}</div>${tiles}${info}
-      <p class="mnote">${ic('i-shield')}${(() => {const a: any = ((orig || S?.settings) as any)?.alkac || (S as any)?.alkac; return a && a.on !== false ? 'Al-kaç açık: hisse 20 saatlik kırılımla alınır; kâr %3,5, zarar %2,2, en çok 16 saat. Günlük ve toplam zarar sınırı Futures ile ortak.' : 'Futures masasının stop, hedef ve korumaları geçerli (kırılım hisseye özel, haftada bir test edilir): zarar durdur borsada kayıtlı, günlük ve toplam zarar sınırı ortak. Hisse sınırı seçilen kaldıraçtan düşükse o kullanılır.'})()}</p></div>
+      <p class="mnote">${ic('i-shield')}${(() => {const a: any = ((orig || S?.settings) as any)?.alkac || (S as any)?.alkac; return a && a.on !== false ? `Al-kaç açık: hisse ${hrs(akSaved('hisse', 'look'))} saatlik kırılımla alınır; ${akEnd('hisse')}. Günlük ve toplam zarar sınırı Futures ile ortak.` : 'Futures masasının stop, hedef ve korumaları geçerli (kırılım hisseye özel, haftada bir test edilir): zarar durdur borsada kayıtlı, günlük ve toplam zarar sınırı ortak. Hisse sınırı seçilen kaldıraçtan düşükse o kullanılır.'})()}</p></div>
     ${jobCard('lev', true)}${prow ? `<h2 class="mh">${ic('i-coins')}Hisse pozisyonları<span class="hsum ${cls(upl)}">${pos.length} açık · ${sgnU(upl)}</span></h2><div class="card list gpos">${prow}</div><p class="hint" style="margin:6px 2px 0">Eklemek için satırdaki Ekle'ye, kapatmak için satırı sola kaydır. Yeni pozisyon için yukarıdaki hisse kutusuna dokun.</p>` : ''}
     ${v.on ? levFlow(true) : ''}${deskTrades('hstr', trades, 'lev', v.on ? 'Henüz kapanan hisse işlemi yok; sinyal gelince açılır' : '')}`;
 }

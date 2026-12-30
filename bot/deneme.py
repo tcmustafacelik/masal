@@ -199,7 +199,7 @@ def mine(D, c, since):
     return c in COINS and any(
         str(o.get("clOrdId") or "").startswith(CL) and float(o.get("accFillSz") or 0) > 0 and str(o.get("reduceOnly")) != "true"
         and int(o.get("fillTime") or o.get("uTime") or 0) >= since
-        for o in D.ex.req("GET", f"/api/v5/trade/orders-history?instType=SWAP&instId={c}-USDT-SWAP&ordType=market&state=filled&limit=20"))
+        for o in D.ex.req("GET", f"/api/v5/trade/orders-history?instType=SWAP&instId={c}-USDT-SWAP&limit=20"))
 
 
 def _note(R, kind, text):
@@ -340,15 +340,21 @@ def _open(D, R, cfg, c, k, sg, live):
          "d": d, "bar": k["t"] + Q, "ak": bool(cfg.get("ak"))}
     R["opening"][c] = w  # kimlik gönderimden önce kayda geçer: yanıt kaybolsa da emir bununla bulunur
     try:
-        avg, filled = D.open(c, side, n, stop, tp, lev, cl)
+        avg, filled = D.open(c, side, n, stop, tp, lev, cl, maker=bool(cfg.get("maker")))
     except Exception as e:
         if K._rejected(e):
             del R["opening"][c]
             _note(R, "risk", f"{c} {name}: borsa emri almadı · {str(e)[:100]}")
         else:
+            w["ask"] = int(time.time() * 1000)
             _note(R, "risk", f"{c} {name}: emrin sonucu öğrenilemedi (bağlantı); borsadan doğrulanacak, emir iki kez verilmez")
         return False
     _book(R, c, w, avg, filled)
+    if filled < n - 1e-9:
+        try:  # kuyruk emri kısmen doldu: zarar durdur ve hedef eldeki miktarın tamamına yeniden kurulur
+            D.protect(c, side, stop, tp)
+        except Exception as e:
+            R["err"] = f"{c} koruması yenilenemedi: {e}"[:200]
     return True
 
 
@@ -409,7 +415,7 @@ def _pending(D, R, c, stop):
     w = R["opening"][c]
     o = D.find(c, w["cl"])
     if o is None:
-        if time.time() * 1000 - w["ts"] > K.OPEN_WAIT:
+        if time.time() * 1000 - w.get("ask", w["ts"]) > K.OPEN_WAIT:
             del R["opening"][c]
             _note(R, "info", f"{c}: açma emri borsaya ulaşmamış (doğrulandı)")
         return
@@ -443,6 +449,7 @@ def sync(D, R, cfg):
     live = D.positions()
     renew = cfg["on"] and cfg["start"] != R["start"]  # yeniden "Aç"a basıldı: eldekiler kapanınca yeni çalışma başlar
     stop = "masa kapatıldı" if not cfg["on"] or renew else "zarar sınırı" if R["dead"] else ""
+    K.sweep_once(D, CL, R)
     for c in list(R["opening"]):
         try:
             _pending(D, R, c, stop)
@@ -611,12 +618,16 @@ def decide(D, R, cfg, bar, live):
                     R["err"] = f"{c} stop taşınamadı: {e}"[:200]
     if not cfg["on"] or R["dead"] or not R["filled"] or R["mv"] or cfg["start"] != R["start"]:
         return
+    t1 = time.time()
     sig = [(-k["vr"], c, s) for c, k in ks.items() for s in signals(k, cfg, k.get("flip", 0))]
     for _, c, s in sorted(sig, key=lambda x: x[:2]):
         if time.time() - (t0 + Q) / 1000 > FRESH:
             _note(R, "info", f"{c}: sinyal gecikti, girilmedi")
             continue
-        _open(D, R, cfg, c, ks[c], s, live)
+        if K._W.get("quit"):
+            break  # bot yeniden başlıyor
+        # ucuz giriş kuyrukta bekler: ortak kilit uzun tutulmasın diye aynı mumdaki sonraki sinyaller hemen piyasadan alınır
+        _open(D, R, {**cfg, "maker": cfg.get("maker") and time.time() - t1 < 8}, c, ks[c], s, live)
     _refresh(R)
 
 
@@ -676,7 +687,6 @@ def _live_k(c):
 
 
 def _manual_block(R, cfg, c, side, live, adding):
-    name = "UZUN" if side > 0 else "KISA"
     hb, hw = haber.banned(f"{c}-USDT")
     if not cfg.get("on") or R.get("dead"):
         return "masa kapalı" if not cfg.get("on") else "masa durdu"
@@ -1015,6 +1025,7 @@ def step(state, S, N=None):
         if alkac.on(S):
             rr = alkac.rule("atilim", state)
             cfg["ak"], cfg["ak_tp"], cfg["ak_sl"], cfg["ak_hold"] = True, rr["tp"], rr["sl"], rr["hold_h"]
+            cfg["maker"] = alkac.maker(S)
             cfg["ak_since"] = (state.get("alkac") or {}).get("since") or 0
     except Exception as e:
         print("Al-kaç Atılım:", e)
@@ -1085,6 +1096,18 @@ def resume():
         K._LOCK.release()
 
 
+def _levels(state, p):
+    """Ekrandaki zarar durdur ve hedef. Al-kaç açıkken kuralın yeri ile borsada kurulu olanın fiyata yakın olanı: kural sonradan
+    değişse de açık işlemde önce çalışacak olan yazılır."""
+    if (state.get("alkac") or {}).get("on") is not True or not p.get("entry"):
+        return {"stop": p["stop"], "tp": p["tp"] if p["rule"] != "A" else None}
+    from . import alkac
+    r, sd, e = alkac.rule("atilim"), p["side"], p["entry"]
+    pick = max if sd > 0 else min
+    far = min if sd > 0 else max
+    return {"stop": pick(e * (1 - sd * r["sl"]), p["stop"] or e * (1 - sd * r["sl"])), "tp": far(e * (1 + sd * r["tp"]), p["tp"] or e * (1 + sd * r["tp"]))}
+
+
 def public(state):
     R = state.get("denr")
     if not isinstance(R, dict):
@@ -1097,10 +1120,7 @@ def public(state):
             "upl": round(sum(p.get("upl", 0) for p in R["pos"].values()), 2), "dead": R["dead"], "err": R["err"], "sync": R["sync"], "filled": R["filled"],
             "mv": m.get("way") or "", "wait": R.get("told") if not R["funded"] and R.get("on") else "",
             "positions": [{"sym": c, "side": "UZUN" if p["side"] > 0 else "KISA", "ts": p["ts"], "entry": p["entry"], "now": p["now"],
-                           "stop": (p["entry"] * (1 - p["side"] * float(((state.get("alkac") or {}).get("rules") or {}).get("atilim", {}).get("sl") or 0.022))
-                                    if (state.get("alkac") or {}).get("on") is True and p.get("entry") else p["stop"]),
-                           "tp": (p["entry"] * (1 + p["side"] * float(((state.get("alkac") or {}).get("rules") or {}).get("atilim", {}).get("tp") or 0.035))
-                                  if (state.get("alkac") or {}).get("on") is True and p.get("entry") else (p["tp"] if p["rule"] != "A" else None)),
+                           **_levels(state, p),
                            "liq": p["liq"], "margin": round(p["margin"], 4), "pnl": round(p.get("upl", 0), 4),
                            "why": p["why"], "lev": p["lev"], "closing": bool(p.get("closing"))} for c, p in R["pos"].items()],
             "trades": done[-40:][::-1], "log": R["log"][-40:][::-1], "equity_series": R["equity"][-200:], "closed": n,

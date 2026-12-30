@@ -308,7 +308,7 @@ const akRules = (desk) => (S?.alkac?.rules || {})[desk] || {};
 function akRuleText(desk) {
     const r = akRules(desk), pc = (v) => '%' + nf(Math.abs(+v || 0) * 100, 1);
     if (desk === 'simya')
-        return `<span>kâr ${pc(r.tp_pct != null ? +r.tp_pct / 100 : 0.12)} · zarar ${pc(r.sl_pct != null ? +r.sl_pct / 100 : 0.08)} · en çok ${+r.hold_h || 2} saat · pozisyonun tamamı</span>`;
+        return `<span>kâr ${pc(r.tp_pct != null ? +r.tp_pct / 100 : 0.12)} · zarar ${pc(r.sl_pct != null ? +r.sl_pct / 100 : 0.08)} · en çok ${+r.hold_h || 2} saat · kârda ${+r.tp_part >= 100 || r.tp_part == null ? 'tamamı' : `%${nf(+r.tp_part, 0)} kadarı`} satılır</span>`;
     if (desk === 'atilim') {
         const s = typeof dnSet === 'function' ? dnSet() : {};
         const g = [s.brk ? 'kırılım' : '', s.vwap ? 'VWAP' : '', s.fund ? 'fonlama' : ''].filter(Boolean).join(' · ') || 'giriş kuralı yok';

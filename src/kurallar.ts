@@ -189,7 +189,7 @@ const AK_DESK: [string, string, string, string, string][] = [
 const akRules = (desk: string): any => ((S as any)?.alkac?.rules || {})[desk] || {};
 function akRuleText(desk: string): string {
   const r = akRules(desk), pc = (v: any) => '%' + nf(Math.abs(+v || 0) * 100, 1);
-  if (desk === 'simya') return `<span>kâr ${pc(r.tp_pct != null ? +r.tp_pct / 100 : 0.12)} · zarar ${pc(r.sl_pct != null ? +r.sl_pct / 100 : 0.08)} · en çok ${+r.hold_h || 2} saat · pozisyonun tamamı</span>`;
+  if (desk === 'simya') return `<span>kâr ${pc(r.tp_pct != null ? +r.tp_pct / 100 : 0.12)} · zarar ${pc(r.sl_pct != null ? +r.sl_pct / 100 : 0.08)} · en çok ${+r.hold_h || 2} saat · kârda ${+r.tp_part >= 100 || r.tp_part == null ? 'tamamı' : `%${nf(+r.tp_part, 0)} kadarı`} satılır</span>`;
   if (desk === 'atilim') {const s = typeof dnSet === 'function' ? dnSet() : {}; const g = [s.brk ? 'kırılım' : '', s.vwap ? 'VWAP' : '', s.fund ? 'fonlama' : ''].filter(Boolean).join(' · ') || 'giriş kuralı yok';
     return `<span>giriş: ${g}</span><br><span>çıkış: kâr ${pc(r.tp || 0.035)} · zarar ${pc(r.sl || 0.022)} · en çok ${+r.hold_h || 16} saat</span>`}
   if (desk === 'spot' || desk === 'global') return `<span>${+r.look || 16} saatlik kırılım · kâr ${pc(r.tp || 0.022)} · zarar ${pc(r.sl || 0.016)} · en çok ${+r.hold_h || 8} saat</span>`;

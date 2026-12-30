@@ -1529,7 +1529,7 @@ def _turn(state, S, N, t_start):
             print("Al-kaç Simya:", e)
             if isinstance(S.get("alkac"), dict) and S["alkac"].get("on") is True:
                 from . import alkac
-                rr = alkac.RULES["simya"]
+                rr = alkac.rule("simya")
                 Sm = {**S, "meme": {**(S.get("meme") or {}), "tp_pct": rr["tp_pct"], "sl_pct": rr["sl_pct"],
                                     "max_hold_h": rr["hold_h"], "tp_part": 100, "ladder_on": False}}
         meme.step(state, Sm)  # Simya ajanları: Gözcü, Bekçi, Ölçücü, Çıkışçı, Pump avcısı (ağ işi arka planda)
@@ -1550,7 +1550,7 @@ def _turn(state, S, N, t_start):
             print("Al-kaç Simya ayarı:", e)
             if isinstance(S.get("alkac"), dict) and S["alkac"].get("on") is True:
                 from . import alkac
-                rr = alkac.RULES["simya"]
+                rr = alkac.rule("simya")
                 mc["tp_pct"], mc["sl_pct"], mc["max_hold_h"] = rr["tp_pct"], rr["sl_pct"], rr["hold_h"]
                 mc["tp_part"], mc["ladder_on"], mc["_alkac"] = 100, False, True
                 mc["_no_new"] = True  # ayar okunamadı: yeni alım yok, çıkış Al-kaç

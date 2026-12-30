@@ -1,7 +1,6 @@
 """Bildirim zili ilk boyamada yerinde durur; misafirde gizlenir."""
 import os
 import re
-import sys
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 html = open(os.path.join(root, "docs/index.html"), encoding="utf-8").read()

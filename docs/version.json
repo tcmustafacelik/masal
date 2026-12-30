@@ -1,10 +1,17 @@
 {
-  "version": "1.216.1",
+  "version": "1.217.0",
   "date": "2026-12-30",
   "notes": [
-    "Ayarlar'da bölüm başlığına basınca çıkan köşeli gri kutu kalktı; Uygulama sekmesinde yapışık kartların arası açıldı."
+    "Al-kaç kuralını masa masa kendin ayarla: kâr, zarar, süre, kırılım. Futures, Hisse ve Atılım'da ucuz giriş. Simya kârda yarısını satar, kalanı koşar."
   ],
   "history": [
+    {
+      "version": "1.217.0",
+      "date": "2026-12-30",
+      "notes": [
+        "Al-kaç kuralını masa masa kendin ayarla: kâr, zarar, süre, kırılım. Futures, Hisse ve Atılım'da ucuz giriş. Simya kârda yarısını satar, kalanı koşar."
+      ]
+    },
     {
       "version": "1.216.1",
       "date": "2026-12-30",
@@ -113,14 +120,6 @@
         "Ekranlar masaların gerçek durumunu yazar: Spot yenileyicisi, Atılım, kilit ve İngilizce.",
         "Al-kaç açılır: kârın bir kısmı kilitlenir, açık işlem sınırı yeni alımı durdurur. 90 günlük test eksi olduğu için kapılar açılmadı.",
         "Atılım eksik parayla başlayınca kalan bütçe ona ayrılır; Simya bakiyesi ve Futures zarar sınırı düzeltildi."
-      ]
-    },
-    {
-      "version": "1.211.2",
-      "date": "2026-12-29",
-      "notes": [
-        "Hepsini durdur açıkken nöbetçi artık 'Fren devrede' diyor (eskiden 'sakin' yazıyordu).",
-        "Dar telefonlarda masa tutarları kesilmiyor; fren bildirimi ve eksik İngilizce düzeldi. Alım satım ve fren kuralları aynı."
       ]
     }
   ]

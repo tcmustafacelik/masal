@@ -1,7 +1,7 @@
 """Deneme masası (bot.deneme): kapalı ve bütçesizken hiçbir şey yapmaz; açıkken yalnız kendi parasıyla, Futures'ı, aktarımları ve
 portföy frenini etkilemeden çalışır. Sahte OKX (istek düzeyinde) kullanılır; ağ yok.
 Çalıştır: python3 tools/test_deneme.py"""
-import copy, os, random, sys, time
+import os, random, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from bot import config, deneme as T, gspot, haber, kaldirac_gercek as G, port, settings, transfer
 

@@ -24,8 +24,8 @@ RULES = {
               "note": "12 hisse: doğrulama −%5,8; seçim −%10,6; düşüş %9,7; hiçbiri artı değil"},
     "atilim": {"tp": 0.035, "sl": 0.022, "hold_h": 16,
                "note": "9 coin, 15 dk: kullanılan kural seçim −%8,6, doğrulama +%0,4; seçim yarısı eksi. Daha iyi aday %2,8 / %1,8 / 12 saat doğrulama +%1,3 ama seçim −%13,3; kural değişmedi"},
-    "simya": {"tp_pct": 12, "sl_pct": 8, "hold_h": 2, "tp_part": 100,
-              "note": "gidiş-dönüş kayma+ücret ~%3 (meme varsayılanı %1+%0,5, iki yön); kâr %12 bunun üstünde, pozisyonun tamamı satılır"},
+    "simya": {"tp_pct": 12, "sl_pct": 8, "hold_h": 2, "tp_part": 50,
+              "note": "gidiş-dönüş kayma+ücret ~%3; kâr %12'de yarısı satılır, kalan zirveden zarar kes kadar dönünce satılır; geçmişle ölçülemedi"},
 }
 
 MODE = {"on": False}
@@ -66,12 +66,61 @@ def on(S=None):
     return cfg(S)["on"]
 
 
+# Kullanıcının kural ayarı (Ayarlar › Al-kaç; settings alkac.r.<masa>): yüzdeler ekrandaki gibi, süre saat.
+# alan: (kuraldaki ad, çarpan, en az, en çok). Sınır dışı ya da bozuk değer kullanılmaz, kodun kuralı geçerli kalır.
+FIELDS = {
+    "tp": ("tp", 0.01, 0.3, 50), "sl": ("sl", 0.01, 0.3, 30), "hold": ("hold_h", 1, 0.25, 72),
+    "look": ("look", 1, 2, 48), "coins": ("coins", 1, 1, 6), "part": ("tp_part", 1, 10, 100),
+}
+MIN_TP = {"spot": 0.8, "global": 0.4}  # daha küçük kâr hedefi gidiş-dönüş ücreti karşılamaz; ücret kapısı (gates.fee_ok) alımı keserdi
+_USER = {}
+
+
+def defaults():
+    """Kodun kuralı, ayar ekranının birimiyle (settings.DEFAULTS alkac.r)."""
+    out = {}
+    for desk, r in RULES.items():
+        d = {"tp": r.get("tp_pct", round(r.get("tp", 0) * 100, 4)), "sl": r.get("sl_pct", round(r.get("sl", 0) * 100, 4)), "hold": r["hold_h"]}
+        for k, n in (("look", r.get("look", r.get("brk"))), ("coins", r.get("coins")), ("part", r.get("tp_part"))):
+            if n is not None:
+                d[k] = n
+        out[desk] = d
+    return out
+
+
+def _user(S):
+    """Ayardaki kurallar → {masa: {kural alanı: değer}}; yalnız sınır içindeki sayılar."""
+    r, out = ((S or {}).get("alkac") or {}).get("r"), {}
+    for desk, base in RULES.items():
+        d = r.get(desk) if isinstance(r, dict) else None
+        if not isinstance(d, dict):
+            continue
+        for k, (name, mul, lo, hi) in FIELDS.items():
+            v = d.get(k)
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not (MIN_TP.get(desk, lo) if k == "tp" else lo) <= v <= hi:
+                continue
+            if desk == "simya" and k in ("tp", "sl"):
+                name, mul = k + "_pct", 1
+            elif k == "look" and "brk" in base:
+                name = "brk"
+            if name in base:
+                out.setdefault(desk, {})[name] = int(v) if k in ("look", "coins") else round(v * mul, 6)
+    return out
+
+
 def rule(desk, state=None):
-    saved = ((state or {}).get("alkac") or {}).get("rules") if isinstance((state or {}).get("alkac"), dict) else None
-    base = dict(RULES.get(desk) or RULES["spot"])
-    if isinstance(saved, dict) and isinstance(saved.get(desk), dict):
-        base.update({k: saved[desk][k] for k in base if k in saved[desk]})
-    return base
+    """Masanın geçerli kuralı: kodun kuralı + kullanıcının ayarı. Kayıttaki eski kopya okunmaz (1.217.0: kod ya da
+    ayar değişse de canlıda ilk günkü kural kalıyordu)."""
+    return {**(RULES.get(desk) or RULES["spot"]), **(_USER.get(desk) or {})}
+
+
+def maker(S):
+    """Ucuz giriş: vadeli masalarda emir önce kuyruğa konur (kaldirac_gercek._maker). Yalnız Al-kaç açıkken."""
+    return on(S) and ((S or {}).get("alkac") or {}).get("maker") is not False
+
+
+def rules():
+    return {d: rule(d) for d in RULES}
 
 
 def fix(S):
@@ -82,6 +131,8 @@ def fix(S):
     if not isinstance(a, dict):
         a = {}
         S["alkac"] = a
+    global _USER
+    _USER = _user(S)
     changed = False
     try:
         n = int(float(a.get("fix") or 0))
@@ -93,10 +144,6 @@ def fix(S):
         a.setdefault("cap_pct", 70)
         a["fix"] = 1
         changed = True
-    try:
-        d = int(float(a.get("desk_fix") or 0))
-    except (TypeError, ValueError):
-        d = 0
     MODE["on"] = a.get("on") is True
     return changed
 
@@ -215,7 +262,7 @@ def tick(state, S):
     prev = state.get("alkac") if isinstance(state.get("alkac"), dict) else {}
     A = dict(prev)  # desk_fix ve öteki kalıcı alanlar turda silinmez
     A.update(on=c["on"], hold=False, why="", locked=0.0, exposure=0.0,
-             since=prev.get("since") or 0, base=prev.get("base"), rules=prev.get("rules") or RULES)
+             since=prev.get("since") or 0, base=prev.get("base"), rules=rules())
     try:
         if int(float((S or {}).get("alkac", {}).get("desk_fix") or 0)) >= 1:
             A["desk_fix"] = 1
@@ -270,9 +317,8 @@ def _clear_hold(state):
 
 def public(state):
     A = state.get("alkac") if isinstance(state.get("alkac"), dict) else {}
-    rules = A.get("rules") if isinstance(A.get("rules"), dict) else RULES
     # locked / gained USDT tutarıdır: açık özete yazılmaz, şifreli kutuda durur
-    out = {"on": A.get("on") is True, "hold": A.get("hold") is True, "why": str(A.get("why") or "")[:80], "rules": rules}
+    out = {"on": A.get("on") is True, "hold": A.get("hold") is True, "why": str(A.get("why") or "")[:80], "rules": rules()}
     try:
         from . import alkac_test
         out.update(alkac_test.public(state))

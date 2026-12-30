@@ -321,7 +321,7 @@ def step(state, S):
     _daily(L, ts, cfg, day)  # günlük zarar sınırı
 
     try:
-        from . import alkac, alkac_trade
+        from . import alkac_trade
         if (state.get("alkac") or {}).get("on") is True:
             alkac_trade.lev(L, state, snap, px, ts, cfg)
             ak_done = True

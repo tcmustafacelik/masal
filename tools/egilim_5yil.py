@@ -2,7 +2,7 @@
 Dönem: 2020-04 – 2025-06 (kural seçilirken görülmemiş). Evren A: her ay başı son 30 günün hacmine göre ilk 18 (o gün var olanlar, sonradan silinenler dahil). Evren B: egilim.COINS sabit listesi.
 GEÇER: A'da yıllık getiri > 0, 5 tam yıl + yarım yıldan en az 4'ü artı, Sharpe ≥ 0,7, en büyük düşüş ≤ %25, maliyet 2 kat iken de artı. Biri tutmazsa GEÇMEZ.
 Kullanım: python3 tools/egilim_5yil.py d.json (önce tools/egilim_indir.py). Emir vermez."""
-import json,sys,math,datetime as dt
+import json, sys, datetime as dt
 sys.path.insert(0,__file__.rsplit('/',2)[0] if '/' in __file__ else '..')
 from bot import egilim as E
 D=json.load(open(sys.argv[1]));DAY=E.DAY

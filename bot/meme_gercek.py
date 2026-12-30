@@ -737,6 +737,22 @@ def _brake_ok(R, prices):
     return now - t0 >= (BRK_SURE if sure else BRK_MAX)
 
 
+def _ak_rest(R, cfg, prices):
+    """Al-kaç'ta kârda yarısı satılmış tokenin kalanı: sanal masa görmese de (elle alınan token, veri kesintisi) zirveden zarar kes
+    kadar dönünce satılır. Sanal masada olan tokende 5 puan geç çalışır (önce onun kararı). Fiyat 6 saat hiç gelmezse de satılır."""
+    now = time.time()
+    for p_m, p in R["pos"].items():
+        if prices.get(p_m) and p.get("px"):
+            p["px_ts"], p["pkp"] = now, max(float(p.get("pkp") or 0), p["px"])
+        if not p.get("part") or p.get("closing") or not p.get("ui"):
+            continue
+        wide = float(cfg.get("sl_pct") or 15) + (0 if p.get("hand") else 5)
+        if p.get("pkp") and p.get("px") and p["px"] <= p["pkp"] * (1 - wide / 100):
+            p["closing"] = f"iz süren stop (zirveden %{(1 - p['px'] / p['pkp']) * 100:.0f} geri)"
+        elif now - p.setdefault("px_ts", now) > 6 * 3600:
+            p["closing"] = "fiyat 6 saattir gelmiyor"
+
+
 def _value(R, prices):
     v = R["sol"] * R["solpx"] + float(R.get("base_usd") or 0)
     for m, p in R["pos"].items():
@@ -1403,17 +1419,14 @@ def _sync(R, cfg, prices, held_paper, key):
         pass  # sonraki eşitlemede yeniden denenir; fren ayrıca kendisi bakar (_brake_ok)
     _hand_adopt(R, cfg, prices, h, sol_prev)
     for m, p in list(R["pos"].items()):  # deneme masası çalışmasa bile en uzun tutma süresi aşılırsa satılır
-        ak_since = 0
         try:
-            from . import alkac
-            if cfg.get("_alkac"):
-                ak_since = int(((cfg.get("_state") or {}).get("alkac") or {}).get("since") or 0) * 1000
+            ak_since = int(((cfg.get("_state") or {}).get("alkac") or {}).get("since") or 0) * 1000 if cfg.get("_alkac") else 0
         except Exception:
             ak_since = 0
         held_from = max(int(p.get("ts") or 0), ak_since) if cfg.get("_alkac") else int(p.get("ts") or 0)
         if (time.time() * 1000 - held_from > cfg.get("max_hold_h", 4) * 3600_000 + 600_000 and not p.get("hand")
-                and (cfg.get("_alkac") or (not p.get("part")
-                and not (p.get("val") and p.get("cost") and p["val"] > p["cost"] * (1 + cfg.get("trail_from", 30) / 100))))):
+                and not p.get("part") and (cfg.get("_alkac") or (
+                not (p.get("val") and p.get("cost") and p["val"] > p["cost"] * (1 + cfg.get("trail_from", 30) / 100))))):
             # yedek süre sınırı yalnız yükselmeyen tokende (ay torbası ve kârdaki token süresiz tutulur)
             p["closing"] = "süre doldu (yedek)"
             held_paper = set(held_paper) - {m}
@@ -1421,6 +1434,9 @@ def _sync(R, cfg, prices, held_paper, key):
     if miss:
         prices = {**prices, **_jup_prices(miss)}
     v = _value(R, prices)
+    if cfg.get("_alkac"):
+        _ak_rest(R, cfg, prices)
+        held_paper = set(held_paper) - {m for m, p in R["pos"].items() if p.get("closing")}
     # yedek çıkış: deneme masası ya da DexScreener çalışmasa da zarar kes / kâr al kendi fiyatıyla uygulanır
     for m, p in list(R["pos"].items()):
         if p.get("ui") and p.get("val") and p.get("cost") and time.time() * 1000 - p["ts"] > 60000:
@@ -1442,7 +1458,7 @@ def _sync(R, cfg, prices, held_paper, key):
             elif lad["on"] and p.get("be") and g <= -max(1, o5):
                 p["closing"] = f"başa baş stopu ({tag}%{g:+.0f})"
                 held_paper = set(held_paper) - {m}
-            elif g >= cfg.get("tp_pct", 100) + (0 if cfg.get("_alkac") else o20) and _sold(p) < tp_part - 0.01 and not p.get("tp_due"):
+            elif g >= cfg.get("tp_pct", 100) + (min(o5, o20) if cfg.get("_alkac") else o20) and _sold(p) < tp_part - 0.01 and not p.get("tp_due"):
                 # yedek kâr al da kademeli: satılan toplam tp_part'a tamamlanır (kademelerle satılmışsa ikinci kez satılmaz),
                 # kalan ay torbası tutulur (tavan yok)
                 p["tp_due"] = max(0.01, min(1.0, (tp_part - _sold(p)) / (100 - _sold(p))))
@@ -1882,12 +1898,8 @@ def public(state):
 def gate_text(state):
     """Yeni otomatik alımı kapatan kapı (gerçek işlemler ya da denemeler); açıksa None."""
     from . import meme
-    try:
-        from . import alkac
-        if (state.get("alkac") or {}).get("on") is True:
-            return None  # Al-kaç: deneme ve kazanç kapısı yeni alımı kapatmaz; likidite ve tuzak kontrolleri durur
-    except Exception:
-        pass
+    if (state.get("alkac") or {}).get("on") is True:
+        return None  # Al-kaç: deneme ve kazanç kapısı yeni alımı kapatmaz; likidite ve tuzak kontrolleri durur
     return _edge_bad(state.get("memer") or {}) or meme.paper_text(state.get("meme"))
 
 

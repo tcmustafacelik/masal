@@ -7,19 +7,6 @@ import time
 from . import alkac, config
 
 
-def _closes(rows):
-    out = []
-    for r in rows or []:
-        try:
-            if isinstance(r, (list, tuple)):
-                out.append(float(r[1] if len(r) == 2 else r[3] if len(r) >= 4 else r[1]))
-            else:
-                out.append(float(r))
-        except (TypeError, ValueError, IndexError):
-            continue
-    return out
-
-
 def _hour_rows(rows, close_ts, bar_ms, highs=None, vols=None):
     """15 dk mumları saatlik muma indirger: (saat, kapanış, hacim, en yüksek).
     Saat ancak kapanış dilimi geldiyse alınır; eksik son 15 dk ile saat kapanmış sayılmaz.
@@ -53,18 +40,6 @@ def _hour_rows(rows, close_ts, bar_ms, highs=None, vols=None):
         b = buckets[h]
         out.append((h * 3_600_000, b["c"], b["v"], b["h"]))
     return out
-
-
-def _fire(closes, look, mode):
-    """Eski kapanış kırılımı. Saatlik satır verilirse _fire_h kullanılır."""
-    if len(closes) < look + 1:
-        return False
-    window = closes[-(look + 1):-1]
-    last = closes[-1]
-    if mode == "dip":
-        sma = sum(window) / len(window)
-        return last < sma * 0.988
-    return last > max(window)
 
 
 def _fire_h(hours, look, mode):
