@@ -1,10 +1,17 @@
 {
-  "version": "1.222.0",
-  "date": "2026-12-30",
+  "version": "1.222.1",
+  "date": "2026-12-31",
   "notes": [
-    "Para yetmeyen ya da testin kapattığı masa her ekranda bunu yazar; pencere kapanınca bir an Spot görünmez; Al-kaç bilgisi uyarı sayılmaz"
+    "Kurallar'daki Al-kaç kartları masanın gerçek durumunu yazar: durdu, alım durduruldu, bugün durdu, para yetersiz"
   ],
   "history": [
+    {
+      "version": "1.222.1",
+      "date": "2026-12-31",
+      "notes": [
+        "Kurallar'daki Al-kaç kartları masanın gerçek durumunu yazar: durdu, alım durduruldu, bugün durdu, para yetersiz"
+      ]
+    },
     {
       "version": "1.222.0",
       "date": "2026-12-30",
@@ -106,13 +113,6 @@
       "date": "2026-12-30",
       "notes": [
         "Bildirim zili ilk boyamada yerinde durur; Canlı saati ve mod düğmesi yüklenirken kaymaz."
-      ]
-    },
-    {
-      "version": "1.215.3",
-      "date": "2026-12-30",
-      "notes": [
-        "Al-kaç girişi saatlik yüksek ve hacimle ölçülen kurala uydu; ters pozisyon, haber ve kullanım payı yeni alımı keser."
       ]
     }
   ]

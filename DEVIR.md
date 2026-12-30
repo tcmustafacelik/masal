@@ -1,9 +1,10 @@
 # Masal · Devir notu
 
-Son güncelleme: 30.12.2026 · sürüm 1.222.0. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
+Son güncelleme: 31.12.2026 · sürüm 1.222.1. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
 Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 
 ## İş günlüğü (en yeni üstte; her iş biter bitmez yazılır, son 20 kayıt kalır)
+- 31.12 01:15 · BİTTİ · 1.222.1 (Claude hesabı; Mustafa: ne gerekliyse yap düzelt hepsini yayınla): yalnız ekran. Kurallar › Al-kaç kartları masanın gerçek durumunu yazar (`akStatus` → `deskShort`): durdu, alım durduruldu, Al-kaç sınırı, bugün durdu, para yok / yetersiz. Aynı eksik Atılım (durdu, kapanıyor, para bekliyor) ve Simya (durdu, kapı kapattı, veri bekliyor) kartlarında da vardı; Futures kapalıyken Hisse kartı "AÇIK" yazmıyor. İngilizcede iki çeviri pürüzü düzeldi. Bot kararı, emir, aktarım, ayar aynı; para taşınmadı. Sınandı: bütün testler, örnek veriyle beş durum (360/390, açık / koyu, TR / EN). Bağımsız denetim yaptırılmadı (küçük değişiklik). Denenmeyen: gerçek telefon ve gerçek hesap.
 - 30.12 22:58 · BİTTİ · Devir notu düzeltmesi (kod ve sürüm değişmedi): 1.222.0 kaydındaki "Kurallar da tek yerden" yarım doğru. Kurallar › Al-kaç kartı (`src/kurallar.ts` `akStatus`) yalnız para sebebini ortak yerden alır; günlük sınır, "Hepsini durdur", portföy freni (Al-kaç dışı) ve tam duruşta hâlâ "AÇIK" ya da "PARA YETERSİZ" yazar. Çözüm: `akStatus` içinde `deskShort(masa)` kullan, `tools/test_1222.py`'ye ekle. Yalnız yazı; bot kararı etkilenmez. Yayın 22:46, bot 1.222.0'a geçti.
 - 30.12 22:40 · BİTTİ · 1.222.0 (Claude hesabı; Mustafa: ne gerekliyse yap düzelt hepsini yayınla): yalnız ekran. (1) Pencere kapanınca bir kare Spot görünmesi düzeldi (`mainShow`). (2) Masanın neden işlem açmadığı (durdu, fren, bugün durdu, test kapısı, para yok / yetersiz, kapalı) sekme, Özet kutusu, Ajan masası, Kurallar ve dikkat kartında tek yerden (`deskShort`, `deskLack`, `deskStop`, `futHold`, `levHalt`). (3) "Al-kaç" bilgisi dikkat sayılmaz; kart bütün satırları gösterir. Emir, aktarım, risk kodu ve ayarlar aynı. Bağımsız denetim iki tur: 9 + 4 küçük bulgu düzeltildi (son 4'ün düzeltmesi yalnız testle ve ekran denemesiyle sınandı). Yeni `tools/test_1222.py`; örnek veriyle 360/390, açık / koyu, TR / EN. Denenmeyen: gerçek telefon ve gerçek hesap. Bilinen: vadeli "para yetersiz" yalnız son 24 saatte parası yetmediği için kaçan sinyal varsa yazar (`levNeed`). Para taşınmadı.
 - 30.12 18:05 · BİTTİ · 1.221.2 (Duet hesabı; Mustafa: ne gerekliyse yap düzelt hepsini yayınla): GitHub bot kaydını ara sıra reddediyor (22.12'den beri 224 oturumda yaklaşık 50 kez; "Internal Server Error", zaman aşımı: kendi hatası, ayar kaydıyla çakışma değil). Oturum içinde zararı yok, birkaç saniyede güncel kayıt yeniden gider. Açık nokta oturum sonuydu: 3 denemeden sonra bırakıyordu, o an GitHub bozuksa son dakikalardaki alım / satım sıradaki oturumun kaydında olmayabilirdi (günlüklerde hiç olmamış, sahte depoda yinelendi). Artık oturum sonunda 2 dakikaya kadar ısrar eder (daha uzunu, borsada stopu olmayan Simya'yı o süre bekçisiz bırakırdı). Bağımsız denetlendi. Günlük maskesi iş parçacığı başına çalışır, borsanın birkaç İngilizce kalıbı daha gizlenir. Alım satım kararları aynı. Para taşınmadı.
@@ -43,7 +44,7 @@ Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 - 29.12 18:38 · BİTTİ · 1.210.2: eğilim notunun çevirisi. 1.210.1 bir çeviri testi takılıyken yayınlanmıştı.
 
 ## Nerede kaldık
-- Canlı sürüm 1.222.0 (30.12.2026). Yarım iş yok. Mustafa'nın kararı: hızlı al-kaç sürer, hiçbir masa kapatılmaz, masaları ve kuralı kendisi ekrandan yönetir; para kaybını kabul ediyor.
+- Canlı sürüm 1.222.1 (31.12.2026). Yarım iş yok. Mustafa'nın kararı: hızlı al-kaç sürer, hiçbir masa kapatılmaz, masaları ve kuralı kendisi ekrandan yönetir; para kaybını kabul ediyor.
 - Al-kaç kuralı masa masa Ayarlar'dan değişir (kâr, zarar, süre, kırılım). Aç / kapa anahtarı da masa başına (Futures ile Hisse ortak); kapatılan masa eski kuralına ve kapısına döner. Yeniden açılınca kâr / zarar sınırı eldekilere hemen uygulanır, süre o andan sayılır.
 - Simya: %12 kârda yarısı satılır, kalan zirveden %8 dönünce; ya da en çok 24 saatte (rest). Geçmişle ölçülemedi.
 - Ucuz giriş (kuyruk emri) varsayılan AÇIK ve doğrudan gerçek parada; planlanan 30 günlük parasız deneme yapılmadı. Yalnız Futures, Hisse, Atılım; Spot ve Global'de yok.
@@ -73,7 +74,6 @@ Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 - Alım satım, aktarım ve risk kodu değişmedi.
 
 ## Sıradaki iş
-0. Küçük ekran işi: Kurallar › Al-kaç kartının durumu öteki ekranlarla aynı olsun (30.12 22:58 kaydı).
 1. Al-kaç açık kalsın; kapatmak Ayarlar'daki işlem sekmesinin başından.
 2. Al-kaç ölçümü yalnız öneri. Daha iyi aday çıksa da kural kendiliğinden değişmez.
 3. İlk Futures / Atılım açılışından sonra kuyruk emrini doğrula (oturum günlüğü, Atılım / Futures notları). Simya için uzun mum geçmişi yok.

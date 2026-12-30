@@ -201,15 +201,20 @@ function akStatus(desk: string): [string, string] {
   if (desk === 'fut' && st.lev?.on === false) return ['SAHİBİ KAPATTI', 'off'];
   if (desk === 'global' && st.gspot?.on === false) return ['SAHİBİ KAPATTI', 'off'];
   if (desk === 'spot' && (S as any)?.strategies?.live?.paused) return ['SAHİBİ KAPATTI', 'off'];
-  if (desk === 'hisse' && st.hisse?.on !== true) return ['SAHİBİ KAPATTI', 'off'];
+  if (desk === 'hisse' && (st.hisse?.on !== true || st.lev?.on === false)) return ['SAHİBİ KAPATTI', 'off'];
   if (desk === 'atilim' && st.deneme?.on !== true) return ['SAHİBİ KAPATTI', 'off'];
   if (desk === 'simya' && st.meme?.real !== true) return ['SAHİBİ KAPATTI', 'off'];
-  if (P.hold && P.alkac) return ['AL-KAÇ SINIRI', 'hold'];
-  if (desk === 'spot' || desk === 'global' || desk === 'fut' || desk === 'hisse') {const l = deskLack(desk); if (l) return [l[1], 'hold']} // öteki ekranlarla aynı söz
-  if (desk === 'simya') {const M: any = typeof mmR === 'function' ? mmR() : null, px = +M?.solpx || 0;
-    const free = M && px > 0 ? Math.max(0, (+M.sol || 0) - 0.02) * px : +M?.value || 0;
-    if (M && free < 1) return ['PARA YOK', 'hold']}
-  if (desk === 'atilim' && !((S as any)?.denr?.funded > 0)) return ['PARA YOK', 'hold'];
+  // Durum öteki ekranlarla aynı yerden: tam duruş → bütün masaları kesen fren → masanın kendi sebebi
+  const four = desk === 'spot' || desk === 'global' || desk === 'fut' || desk === 'hisse', sh = four ? deskShort(desk as any) : '', dn = desk === 'atilim' ? dnSt() : null, M: any = desk === 'simya' ? mmR() : null;
+  if (sh === 'durdu' || M?.dead) return ['DURDU', 'hold'];
+  if (dn && (dn[0] === 'DURDU' || dn[0] === 'KAPANIYOR')) return dn;
+  if (allWhy()) return [P.hold && P.alkac && !stopAll() ? 'AL-KAÇ SINIRI' : 'ALIM DURDURULDU', 'hold'];
+  if (sh) return [sh.toLocaleUpperCase('tr'), 'hold'];
+  if (dn && dn[0] !== 'ÇALIŞIYOR') return dn; // PARA BEKLİYOR / BAŞLIYOR
+  if (desk === 'simya' && !M) return ['VERİ BEKLİYOR', 'run'];
+  if (M) {if (typeof M.gate === 'string' && M.gate) return ['KAPI KAPATTI', 'hold'];
+    const px = +M.solpx || 0, val = +M.value || 0, free = px > 0 ? Math.max(0, (+M.sol || 0) - 0.02) * px : val;
+    if (free < 1) return [val >= 0.01 ? 'PARA YETERSİZ' : 'PARA YOK', 'hold']}
   return ['AÇIK', 'ok'];
 }
 function kmAkH(): string {

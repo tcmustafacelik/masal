@@ -55,7 +55,26 @@ assert r.returncode == 0 and "ok 41" in r.stdout, "deskLack / deskStop"
 el = [m for v in src.values() for m in re.findall(r"getElementById\('mainv'\)\.hidden ?= ?(\w+)", v)]
 assert el == ["true"], f"mainv yalnız mainShow içinde yazılır: {el}"
 assert sum(v.count("mainShow(on)") for v in src.values()) == 6 and "mainShow(false)" in src["ofis"], "altı pencere + ofisten masa"
-assert "deskLack(desk)" in src["kurallar"], "Kurallar aynı kaynaktan"
+# Kurallar › Al-kaç kartı: sebep öteki ekranlarla aynı (1.222.1)
+kj = open(f"{R}/docs/kurallar.js", encoding="utf-8").read()
+i = kj.index("function akStatus(")
+A = r"""
+let S={},SH={},ALL='',STOP=false,DN=['ÇALIŞIYOR','ok'],MR=null,st={lev:{on:true},gspot:{on:true},hisse:{on:true},deneme:{on:true},meme:{real:true}};
+const kmSt=()=>st,deskShort=k=>SH[k]||'',dnSt=()=>DN,mmR=()=>MR,allWhy=()=>ALL,stopAll=()=>STOP;
+%s
+let n=0;const ok=(d,w)=>{const g=akStatus(d)[0];if(g!==w){console.log('KALDI: '+d+' '+g+' != '+w);process.exitCode=1}else n++};
+const D=['spot','global','fut','hisse'];MR={value:20,sol:1,solpx:100};[...D,'atilim','simya'].forEach(d=>ok(d,'AÇIK'));
+SH.fut='bugün durdu';ok('fut','BUGÜN DURDU');SH.fut='para yetersiz';ok('fut','PARA YETERSİZ');SH.spot='para yok';ok('spot','PARA YOK');
+ALL='x';STOP=true;[...D,'atilim','simya'].forEach(d=>ok(d,'ALIM DURDURULDU'));SH.global='durdu';ok('global','DURDU');MR.dead='z';ok('simya','DURDU');DN=['DURDU','hold'];ok('atilim','DURDU');
+SH={};MR.dead='';DN=['ÇALIŞIYOR','ok'];STOP=false;S.port={hold:true,alkac:true};['spot','simya'].forEach(d=>ok(d,'AL-KAÇ SINIRI'));STOP=true;ok('spot','ALIM DURDURULDU');S.port.alkac=false;STOP=false;ok('spot','ALIM DURDURULDU');
+ALL='';S={};DN=['PARA BEKLİYOR','hold'];ok('atilim','PARA BEKLİYOR');MR.gate='g';ok('simya','KAPI KAPATTI');MR={value:.5,sol:.004,solpx:100};ok('simya','PARA YETERSİZ');MR={value:0,sol:0,solpx:100};ok('simya','PARA YOK');MR=null;ok('simya','VERİ BEKLİYOR');
+st.lev.on=false;ok('hisse','SAHİBİ KAPATTI');ok('fut','SAHİBİ KAPATTI');console.log('ok '+n);
+"""
+with tempfile.TemporaryDirectory() as d:
+    open(f"{d}/k.js", "w", encoding="utf-8").write(A % kj[i:kj.index("\n}", i) + 2])
+    r = subprocess.run(["node", f"{d}/k.js"], capture_output=True, text=True)
+print(r.stdout.strip(), r.stderr.strip()[-600:])
+assert r.returncode == 0 and "ok 29" in r.stdout, "akStatus"
 assert "r[3] !== 'sakin' && r[3] !== 'Al-kaç'" in src["app"], "Al-kaç bilgisi uyarı sayılmaz"
 en = json.load(open(f"{R}/docs/en.json", encoding="utf-8"))
 assert en["1 konu dikkat istiyor"] == "1 item needs attention"

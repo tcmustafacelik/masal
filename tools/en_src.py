@@ -2932,8 +2932,6 @@ for _s, _v in (
      "The strategy choice and ladder settings are not used for new buys while quick exit is on."),
     ("Al-kaç kuralı", "Quick-exit rule"),
     ("Açıkken bütün masalar yeni işlemi yalnız Al-kaç kuralıyla açar; kapatınca eski kurallar ve kapılar geri gelir. 180 günlük ölçümde ücretten sonra artıda değil; denenenlerin en az kötüsü.", "While on, every desk opens new trades only with the Quick exit rule; turning it off brings back the old rules and gates. In the 180 day measurement it was not positive after fees; it is the least bad of those tried."),
-    ("16 saatlik kırılım · kâr %2,2 · zarar %1,6 · en çok 8 saat", "16 hour breakout · profit %2,2 · loss %1,6 · at most 8 hours"),
-    ("çıkış: kâr %3,5 · zarar %2,2 · en çok 16 saat", "exit: profit %3,5 · loss %2,2 · at most 16 hours"),
     ("kâr %12 · zarar %8 · en çok 2 saat · tamamı satılır", "profit %12 · loss %8 · at most 2 hours · all of it is sold"),
     ("Açık · kârın %40 kadarı kilitli · açık işlem sınırı %70", "On · %40 of the profit locked · open-trade limit %70"),
     ("Açık · Al-kaç · bütçe 24 USDT · 5x · otomatik", "On · Quick exit · budget 24 USDT · 5x · automatic"), ("Açık · Al-kaç · bütçe 50 USDT", "On · Quick exit · budget 50 USDT"),
@@ -3035,6 +3033,11 @@ for _s, _v in (
 ):
     EN.setdefault(_key(_s), _val(_s, _v))
 EN["PARA YETERSİZ"] = "NOT ENOUGH MONEY"
+# Atılım'ın açık giriş kuralları (dnSet: brk / vwap / fund) her birleşimiyle
+for _m in range(1, 8):
+    _p = [x for i, x in enumerate((("kırılım", "breakout"), ("VWAP", "VWAP"), ("fonlama", "funding"))) if _m >> i & 1]
+    EN["giriş: " + " · ".join(x[0] for x in _p)] = "entry: " + " · ".join(x[1] for x in _p)
+EN["giriş: giriş kuralı yok"] = "entry: no entry rule"
 EN["1 konu dikkat istiyor"] = "1 item needs attention"  # tekil: sayı kalıbı "1 item need" yazardı
 
 
