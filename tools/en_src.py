@@ -3018,7 +3018,7 @@ for _s, _v in (
     ("Al-kaç: kâr %3,5 · zarar %2,2 · en çok 16 saat. Borsadaki stop da bu zarar seviyesindedir.", "Quick exit: profit %3,5 · loss %2,2 · at most 16 hours. The stop on the exchange is at this loss level too."),
     ("SOL: yeni zarar kes bu kaldıraçta tasfiyeye çok yakın; borsadaki zarar durdur eski yerinde kaldı", "SOL: the new stop-loss is too close to liquidation at this leverage; the stop on the exchange stayed where it was"),
     (": yeni işleme yetecek para yok", ": not enough money for a new trade"),
-    (": testte artıda değil, yeni otomatik giriş yok", ": not positive in the test, no new automatic entries"), ("yeni işlem yok", "no new trades"), ("zarar sınırında durdu", "stopped at the loss limit"), ("günlük zarar sınırı", "daily loss limit"), ("masa kapalı", "desk off"), ("BUGÜN DURDU", "STOPPED TODAY"),
+    (": test yeni otomatik girişi kapalı tutuyor", ": the test keeps new automatic entries closed"), ("ilk test bitmedi; yeni otomatik giriş yok", "first test not finished; no new automatic entries"), ("kapalı · 2 coin", "off · 2 coins"), ("kapalı · 2 pozisyon", "off · 2 positions"), ("yeni işlem yok", "no new trades"), ("zarar sınırında durdu", "stopped at the loss limit"), ("günlük zarar sınırı", "daily loss limit"), ("masa kapalı", "desk off"), ("BUGÜN DURDU", "STOPPED TODAY"),
     ("alım durduruldu", "buying stopped"), ("bugün durdu", "stopped for today"),
     ("Masadaki para", "Money on the desk"),
     ("Kural testi", "Rule test"),
