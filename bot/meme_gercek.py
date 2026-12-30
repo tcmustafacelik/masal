@@ -1674,7 +1674,7 @@ def step(state, S, paper_cfg, N=None):
     cfg["_paper"] = None
     try:
         from . import meme
-        if meme.paper_gate(M, {**paper_cfg, "min_liq": meme.liq_now(M, paper_cfg, time.time() * 1000)}, time.time() * 1000) and N:
+        if not cfg.get("_alkac") and meme.paper_gate(M, {**paper_cfg, "min_liq": meme.liq_now(M, paper_cfg, time.time() * 1000)}, time.time() * 1000) and N:
             why = meme.paper_text(M)
             N.add("rules", "Simya yeni alımı durdu" if why else "Simya yeni alımı açıldı",
                   (why + "." if why else ("Test kapısını sen kapattın." if paper_cfg.get("gate") is False else "Denemelerin ortalaması artıya döndü.")) + " Eldeki tokenler kurallarıyla yönetilir.", 4 if why else 3, ["shield"])

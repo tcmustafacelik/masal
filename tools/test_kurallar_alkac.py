@@ -53,6 +53,7 @@ from bot import alkac_trade, deneme
 st3 = {"alkac": {"on": True, "seen": {}}}
 alkac_trade.bind_seen(st3)
 chk(alkac_trade._fresh("lev", "BTC", 1000), "ilk mum taze")
+alkac_trade._remember("lev", "BTC", 1000)
 chk(not alkac_trade._fresh("lev", "BTC", 1000), "aynı mum ikinci kez alınmaz")
 alkac_trade._SEEN.clear()
 alkac_trade.bind_seen(st3)

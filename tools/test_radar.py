@@ -63,7 +63,7 @@ const g=[dnRadNo('A',-1,x),dnRadNo('A',1,x)];S.cr=true;g.push(dnRadNo('A',-1,x))
 o2, g2 = json.loads(subprocess.run(["node", "-e", k2], input=json.dumps(H2), capture_output=True, text=True, check=True).stdout)
 chk(all((a[:4] == "stop") == (h[5] == "stop") and (a[:5] == "tutar") == (h[5] == "pay") for a, h in zip(o2, H2)), "en küçük işlem / stop engeli bottan farklı")
 chk(min(sum(h[5] == w for h in H2) for w in ("", "pay", "stop")) > 200, "engel örnekleri yetersiz")
-chk(g2[0].startswith("Global spot") and g2[1] == "" and g2[2] == "", f"Global spot kısa engeli {g2}")
+chk(g2[0].startswith("Spot") and g2[1] == "" and g2[2] == "", f"Global spot kısa engeli {g2}")
 s = rd("src/deneme.ts"); s = s[s.index("DN_TEST: "):s.index("const dnTest =")]
 chk(all(len(json.loads("[" + m[1] + "]")) == 6 for m in re.finditer(r"\b[bvf]+: \[((?:\[\d+, \d+, -?\d+, \d+, \d+, \d+\](?:, )?)+)\]", s)) and len(re.findall(r"\b[bvf]+: \[\[", s)) == 7, "test tablosu 7 birleşim × 6 kaldıraç")
 j3 = subprocess.run(["node", "-e", js[js.index("const DN_LV"):js.index("const DN_RULE")] + "console.log(JSON.stringify([dnTest({brk:true},7),dnTest({brk:true},5),dnTest({brk:true,vwap:true},3),dnTest({},3),dnTest({fund:true},20)]))"], capture_output=True, text=True, check=True).stdout

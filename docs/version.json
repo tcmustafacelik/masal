@@ -1,10 +1,17 @@
 {
-  "version": "1.215.2",
+  "version": "1.215.3",
   "date": "2026-12-30",
   "notes": [
-    "Al-kaç kırılımı saatlik mumla ölçülen kurala indi; haber, eşitleme ve ters pozisyon kapıları yeni alımı keser."
+    "Al-kaç girişi saatlik yüksek ve hacimle ölçülen kurala uydu; ters pozisyon, haber ve kullanım payı yeni alımı keser."
   ],
   "history": [
+    {
+      "version": "1.215.3",
+      "date": "2026-12-30",
+      "notes": [
+        "Al-kaç girişi saatlik yüksek ve hacimle ölçülen kurala uydu; ters pozisyon, haber ve kullanım payı yeni alımı keser."
+      ]
+    },
     {
       "version": "1.215.2",
       "date": "2026-12-30",
@@ -116,13 +123,6 @@
       "date": "2026-12-29",
       "notes": [
         "İngilizce ekranlardaki eksikler tamamlandı; Spot ve Simya toplamında iki küçük sayım hatası düzeldi."
-      ]
-    },
-    {
-      "version": "1.210.2",
-      "date": "2026-12-29",
-      "notes": [
-        "Kurallar'daki eğilim sonucunun İngilizcesi düzeldi."
       ]
     }
   ]

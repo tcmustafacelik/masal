@@ -292,6 +292,8 @@ class Portfolio:
         self.s["last_prices"][inst] = price
         self.s["last_bar"][inst] = ts
         pos = self.s["positions"].get(inst)
+        if self.s.get("ak"):
+            return  # Al-kaç: trend avcısı da eski çıkışı yönetmez; çıkış alkac_trade
         if pos and pos.get("trend"):
             # Trend avcısının aldığı coin: stratejinin kuralları (ek kademe, kademe kârı) uygulanmaz
             self._avci_bar(ts, inst, price, pos)
@@ -301,8 +303,6 @@ class Portfolio:
         if pos:
             pos["bars"] += 1
             pos["peak"] = max(pos["peak"], price)
-        if self.s.get("ak"):
-            return  # Al-kaç: eski strateji yeni alım ve eski çıkış yapmaz; çıkışı alkac_trade yönetir
         getattr(self, "_" + self.s["key"])(ts, inst, closes, price, pos)
 
     # ---------- trend avcısı (bot.trend): eldeki trend pozisyonunun çıkışı ----------

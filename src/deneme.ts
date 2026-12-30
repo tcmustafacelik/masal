@@ -152,9 +152,12 @@ function dnRadNo(c: string, side: number, x: DnRad): string {
   if (banAll(kmSt()).includes(banKey(c))) return 'kara listede';
   if (H && H.mode !== 'uyari' && (H.bans || []).some((b: any) => b?.sym === c)) return 'haber yasağı';
   if (P.length >= 5) return 'yer yok: 5 işlem açık';
-  if (side < 0 && !(kmSt()?.lev?.cross_ok) && (A?.gspotr?.positions || []).some((g: any) => g.sym === c)) return 'Global spot\'ta elde, kısa açılmaz';
+  const ak = typeof akOn === 'function' && akOn();
+  const held = (A?.gspotr?.positions || []).some((g: any) => g.sym === c) || (A?.strategies?.live?.positions || []).some((g: any) => String(g.sym || g.inst || '').split('-')[0] === c);
+  if (side < 0 && (ak || !(kmSt()?.lev?.cross_ok)) && held) return 'Spot\'ta elde, kısa açılmaz';
   const lev = p?.lev ? Math.min(s.lev, Math.max(1, Math.floor(p.lev))) : s.lev, eq = +r?.equity || 0, free = Math.max(0, eq - P.reduce((a, q) => a + (+q.margin || 0) + (+q.pnl || 0), 0));
-  if (x.atr > 0 && 4 * x.atr / x.px >= .8 / lev) return 'stop, tasfiyeye çok yakın';
+  const sl = ak ? +(((A?.alkac?.rules || {}).atilim || {}).sl || 0.022) : (x.atr > 0 ? 4 * x.atr / x.px : 0);
+  if (sl > 0 && sl >= .8 / lev) return 'stop, tasfiyeye çok yakın';
   return p && eq > 0 && Math.floor(Math.min(eq / 5, free) * .97 * lev / x.px / p.ct / p.lot + 1e-9) * p.lot < p.min ? 'tutar çok küçük' : '';
 }
 function dnRadH(): string {

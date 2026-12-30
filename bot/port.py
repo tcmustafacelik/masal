@@ -195,10 +195,15 @@ def tell(state, N, now=None):
     P["told"] = on
     print("Portföy freni", "devrede" if on else "kalktı")  # herkese açık günlük: yüzde / tutar yok
     if on:
-        N.add("alerts", "Portföy freni devrede", f"{P.get('why')}. Bütün masalarda yeni alım durdu; açık pozisyonlar kurallarıyla sürer.",
+        ak = P.get("alkac") or str(P.get("why") or "").startswith("Al-kaç")
+        N.add("alerts", "Al-kaç sınırı" if ak else "Portföy freni devrede", f"{P.get('why')}. Bütün masalarda yeni alım durdu; açık pozisyonlar kurallarıyla sürer.",
               5, ["warning"])
     else:
-        N.add("alerts", "Portföy freni kalktı", "Bütün masalarda yeni alım yeniden açık.", 4, ["white_check_mark"])
+        ak = P.get("alkac") or P.get("alkac_off") or str(P.get("why") or "").startswith("Al-kaç")
+        P.pop("alkac_off", None)
+        if ak:
+            P.pop("alkac", None)
+        N.add("alerts", "Al-kaç sınırı kalktı" if ak else "Portföy freni kalktı", "Bütün masalarda yeni alım yeniden açık.", 4, ["white_check_mark"])
 
 
 def hold(state):

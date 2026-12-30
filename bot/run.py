@@ -774,18 +774,18 @@ def _stale(inst):
 
 def _fetch_bars(need):
     """Arka plan: mumlar aynı anda çekilir (hız sınırı okx._get içinde), hepsi bitince tek adımda yayınlanır."""
-    bars, vols = {}, {}
+    bars, vols, his = {}, {}, {}
 
     def one(i):
         no = _bar_no()
         try:
-            bars[i] = (no, time.time(), okx.candles(i, limit=300, retries=2, vol_out=vols))
+            bars[i] = (no, time.time(), okx.candles(i, limit=300, retries=2, vol_out=vols, hi_out=his))
         except Exception as e:
             _BARS["fail"][i] = time.time()
             print("Atlandı:", i, e)
     with ThreadPoolExecutor(max_workers=6) as ex:
         list(ex.map(one, need))
-    _BARS["out"] = (bars, vols)
+    _BARS["out"] = (bars, vols, his)
 
 
 def _series(insts):
@@ -797,6 +797,8 @@ def _series(insts):
         if out:
             _CACHE["bars"].update(out[0])
             okx.VOL.update(out[1])
+            if len(out) > 2:
+                okx.HI.update(out[2])
     th = _BARS["t"]
     if not (th and th.is_alive()):
         merge()  # canlılığa bakıldıktan sonra alınır: biten çekimin sonucu kaçmaz
@@ -1026,6 +1028,8 @@ def trend_sells(live):
     bot durdurulmuşken ya da frendeyken de çalışır (çıkış hiçbir zaman engellenmez). Satış, masanın kendi satış
     fonksiyonuyladır (live._sell_lots: borsadaki korumayı kaldırır, emri verir, kayda geçirir)."""
     s = live.s
+    if s.get("ak"):
+        return  # Al-kaç açıkken trend çıkışı çalışmaz; pozisyonu Al-kaç kâr / zarar / süre kapatır
     held = [(i, p) for i, p in s["positions"].items() if p.get("trend") and p.get("lots")]
     if not held:
         return

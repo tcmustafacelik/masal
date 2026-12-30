@@ -265,7 +265,7 @@ def _clear_hold(state):
         if str(P.get("why") or "").startswith("Al-kaç"):
             P["hold"] = False
             P["why"] = ""
-        P.pop("alkac", None)
+        # alkac bayrağı tell "kalktı" başlığını seçene kadar durur
 
 
 def public(state):

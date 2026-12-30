@@ -319,8 +319,9 @@ def _open(D, R, cfg, c, k, sg, live):
         return False
     lev = min(cfg["lev"], max(1, int(sp.get("lever") or cfg["lev"])))
     px, d = k["c"], S_ATR * k["atr"]
-    if not d > 0 or d / px >= 0.8 / lev:
-        _note(R, "risk", f"ENGEL {c} {name} ({RULE[rule]}): stop %{d / px * 100:.1f} uzakta, {lev}x kaldıraçta tasfiyeye çok yakın")
+    stop_d = px * float(cfg.get("ak_sl") or 0.022) if cfg.get("ak") else d
+    if not stop_d > 0 or stop_d / px >= 0.8 / lev:
+        _note(R, "risk", f"ENGEL {c} {name} ({RULE[rule]}): stop %{stop_d / px * 100:.1f} uzakta, {lev}x kaldıraçta tasfiyeye çok yakın")
         return False
     eq, free = money(R)
     n = math.floor(min(eq / SLOT, free) * 0.97 * lev / px / sp["ctVal"] / sp["lotSz"] + 1e-9) * sp["lotSz"]
@@ -330,16 +331,13 @@ def _open(D, R, cfg, c, k, sg, live):
     if cfg.get("ak"):
         stop = px * (1 - side * float(cfg.get("ak_sl") or 0.022))
         tp = max(px * (1 + side * float(cfg.get("ak_tp") or 0.035)), sp["tickSz"])
-        if abs(px - stop) / px >= 0.8 / lev:
-            _note(R, "risk", f"ENGEL {c} {name} ({RULE[rule]}): Al-kaç stopu {lev}x kaldıraçta tasfiyeye çok yakın")
-            return False
     else:
         stop = px - side * d
         tp = max(px + side * (FAR_ATR * k["atr"] if rule == "A" else 2 * d), sp["tickSz"])
     D.lever(c, side, lev)
     cl = CL + os.urandom(12).hex()
     w = {"cl": cl, "side": side, "ts": int(time.time() * 1000), "stop": stop, "tp": tp, "lev": lev, "ct": sp["ctVal"], "rule": rule, "lvl": lvl,
-         "d": d, "bar": k["t"] + Q}
+         "d": d, "bar": k["t"] + Q, "ak": bool(cfg.get("ak"))}
     R["opening"][c] = w  # kimlik gönderimden önce kayda geçer: yanıt kaybolsa da emir bununla bulunur
     try:
         avg, filled = D.open(c, side, n, stop, tp, lev, cl)
@@ -360,7 +358,7 @@ def _book(R, c, w, avg, filled):
     p.update(rule=w["rule"], lvl=w["lvl"], d=w["d"], bar=w["bar"], rpl=-p["qty"] * avg * 0.0005)
     R["pos"][c] = p
     _note(R, "buy", f"AÇ {c} {'UZUN' if p['side'] > 0 else 'KISA'} {p['lev']}x · {p['why']} · teminat {config.usdt(p['margin'])} · "
-                    f"zarar durdur {p['stop']:.6g}" + (f" / hedef {p['tp']:.6g}" if w["rule"] != "A" else " (iz sürer)"))
+                    f"zarar durdur {p['stop']:.6g}" + (f" / hedef {p['tp']:.6g}" if w.get("ak") or w["rule"] != "A" else " (iz sürer)"))
 
 
 def _closed(D, R, c):
@@ -1025,7 +1023,9 @@ def step(state, S, N=None):
             cfg["ak"], cfg["ak_tp"], cfg["ak_sl"], cfg["ak_hold"] = True, rr["tp"], rr["sl"], rr["hold_h"]
             cfg["hold"] = cfg.get("hold") or "Al-kaç ayarı okunamadı"
     from . import alkac
-    cfg["spot"] = () if config.CROSS_OK and not alkac.on(S) else tuple(i.split("-")[0] for i in (G.get("positions") or {}))
+    tr = ((state.get("live") or {}).get("positions") or {}) if isinstance(state.get("live"), dict) else {}
+    held = {i.split("-")[0] for i in list(G.get("positions") or {}) + list(tr)}
+    cfg["spot"] = () if config.CROSS_OK and not alkac.on(S) else tuple(held)
     _W["cfg"] = cfg
     if _W["t"] is None or not _W["t"].is_alive():
         _W["t"] = threading.Thread(target=_loop, daemon=True, name="deneme")
