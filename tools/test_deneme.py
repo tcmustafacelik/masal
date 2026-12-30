@@ -127,9 +127,11 @@ class Okx:
             return [o for o in s.orders if o["instId"] == q["instId"]][::-1]
         if u.endswith("/orders-algo-pending"):
             a = s.algo.get(c)
-            return [{"algoId": c, "slTriggerPx": str(a["sl"]), "tpTriggerPx": str(a.get("tp") or "")}] if a and q["ordType"] == "oco" else []
+            return [{"algoId": c, "closeFraction": "1", "slTriggerPx": str(a["sl"]), "tpTriggerPx": str(a.get("tp") or "")}] if a and q["ordType"] == "oco" else []
         if u.endswith("/amend-algos"):
             s.algo[c]["sl"] = float(b["newSlTriggerPx"])
+            if b.get("newTpTriggerPx"):
+                s.algo[c]["tp"] = float(b["newTpTriggerPx"])
             return [{}]
         if u.endswith("/order-algo"):
             s.algo[c] = {"sl": float(b["slTriggerPx"]), "tp": float(b.get("tpTriggerPx") or 0)}

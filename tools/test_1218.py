@@ -202,7 +202,7 @@ with contextlib.redirect_stdout(out):
     K.ak_moves = real
     chk(P().get("ak_r") == [0.022, 0.035], "açılış kuralı kayda yazılır")
     tur(st, S, n=2)
-    chk(not any("kuralı değişti" in x[2] for x in K._W["R"]["log"]), "kural aynıyken koruma oynatılmaz")
+    chk(not any("Al-kaç kuralı" in x[2] for x in K._W["R"]["log"]), "kural aynıyken koruma oynatılmaz")
     S, st = ayar(), yeni()
     tur(st, S, c={})
     K.ak_moves = lambda *a: None
@@ -272,7 +272,7 @@ with contextlib.redirect_stdout(out):
     # 6) Atılım: yenileme başarısız ve eski emir duruyorsa kayıt eski yeri yazar
     class Eski:
         n = 0
-        def protect(s, *a): raise RuntimeError("x")
+        def retarget(s, *a): raise RuntimeError("x")
         def has_stop(s, *a): return True
         def place_stop(s, *a): s.n += 1
     R = {"log": [], "err": "", "pos": {"BTC": {"side": 1, "entry": 100., "now": 101., "stop": 97.8, "tp": 103.5, "lev": 3, "ak_r": [.022, .035]}}}
@@ -324,7 +324,6 @@ chk(ekran({}, "[levNeed('k'),levShort('k')]") == [38, 38], "para yetmiyor: açı
 chk(ekran({}, "[levNeed('k'),levShort('k')]", levr={"funded": 20, "equity": 20, "positions": [{"sym": "ETH"}], "need": {"k": [35.5, 9e15, "BTC"]}}) == [38, 0], "açık işlem varken masa duruyor sayılmaz")
 chk(ekran({}, "dnExit({side:'UZUN',entry:100,stop:98.6,tp:102.8}).stop") == 98.6, "Atılım kapat / ekle: borsadaki stop")
 chk(ekran({}, "[akStop({sym:'BTC',side:'UZUN',entry:100,stop:100,tp:100}),akStop({sym:'BTC',side:'UZUN',entry:100,stop:101}),akStop({sym:'BTC',side:'UZUN',entry:100,stop:90}),akStop({sym:'BTC',side:'KISA',entry:100,stop:99})].map(x=>+x.toFixed(2))") == [97.8, 101, 97.8, 99], "Futures: önce çalışacak stop")
-chk(ekran({}, "draft.alkac.r={global:{sl:15},spot:{sl:3}};draft.gspot.stop_pct=10;draft.grid={stop_pct:7};[akGuard('global'),akGuard('spot'),akGuard('fut')]") == [10, 0, 0], "borsadaki eski stop uyarısı")
 chk(ekran({}, "draft.alkac.r={fut:{tp:2.5,hold:1.5}};LANG='en';akEnd('fut')") == "kâr %2,5 · zarar %2,2 · en çok 1,5 saat", "sayı biçimi (İngilizceye tx çevirir)")
 
 print(f"{ok} geçti" + (f" · KALDI: {bad}" if bad else ""))

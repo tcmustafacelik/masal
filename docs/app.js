@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.218.1';
+const APP_VERSION = '1.219.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -4797,7 +4797,7 @@ const ayarReady = (async () => {
 const ayarAyri = () => AYAR.o !== REPO.o || AYAR.r !== REPO.r;
 const apiAyar = () => `https://api.github.com/repos/${AYAR.o}/${AYAR.r}/contents/docs/ayarlar.json`;
 const ayarRaw = async () => { await ayarReady; return ayarAyri() ? `https://raw.githubusercontent.com/${AYAR.o}/${AYAR.r}/main/docs/ayarlar.json?t=${Date.now()}` : 'ayarlar.json?t=' + Date.now(); };
-let token = localStore('masal_token') || '', orig = null, draft = null, sellArm = 0;
+let token = localStore('masal_token') || '', orig = null, draft = null, origRaw = null, sellArm = 0;
 const SNAMES = { grid: 'Kademeli', dip: 'Düşüşte al', trend: 'Trend takibi', kural: 'Kendi kuralım' };
 const P = (o, k) => k.split('.').reduce((a, x) => a?.[x], o);
 const SETP = (o, k, v) => { const ks = k.split('.'); const last = ks.pop(); ks.reduce((a, x) => a[x], o)[last] = v; };
@@ -5725,7 +5725,7 @@ const AK_DEF = {
     atilim: { tp: 3.5, sl: 2.2, hold: 16 }, simya: { tp: 12, sl: 8, hold: 2, part: 50, rest: 24 }
 };
 const AK_F = {
-    tp: ['Kâr al', 'Bu kârda satılır', '%', .1, .3, 50, 1], sl: ['Zarar kes', 'Bu zararda satılır; açık işlemde önceden kurulmuş stop da çalışır', '%', .1, .3, 30, 1],
+    tp: ['Kâr al', 'Bu kârda satılır', '%', .1, .3, 50, 1], sl: ['Zarar kes', 'Bu zararda satılır; borsadaki stop da buna göre taşınır', '%', .1, .3, 30, 1],
     hold: ['En uzun süre', 'Kâr da zarar da gelmezse satılır', 'saat', .5, .25, 72, 2], look: ['Kırılım', 'Fiyat son kaç saatin en yükseğini aşınca alınır', 'saat', 1, 2, 48, 0],
     rest: ['Kalanın süresi', 'Satılmayan kısım en çok bu kadar tutulur', 'saat', 1, .5, 720, 1],
     coins: ['En çok coin', 'Aynı anda elde tutulan', 'coin', 1, 1, 6, 0], part: ['Kârda satılan', 'Kalanı zirveden dönünce satılır; %100 yazarsan hepsi satılır', '%', 10, 10, 100, 0]
@@ -5747,13 +5747,6 @@ function akSet(k, v) {
     const w = document.getElementById('akLiq');
     if (w)
         w.hidden = !akTight(d);
-    const u = document.getElementById('akGrd'), n = akGuard(d);
-    if (u) {
-        u.hidden = !n;
-        const x = document.getElementById('akGrdV');
-        if (n && x)
-            x.textContent = '%' + nf(n, 1);
-    }
 }
 function akPrune(a) { for (const d in a.r || {})
     if (!Object.keys(a.r[d] || {}).length)
@@ -5777,18 +5770,16 @@ const levNeedH = (k) => { const v = levNeed(k); return v ? `<div class="warn" da
 const levShort = (k) => (S?.levr?.positions || []).some((p) => hsIsStock(p.sym) === (k === 'h')) ? 0 : levNeed(k);
 const mkSay = () => { const a = [S?.levr?.mk, S?.denr?.mk].filter(Array.isArray), n = a.reduce((x, y) => x + (+y[0] || 0), 0), h = a.reduce((x, y) => x + (+y[1] || 0), 0); return n ? `Şimdiye kadar ${n} emrin ${h} tanesi ucuz doldu` : (draft?.alkac?.maker === false ? '' : 'Henüz denenmedi: ilk işlem bekleniyor'); };
 function akTight(d) { const o = draft, lv = d === 'atilim' ? +o?.deneme?.lev || 3 : d === 'fut' || d === 'hisse' ? +o?.lev?.real_lev || 3 : 0; return lv > 0 && akVal(d, 'sl') * lv >= 80; }
-function akGuard(d) { const o = draft, v = d === 'global' ? +gsLive(o?.gspot || {}).stop_pct : d === 'spot' ? +((o?.strategy ?? 'grid') === 'grid' ? syCfg(o)?.stop ?? o?.grid?.stop_pct : o?.risk?.stop_pct) : 0; return v > 0 && akVal(d, 'sl') > v ? v : 0; }
 function akTopH() {
     const desks = AK_TAB[STAB] || [], sel = desks.some(d => d[0] === AK_SEL) ? AK_SEL : desks[0]?.[0];
     if (!sel)
         return '';
     const own = !!draft?.alkac?.r?.[sel], on = akIn(draft, AK_OF[sel]), nm = desks.find(d => d[0] === sel)[1];
     return `${desks.length > 1 ? `<div class="seg akseg">${desks.map(([k, n]) => `<button type="button" data-akd="${k}" class="${k === sel ? 'on' : ''}">${n}</button>`).join('')}</div>` : ''}
-    <div style="margin-bottom:8px">${swRow('akSw', on, sel === 'fut' || sel === 'hisse' ? 'Al-kaç · Futures ve Hisse' : `Al-kaç · ${nm}`, 'Açık: yeni işlem aşağıdaki kuralla. Kapalı: bu masa eski stratejisine ve test kapısına döner. Bir yıllık ölçümde ücretten sonra artıda değil.')}${on && orig && !akIn(orig, AK_OF[sel]) ? `<div class="warn">${ic('i-info')}<div>Kaydedince eldeki işlemlere de bu kural uygulanır: kârı ya da zararı sınırı geçmiş olanlar hemen satılır.</div></div>` : ''}</div>
+    <div style="margin-bottom:8px">${swRow('akSw', on, sel === 'fut' || sel === 'hisse' ? 'Al-kaç · Futures ve Hisse' : `Al-kaç · ${nm}`, 'Açık: yeni işlem aşağıdaki kuralla. Kapalı: bu masa eski stratejisine ve test kapısına döner. Bir yıllık ölçümde ücretten sonra artıda değil.')}${on && orig && !akIn(orig, AK_OF[sel]) ? `<div class="warn">${ic('i-info')}<div>Kaydedince eldeki işlemlere de bu kural uygulanır: kârı ya da zararı sınırı geçmiş olanlar hemen satılır${sel === 'simya' ? '' : ', ötekilerin borsadaki stopu bu kurala taşınır'}.</div></div>` : ''}${!on && orig && akIn(orig, AK_OF[sel]) && ['fut', 'hisse', 'atilim'].includes(sel) ? `<div class="warn">${ic('i-info')}<div>Kapatınca eldeki işlemlerin borsadaki stopu ve hedefi Al-kaç'ın koyduğu yerde kalır.</div></div>` : ''}</div>
     ${on ? `<div class="akrule"><div><span>${nm} şu an</span><b id="akLine">${akRuleLine(sel)}</b></div></div>
-    ${Object.keys(AK_DEF[sel]).map(f => { const [n, h, u, st, mn, mx, dc] = AK_F[f]; return numField([`alkac.r.${sel}.${f}`, n, h, u, st, f === 'tp' && sel === 'spot' ? .8 : f === 'tp' && sel === 'global' ? .4 : mn, mx, dc]); }).join('')}
+    ${Object.keys(AK_DEF[sel]).map(f => { const [n, h0, u, st, mn, mx, dc] = AK_F[f], h = f === 'sl' && sel === 'simya' ? 'Bu zararda satılır' : h0; return numField([`alkac.r.${sel}.${f}`, n, h, u, st, f === 'tp' && sel === 'spot' ? .8 : f === 'tp' && sel === 'global' ? .4 : mn, mx, dc]); }).join('')}
     <div class="warn" id="akLiq"${akTight(sel) ? '' : ' hidden'}>${ic('i-info')}<div>Bu zarar yüzdesi kaldıraca göre çok geniş: tasfiyeye yakın olduğu için masa hiç işlem açmaz. Yüzdeyi ya da kaldıracı düşür.</div></div>
-    ${sel === 'spot' || sel === 'global' ? `<div class="warn" id="akGrd"${akGuard(sel) ? '' : ' hidden'}>${ic('i-info')}<div>Borsada duran zarar durdur eski ayardaki yerinde kalır (alıştan <span id="akGrdV">%${nf(akGuard(sel), 1)}</span> aşağıda); bu zarar yüzdesinden önce o çalışır.</div></div>` : ''}
     <button type="button" class="btn sm akback" id="akBack" data-akdef="${sel}"${own ? '' : ' hidden'}>${ic('i-refresh')}Varsayılana dön</button>` : ''}
     <div class="fgh" style="margin-top:12px">Bütün masalarda ortak</div>`;
 }
@@ -6350,6 +6341,7 @@ async function loadSettings() {
                 throw r.status;
             const j = await r.json(), raw = JSON.parse(utf8d(j.content));
             orig = await setOpen(raw);
+            origRaw = JSON.parse(JSON.stringify(orig));
             if (pw && !(raw.sec && raw.sec.enc === 1))
                 toast('Ayar dosyası şifresiz geldi; içindeki ayarlar yok sayıldı');
             else if (setReseal)
@@ -6361,6 +6353,7 @@ async function loadSettings() {
         }
         else {
             orig = await setOpen(await tfetch(await ayarRaw()).then(r => r.json()));
+            origRaw = JSON.parse(JSON.stringify(orig));
         }
     }
     catch (e) {
@@ -6370,6 +6363,7 @@ async function loadSettings() {
             return;
         }
         orig = rawSet(S?.settings);
+        origRaw = null;
         if (e === 401) {
             token = '';
             localStorage.removeItem('masal_token');
@@ -6643,6 +6637,13 @@ async function cloudPatch_(fn, msg, retry = true) {
             return cloudPatch_(fn, msg, false);
         if (!r.ok)
             throw r.status;
+        if (origRaw)
+            try {
+                fn(origRaw, false);
+            }
+            catch (e) {
+                origRaw = null;
+            }
         if (orig)
             fn(orig, false);
         if (draft)
@@ -6656,8 +6657,54 @@ async function cloudPatch_(fn, msg, retry = true) {
         return false;
     }
 }
-function save(obj, msg, keepDraft) { const p = patchQ.then(() => save_(obj, msg, keepDraft)); patchQ = p.catch(() => { }); return p; }
-async function save_(obj, msg, keepDraft, retry = true) {
+const SET_REQ = ['deneme', 'stop_all', 'sell', 'convert', 'liquidate', 'xfer_req', 'xfer_cancel', 'dust', 'desk_cmd', 'kural_req', 'buy', 'clear', 'lang', 'theme', 'accent'];
+const setAtom = (v) => !v || typeof v !== 'object' || Array.isArray(v) || v.enc === 1;
+function setMerge3(mine, base, raw, theirs, skip = []) {
+    const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b), ob = (v) => setAtom(v) ? {} : v;
+    let got = false;
+    for (const k of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
+        if (skip.includes(k) || k === '__proto__')
+            continue;
+        const m = mine[k], b = base?.[k], t = theirs[k], known = raw != null;
+        if (known && eq(t, raw[k]) || !known && t === undefined)
+            continue;
+        if (!setAtom(m) && !setAtom(t) && (b === undefined || !setAtom(b))) {
+            if (setMerge3(m, ob(b), known ? ob(raw[k]) : null, t))
+                got = true;
+            continue;
+        }
+        if (!eq(m, b) || eq(m, t))
+            continue;
+        if (t === undefined)
+            delete mine[k];
+        else
+            mine[k] = JSON.parse(JSON.stringify(t));
+        got = true;
+    }
+    return got;
+}
+function setMerge(mine, base, raw, theirs) {
+    if (pw && Object.keys(theirs || {}).every(k => SET_PUB.includes(k)))
+        return false;
+    if (raw)
+        theirs = { ...raw, ...theirs };
+    let got = setMerge3(mine, base, raw, theirs, ['alkac', ...SET_REQ]);
+    const T = theirs?.alkac, M = mine?.alkac;
+    if (T && typeof T === 'object' && M && typeof M === 'object') {
+        if (setMerge3(M, base?.alkac || {}, raw ? raw.alkac || {} : null, T, ['on', 'd']))
+            got = true;
+        const now = AK_DESKS.map(x => akIn(mine, x)), F = AK_DESKS.map((x, i) => now[i] !== akIn(base, x) ? now[i] : akIn(theirs, x));
+        if (F.some((v, i) => v !== now[i])) {
+            got = true;
+            M.on = F.some(v => v);
+            M.d = Object.fromEntries(AK_DESKS.map((x, i) => [x, M.on ? F[i] : true]));
+        }
+    }
+    return got;
+}
+const setBase = () => JSON.parse(JSON.stringify({ o: orig || {}, r: origRaw }));
+function save(obj, msg, keepDraft) { const b = obj ? setBase() : undefined; const p = patchQ.then(() => save_(obj, msg, keepDraft, true, b)); patchQ = p.catch(() => { }); return p; }
+async function save_(obj, msg, keepDraft, retry = true, base0) {
     fastWatch();
     if (!token) {
         toast('Kaydetmek için önce GitHub bağlantısını kur');
@@ -6680,7 +6727,9 @@ async function save_(obj, msg, keepDraft, retry = true) {
     const data = obj || clean(draft), btn = document.getElementById('save');
     btn.textContent = 'Kaydediliyor…';
     try {
-        const [fr, sha0] = await cloudGet();
+        const [fr, sha0] = await cloudGet(), B = base0 || setBase(), own = JSON.parse(JSON.stringify(data)), got = setMerge(data, B.o, B.r, fr);
+        if ((+own.liquidate || 0) > (+B.o.liquidate || 0))
+            data.paused = true;
         {
             const d = data;
             d.deneme = fr.deneme;
@@ -6703,13 +6752,18 @@ async function save_(obj, msg, keepDraft, retry = true) {
         const r = await cloudPut(data, 'Ayarlar uygulamadan güncellendi', sha0);
         if (r.status === 409 && retry) {
             btn.innerHTML = ic('i-check') + 'Kaydet';
-            return save_(obj || data, msg, keepDraft, false);
+            return save_(own, msg, keepDraft, false, B);
         }
         if (!r.ok)
             throw r.status;
         const prev = keepDraft ? clean(draft) : null;
+        if (prev) {
+            const n = setBase();
+            setMerge(prev, n.o, n.o, data);
+        }
         orig = JSON.parse(JSON.stringify(data));
         draft = JSON.parse(JSON.stringify(data));
+        origRaw = JSON.parse(JSON.stringify(data));
         if (prev)
             for (const k in prev)
                 if (!['test_req', 'sell', 'convert', 'liquidate', 'xfer_req', 'xfer_cancel', 'dust', 'desk_cmd', 'kural_req', 'buy', 'clear'].includes(k))
@@ -6722,7 +6776,7 @@ async function save_(obj, msg, keepDraft, retry = true) {
         catch (err) {
             console.error('Ayarlar çizilemedi', err);
         }
-        toast(msg || 'Kaydedildi. Bot birkaç saniye içinde yeni ayarlarla çalışır.');
+        toast((msg || 'Kaydedildi. Bot birkaç saniye içinde yeni ayarlarla çalışır.') + (got ? ' · Öteki cihazda yapılan değişiklikler korundu.' : ''));
     }
     catch (e) {
         toast(e === 'kilit' ? 'Ayarlar şifreli: kaydetmek için önce gerçek hesabın kilidini aç' : e === 401 ? 'GitHub anahtarının süresi dolmuş ya da silinmiş; Ayarlar → Uygulama bölümünden yeniden bağlan' : e === 403 ? 'Yetki hatası: anahtarın Contents yazma izni olmalı' : 'Kaydedilemedi, tekrar dene (' + e + ')');

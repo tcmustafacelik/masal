@@ -148,6 +148,16 @@ def rules():
     return {d: rule(d) for d in RULES}
 
 
+STOP_GAP = 0.25  # borsadaki yedek stop, botun zarar satışının hemen altında durur: zarar yüzdesinin dörtte biri, en çok %1
+
+
+def stop_px(desk, avg):
+    """Spot ve Global: borsada duran yedek stopun yeri (ortalama alıştan). Bot çalışırken satışı tam yüzdede bot yapar;
+    ikisi aynı anda satmasın diye borsadaki biraz aşağıdadır. Bot kapalıysa zararı bu emir keser."""
+    sl = rule(desk)["sl"]
+    return avg * (1 - sl) * (1 - min(0.01, sl * STOP_GAP))
+
+
 def fix(S):
     """Bir kez açılır ve masalar bir kez açılır. Sonra kullanıcının Ayarlar'daki anahtarı geçerlidir."""
     if not isinstance(S, dict):

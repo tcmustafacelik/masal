@@ -1,10 +1,17 @@
 {
-  "version": "1.218.1",
+  "version": "1.219.0",
   "date": "2026-12-30",
   "notes": [
-    "Kural değişince kilitlenmiş kârın zarar durduru artık gevşemez; borsada stop kurulamazsa yeni kuralın yerinden tamamlanır. Yarısı satılmış Simya tokenine ekleme yapınca token hemen satılmaz. Ekranlar her masanın Al-kaç anahtarını ayrı gösterir."
+    "Al-kaç açıkken borsadaki stop her masada Al-kaç yüzdesini izler; Spot anlık fiyatla satar; iki telefondaki ayar birbirini ezmez"
   ],
   "history": [
+    {
+      "version": "1.219.0",
+      "date": "2026-12-30",
+      "notes": [
+        "Al-kaç açıkken borsadaki stop her masada Al-kaç yüzdesini izler; Spot anlık fiyatla satar; iki telefondaki ayar birbirini ezmez"
+      ]
+    },
     {
       "version": "1.218.1",
       "date": "2026-12-30",
@@ -109,13 +116,6 @@
         "Kapatılan masa Al-kaç turunda yeniden açılmaz.",
         "Çevrimdışı uyarı aynı kayıtta da görünür; Atılım kalan zararı botun %95 sınırıyla yazar.",
         "Al-kaç Futures çıkışı bölünme ve elle stop tutuşunu bekler."
-      ]
-    },
-    {
-      "version": "1.213.1",
-      "date": "2026-12-29",
-      "notes": [
-        "Ayarlar Al-kaç görünür."
       ]
     }
   ]

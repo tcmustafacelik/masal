@@ -183,7 +183,7 @@ R = {"log": [], "pos": {"BTC": {"side": 1, "entry": 100.0, "now": 101.0, "stop":
 rl = {"sl": 0.022, "tp": 0.035}
 pr = lambda c, p: sent.append((c, round(p["stop"], 4), round(p["tp"], 4)))
 K.ak_moves(None, R, lambda c: rl, pr)
-chk(sent == [], "ilk görüşte emir yok")
+chk(sent == [], "koruma zaten kuralın yerindeyse emir yok")
 rl = {"sl": 0.03, "tp": 0.05}
 K.ak_moves(None, R, lambda c: rl, pr)
 K.ak_moves(None, R, lambda c: rl, pr)
@@ -209,16 +209,17 @@ chk(len(sent) == 1, "bölünme / kapanış beklerken dokunulmaz")
 class Bad:
     n = 0
     def protect(self, *a): raise RuntimeError("x")
+    retarget = protect
     def has_stop(self, c, side=None): return False
     def place_stop(self, c, s, st): self.n += 1
 
 
 B = Bad()
-K.ak_moves(B, R, lambda c: rl, lambda c, p: K._protect(B, R, c, p))
+K.ak_moves(B, R, lambda c: rl, lambda c, p: K.ak_put(B, R, c, p))
 chk(BTC.get("prot") and B.n == 1 and len(R["log"]) == n0, "Futures: kurulamazsa yalnız stop konur, 'yapıldı' yazılmaz")
 del BTC["prot"]
 from bot import deneme
-BTC["ak_r"] = [1, 1]
+BTC.update(ak_r=[1, 1], stop=97.0, tp=105.0)
 K.ak_moves(B, R, lambda c: rl, lambda c, p: deneme._reprot(B, R, c, p))
 chk(B.n == 2 and BTC["ak_r"] is None and not any("yapıldı" in n[2] for n in R["log"][n0:]), "Atılım: kurulamazsa hemen stop, sonraki tur yeniden")
 src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bot", "kaldirac_gercek.py"), encoding="utf-8").read()

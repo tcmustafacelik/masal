@@ -207,6 +207,7 @@ HI = {}  # coin başına kapanmış mumların en yükseği (Al-kaç saatlik kır
 SPREAD = {}  # son fiyat çekiminde her paritenin alış-satış farkı (oran); Bekçi kayma kontrolünde kullanır
 ASK = {}     # anlık en iyi satış fiyatı (TL karşılığı): alım bu fiyattan olur
 BID = {}     # anlık en iyi alış fiyatı (TL karşılığı): satış bu fiyattan olur
+BID_T = {"v": 0.0}  # BID'in son okunduğu an (time.monotonic): bayat fiyatla borsa stopu taşınmasın
 
 
 def prices_tl():
@@ -235,6 +236,10 @@ def prices_tl():
                 SPREAD[inst] = 1.0
                 ASK.pop(inst, None)
                 BID.pop(inst, None)
+    for inst in [i for i in BID if i not in out]:  # listede yok ya da kuru okunamadı: eski fiyat taze sayılmasın
+        BID.pop(inst, None)
+        ASK.pop(inst, None)
+    BID_T["v"] = time.monotonic()
     return out
 
 

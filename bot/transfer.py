@@ -150,7 +150,8 @@ class Ex:
                 # çekimde de aynı: bu kimlikle bir istek borsada var (yanıtı kaybolmuş / "meşgul" denmiş olabilir). Ret sayılırsa
                 # kullanıcı yeniden ister, para iki kez gider; sonucu çekim geçmişinden aranır (geçmiş geç güncellenebilir)
                 raise OSError("çekim ilk istekte işlenmiş; sonucu kimliğiyle sorulacak")
-            raise RuntimeError(f"{d.get('code')}: {d.get('msg') or ''} {d0.get('sMsg', '')}".strip() + ("" if d.get("msg") else f" {json.dumps(d)[:200]}"))
+            raise RuntimeError(f"{d.get('code')}: {d.get('msg') or ''} {d0.get('sMsg', '')}".strip() + ("" if d.get("msg") else f" {json.dumps(d)[:200]}")
+                               + (f" [{d0['sCode']}]" if d.get("msg") and str(d0.get("sCode") or "0") != "0" else ""))  # asıl sebep kodu kaybolmasın (51008, 51280...)
         return d["data"]
 
     def trading(self, ccy):

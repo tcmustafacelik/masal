@@ -827,6 +827,24 @@ def _prices(reuse=0.0):
     return v
 
 
+def _ak_prices(live):
+    """1.219.0: Al-kaç açıkken anlık satış / alım kontrolleri (instant_sells, instant_buys, trend_*) çalışmaz; fiyat listesini
+    yalnız onlar okuduğu için okx.BID donuyor, Al-kaç kârı ve zararı ancak 15 dk mumuyla görüyordu. Al-kaç açıkken ve borsada
+    Al-kaç'tan kalma stop dururken liste burada okunur. Okunamazsa eski fiyat silinir: bayat fiyatla satış ve taşıma olmaz."""
+    s = live.s
+    if not s.get("ak") and not any(l.get("ak_sl") for p in s["positions"].values() for l in p.get("lots") or []):
+        return
+    try:
+        prices = _prices(reuse=0.5)
+    except Exception:
+        okx.BID.clear()
+        okx.ASK.clear()
+        raise
+    for inst in s["positions"]:
+        if prices.get(inst):
+            s["last_prices"][inst] = prices[inst]
+
+
 def _spot_sync(live, state):
     """Borsadaki korumaların (kâr al / zarar durdur) ve coin bakiyelerinin durumu arka planda okunur; biten okumanın
     sonucu burada, ana turda kayda işlenir (tur borsayı beklemez). Eksik koruma varsa hemen burada kurulur."""
@@ -1374,6 +1392,7 @@ def _turn(state, S, N, t_start):
     try:
         from . import alkac, alkac_trade
         live.s["ak"] = alkac.on(S, "spot")
+        _ak_prices(live)
         if live.s["ak"]:
             alkac_trade.spot(live, live_series, state)
     except Exception as e:

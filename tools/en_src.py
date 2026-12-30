@@ -2999,8 +2999,10 @@ EN.update({
     "Al-kaç açık masalarda aşağıdaki kayıtlar yeni alımı kapatmaz:": "On desks with quick exit on, the records below do not block new buys:",
     "Al-kaç açık olan Global spot payını yenileyici kapısı kesmez.": "Quick exit is on for Global spot: the refresher gate does not cut its share.",
     "Al-kaç açık olan Futures payını yenileyici kapısı kesmez.": "Quick exit is on for Futures: the refresher gate does not cut its share.",
-    "Borsada duran zarar durdur eski ayardaki yerinde kalır (alıştan": "The stop on the exchange stays where the old setting puts it (",
-    "aşağıda); bu zarar yüzdesinden önce o çalışır.": "below the buy price); it triggers before this loss limit.",
+    "Kaydedince eldeki işlemlere de bu kural uygulanır: kârı ya da zararı sınırı geçmiş olanlar hemen satılır, ötekilerin borsadaki stopu bu kurala taşınır.": "After saving, this rule also applies to open trades: those already past the profit or loss limit are sold at once, and the exchange stop of the others moves to this rule.",
+    "Kapatınca eldeki işlemlerin borsadaki stopu ve hedefi Al-kaç'ın koyduğu yerde kalır.": "After turning it off, the exchange stop and target of open trades stay where quick exit put them.",
+    "Bu zararda satılır; borsadaki stop da buna göre taşınır": "Sold at this loss; the stop on the exchange moves with it",
+    "Öteki cihazda yapılan değişiklikler korundu.": "Changes made on the other device were kept.",
     "kalan kısmın süresi doldu": "time limit for the rest is up",
 })
 for _s, _v in (
@@ -3010,6 +3012,10 @@ for _s, _v in (
     ("BTC 48.668 · 5 günlük ortalamanın (49.051) altında: Spot'ta yeni kademe yok", "BTC 48.668 · below the 5-day average (49.051): no new steps in Spot"),
     ("kalan kısmın süresi doldu (24 sa)", "time limit for the rest is up (24 h)"),
     ("SOL: Al-kaç kuralı değişti; borsadaki zarar durdur 88020, kâr al 94500 yapıldı", "SOL: quick exit rule changed; on the exchange stop-loss set to 88020, take-profit to 94500"),
+    ("SOL: Al-kaç kuralı uygulandı; borsadaki zarar durdur 88020, kâr al 94500 yapıldı", "SOL: quick exit rule applied; on the exchange stop-loss set to 88020, take-profit to 94500"),
+    ("SOL: borsadaki zarar durdur / kâr al botun kaydıyla uyuşmuyor; emirlerine dokunulmadı, Al-kaç yüzdesinde satışı bot yapar", "SOL: the stop / target on the exchange does not match the bot's record; your orders were not touched, the bot sells at the quick exit percentage"),
+    ("Al-kaç: zarar %2,2 · kâr %3,5 · en çok 16 saat. Borsadaki stop da bu zarar seviyesindedir.", "Quick exit: loss %2,2 · profit %3,5 · at most 16 hours. The stop on the exchange is at this loss level too."),
+    ("Al-kaç: kâr %3,5 · zarar %2,2 · en çok 16 saat. Borsadaki stop da bu zarar seviyesindedir.", "Quick exit: profit %3,5 · loss %2,2 · at most 16 hours. The stop on the exchange is at this loss level too."),
     ("SOL: yeni zarar kes bu kaldıraçta tasfiyeye çok yakın; borsadaki zarar durdur eski yerinde kaldı", "SOL: the new stop-loss is too close to liquidation at this leverage; the stop on the exchange stayed where it was"),
 ):
     EN.setdefault(_key(_s), _val(_s, _v))

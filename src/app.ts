@@ -1,4 +1,4 @@
-const APP_VERSION='1.218.1';
+const APP_VERSION='1.219.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -2798,7 +2798,7 @@ const ayarAyri = () => AYAR.o !== REPO.o || AYAR.r !== REPO.r;
 const apiAyar = () => `https://api.github.com/repos/${AYAR.o}/${AYAR.r}/contents/docs/ayarlar.json`;
 /** Anahtarsız okuma: ayrı depoda ise o deponun ham dosyası, değilse sayfanın kendi kopyası */
 const ayarRaw = async () => { await ayarReady; return ayarAyri() ? `https://raw.githubusercontent.com/${AYAR.o}/${AYAR.r}/main/docs/ayarlar.json?t=${Date.now()}` : 'ayarlar.json?t=' + Date.now(); };
-let token = localStore('masal_token') || '', orig: Settings = null, draft: Settings = null, sellArm: ReturnType<typeof setTimeout> | 0 = 0;
+let token = localStore('masal_token') || '', orig: Settings = null, draft: Settings = null, origRaw: any = null, sellArm: ReturnType<typeof setTimeout> | 0 = 0;
 const SNAMES={grid:'Kademeli',dip:'Düşüşte al',trend:'Trend takibi',kural:'Kendi kuralım'};
 const P=(o,k)=>k.split('.').reduce((a,x)=>a?.[x],o);
 const SETP=(o,k,v)=>{const ks=k.split('.');const last=ks.pop();ks.reduce((a,x)=>a[x],o)[last]=v};
@@ -3390,7 +3390,7 @@ const AK_DEF: Record<string, Record<string, number>> = {
   fut: {tp: 3.5, sl: 2.2, hold: 16, look: 20}, hisse: {tp: 3.5, sl: 2.2, hold: 16, look: 20},
   atilim: {tp: 3.5, sl: 2.2, hold: 16}, simya: {tp: 12, sl: 8, hold: 2, part: 50, rest: 24}};
 const AK_F: Record<string, [string, string, string, number, number, number, number]> = {
-  tp: ['Kâr al', 'Bu kârda satılır', '%', .1, .3, 50, 1], sl: ['Zarar kes', 'Bu zararda satılır; açık işlemde önceden kurulmuş stop da çalışır', '%', .1, .3, 30, 1],
+  tp: ['Kâr al', 'Bu kârda satılır', '%', .1, .3, 50, 1], sl: ['Zarar kes', 'Bu zararda satılır; borsadaki stop da buna göre taşınır', '%', .1, .3, 30, 1],
   hold: ['En uzun süre', 'Kâr da zarar da gelmezse satılır', 'saat', .5, .25, 72, 2], look: ['Kırılım', 'Fiyat son kaç saatin en yükseğini aşınca alınır', 'saat', 1, 2, 48, 0],
   rest: ['Kalanın süresi', 'Satılmayan kısım en çok bu kadar tutulur', 'saat', 1, .5, 720, 1],
   coins: ['En çok coin', 'Aynı anda elde tutulan', 'coin', 1, 1, 6, 0], part: ['Kârda satılan', 'Kalanı zirveden dönünce satılır; %100 yazarsan hepsi satılır', '%', 10, 10, 100, 0]};
@@ -3399,8 +3399,7 @@ function PV(o: any, k: string): any {const v = P(o, k); if (v != null || !k.star
 /** Kodun değeriyle aynı yazılan alan kayda girmez: kod kuralı ileride değişirse dokunulmamış alan onu izler */
 function akSet(k: string, v: number): void {const [, , d, f] = k.split('.'), a: any = (draft as any).alkac || ((draft as any).alkac = {}), r = a.r || (a.r = {}), q = r[d] || (r[d] = {});
   if (AK_DEF[d]?.[f] === v) delete q[f]; else q[f] = v; akPrune(a);
-  const l = document.getElementById('akLine'), b = document.getElementById('akBack'); if (l) l.textContent = akRuleLine(d); if (b) b.hidden = !a.r?.[d]; const w = document.getElementById('akLiq'); if (w) w.hidden = !akTight(d);
-  const u = document.getElementById('akGrd'), n = akGuard(d); if (u) {u.hidden = !n; const x = document.getElementById('akGrdV'); if (n && x) x.textContent = '%' + nf(n, 1)}}
+  const l = document.getElementById('akLine'), b = document.getElementById('akBack'); if (l) l.textContent = akRuleLine(d); if (b) b.hidden = !a.r?.[d]; const w = document.getElementById('akLiq'); if (w) w.hidden = !akTight(d);}
 function akPrune(a: any): void {for (const d in a.r || {}) if (!Object.keys(a.r[d] || {}).length) delete a.r[d]; if (a.r && !Object.keys(a.r).length) delete a.r}
 const akVal = (d: string, f: string): number => +PV(draft || orig || (S as any)?.settings || {}, `alkac.r.${d}.${f}`);
 const hrs = (h: number): string => String(+(+h).toFixed(2)).replace('.', ','); // İngilizcede sayı biçimini tx çevirir
@@ -3426,17 +3425,14 @@ const levShort = (k: 'k'|'h'): number => ((S as any)?.levr?.positions || []).som
 const mkSay = (): string => {const a = [(S as any)?.levr?.mk, (S as any)?.denr?.mk].filter(Array.isArray), n = a.reduce((x, y) => x + (+y[0] || 0), 0), h = a.reduce((x, y) => x + (+y[1] || 0), 0); return n ? `Şimdiye kadar ${n} emrin ${h} tanesi ucuz doldu` : ((draft as any)?.alkac?.maker === false ? '' : 'Henüz denenmedi: ilk işlem bekleniyor')};
 /** Zarar kes, kaldıraçta tasfiyeye çok yakın mı (bot: stop / fiyat ≥ 0,8 / kaldıraç ise açmaz) */
 function akTight(d: string): boolean {const o: any = draft, lv = d === 'atilim' ? +o?.deneme?.lev || 3 : d === 'fut' || d === 'hisse' ? +o?.lev?.real_lev || 3 : 0; return lv > 0 && akVal(d, 'sl') * lv >= 80}
-/** Spot / Global'de borsadaki zarar durdur eski stratejinin yüzdesindedir (bot: live._targets, gspot._guard_want). Al-kaç zararı ondan genişse o yüzde, değilse 0 */
-function akGuard(d: string): number {const o: any = draft, v = d === 'global' ? +gsLive(o?.gspot || {}).stop_pct : d === 'spot' ? +((o?.strategy ?? 'grid') === 'grid' ? syCfg(o)?.stop ?? o?.grid?.stop_pct : o?.risk?.stop_pct) : 0; return v > 0 && akVal(d, 'sl') > v ? v : 0}
 function akTopH(): string {
   const desks = AK_TAB[STAB] || [], sel = desks.some(d => d[0] === AK_SEL) ? AK_SEL : desks[0]?.[0]; if (!sel) return '';
   const own = !!(draft as any)?.alkac?.r?.[sel], on = akIn(draft, AK_OF[sel]), nm = desks.find(d => d[0] === sel)![1];
   return `${desks.length > 1 ? `<div class="seg akseg">${desks.map(([k, n]) => `<button type="button" data-akd="${k}" class="${k === sel ? 'on' : ''}">${n}</button>`).join('')}</div>` : ''}
-    <div style="margin-bottom:8px">${swRow('akSw', on, sel === 'fut' || sel === 'hisse' ? 'Al-kaç · Futures ve Hisse' : `Al-kaç · ${nm}`, 'Açık: yeni işlem aşağıdaki kuralla. Kapalı: bu masa eski stratejisine ve test kapısına döner. Bir yıllık ölçümde ücretten sonra artıda değil.')}${on && orig && !akIn(orig, AK_OF[sel]) ? `<div class="warn">${ic('i-info')}<div>Kaydedince eldeki işlemlere de bu kural uygulanır: kârı ya da zararı sınırı geçmiş olanlar hemen satılır.</div></div>` : ''}</div>
+    <div style="margin-bottom:8px">${swRow('akSw', on, sel === 'fut' || sel === 'hisse' ? 'Al-kaç · Futures ve Hisse' : `Al-kaç · ${nm}`, 'Açık: yeni işlem aşağıdaki kuralla. Kapalı: bu masa eski stratejisine ve test kapısına döner. Bir yıllık ölçümde ücretten sonra artıda değil.')}${on && orig && !akIn(orig, AK_OF[sel]) ? `<div class="warn">${ic('i-info')}<div>Kaydedince eldeki işlemlere de bu kural uygulanır: kârı ya da zararı sınırı geçmiş olanlar hemen satılır${sel === 'simya' ? '' : ', ötekilerin borsadaki stopu bu kurala taşınır'}.</div></div>` : ''}${!on && orig && akIn(orig, AK_OF[sel]) && ['fut', 'hisse', 'atilim'].includes(sel) ? `<div class="warn">${ic('i-info')}<div>Kapatınca eldeki işlemlerin borsadaki stopu ve hedefi Al-kaç'ın koyduğu yerde kalır.</div></div>` : ''}</div>
     ${on ? `<div class="akrule"><div><span>${nm} şu an</span><b id="akLine">${akRuleLine(sel)}</b></div></div>
-    ${Object.keys(AK_DEF[sel]).map(f => {const [n, h, u, st, mn, mx, dc] = AK_F[f]; return numField([`alkac.r.${sel}.${f}`, n, h, u, st, f === 'tp' && sel === 'spot' ? .8 : f === 'tp' && sel === 'global' ? .4 : mn, mx, dc])}).join('')}
+    ${Object.keys(AK_DEF[sel]).map(f => {const [n, h0, u, st, mn, mx, dc] = AK_F[f], h = f === 'sl' && sel === 'simya' ? 'Bu zararda satılır' : h0; return numField([`alkac.r.${sel}.${f}`, n, h, u, st, f === 'tp' && sel === 'spot' ? .8 : f === 'tp' && sel === 'global' ? .4 : mn, mx, dc])}).join('')}
     <div class="warn" id="akLiq"${akTight(sel) ? '' : ' hidden'}>${ic('i-info')}<div>Bu zarar yüzdesi kaldıraca göre çok geniş: tasfiyeye yakın olduğu için masa hiç işlem açmaz. Yüzdeyi ya da kaldıracı düşür.</div></div>
-    ${sel === 'spot' || sel === 'global' ? `<div class="warn" id="akGrd"${akGuard(sel) ? '' : ' hidden'}>${ic('i-info')}<div>Borsada duran zarar durdur eski ayardaki yerinde kalır (alıştan <span id="akGrdV">%${nf(akGuard(sel), 1)}</span> aşağıda); bu zarar yüzdesinden önce o çalışır.</div></div>` : ''}
     <button type="button" class="btn sm akback" id="akBack" data-akdef="${sel}"${own ? '' : ' hidden'}>${ic('i-refresh')}Varsayılana dön</button>` : ''}
     <div class="fgh" style="margin-top:12px">Bütün masalarda ortak</div>`;
 }
@@ -3710,14 +3706,14 @@ async function loadSettings(){
   try{
     await ayarReady;
     if(token){const r=await tfetch(apiAyar()+'?t='+Date.now(),{headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json'},cache:'no-store'});
-      if(!r.ok)throw r.status;const j=await r.json(),raw=JSON.parse(utf8d(j.content));orig=await setOpen(raw);
+      if(!r.ok)throw r.status;const j=await r.json(),raw=JSON.parse(utf8d(j.content));orig=await setOpen(raw);origRaw=JSON.parse(JSON.stringify(orig));
       if(pw&&!(raw.sec&&raw.sec.enc===1))toast('Ayar dosyası şifresiz geldi; içindeki ayarlar yok sayıldı');
       // 1.164.0: düz dosya kendiliğinden şifrelenmez (başkasının yazdığı ayar böylece geçerli olmasın). Eski şifreyle
       // açılan dosya yeni veri şifresiyle bir kez yeniden yazılır, sonra eski şifre silinir
       else if(setReseal)cloudPatch(()=>{},'Ayarlar yeni şifreyle').then(ok=>{if(ok){setReseal=false;pwOld='';localStorage.removeItem('masal_pw_eski')}})}
-    else{orig=await setOpen(await tfetch(await ayarRaw()).then(r=>r.json()))}
+    else{orig=await setOpen(await tfetch(await ayarRaw()).then(r=>r.json()));origRaw=JSON.parse(JSON.stringify(orig))}
   }catch(e){if(e==='kilit'){orig=null;document.getElementById('setForm').innerHTML=`<div class="empty">${ic('i-lock')}<div>Ayarlar şifreli. Görmek ve değiştirmek için önce gerçek hesabın kilidini aç (veri şifren).</div></div>`;return}
-    orig=rawSet(S?.settings);if(e===401){token='';localStorage.removeItem('masal_token');toast('GitHub anahtarının süresi dolmuş, yeniden bağlan')}}
+    orig=rawSet(S?.settings);origRaw=null;if(e===401){token='';localStorage.removeItem('masal_token');toast('GitHub anahtarının süresi dolmuş, yeniden bağlan')}}
   if(!orig){document.getElementById('setForm').innerHTML=`<div class="empty">${ic('i-info')}<div>Ayarlar yüklenemedi</div></div>`;return}
   if(orig&&orig.grid&&orig.grid.use_pct==null)orig.grid.use_pct=40;
   if(orig&&orig.grid&&(orig.grid as any).vol_filter==null)(orig.grid as any).vol_filter=2;
@@ -3841,18 +3837,54 @@ async function cloudPatch_(fn: PatchFn, msg: string, retry = true): Promise<bool
     const r = await cloudPut(o, msg, sha0);
     if (r.status === 409 && retry) return cloudPatch_(fn, msg, false); // aynı anda başka kayıt: güncel hâli alıp bir kez daha dene
     if (!r.ok) throw r.status;
-    if (orig) fn(orig, false); if (draft) fn(draft, false); if (S?.settings) fn(S.settings, false);
+    if (origRaw) try { fn(origRaw, false) } catch (e) { origRaw = null } if (orig) fn(orig, false); if (draft) fn(draft, false); if (S?.settings) fn(S.settings, false);
     return true;
   } catch (e) { patchErr = e; return false; }
 }
-function save(obj?: Settings, msg?: string, keepDraft?: boolean): Promise<void> {const p = patchQ.then(() => save_(obj, msg, keepDraft)); patchQ = p.catch(() => {}); return p;}
-async function save_(obj?: Settings, msg?: string, keepDraft?: boolean, retry = true) {fastWatch();
+/** 1.219.0: Ayarlar iki cihazda açıkken son kaydeden ötekinin değişikliğini geri çevirmesin (üç yönlü birleştirme).
+ *  mine: bu ekrandan kaydedilen, base: ekran açılırkenki hâl, raw: o anda dosyada yazan (eksik alanlar tamamlanmadan),
+ *  theirs: dosyanın şimdiki hâli. Bu ekranda değiştirilmemiş ama dosyada değişmiş alan dosyadan alınır; ikisinde de
+ *  değiştiyse bu ekranınki geçerlidir. Listeler ve şifreli kutular bölünmez. mine yerinde değişir; dönen: ötekinden alınan var mı. */
+const SET_REQ = ['deneme', 'stop_all', 'sell', 'convert', 'liquidate', 'xfer_req', 'xfer_cancel', 'dust', 'desk_cmd', 'kural_req', 'buy', 'clear', 'lang', 'theme', 'accent']; // save_ kendi kuralıyla alır
+const setAtom = (v: any): boolean => !v || typeof v !== 'object' || Array.isArray(v) || v.enc === 1;
+function setMerge3(mine: any, base: any, raw: any, theirs: any, skip: string[] = []): boolean {
+  const eq = (a: any, b: any): boolean => JSON.stringify(a) === JSON.stringify(b), ob = (v: any): any => setAtom(v) ? {} : v; let got = false;
+  for (const k of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
+    if (skip.includes(k) || k === '__proto__') continue;
+    const m = mine[k], b = base?.[k], t = theirs[k], known = raw != null;
+    if (known && eq(t, raw[k]) || !known && t === undefined) continue; // dosyada değişmemiş
+    if (!setAtom(m) && !setAtom(t) && (b === undefined || !setAtom(b))) { if (setMerge3(m, ob(b), known ? ob(raw[k]) : null, t)) got = true; continue; }
+    if (!eq(m, b) || eq(m, t)) continue; // bu ekranda değişmiş
+    if (t === undefined) delete mine[k]; else mine[k] = JSON.parse(JSON.stringify(t));
+    got = true;
+  }
+  return got;
+}
+function setMerge(mine: any, base: any, raw: any, theirs: any): boolean {
+  if (pw && Object.keys(theirs || {}).every(k => SET_PUB.includes(k))) return false; // dosya şifresiz geldi: içi okunmadı, "silinmiş" sayılmaz
+  if (raw) theirs = {...raw, ...theirs}; // dosyadan kaybolan bölüm silinmiş sayılmaz
+  let got = setMerge3(mine, base, raw, theirs, ['alkac', ...SET_REQ]);
+  const T = theirs?.alkac, M = mine?.alkac;
+  if (T && typeof T === 'object' && M && typeof M === 'object') { // Al-kaç anahtarları masa başına: on ve d birlikte okunur (akIn)
+    if (setMerge3(M, base?.alkac || {}, raw ? raw.alkac || {} : null, T, ['on', 'd'])) got = true;
+    const now = AK_DESKS.map(x => akIn(mine, x)), F = AK_DESKS.map((x, i) => now[i] !== akIn(base, x) ? now[i] : akIn(theirs, x));
+    if (F.some((v, i) => v !== now[i])) {
+      got = true; M.on = F.some(v => v); M.d = Object.fromEntries(AK_DESKS.map((x, i) => [x, M.on ? F[i] : true]));
+    }
+  }
+  return got;
+}
+type SetBase = {o: any, r: any};
+const setBase = (): SetBase => JSON.parse(JSON.stringify({o: orig || {}, r: origRaw}));
+function save(obj?: Settings, msg?: string, keepDraft?: boolean): Promise<void> {const b = obj ? setBase() : undefined; const p = patchQ.then(() => save_(obj, msg, keepDraft, true, b)); patchQ = p.catch(() => {}); return p;}
+async function save_(obj?: Settings, msg?: string, keepDraft?: boolean, retry = true, base0?: SetBase) {fastWatch();
   if(!token){toast('Kaydetmek için önce GitHub bağlantısını kur');STAB='app';renderForm();document.getElementById('connSec').scrollIntoView({behavior:'smooth'});return}
   if(draft._bad&&draft._bad.size&&obj===undefined){toast('Kırmızı alanları düzelt');return}
   if(obj===undefined){const kb=kuralBad();if(kb){toast(kb);return}} // eksik kural kaydedilmez (bot onu kullanamaz)
   const data=obj||clean(draft),btn=document.getElementById('save');btn.textContent='Kaydediliyor…';
   try{
-    const [fr,sha0]=await cloudGet();
+    const [fr,sha0]=await cloudGet(),B=base0||setBase(),own=JSON.parse(JSON.stringify(data)),got=setMerge(data,B.o,B.r,fr);
+    if((+(own as any).liquidate||0)>(+B.o.liquidate||0))data.paused=true; // "Hepsini sat" botu da durdurur: öteki cihaz arada açmış olsa da
     // Başka cihazdan/ekrandan gelmiş bekleyen istekler (satış, alım, aktarım, masa komutu, çevirme, hepsini sat, bildirim temizleme) bu kayıtla silinmesin
     {const d:any=data;
       d.deneme=fr.deneme;d.stop_all=fr.stop_all===true; // yalnız "Hepsini durdur" düğmesi değiştirir; ayar kaydı eski değerle geri açmasın
@@ -3861,12 +3893,13 @@ async function save_(obj?: Settings, msg?: string, keepDraft?: boolean, retry = 
       if(fr.notify&&d.notify&&(fr.notify.cleared||0)>(d.notify.cleared||0))d.notify.cleared=fr.notify.cleared;
       for(const k of ['xfer_req','xfer_cancel','dust','desk_cmd','kural_req','buy'])(d as any)[k]=fr[k]||[];if((+fr.clear||0)>(+(d as any).clear||0))(d as any).clear=fr.clear;for(const k of ['lang','theme','accent'])if(fr[k])(d as any)[k]=fr[k]}
     const r=await cloudPut(data,'Ayarlar uygulamadan güncellendi',sha0);
-    if(r.status===409&&retry){btn.innerHTML=ic('i-check')+'Kaydet';return save_(obj||data,msg,keepDraft,false)} // çakışma: güncel sürümle bir kez daha
-    if(!r.ok)throw r.status;const prev=keepDraft?clean(draft):null;orig=JSON.parse(JSON.stringify(data));draft=JSON.parse(JSON.stringify(data));
+    if(r.status===409&&retry){btn.innerHTML=ic('i-check')+'Kaydet';return save_(own,msg,keepDraft,false,B)} // çakışma: güncel sürümle bir kez daha
+    if(!r.ok)throw r.status;const prev=keepDraft?clean(draft):null;if(prev){const n=setBase();setMerge(prev,n.o,n.o,data)}
+    orig=JSON.parse(JSON.stringify(data));draft=JSON.parse(JSON.stringify(data));origRaw=JSON.parse(JSON.stringify(data));
     if(prev)for(const k in prev)if(!['test_req','sell','convert','liquidate','xfer_req','xfer_cancel','dust','desk_cmd','kural_req','buy','clear'].includes(k))draft[k]=prev[k];
     // kayıt tamam: ekranın yeniden çizimi hata verse de "Kaydedilemedi" denmez (inceleme bulgusu 5)
     try{renderForm();if(S)render()}catch(err){console.error('Ayarlar çizilemedi',err)}
-    toast(msg||'Kaydedildi. Bot birkaç saniye içinde yeni ayarlarla çalışır.');
+    toast((msg||'Kaydedildi. Bot birkaç saniye içinde yeni ayarlarla çalışır.')+(got?' · Öteki cihazda yapılan değişiklikler korundu.':''));
   }catch(e){toast(e==='kilit'?'Ayarlar şifreli: kaydetmek için önce gerçek hesabın kilidini aç':e===401?'GitHub anahtarının süresi dolmuş ya da silinmiş; Ayarlar → Uygulama bölümünden yeniden bağlan':e===403?'Yetki hatası: anahtarın Contents yazma izni olmalı':'Kaydedilemedi, tekrar dene ('+e+')')}
   finally{btn.innerHTML=ic('i-check')+'Kaydet'}
 }

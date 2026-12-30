@@ -22,7 +22,7 @@ import re
 import threading
 import time
 
-from . import config, gates, httpcache, okx, port, trend
+from . import alkac, config, gates, httpcache, okx, port, trend
 from .engine import sma
 
 BASE = "https://www.okx.com"
@@ -717,17 +717,44 @@ def _guard_on(ex, inst, qty, px, cl):
 def _guard_job(ex, job):
     """Borsa stopunu güncel miktar/fiyata getirir: eskisi kaldırılır, yenisi konur."""
     inst = job["inst"]
-    fired = _guard_off(ex, inst, job.get("old"))
+    try:
+        fired = _guard_off(ex, inst, job.get("old"))
+    except Exception as e:
+        if "kaldırılamadı" in str(e):
+            raise  # stop borsada duruyor
+        return {"ok": False, "fail": str(e), "bare": True}  # kalkmış olabilir, sonucu okunamadı: çabuk yeniden denenir
     _GLIVE.pop(inst, None)
     if fired:
         return {"ok": True, "fired": fired}
     if not job.get("want"):
         return {"ok": True, "guard": None}
     q, px = job["want"]
-    aid = _guard_on(ex, inst, q, px, job["gcl"])
+    back = ""
+    try:
+        try:
+            aid = _guard_put(ex, inst, q, px, job["gcl"])
+        except RuntimeError as e:
+            # yeni yer reddedildi (ör. fiyat o arada altına indi): coin stopsuz kalmasın, stop eski yerine konur
+            px0 = float((job.get("old") or {}).get("px") or 0)
+            if not _rejected(e) or px0 <= 0 or abs(px0 / px - 1) < 0.0005:
+                raise
+            aid, px, back = _guard_put(ex, inst, q, px0, job["gcl"]), px0, str(e)[:90]
+    except Exception as e:
+        return {"ok": False, "fail": str(e), "bare": True}  # eski stop kalktı, yenisi konamadı: çabuk yeniden denenir
     if aid:
         _GLIVE[inst] = aid
-    return {"ok": True, "guard": {"id": aid, "cl": job["gcl"], "qty": q, "px": px} if aid else None}
+    return {"ok": True, "guard": {"id": aid, "cl": job["gcl"], "qty": q, "px": px} if aid else None, **({"back": back} if back else {})}
+
+
+def _guard_put(ex, inst, q, px, cl):
+    """Az önce kaldırılan stopun tuttuğu coin borsada geç serbest kalabilir (51008): kısa aralıkla yeniden denenir."""
+    for n in range(4):
+        try:
+            return _guard_on(ex, inst, q, px, cl)
+        except RuntimeError as e:
+            if n == 3 or "51008" not in str(e):
+                raise
+            time.sleep(0.5)
 
 
 def _guard_orphans(ex, known, inst=None):
@@ -1192,17 +1219,25 @@ def _book_fired(R, inst, f, ts):
 _BOOT = int(time.time() * 1000)  # bu oturumun başlangıcı: önceki oturumdan kalan yarım iş tanınır
 
 
-def _guard_want(c, pos):
-    """13: borsada durması gereken stop (miktar, tetik fiyatı): bütün kademeler, botun zarar sınırının %1 altı."""
+def _guard_want(c, pos, bid=None):
+    """13: borsada durması gereken stop (miktar, tetik fiyatı): bütün kademeler, botun zarar sınırının %1 altı.
+    1.219.0: masada Al-kaç açıksa sınır Al-kaç'ın zarar yüzdesidir (alkac.stop_px: hemen altı). Anlık fiyat bilinmiyor
+    ya da o yeri geçmişse masanın kendi sınırı döner, üçüncü değer True olur: duran stop yerinde kalır, satışı bot yapar."""
     q = sum(l["qty"] for l in (pos or {}).get("lots", []))
     if q <= 0:
         return None
     avg = sum(l["cost"] for l in pos["lots"]) / q
-    return (q * 0.999, avg * (1 - c["stop"]) * (1 - GUARD_GAP))  # ücret yuvarlaması: borsadaki miktarı aşmasın
+    old = avg * (1 - c["stop"]) * (1 - GUARD_GAP)  # ücret yuvarlaması: borsadaki miktarı aşmasın
+    if not alkac.live(c.get("_state"), "global"):
+        return (q * 0.999, old)
+    ak = alkac.stop_px("global", avg)
+    return (q * 0.999, ak) if bid and bid > ak * 1.0005 else (q * 0.999, old, True)
 
 
-def _guard_sync(R, c, ts):
-    """Elde coin varken borsada da stop dursun (bot kapalıyken de çalışır); miktar/fiyat değişince güncellenir."""
+def _guard_sync(R, c, ts, bid=None):
+    """Elde coin varken borsada da stop dursun (bot kapalıyken de çalışır); miktar/fiyat değişince güncellenir.
+    bid: anlık alış fiyatları. Al-kaç açılınca / kapanınca ya da zarar yüzdesi değişince stop yeni yerine taşınır."""
+    ak = alkac.live(c.get("_state"), "global")
     G, P, cool = R.setdefault("guard", {}), R.setdefault("gpend", {}), R.setdefault("gcool", {})
     for inst in [i for i, p in P.items() if p["ts"] < _BOOT]:
         # önceki oturumda yarım kalan iş: konmuş olabilecek stop kimliğiyle tanınır, sonraki adımda kaldırılır/yenilenir
@@ -1211,7 +1246,9 @@ def _guard_sync(R, c, ts):
         if inst in R["pending"] or inst in P or cool.get(inst, 0) > ts:
             continue
         pos = R["positions"].get(inst)
-        want = _guard_want(c, pos)
+        want = _guard_want(c, pos, (bid or {}).get(inst))
+        keep = bool(want and len(want) > 2)  # Al-kaç yerine taşınamıyor: duran stop kalır
+        want = want and want[:2]
         if want and inst not in _INST:
             continue  # emir ölçüleri henüz okunmadı
         lot_sz, min_sz = _INST.get(inst, (0, 0))
@@ -1221,7 +1258,7 @@ def _guard_sync(R, c, ts):
         if not g and not want:
             continue
         if (g and want and abs(g["qty"] - want[0]) <= max(lot_sz, want[0] * 0.005)
-                and abs(g["px"] - want[1]) <= want[1] * 0.003):
+                and ((keep and g["px"] > 0) or abs(g["px"] - want[1]) <= want[1] * (0.0005 if ak else 0.003))):
             continue
         gcl = GUARD_CL + os.urandom(12).hex()
         P[inst] = {"ts": ts, "gcl": gcl}
@@ -1268,11 +1305,13 @@ def _apply_results(R):
             elif r.get("ok"):
                 if r.get("guard"):
                     G[inst] = r["guard"]
+                    if r.get("back"):  # yeni yer reddedildi, stop eski yerinde: 5 dk sonra yeniden denenir
+                        R.setdefault("gcool", {})[inst] = ts + 300_000
                 else:
                     G.pop(inst, None)
             else:
                 # stop konamadı/kaldırılamadı: 5 dk sonra yeniden denenir (eski kayıt durur: kaldırma yeniden denenir)
-                R.setdefault("gcool", {})[inst] = ts + 300_000
+                R.setdefault("gcool", {})[inst] = ts + (20_000 if r.get("bare") else 300_000)
                 if ts - (R.get("gerr_ts") or {}).get(inst, 0) > 3600_000:
                     R.setdefault("gerr_ts", {})[inst] = ts
                     _note(R, "risk", f"{inst.split('-')[0]}: borsa stopu güncellenemedi ({str(r.get('fail') or '')[:90]}); bot kendi stopuyla korur", ts)
@@ -1580,7 +1619,7 @@ def step(state, S, N=None):
         acts = decide(R, c, snap, R["start"], can, ts, _fut_short(state))
         if acts:
             _send(R, acts)
-        _guard_sync(R, c, ts)
+        _guard_sync(R, c, ts, snap["bid"])
         _mark(R, snap, ts)
         R["watch"] = None
         _tell(R, N)

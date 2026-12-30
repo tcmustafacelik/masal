@@ -60,6 +60,7 @@ def _fire_h(hours, look, mode):
 _SEEN = {}  # (masa, coin) -> son karar verilen mum. Aynı mumda kapanan coin yeniden alınmaz.
 _SEEN_MAX = 80
 _ST = {"v": None}
+_WAIT = {}  # Spot: satışı olmayan coin -> yeniden denenebileceği an (time.monotonic)
 
 
 def bind_seen(state):
@@ -152,8 +153,12 @@ def spot(live, series, state):
             why = "Al-kaç kâr"
         elif _age_h(born, since) >= r["hold_h"]:
             why = "Al-kaç süre"
-        if why:
+        if why and time.monotonic() >= _WAIT.get(inst, 0):
+            n0 = len(lots)
             live._sell_lots(ts, inst, px, list(lots), why)
+            if getattr(live, "armed", False) and len(((live.s.get("positions") or {}).get(inst) or {}).get("lots") or []) == n0:
+                # olmayan satış her turda yeniden denenmez: her deneme borsadaki stopu kaldırır (run.instant_sells ile aynı kural)
+                _WAIT[inst] = time.monotonic() + 15
     if live.s.get("halted") or live.s.get("paused") or live.s.get("port_hold") or live.s.get("blocked_today"):
         return
     if not live._can_open():

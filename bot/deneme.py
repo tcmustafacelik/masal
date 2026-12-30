@@ -889,9 +889,10 @@ def _cmds(D, R, cfg, live):
 
 def _reprot(D, R, c, p):
     try:
-        D.protect(c, p["side"], p["stop"], p["tp"])
+        return D.retarget(c, p["side"], p.get("ak_old") or [p["stop"], p["tp"]], [p["stop"], p["tp"]], float(p.get("contracts") or 0))
     except Exception as e:
-        p["ak_r"] = None  # kurulamadı: sonraki turda yeniden denenir
+        p["ak_r"] = None  # taşınamadı: 1 dk sonra yeniden denenir
+        K.ak_later(p)
         R["err"] = f"{c} koruması yenilenemedi: {e}"[:200]
         try:
             kept = D.has_stop(c, p["side"])
@@ -899,6 +900,8 @@ def _reprot(D, R, c, p):
             kept = True  # sorulamadı: kayıt da eski yerde kalır
         if kept and p.get("ak_old"):
             p["stop"], p["tp"] = p["ak_old"]  # borsada hâlâ eski emir duruyor: kayıt ve ekran onu yazar (1.218.1)
+        if not kept:
+            p["ak_redo"] = True  # borsada yalnız zarar durdur kalacak: kayıt doğru yerde görünse de kâr al yeniden kurulur
         p["stop_chk"] = 0
         _guard(D, R, c, p, None)  # eski emir kaldırılıp yenisi kurulamadıysa hemen yalnız zarar durdur konur
 
@@ -919,6 +922,8 @@ def turn(D, R, cfg):
         if cfg.get("ak") and R.get("pos"):
             _ak_live(D, R, cfg)
             K.ak_moves(D, R, lambda c: {"sl": cfg["ak_sl"], "tp": cfg["ak_tp"]}, lambda c, p: _reprot(D, R, c, p))
+        elif not cfg.get("ak"):
+            K.ak_off(R)
         if bar:
             decide(D, R, cfg, bar, live)
 

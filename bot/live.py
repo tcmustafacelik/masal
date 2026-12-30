@@ -599,13 +599,85 @@ class LivePortfolio(Portfolio):
             return entry * (1 + c["take_profit"]), entry * (1 - r["stop_loss"])
         return None, entry * (1 - r["stop_loss"])
 
+    def _ak_stop(self, inst):
+        """1.219.0: Al-kaç açıkken borsadaki zarar durdurun yeri: (paritenin kendi fiyatıyla, TL karşılığı). Al-kaç kapalıysa ya da
+        kur bilinmiyorsa None. Bot bütün kademeleri birlikte, TL maliyetinin ortalamasından satar; borsadaki yer de oradan hesaplanır."""
+        if not self.s.get("ak"):
+            return None
+        lots = (self.s["positions"].get(inst) or {}).get("lots") or []
+        q, cost, k = sum(l["qty"] for l in lots), sum(l["cost"] for l in lots), self._kur(inst)
+        if q <= 0 or cost <= 0 or not k:
+            return None
+        from . import alkac
+        tl = alkac.stop_px("spot", cost / q)
+        return tl / k, tl
+
+    @staticmethod
+    def _kur(inst):
+        try:
+            return okx.tl_factor(inst)
+        except Exception:
+            return None  # kur okunamadı: koruma ve kayıt işleri bu yüzden durmasın
+
+    def _bid_q(self, inst):
+        """Anlık alış fiyatı, paritenin kendi fiyatıyla (bilinmiyorsa ya da 15 sn'den eskiyse None)."""
+        if time.monotonic() - okx.BID_T["v"] > 15:
+            return None
+        b, k = okx.BID.get(inst), self._kur(inst)
+        return b / k if b and k else None
+
+    def _ak_move(self, inst, lot):
+        """Borsada duran koruma başka yere taşınmalı mı: Al-kaç açıldı, kapandı ya da zarar yüzdesi değişti (kur kayması %0,3'ü
+        geçerse de). Fiyat bilinmiyor ya da yeni yeri geçmişse taşınmaz (eski emir durur, satışı bot yapar)."""
+        if not self.s.get("ak") and not lot.get("ak_sl") or time.time() < (lot.get("ak_next") or 0):
+            return False
+        px = self._bid_q(inst)
+        if not px:
+            return False
+        if self.s.get("ak"):
+            ak = self._ak_stop(inst)
+            return bool(ak and px > ak[0] * 1.0005 and (not lot.get("ak_sl") or abs(lot["ak_sl"] / ak[0] - 1) > 0.003
+                                                        or abs((lot.get("ak_tl") or 0) / ak[1] - 1) > 0.0005))
+        sl = self._targets(lot.get("entry_q") or lot["entry"])[1]
+        return not sl or px > sl * 1.0005
+
+    def _koy(self, inst, lot, tp, sl):
+        """Koruma emri. Az önce iptal edilen emrin tuttuğu coin borsada geç serbest kalabilir (51008): kısa aralıkla yeniden."""
+        n = 3 if lot.pop("cx", None) else 0
+        while True:
+            try:
+                return self.api.protect(inst, lot["qty"], tp, sl)
+            except RuntimeError as e:
+                if n <= 0 or "51008" not in str(e):
+                    raise
+                n -= 1
+                time.sleep(0.5)
+
     def _protect(self, ts, inst, lot):
         if time.time() < (lot.get("prot_next") or 0):
             return  # son deneme reddedildi: 10 sn dolmadan yeniden istenmez (her yarım saniyede borsaya gidilmesin)
         try:
             eq_ = lot.get("entry_q") or lot["entry"]  # borsa emri paritenin kendi fiyatıyla kurulur
             tp, sl = self._targets(eq_)
-            lot["algo"] = self.api.protect(inst, lot["qty"], tp, sl)
+            ak = self._ak_stop(inst)
+            px = self._bid_q(inst) if ak else None
+            if ak and (px is None or px > ak[0] * 1.0005) and time.time() >= (lot.get("ak_next") or 0):
+                # Al-kaç açık: zarar durdur Al-kaç'ın yüzdesinde, kâr satışı botta (kademe kârı emri erken satardı)
+                try:
+                    lot["algo"], tp, sl = self._koy(inst, lot, None, ak[0]), None, ak[0]
+                except RuntimeError as e:
+                    if str(e).startswith("OKX 50") or "51008" in str(e):
+                        raise  # sonuç belirsiz (emir konmuş olabilir) ya da coin serbest değil: 10 sn sonra yeniden
+                    ak, lot["ak_next"] = None, time.time() + 300  # reddedildi: coin stopsuz kalmasın, eski yer denenir
+                    lot["algo"] = self._koy(inst, lot, tp, sl)
+            else:
+                ak = None
+                lot["algo"] = self._koy(inst, lot, tp, sl)
+            if ak:
+                lot["ak_sl"], lot["ak_tl"] = ak
+            else:
+                lot.pop("ak_sl", None)
+                lot.pop("ak_tl", None)
             k = lot["entry"] / eq_ if eq_ else 1  # gösterim için TL karşılığı
             lot["tp"], lot["sl"] = (tp * k if tp else None), (sl * k if sl else None)
             lot.pop("prot_next", None)
@@ -885,16 +957,19 @@ class LivePortfolio(Portfolio):
                 hedef = self._targets(lot.get("entry_q") or lot["entry"])[0] if want_tp else None
                 if hedef and lot.get("tp") and lot.get("entry_q"):
                     hedef *= lot["entry"] / lot["entry_q"]  # lot["tp"] TL karşılığı tutulur
-                if (pending is not None and lot["algo"] in pending and self.s.get("key") == "grid"
-                        and ((lot.get("tp") is not None) != want_tp
-                             or (want_tp and hedef and lot.get("tp") and abs(lot["tp"] / hedef - 1) > 0.002))):
-                    # Toplu kâr al açıldı/kapandı ya da kademe kârı değişti: borsadaki koruma yeni hedefe göre yeniden kurulur
+                if (pending is not None and lot["algo"] in pending
+                        and (self._ak_move(inst, lot)
+                             or (self.s.get("key") == "grid" and not self.s.get("ak") and not lot.get("ak_sl")
+                                 and ((lot.get("tp") is not None) != want_tp
+                                      or (want_tp and hedef and lot.get("tp") and abs(lot["tp"] / hedef - 1) > 0.002))))):
+                    # Toplu kâr al açıldı/kapandı, kademe kârı ya da Al-kaç değişti: koruma yeni hedefe göre yeniden kurulur
                     try:
                         self.cancel_items([(lot["algo"], inst)])
                     except Exception as e:
                         self._note(now, f"Koruma güncellenemedi {inst}: {tr_err(e)}")
                         continue
-                    lot["algo"] = None
+                    lot["algo"], lot["cx"] = None, 1
+                    lot.pop("prot_next", None)
                     self._protect(now, inst, lot)
                     continue
                 if pending is not None and lot["algo"] in pending:

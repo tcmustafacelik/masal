@@ -95,7 +95,7 @@ const J=x=>JSON.parse(JSON.stringify(x)),W={port_day_pct:50,port_week_pct:80,dai
 async function lf(o,botNew,mid){const T=[],c={o};let n=0;const env={token:'t',pw:'p',ayarReady:Promise.resolve(),toast:x=>T.push(x),U:x=>x,document:{getElementById:()=>({hidden:true})},renderForm(){},render(){},fastWatch(){},
   cloudGet:async()=>[J(c.o),'s'],cloudPut:async x=>{if(!n++&&mid){c.o.risk=mid;return{status:409,ok:false}}c.o=J(x);return{ok:true,status:200}}};
   const S={settings:J(o)};if(botNew)Object.assign(S.settings.risk,{port_day_pct:8,port_week_pct:15,daily_loss_pct:10});
-  await new Function(...Object.keys(env),'S','orig','draft',src+';return lossFix')(...Object.values(env),S,null,null)();return [c.o.risk,T]}
+  await new Function(...Object.keys(env),'S','orig','draft','origRaw',src+';return lossFix')(...Object.values(env),S,null,null,null)();return [c.o.risk,T]}
 const B=r=>({risk:r,meme:{safe_fix:2},lev:{loss_fix:1},alkac:{on:true,fix:1,desk_fix:1,lock_pct:40,cap_pct:70}});
 // yedekten dönüş
 const km=bak=>{const U={port_day_pct:20,port_week_pct:30,daily_loss_pct:12,kill_pct:90,port_fix:1};return new Function('draft','KM_DRAFT','toast','renderForm',cut(js,'const RISK_FIX','async function lossFix')+cut(k,'const KM_KEEP =','let KM_TAB')+cut(k,'function kmAfterLoad()','\n}')+'\n};kmAfterLoad();return draft.risk')({risk:U,grid:{}},{risk:bak,grid:{}},()=>{},()=>{})};
