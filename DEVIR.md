@@ -1,9 +1,10 @@
 # Masal · Devir notu
 
-Son güncelleme: 30.12.2026 · sürüm 1.215.3. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
+Son güncelleme: 30.12.2026 · sürüm 1.215.4. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
 Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 
 ## İş günlüğü (en yeni üstte; her iş biter bitmez yazılır, son 20 kayıt kalır)
+- 30.12 · BİTTİ · 1.215.4 (Mustafa: zil geç geliyor): Bildirim zili, bildirim açık sahibin cihazında ilk boyamada yerinde. Bayrak masal_bell; misafir, kilit ve bildirim kapalıyken silinir. Zile notlar gelmeden basmak bildirim sayfasını açar. Mod düğmesi ve Canlı saati ilk satırda yer tutar. Misafir başlık düğmeleri ilk boyamada gizlenir. Para taşınmadı.
 - 30.12 · BİTTİ · 1.215.3 (bağımsız denetim 1.215.2): Spot/Global kırılımı saatlik en yüksek ve saatlik hacimle; 15 dk hacim kapısı kalktı. Saat ancak kapanış dilimi gelince sayılır. Mum ancak alım kabul edilince yazılır. Spot kullanım payı uygulanır. TR Spot ile Futures/Atılım ters pozisyon iki yönde kapalı. Futures haber ve Atılım coini. Atılım stop mesafesi Al-kaç stopu. Simya iz süren stop ve deneme bildirimi Al-kaç'ta yok. Trend çıkışı Al-kaç'ta çalışmaz. Nöbetçi ve Asistan Al-kaç durumunu yazar. Para taşınmadı.
 - 30.12 · BİTTİ · 1.215.2 (Mustafa: canlı Al-kaç ölçülen kuralla aynı olsun): Spot ve Global kırılımı 15 dk mumda 4 saat değil, saatlik kapanışta 16 saat. Haber yasağı, eşitleme, fark ve ücret yeni alımı keser; eski kademe ve piyasa kapısı bu modda kesmez. Al-kaç açıkken kayıtlı ters pozisyon izni uygulanmaz. Hisse otomatik listesi ölçülen 12 likit hisse; elle liste durur. Spot coin sayısı kuraldan (3). Para taşınmadı.
 - 30.12 · BİTTİ · 1.215.1 (PR 33 denetimi): Kasalar yüzde aktarımı src bot iken masa nakdini tabana katar; alınan kadar bütçe düşer. Global 60 sn bırakma beklemesi bu seçimde yok. g2m aynı tabanı kullanır. Kurallar parasız masada PARA YOK yazar. Ölçüm yazısı 180 gün. Futures ekleme Al-kaç zararını kuraldan okur. Hisse 12 hisse ve Atılım ölçümü kayda geçti. Para taşınmadı.

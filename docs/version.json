@@ -1,10 +1,17 @@
 {
-  "version": "1.215.3",
+  "version": "1.215.4",
   "date": "2026-12-30",
   "notes": [
-    "Al-kaç girişi saatlik yüksek ve hacimle ölçülen kurala uydu; ters pozisyon, haber ve kullanım payı yeni alımı keser."
+    "Bildirim zili ilk boyamada yerinde durur; Canlı saati ve mod düğmesi yüklenirken kaymaz."
   ],
   "history": [
+    {
+      "version": "1.215.4",
+      "date": "2026-12-30",
+      "notes": [
+        "Bildirim zili ilk boyamada yerinde durur; Canlı saati ve mod düğmesi yüklenirken kaymaz."
+      ]
+    },
     {
       "version": "1.215.3",
       "date": "2026-12-30",
@@ -116,13 +123,6 @@
       "date": "2026-12-29",
       "notes": [
         "Simya'da eldeki tokene ekleme yapınca yanlış zarar kes satışı önlendi; İşlem geçmişinin İngilizcesi tamamlandı."
-      ]
-    },
-    {
-      "version": "1.210.3",
-      "date": "2026-12-29",
-      "notes": [
-        "İngilizce ekranlardaki eksikler tamamlandı; Spot ve Simya toplamında iki küçük sayım hatası düzeldi."
       ]
     }
   ]
