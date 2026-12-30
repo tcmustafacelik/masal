@@ -228,8 +228,17 @@ async function kmLoad(force) {
 }
 function kmTick() {
     const b = document.getElementById('kuralN');
-    if (b)
-        b.hidden = !KM_WHO.some(w => kmK().pend?.[w]);
+    if (b) {
+        const on = KM_WHO.some(w => kmK().pend?.[w]);
+        b.hidden = !on;
+        try {
+            if (on)
+                localStorage.setItem('masal_kdot', '1');
+            else
+                localStorage.removeItem('masal_kdot');
+        }
+        catch (e) { }
+    }
     for (const w of KM_WHO) {
         const k = kmK(), s = KM_SENT[w] || 0;
         if (s && (k.q?.[w] || (+k.pend?.[w]?.t || 0) * 1000 > s - 5000 || (+k.msg?.[w]?.t || 0) * 1000 > s - 5000))

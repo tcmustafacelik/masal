@@ -1,4 +1,4 @@
-const APP_VERSION='1.215.4';
+const APP_VERSION='1.215.5';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -159,7 +159,7 @@ async function openLive(s: Summary){
   s.strategies.live = {locked: true,name:'Gerçek hesap',live:true,armed:pub.armed,paused:pub.paused,pnl_pct:0};
   if(!pw)return;
   try{const o=await unsealLive(s,pw);applyBox(s,o)}
-  catch(e){if(pw&&!pwOld){pwOld=pw;localStore('masal_pw_eski',pw)}pw='';localStorage.removeItem('masal_pw');nTopic='';nBadge();toast('Şifre uyuşmadı, gerçek hesap kilitli kaldı')}
+  catch(e){if(pw&&!pwOld){pwOld=pw;localStore('masal_pw_eski',pw)}pw='';localStorage.removeItem('masal_pw');nKnown=true;nTopic='';nBadge();toast('Şifre uyuşmadı, gerçek hesap kilitli kaldı')}
   if(pw)setTimeout(()=>{sealUpgrade().then(lossFix)},8000);
 }
 
@@ -215,7 +215,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S)load(tr
 let loadP: Promise<void>|null=null;
 function load(quiet?: boolean): Promise<void> {return loadP||(loadP=load_(quiet).finally(()=>{loadP=null}))}
 async function load_(quiet?: boolean) {lastLoad=Date.now();offlineData=false;clearTimeout(retryTimer);
-  const btn=document.getElementById('reload');if(!quiet)btn.classList.add('spin');
+  const btn=document.getElementById('reload');if(!quiet&&S)btn.classList.add('spin'); // ilk açılışta bulut dönmez
   const err=document.getElementById('err');err.style.display='none';
   try{
     // açılışta son kayıtlı veri hemen gösterilir (bekleme yok), taze veri gelince yerine yazılır
@@ -361,7 +361,7 @@ function render(){mvReady();
   fitGuard();
   const L=S.strategies.live;
   {const m=document.getElementById('mode'),halt=L&&L.halted;
-   {const mc='mode'+(halt||stopAll()?' halt':' real');if(m.className!==mc)m.className=mc}
+   {const mc='mode'+(halt||stopAll()?' halt':' real');if(m.className!==mc)m.className=mc;try{localStorage.setItem('masal_mode',halt||stopAll()?'halt':'real')}catch(e){}}
    setH(m,halt?`<span class="mi">${ic('i-stop')}</span><span><b>Durdu</b><small>Acil fren</small></span>`
      :stopAll()?`<span class="mi">${ic('i-pause')}</span><span><b>Durduruldu</b><small>Bütün masalar</small></span>`
      :L&&L.paused?`<span class="mi">${ic('i-pause')}</span><span><b>Beklemede</b><small>Yeni alım yok</small></span>`
@@ -1188,7 +1188,8 @@ let syncOk = 0, syncBad = false;
 function syncMark(ok: boolean) { if (ok) { syncOk = Date.now(); syncBad = false; } else syncBad = true; cloudUI(); }
 function cloudUI() {
   const b = document.getElementById('reload'); if (!b) return;
-  const off = syncBad || !syncOk || Date.now() - syncOk > 90000;
+  const wait = !syncOk && !syncBad; // ilk eşitleme bitmeden kırmızıya dönme
+  const off = syncBad || (!wait && Date.now() - syncOk > 90000);
   b.classList.toggle('cok', !off); b.classList.toggle('coff', off);
   b.querySelector('use').setAttribute('href', off ? '#i-cloud-off' : '#i-cloud');
   b.setAttribute('aria-label', off ? 'Bulut: bağlantı yok' : 'Bulut: eşitlendi');
@@ -1196,7 +1197,7 @@ function cloudUI() {
 setInterval(cloudUI, 5000);
 function openCloud() {
   const q = document.getElementById('qsh'); q.dataset.n = ''; qHead('i-cloud', 'Kapat');
-  const off = syncBad || !syncOk || Date.now() - syncOk > 90000, p = (n: number) => String(n).padStart(2, '0');
+  const wait = !syncOk && !syncBad, off = syncBad || (!wait && Date.now() - syncOk > 90000), p = (n: number) => String(n).padStart(2, '0');
   const tm = (t: number) => { if (!t) return '—'; const d = new Date(t); return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
   document.getElementById('qTitle').textContent = 'Bulut eşitleme';
   document.getElementById('qText').innerHTML = `<div class="cld ${off ? 'off' : 'ok'}">${ic(off ? 'i-cloud-off' : 'i-cloud')}<b>${off ? 'Bağlantı yok, son veri gösteriliyor' : 'Eşitlendi'}</b></div>
@@ -1216,7 +1217,7 @@ type NMsg = {id: string; time: number; title: string; message: string; tags?: st
 /* Bildirimler buluttan gelir: bot gönderdiği her bildirimi gerçek hesabın şifreli kaydına yazar (her cihaz aynı listeyi görür).
    Uygulama açıkken ntfy canlı akışından gelenler de anında eklenir. Süre seçimi 1/6/12/24 saat. */
 const NOTES: NMsg[] = [];
-let nES: EventSource | null = null, nTopic = '', nHours = +(localStore('masal_nh') || 24), nCat = '';
+let nES: EventSource | null = null, nTopic = '', nKnown = false, nHours = +(localStore('masal_nh') || 24), nCat = '';
 /** Kural bildirimi mi (botun "rules" türü: yenileyiciler ve Kurallar menüsü; başlıktan tanınır) */
 const nRule = (m: {title: string}) => /^(?:(?:Kural yenileyici|Global yenileyici|Spot yenileyici|Kurallar|Rule refresher|Global refresher|Spot refresher|Rules) ·|Hisse yeni girişi (?:açıldı|kapandı)|Simya yeni alımı (?:açıldı|durdu)|Simya bekçisi |Stocks: new entries |Simya: new buys |Simya guard)/.test(String(m.title));
 const nSeen = () => +(localStore('masal_nseen') || 0);
@@ -1244,22 +1245,31 @@ function nKind(t?: string[]): [string, string] {
 }
 function nBadge() {
   const b = document.getElementById('bellBtn'), n = document.getElementById('bellN'); if (!b) return;
+  // Konu henüz çözülmediyse hatırlanan zil yerinde kalır: nMerge ve erken dokunuş zili gizlemez.
+  if (!nKnown) {
+    let keep = false; try { keep = localStorage.getItem('masal_bell') === '1' && !!pw && !isGuest(); } catch (e) {}
+    if (keep) b.hidden = false;
+    const k = keep ? nVisible().filter(m => m.time > nSeen()).length : 0;
+    if (n) { n.hidden = !k; n.textContent = k > 9 ? '9+' : String(k); }
+    return;
+  }
   const on = !!nTopic && !!pw && !isGuest();
   b.hidden = !on; const k = on ? nVisible().filter(m => m.time > nSeen()).length : 0;
-  n.hidden = !k; n.textContent = k > 9 ? '9+' : String(k);
+  if (n) { n.hidden = !k; n.textContent = k > 9 ? '9+' : String(k); }
   try { if (on) localStorage.setItem('masal_bell', '1'); else localStorage.removeItem('masal_bell'); } catch (e) {}
   if (on) document.documentElement.dataset.bell = '1'; else delete document.documentElement.dataset.bell;
 }
 let nBusy = false;
 async function startNotes() {
-  if (!pw) { nTopic = ''; nBadge(); return; }
+  if (!pw) { nKnown = true; nTopic = ''; nBadge(); return; }
   if (nES || nBusy) return;
   nBusy = true; // aynı anda iki çağrı iki canlı bağlantı açmasın
   try {
     // konu adı botun özetindeki ayarlarda zaten var (şifreli): her veri yenilemesinde ayrı istek atılmaz
     const st = (S?.settings?.notify ? S.settings : await setOpen(await tfetch(await ayarRaw()).then(r => r.json()))) as Settings;
-    const tp = st?.notify?.topic; if (!st?.notify?.enabled || !tp) { nTopic = ''; nBadge(); return; }
+    const tp = st?.notify?.topic; if (!st?.notify?.enabled || !tp) { nKnown = true; nTopic = ''; nBadge(); return; }
     nTopic = typeof tp === 'object' ? await unseal(tp as any, pw) : String(tp);
+    nKnown = true;
   } catch (e) { return; } finally { nBusy = false; }
   if (nES || !nTopic) return;
   const t0 = Date.now() / 1000;
@@ -1353,7 +1363,7 @@ function renderNow(x: Strategy){NOWX=x;
 
 function updLine(){
   const p=(n,l=2)=>String(n).padStart(l,'0');
-  const lt=Math.max(lastTick,lvTick),live=lt?(()=>{const d=new Date(lt);return `<b class="up">● Canlı ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}</b> · `})():'<b class="up">● Canlı --:--:--</b> · ';
+  const lt=Math.max(lastTick,lvTick,+((()=>{try{return localStorage.getItem('masal_live')||0}catch(e){return 0}})())),live=lt?(()=>{const d=new Date(lt);try{localStorage.setItem('masal_live',String(lt))}catch(e){}return `<b class="up">● Canlı ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}</b> · `})():'<b class="up">● Canlı --:--:--</b> · ';
   let bot='Bot henüz çalışmadı';
   if(S?.updated){const sec=Math.max(0,Math.round((Date.now()-S.updated)/1000));
     bot=sec<=180?`Bot çalışıyor · son tur ${sec<60?sec+' sn':Math.round(sec/60)+' dk'} önce`
@@ -3346,7 +3356,7 @@ function renderConn0(){
     <ol class="steps"><li>GitHub'da <b>Settings → Developer settings → Fine-grained tokens → Generate new token</b></li>
     <li><b>Repository access:</b> Only select repositories → <b>${AYAR.r}</b></li><li><b>Permissions → Contents:</b> Read and write</li><li>Oluşan anahtarı kopyalayıp yukarıya yapıştır</li></ol>`;
   const mk=document.getElementById('mkLink');if(mk)mk.onclick=makeLink;
-  const u=document.getElementById('unlink');if(u)u.onclick=()=>{token='';localStorage.removeItem('masal_token');if(!pw){nTopic='';nBadge()}renderConn()};
+  const u=document.getElementById('unlink');if(u)u.onclick=()=>{token='';localStorage.removeItem('masal_token');if(!pw){nKnown=true;nTopic='';nBadge()}renderConn()};
   const l=document.getElementById('link');if(l)l.onclick=async()=>{const t = (document.getElementById('tok') as HTMLInputElement).value.trim();if(!t)return toast('Anahtarı yapıştır');
     l.textContent='Kontrol ediliyor…';try{await ayarReady;const r=await tfetch(apiAyar(),{headers:{Authorization:'Bearer '+t,Accept:'application/vnd.github+json'}});
       if(!r.ok)throw r.status;token=t;localStore('masal_token',t);await loadSettings();toast('Bağlandı')}catch(e){toast(e===404?'Depo ya da dosya bulunamadı: izinleri kontrol et':'Anahtar geçersiz ya da yetkisi yok');renderConn()}};
