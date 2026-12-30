@@ -41,6 +41,7 @@ Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 - Ölçüm: kripto 1 yıl, hisseler 8–10 ay (15 dk mum). 368 hızlı kuraldan ücretten sonra artı çıkan yok.
 - Denenmeyen: gerçek borsada ilk kuyruk emri, gerçek telefon. Denetimin 10 bulgusu düzeltildi; düzeltmelerin kendisi ikinci kez bağımsız denetlenmedi (testleri var).
 - Zarar yüzdesi sonradan değişirse açık işlemin borsadaki stopu yerinde kalır; önce yakın olan çalışır.
+- Futures / Hisse son oturumlarda hiç işlem açamadı: 9 sinyalin 9'u "en küçük işlem bile bütçe/risk sınırını aşıyor" ile engellendi (masadaki para ya da işlem başına risk çok küçük). Ucuz giriş bu yüzden canlıda henüz çalışmadı.
 - ntfy bildirim sınırı ara sıra doluyor (HTTP 429, son oturumda görüldü): o sırada telefona bildirim düşmeyebilir.
 - Para: masa bakiyeleri bu ortamda okunmaz. Spot en az 50 TL, Global en az 5 USDT, Atılım en az 15 USDT, Simya cüzdanda SOL.
 - Yenileyiciler eski stratejiyi ölçer; Al-kaç açıkken kapıyı kapatamaz. Süren kâğıt denemesi yok.
