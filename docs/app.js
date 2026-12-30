@@ -2238,6 +2238,23 @@ function deskLack(k) {
     return v ? az(`En küçük işlem için masada en az ${U(v, 0)} olmalı`) : null;
 }
 function futHold() { const y = S?.kyen; return !akOn('fut') && (typeof y?.closed === 'boolean' ? y.closed : y?.open === false || y?.weak === true); }
+function deskShort(k) {
+    const s = S || {}, x = s.strategies?.live, F = s.levr, v = k === 'fut' || k === 'hisse';
+    if (k === 'spot' && x?.halted || k === 'global' && s.gspotr?.halt || v && F?.dead)
+        return 'durdu';
+    if (k === 'spot' && x?.paused)
+        return 'beklemede';
+    if (allWhy())
+        return 'alım durduruldu';
+    if (k === 'spot' && x?.blocked_today && !spotEmpty(x) || v && F?.halt)
+        return 'bugün durdu';
+    if (k === 'spot' ? syHold() : k === 'global' && gyHold())
+        return 'yeni alım kapalı';
+    if (k === 'fut' ? futHold() : k === 'hisse' && hsHold())
+        return 'yeni giriş kapalı';
+    return deskLack(k)?.[0] || '';
+}
+const deskPill = (k, n) => { const t = deskShort(k); return t ? [t === 'beklemede' ? 'pp' : '', /kapalı$/.test(t) ? `${t} · ${n}` : t] : null; };
 function deskStop(sc) {
     const k = { sp: 'spot', gl: 'global', ft: 'fut', hs: 'hisse' }[sc], o = [];
     if (sc === 'all') {
@@ -3676,15 +3693,15 @@ function renderHome() {
     const hsOn = typeof hsPct === 'function' && hsPct() > 0, fs = futSplit(), fpS = futPnlSplit();
     const kAll = X && [X.tr_total, X.g_val, X.kasa?.usd].every((v) => v != null) ? (+X.tr_total || 0) + (+X.g_val || 0) + (+X.kasa.usd || 0) + Math.max(0, kvData().m.tot || 0) : null;
     const desks = [
-        ['spot', 'h1', 'i-coins', 'Spot', tl(liveEquity(sp), 0), pill(spP, nf(Math.abs(spP), 0) + ' TL'), sp.halted ? ['', 'durdu'] : sp.paused ? ['pp', 'beklemede'] : spotEmpty(sp) ? ['', 'para yok'] : spotLow(sp) ? ['', 'para yetersiz'] : syHold() ? ['', `yeni alım kapalı · ${(sp.positions || []).length} coin`] : ['on', `${(sp.positions || []).length} coin · bugün ${sgn(spT)} TL`]],
+        ['spot', 'h1', 'i-coins', 'Spot', tl(liveEquity(sp), 0), pill(spP, nf(Math.abs(spP), 0) + ' TL'), deskPill('spot', `${(sp.positions || []).length} coin`) || ['on', `${(sp.positions || []).length} coin · bugün ${sgn(spT)} TL`]],
         ['gspot', 'h5', 'i-globe', 'Global', (() => { const G = liveG(S.gspotr), P = S.gspot, gs = S.settings?.gspot || {}; return G ? uh(gReal(G)) : gs && P ? 'Hazırlanıyor' : '—'; })(),
             (() => { const G = liveG(S.gspotr), gs = S.settings?.gspot || {}; return G && gs ? pill(+G.pnl || 0, usd(Math.abs(+G.pnl || 0))) : ''; })(),
-            (() => { const G = liveG(S.gspotr), P = S.gspot, gs = S.settings?.gspot || {}, X = G; return gs.on === false && !G ? ['', 'kapalı'] : X && gyHold() ? ['', `yeni alım kapalı · ${(X.positions || []).length} coin`] : X && deskLack('global') ? ['', deskLack('global')[0]] : X ? ['on', `${(X.positions || []).length} coin · ${P?.watch?.length || 0} aday`] : ['', 'hazırlanıyor']; })()],
-        ['fut', 'h2', 'i-layers', 'Futures', R?.on || R?.funded ? uh(hsOn ? fs[0] : +R.equity || 0) : '—', R?.funded ? pill(fpS[0], usd(Math.abs(fpS[0]))) : '', R?.dead ? ['', 'durdu'] : R?.on && futHold() ? ['', `yeni giriş kapalı · ${(R.positions || []).filter((p) => !isStk(p.sym)).length} pozisyon`] : deskLack('fut') ? ['', deskLack('fut')[0]] : R?.on ? ['on', `${(R.positions || []).filter((p) => !isStk(p.sym)).length} pozisyon · ${(S.lev?.watch || []).filter((w) => !isStk(w.sym)).length} coin izleniyor`] : ['', 'kapalı']],
+            (() => { const G = liveG(S.gspotr), P = S.gspot, gs = S.settings?.gspot || {}, X = G; return gs.on === false && !G ? ['', 'kapalı'] : X && deskShort('global') ? deskPill('global', `${(X.positions || []).length} coin`) : X ? ['on', `${(X.positions || []).length} coin · ${P?.watch?.length || 0} aday`] : ['', 'hazırlanıyor']; })()],
+        ['fut', 'h2', 'i-layers', 'Futures', R?.on || R?.funded ? uh(hsOn ? fs[0] : +R.equity || 0) : '—', R?.funded ? pill(fpS[0], usd(Math.abs(fpS[0]))) : '', (R?.on || R?.dead) && deskShort('fut') ? deskPill('fut', `${(R.positions || []).filter((p) => !isStk(p.sym)).length} pozisyon`) : R?.on ? ['on', `${(R.positions || []).filter((p) => !isStk(p.sym)).length} pozisyon · ${(S.lev?.watch || []).filter((w) => !isStk(w.sym)).length} coin izleniyor`] : ['', 'kapalı']],
         (() => {
             const hv = typeof hsSet === 'function' ? hsSet() : { on: false, list: [] }, hp = (R?.positions || []).filter((p) => isStk(p.sym)), up = hp.reduce((a, p) => a + (+p.pnl || 0), 0);
             return ['viop', 'h6', 'i-trend', 'Hisse', hv.on || hp.length ? (hsOn ? uh(fs[1]) : `${sgnU(up)}<small class="htl">açık kâr/zarar</small>`) : '—', R?.funded && (hv.on || hp.length) ? pill(fpS[1], usd(Math.abs(fpS[1]))) : '',
-                !hv.on && !hp.length ? ['', 'kapalı'] : R?.dead ? ['', 'durdu'] : hsHold() ? ['', `yeni giriş kapalı · ${hp.length} pozisyon`] : hv.on && deskLack('hisse') ? ['', deskLack('hisse')[0]] : ['on', `${hp.length} pozisyon · ${hv.list.length} hisse izleniyor`]];
+                !hv.on && !hp.length ? ['', 'kapalı'] : hv.on && R && deskShort('hisse') ? deskPill('hisse', `${hp.length} pozisyon`) : ['on', `${hp.length} pozisyon · ${hv.list.length} hisse izleniyor`]];
         })(),
         (() => {
             const v = typeof mmSet === 'function' ? mmSet() : { on: false }, R2 = typeof mmR === 'function' ? mmR() : null, lk = typeof mmLocked === 'function' && mmLocked(), ok = R2 && !lk, val = ok ? +R2.value || 0 : 0, pp = ok ? deskNet('simya') || 0 : 0;
@@ -7670,7 +7687,7 @@ function deskData(sc) {
         const eq = liveEquity(x), sells = (x.recent || []).filter((t) => t?.side === 'SAT');
         const tr = (x.dlog || []).length ? x.dlog.map((d) => [new Date(d.day + 'T12:00:00').getTime(), +d.net || 0]) : day(x.recent, (t) => t.side === 'SAT');
         return { k: 'sp', n: 'Spot', i: 'i-coins', val: eq, cur: 'tl', today: (+x.today_pnl || 0) + spotMove(x), total: deskNet('spot') || 0, inPos: (x.positions || []).reduce((a, p) => a + (+p.value || 0), 0),
-            pos: (x.positions || []).map((p) => +p.pnl || 0), tr, st: x.halted ? 'durdu' : x.paused ? 'beklemede' : spotEmpty(x) ? 'para yok' : spotLow(x) ? 'para yetersiz' : syHold() ? 'yeni alım kapalı' : 'çalışıyor', on: !x.halted && !x.paused && !spotLow(x) && !syHold(),
+            pos: (x.positions || []).map((p) => +p.pnl || 0), tr, st: deskShort('spot') || 'çalışıyor', on: !deskShort('spot'),
             ...cntW('spot', Math.max(+x.trades || 0, sells.length), x.win_rate ?? win(day(x.recent, (t) => t.side === 'SAT')), +x.realized || 0), n7: sells.filter((t) => +t.ts >= d7).length + ((x.recent || []).length >= 40 && x.recent.every((t) => +t.ts >= d7) ? '+' : '') };
     }
     if (sc === 'gl') {
@@ -7680,7 +7697,7 @@ function deskData(sc) {
         const tr = day(G.trades, (t) => t.side === 'SAT'), d0 = new Date().setHours(0, 0, 0, 0);
         return { k: 'gl', n: 'Global', i: 'i-globe', val: Math.max(0, gReal(G)), cur: 'usd', today: tr.filter(t => t[0] >= d0).reduce((a, t) => a + t[1], 0), total: deskNet('global') || 0,
             inPos: (G.positions || []).reduce((a, p) => a + (+p.val || 0), 0), pos: (G.positions || []).map((p) => +p.pnl || 0), tr, ...cntW('global', +G.sells || tr.length, G.win_rate ?? win(tr), +G.realized || 0),
-            st: gs.on === false ? 'kapalı' : gyHold() ? 'yeni alım kapalı' : deskLack('global')?.[0] || 'çalışıyor', on: gs.on !== false && !gyHold() && !deskLack('global') };
+            st: gs.on === false ? 'kapalı' : deskShort('global') || 'çalışıyor', on: gs.on !== false && !deskShort('global') };
     }
     if (sc === 'ft' || sc === 'hs') {
         const F = liveF(S?.levr);
@@ -7693,8 +7710,8 @@ function deskData(sc) {
             return null;
         return { k: sc, n: hs ? 'Hisse' : 'Futures', i: hs ? 'i-trend' : 'i-layers', val: hs ? fs[1] : hsOn ? fs[0] : +F.equity || 0, cur: 'usd', today: tr.filter(t => t[0] >= d0).reduce((a, t) => a + t[1], 0),
             total: hs ? fp[1] : fp[0], inPos: P.reduce((a, p) => a + (+p.margin || 0) + (+p.pnl || 0), 0), pos: P.map((p) => +p.pnl || 0), tr, n7: wk((F.trades || []).filter((t) => f(t.sym)), F.trades), ...cntW(hs ? 'hisse' : 'fut', cn, cn ? cw / cn * 100 : null, CS.reduce((a, c) => a + (+c.realized || 0), 0)),
-            st: F.dead ? 'durdu' : !F.on ? 'kapalı' : (hs ? hsHold() : futHold()) ? 'yeni giriş kapalı' : deskLack(hs ? 'hisse' : 'fut')?.[0] || 'çalışıyor',
-            on: !!F.on && !F.dead && !(hs ? hsHold() : futHold()) && !deskLack(hs ? 'hisse' : 'fut') };
+            st: F.dead ? 'durdu' : !F.on ? 'kapalı' : deskShort(hs ? 'hisse' : 'fut') || 'çalışıyor',
+            on: !!F.on && !deskShort(hs ? 'hisse' : 'fut') };
     }
     if (sc === 'mm') {
         if (typeof mmR !== 'function' || (typeof mmLocked === 'function' && mmLocked()))

@@ -18,7 +18,7 @@ def const(ad):
 
 
 T = r"""
-let S={},AK=false,HS=true,HON=true,GY=false,SY=false,SH={k:0,h:0};
+let S={},AK=false,HS=true,HON=true,GY=false,SY=false,SH={k:0,h:0},DUR='';const allWhy=()=>DUR;
 const akOn=()=>AK,hsHold=()=>HS&&!AK,gyHold=()=>GY,syHold=()=>SY,hsSet=()=>({on:HON,list:['NVDA']}),levShort=k=>SH[k],U=v=>v+' USDT';
 %s
 const out=[],ok=(c,n)=>{if(!c){console.log('KALDI: '+n);process.exitCode=1}else out.push(n)},w=k=>(deskLack(k)||['—'])[0];
@@ -37,18 +37,24 @@ S.levr.on=false;ok(t('ft')===''&&t('hs')==='','kapalı Futures masası uyarmaz')
 S.gspotr={phys:0,positions:[]};GY=true;ok(t('gl')==='Yenileyici/kapı kapalı,Masadaki para/para yok','Global iki sebep');sp(16);ok(t('sp')==='Masadaki para/para yetersiz','Spot dikkat');ok(!deskStop('mm').length,'Simya kendi kartını yazar');
 const al=()=>deskStop('all').map(r=>r[4].replace(/<[^>]+>/g,'')).join();ok(al()==='Spot · Global: yeni işleme yetecek para yok','Özet: parası yetmeyen masalar');S.settings={gspot:{on:false}};ok(al().startsWith('Spot:'),'kapalı masa sayılmaz');
 sp(500);ok(al()==='','para yeterken Özet satırı yok');
+S={};HS=false;HON=true;GY=SY=false;SH.k=SH.h=0;const q=k=>deskShort(k);sp(500);S.gspotr={phys:50,positions:[]};S.levr={on:true,funded:50,positions:[]};
+ok(['spot','global','fut','hisse'].every(k=>q(k)===''),'her şey yolunda');sp(0);S.gspotr.phys=0;SH.k=SH.h=9;DUR='x';ok(['spot','global','fut','hisse'].every(k=>q(k)==='alım durduruldu'),'fren para sebebinden önce');
+S.levr.dead='z';ok(q('fut')==='durdu'&&q('hisse')==='durdu','tam duruş en önde');S.levr.dead='';DUR='';S.levr.halt='g';ok(q('fut')==='bugün durdu','günlük sınır');S.levr.halt='';
+ok(q('fut')==='para yetersiz'&&q('global')==='para yok'&&q('spot')==='para yok','para');S.kyen={closed:true};GY=true;ok(q('fut')==='yeni giriş kapalı'&&q('global')==='yeni alım kapalı','kapı paradan önce');
+ok(deskPill('global','2 coin').join('|')==='|yeni alım kapalı · 2 coin','kutu sayıyı da yazar');sp(500,[],{paused:true});ok(deskPill('spot','0 coin')[0]==='pp','beklemede');sp(500,[],{halted:true});DUR='x';ok(q('spot')==='durdu','acil fren');
 console.log('ok '+out.length);
 """
-kod = "\n".join([const("gReal"), const("spotEmpty"), const("spotLow"), fn("deskLack"), fn("futHold"), fn("deskStop")])
+kod = "\n".join([const("gReal"), const("spotEmpty"), const("spotLow"), fn("deskLack"), fn("futHold"), fn("deskStop"), fn("deskShort"), const("deskPill")])
 with tempfile.TemporaryDirectory() as d:
     open(f"{d}/t.js", "w", encoding="utf-8").write(T % kod)
     r = subprocess.run(["node", f"{d}/t.js"], capture_output=True, text=True)
 print(r.stdout.strip(), r.stderr.strip()[-800:])
-assert r.returncode == 0 and "ok 28" in r.stdout, "deskLack / deskStop"
+assert r.returncode == 0 and "ok 37" in r.stdout, "deskLack / deskStop"
 # pencereler: Spot ekranına elle dokunulmaz
 el = [m for v in src.values() for m in re.findall(r"getElementById\('mainv'\)\.hidden ?= ?(\w+)", v)]
 assert el == ["true"], f"mainv yalnız mainShow içinde yazılır: {el}"
 assert sum(v.count("mainShow(on)") for v in src.values()) == 6 and "mainShow(false)" in src["ofis"], "altı pencere + ofisten masa"
+assert "deskLack(desk)" in src["kurallar"], "Kurallar aynı kaynaktan"
 assert "r[3] !== 'sakin' && r[3] !== 'Al-kaç'" in src["app"], "Al-kaç bilgisi uyarı sayılmaz"
 en = json.load(open(f"{R}/docs/en.json", encoding="utf-8"))
 assert en["1 konu dikkat istiyor"] == "1 item needs attention"

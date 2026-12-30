@@ -50,7 +50,7 @@ function ofDesks(): OfD[] {
   const fd: string[] | null = F?.dead ? ['Zarar sınırında durdu', `<span>Durdu:</span> <span>${escH(F.dead)}</span>`] : F?.halt ? day : s.lev?.halt ? ['Günlük zarar sınırı', 'Sinyal motoru günlük zarar sınırında; bugün yeni işlem yok', 'BUGÜN DURDU'] : null; // motorun kendi günlük sınırı (kaldirac._daily) gerçek masadan ayrı dolabilir
   const ort = (a: string[] | null, t: string) => a && [a[0], `${a[1]}<br><span>${t}</span>`, a[2] || '']; // tek borsa hesabı: iki masa birlikte durur
   const fe: [string, string] | null = F && !(+F.funded > 0) && !fp.length ? ['Masada para yok', 'Masada para yok; hata ya da zarar değil'] : null;
-  const nd = (k: 'k'|'h'): [string, string] | null => {const v = levShort(k); return v ? ['Para yetmiyor', `En küçük işlem için masada en az ${U(v, 0)} olmalı`] : null};
+  const nd = (k: 'k'|'h'): [string, string] | null => {const v = levShort(k); return v ? ['Para yetersiz', `En küçük işlem için masada en az ${U(v, 0)} olmalı`] : null};
   add('fut', 'Futures', 'i-layers', 'var(--violet)', 'fut', 'kyen', {has: !!F, off: fo, old: old(F), pos: pn(fp.filter(p => !isStk(p.sym))), idle: 'OKX Global vadeli · kripto sinyali aranıyor', err: F?.err, dead: ort(fd, 'Sınır Hisse masasıyla ortak'),
     rest: all || (akOn('fut') ? fe || nd('k') : (s.kyen?.closed === true ? ['Kural testi kapalı tutuyor', 'Futures kuralı testte artıda değil ya da sınanıyor: yeni kripto girişi yok'] : fe || nd('k')))});
   const hv: any = hsSet(), hp = fp.filter(p => isStk(p.sym));
