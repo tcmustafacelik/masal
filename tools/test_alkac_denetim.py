@@ -1,7 +1,7 @@
 """1.213.0 denetim düzeltmeleri. python3 tools/test_alkac_denetim.py"""
 import os, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from bot import alkac, alkac_trade, deneme, kaldirac, meme_gercek
+from bot import alkac, alkac_trade, deneme, meme_gercek
 
 ok, bad = 0, []
 
@@ -57,19 +57,6 @@ closed = []
 deneme._shut = lambda D, R, c, why: closed.append(why)
 deneme._ak_live(None, R, {"ak_sl": 0.022, "ak_tp": 0.035, "ak_hold": 16, "ak_since": 0})
 chk(closed == ["Al-kaç zarar"], f"Atılım canlı zararda kapanır ({closed})")
-
-# Futures çıkışı: bölünme beklerken ve elle stop tutuşunda kapatmaz
-L2 = kaldirac.new_state({"bank": 100})
-L2["positions"]["NVDA"] = {"side": 1, "entry": 100, "now": 100, "stop": 90, "tp": 130, "qty": 1, "margin": 10, "ts": 1}
-kaldirac.HISSE = {"NVDA"}
-real_split = kaldirac._split
-kaldirac._split = lambda *a, **k: True
-alkac_trade.lev(L2, st, {"c": {}}, {"NVDA": 50}, 2, cfg)
-kaldirac._split = real_split
-chk("NVDA" in L2["positions"], "bölünme sürerken Al-kaç kapatmaz")
-L2["positions"]["BTC"] = {"side": 1, "entry": 100, "now": 100, "stop": 99, "tp": 130, "qty": 1, "margin": 10, "ts": 1, "hand_hold": True}
-alkac_trade.lev(L2, st, {"c": {}}, {"BTC": 90, "NVDA": 100}, 3, cfg)
-chk("BTC" in L2["positions"], "elle tutulan stop hemen kapatılmaz")
 
 dn = open(os.path.join(os.path.dirname(__file__), "..", "src", "deneme.ts"), encoding="utf-8").read()
 chk("funded * 0.95" in dn, "Atılım kalan zarar botun %95 sınırını kullanır")

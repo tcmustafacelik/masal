@@ -205,48 +205,6 @@ Xs = {"jobs": [], "log": [], "g_fund_all": 9.0, "g_res": 0.0, "bal_at": now,
 T._mpay_true_up(Xs, Xs["mpay"], now)
 chk(not Xs["mpay"].get("short_ts"), "para fondaysa dokunulmaz")
 
-# --- 6) Futures masası: önceden bildirilen çıkış zarar / "hesaptan çıkmış" sayılmaz, para geri çekilmez ---
-gs.PHYS.update(v=0.0, n=0, busy=False, adj=0.0)
-
-
-class Desk:
-    def __init__(self, eq):
-        self.eq, self.moved = eq, None
-        self.ex = self
-
-    def balance(self):
-        return self.eq, self.eq
-
-    def positions(self):
-        return {}
-
-    def funding(self, ccy):
-        return 50.0
-
-    def move(self, *a, **k):
-        self.moved = a
-
-
-R = K._new({"real_reset": 0})
-R.update(funded=10.0, eq=10.0, day=K._day(), day_eq=10.0, day_pl=0.0, sync=1, realized=0.0, harvest=0.0, taken=0.0,
-         pl_prev=0.0, log=[], trades=[{"ts": 1, "pnl": 0}])
-K._OUT["v"] = 0.0
-K.note_out(4.0)
-D = Desk(6.0)
-CFG = {"real": True, "real_budget": 6.0, "max_loss": 100, "daily_loss_pct": 10, "coins": ["BTC"], "_harvest": True}
-K._sync(D, R, CFG)
-chk(abs(R["funded"] - 6.0) < 1e-6 and abs(R["day_eq"] - 6.0) < 1e-6, f"başlangıç ve gün başı 6 {R['funded']} {R['day_eq']}")
-chk(not any("Hesaptan" in x[2] for x in R["log"]) and any("Aktarım İşlem" in x[2] for x in R["log"]), "çıkış iki kez düşülmedi")
-chk(D.moved is None and not R["dead"], f"bütçe düşük: masa fondan geri çekmedi {D.moved}")
-
-# kâr önce sayılır (bileşik): 10 başlangıç + 3 gerçekleşmiş kâr, 4 çıkınca başlangıç 9
-R = K._new({"real_reset": 0})
-R.update(funded=10.0, eq=13.0, day=K._day(), day_eq=13.0, day_pl=3.0, sync=1, realized=3.0, harvest=0.0, taken=0.0,
-         pl_prev=3.0, log=[], trades=[{"ts": 1, "pnl": 3}])
-K.note_out(4.0)
-K._sync(Desk(9.0), R, {**CFG, "real_budget": 9.0})
-chk(abs(R["taken"] - 3.0) < 1e-6 and abs(R["funded"] - 9.0) < 1e-6, f"kâr önce: taken 3, funded 9 ({R['taken']}, {R['funded']})")
-
 # --- 7) Bütçe düşüşü: iş parçacığından gelir, ayar değişince sıfırlanır ---
 S = {"lev": {"real_budget": 30, "add_fold": 0}}
 X = {"jobs": [], "log": [], "fcut_d": 8.39}

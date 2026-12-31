@@ -59,7 +59,7 @@ DEFAULTS = {
     "denemeh": {"on": False, "budget": 0.0, "lev": 3, "brk": True, "vwap": False, "fund": False, "stop_pct": 50, "start": 0, "lev_auto": True},
     "lev": {"loss_fix": 0, "hand_sync": True, "on": True, "preset": 0, "bank": 100.0, "lev": 3, "risk_pct": 1.0, "max_pos": 3, "sl_atr": 6.0, "tp_atr": 24.0, "auto": True, "daily_loss_pct": 5, "fee_pct": 0.05, "slip_pct": 0.05, "coins": ["BTC", "ETH", "SOL", "XRP", "DOGE", "HYPE", "ZEC", "PEPE"], "brk_h": 20, "trend_h": 200, "trend_on": True, "real": False, "real_budget": 30.0, "real_lev": 3, "max_loss": 10.0, "real_reset": 0, "cross_ok": False, "ret": 0,
             "kural_on": False, "kural": {"dir": "both", "long_in": [], "long_out": [], "short_in": [], "short_out": []},
-            "add_fold": 0.0, "lad_on": True},  # futures masası (OKX Global); kural: kendi kuralım (kaldirac.kural_lev). 1.183.0: ters pozisyon varsayılan kapalı; 1.185.0: kademe varsayılan açık
+            "add_fold": 0.0, "lad_on": True},  # KALDIRILAN eski futures masası (1.228.0): alanlar yalnız eski ayar dosyaları okunabilsin diye durur; kural: kendi kuralım (kaldirac.kural_lev). 1.183.0: ters pozisyon varsayılan kapalı; 1.185.0: kademe varsayılan açık
     # sell: seçili coinleri elle sat (zaman damgası yeniyse listedekiler bir kez satılır) · convert: zaman damgası yeniyse
     # alım-satım hesabındaki boş TL'nin tamamı seçili pariteye çevrilir · target.mode: "profit" = toplam kâr bu tutara
     # ulaşınca; "total" = bottaki para + kasadaki yedek toplamı bu tutara ulaşınca
@@ -297,7 +297,7 @@ def load():
     else:
         _GOOD.pop("warn_kural", None)
     # Futures kendi kuralım: bir alanının türü bozuk geldiyse son geçerli / varsayılan değerle karışık bir kural
-    # çalıştırılmaz; kural kullanılamaz sayılır (kaldirac: "kural_bozuk" → yeni işlem açılmaz, eldekiler korunur)
+    # çalıştırılmaz; kural kullanılamaz sayılır (eski futures; artık çalıştırılmaz)
     if any(p == "lev.kural" or p.startswith("lev.kural.") for p in bad) and isinstance(s.get("lev"), dict):
         s["lev"]["kural"] = None
     apply(s)
@@ -352,25 +352,13 @@ def risk_fix(r):
 
 def scale(s):
     """Kasaya göre ölçeklenen kurallar (kullanıcı para ekledikçe elle ayar gerekmesin):
-      - Futures "auto" açıksa geçmiş testle seçilen çekirdek kurallar (kaldirac.CORE) ayarların üstüne yazılır;
-        kaldıraç seçimine dokunulmaz.
       - "En fazla kayıp" sabit USDT tutarıdır; bütçe büyüyünce oransal olarak çok küçük kalıp masayı ilk dalgalanmada
         durdururdu. Etkin sınır = max(ayardaki tutar, bütçe × oran). Küçültmez, yalnız bütçeyle birlikte büyütür.
     Uygulama aynı hesabı gösterir (src/app.ts: levEff / gsMaxLoss)."""
-    from . import kaldirac
     lv = s.get("lev")
     if isinstance(lv, dict) and int(float(lv.get("preset") or 0)) < LEV_PRESET[0]:
         lv.update(LEV_PRESET[1])
         lv["preset"] = LEV_PRESET[0]
-    if isinstance(lv, dict) and lv.get("auto", True) is not False:
-        # Kullanıcının kendi değerleri "raw" altında saklanır: uygulama ayar dosyasını okuyamayıp bu (ölçeklenmiş) kopyayı
-        # düzenlerse Kaydet, çekirdek değerleri ve büyütülmüş sınırı kalıcı ayar olarak yazmasın (src/app.ts: rawSet)
-        lv.setdefault("raw", {k: lv.get(k) for k in (*kaldirac.CORE, "max_loss")})
-        lv.update(kaldirac.CORE)
-        try:
-            lv["max_loss"] = round(max(float(lv.get("max_loss") or 0), kaldirac.CORE_MAX_LOSS * float(lv.get("real_budget") or 0)), 2)
-        except (TypeError, ValueError):
-            pass
     risk_fix(s.get("risk"))
     try:
         from . import alkac
@@ -513,55 +501,3 @@ def grid_cfg(g, base=None):
                 sma_h=int(min(72, max(4, g.get("sma_hours") or 20))))
 
 
-HISSE_MAX = 40  # hisse masasında aynı anda izlenen en fazla sembol
-# Her tur run.py doldurur: OKX'teki hisse sembolleri ve eski Futures'ın açık pozisyonları
-STOCKS, HELD = set(), set()
-
-
-def hisse_coins(S):
-    """Hisse masası açıksa seçili hisse/fon sembolleri (temizlenmiş: büyük harf, harf/rakam, en çok HISSE_MAX); değilse boş.
-    Bu liste kayıtlı ayara yazılmaz: yalnız bu turun Futures motoruna verilen kopyaya eklenir (run.lev_view)."""
-    h = S.get("hisse") if isinstance(S.get("hisse"), dict) else {}
-    if h.get("on") is not True:
-        return []
-    return hisse_list(S)
-
-
-def hisse_list(S):
-    """Hisse listesindeki semboller (temizlenmiş), masa açık olsun olmasın: masa kapalıyken açık kalan hisse
-    pozisyonu da hisse olarak tanınır (seans bekçisi, bildirim başlığı, pay hesabı)."""
-    h = S.get("hisse") if isinstance(S.get("hisse"), dict) else {}
-    out = []
-    manual = h.get("list") if isinstance(h.get("list"), list) else []
-    from . import alkac_olc
-    base = [x.replace("-USDT-SWAP", "") for x in alkac_olc.HISSE] if h.get("auto", True) is not False else manual
-    # Açık pozisyonu olan hisse listeden çıksa da hisse sayılır (pay, hak, seans bekçisi); kripto sanılmasın
-    held = sorted(c for c in HELD if c in STOCKS or c in manual)
-    for x in list(base) + held:  # liste değilse (bozuk ayar) harf harf sembol sayılmasın
-        x = str(x).strip().upper() if isinstance(x, str) else ""
-        if 1 <= len(x) <= 16 and x.isalnum() and x not in out:
-            out.append(x)
-    return out[:HISSE_MAX]
-
-
-def hisse_pct(S):
-    """Hisse payı (0–0.9): Futures kasasının hisselere ayrılan oranı. Bozuk ya da yoksa %50; 0 ortak bütçe demektir."""
-    h = S.get("hisse") if isinstance(S.get("hisse"), dict) else {}
-    try:
-        v = float(h.get("pct", 50))
-    except (TypeError, ValueError):
-        v = 50.0
-    return 0.0 if v <= 0 else min(90.0, max(10.0, v)) / 100
-
-
-def hisse_max(S, key="max_pos"):
-    """Ayrı pozisyon hakkı (1–10, varsayılan 5): key="max_pos" hisseler, "kripto_max" kripto. Bozuksa 5.
-    Hisse payı 0 (ortak) ise ayrım yok: 0."""
-    if hisse_pct(S) <= 0:
-        return 0
-    h = S.get("hisse") if isinstance(S.get("hisse"), dict) else {}
-    try:
-        v = int(h.get(key, 5))
-    except (TypeError, ValueError, OverflowError):
-        v = 5
-    return min(10, max(1, v)) if v > 0 else 5

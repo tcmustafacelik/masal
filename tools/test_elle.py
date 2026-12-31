@@ -201,11 +201,9 @@ chk(not R9["pos"] and "Tiny" in R9.get("dust", {}) and "MintA" not in R9.get("du
     f"Simya: hand_sync kapalıyken toz yazılır, büyük token katılmaz {R9}")
 M._Q.queue.clear(); M.request_sync()
 chk(not M._HAND_CK, "Simya: eşleştir bekleyen tokenlere hemen yeniden baktırır")
-from bot import run as RUN, kaldirac_gercek as KG
+from bot import run as RUN
 RUN.desk_commands({}, {"desk_cmd": [{"id": "sp1", "ts": time.time() * 1000, "desk": "spot", "act": "sync"}]})
 chk(RUN._SPOT.get("now") and RUN._OKXT.get("force"), "OKX TR: eşleştir bakiyeyi ve hesabı hemen okutur")
-KG._ORPH["SOL"] = time.time(); KG.request_sync()
-chk(not KG._ORPH, "Futures: eşleştir elle pozisyona beklemeden baktırır")
 
 # 1.183.2: OKX TR: coin azaldı ve nakit arttı ama borsada satış dolumu yok → "elle satıldı" sayılmaz; dolum varsa sayılır
 for fills, want in (([], False), ([{"instId": "AVAX-TRY", "side": "sell", "fillSz": "0.5", "fillPx": "1000", "ts": str(ts + 5000)}], True)):

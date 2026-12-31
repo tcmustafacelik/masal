@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.229.2';
+const APP_VERSION = '1.230.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -360,8 +360,6 @@ function applyBox(s, o) {
     s.denr = o.denr;
     s.denh = o.denh;
     s.kiyas = o.kiyas;
-    if (o.lev)
-        s.lev = o.lev;
     if (o.pnl)
         s.pnl = o.pnl;
     if (o.port)
@@ -1342,7 +1340,7 @@ function jobAdd(j) { JOBS = [...JOBS.filter(x => !(x.desk === j.desk && (j.desk 
 function jobEnd(J, st, err) { if (!J)
     return; J.st = st; J.end = Date.now(); if (err)
     J.err = err.slice(0, 90); jobSave(); }
-const jobLogs = (d) => (d === 'lev' ? [...(S?.lev?.log || []), ...(S?.levr?.log || [])] : d === 'deneme' || d === 'denemeh' ? (dnR(d === 'deneme' ? 'k' : 'h')?.log || []) : S?.gspotr?.log || []).filter((l) => Array.isArray(l));
+const jobLogs = (d) => (d === 'deneme' || d === 'denemeh' ? (dnR(d === 'deneme' ? 'k' : 'h')?.log || []) : S?.gspotr?.log || []).filter((l) => Array.isArray(l));
 function jobStart(desk, sym, n, run) {
     jobAdd({ desk, sym, n, ts: Date.now(), st: 1, seen: jobLogs(desk).reduce((m, l) => Math.max(m, +l[0] || 0), 0), steps: [['İstek', ''], ['Kontrol ve emir', run]] });
     renderDeck();
@@ -1357,12 +1355,11 @@ function jobStep(J) {
     if (Date.now() - J.ts > 240000)
         return no('sonuç gelmedi; bot notlarına bak');
     for (const l of jobLogs(J.desk).filter((l) => +l[0] > J.seen).sort((a, b) => +a[0] - +b[0])) {
-        const t = String(l[2]), bad = (J.desk === 'lev' ? new RegExp(`^(?:ENGEL ${s} \\S+ \\(elle\\)|GERÇEK (?:EKLEME )?ENGEL ${s}(?: \\S+)?|GERÇEK ${s} (?:eklenemedi|açılamadı)): (.+)$`)
-            : /^deneme/.test(J.desk) ? new RegExp(`^ENGEL ${s}(?: \\S+)? \\(elle\\): (.+)$`)
-                : new RegExp(`^(?:${s}: elle alım yapılmadı ·|ENGEL ${s}:|HATA alım ${s}:) (.+)$`)).exec(t);
+        const t = String(l[2]), bad = (/^deneme/.test(J.desk) ? new RegExp(`^ENGEL ${s}(?: \\S+)? \\(elle\\): (.+)$`)
+            : new RegExp(`^(?:${s}: elle alım yapılmadı ·|ENGEL ${s}:|HATA alım ${s}:) (.+)$`)).exec(t);
         if (bad)
             return no(bad[1]);
-        if (new RegExp(J.desk === 'lev' ? `^GERÇEK (?:AÇ|EKLE) ${s}[ :]` : /^deneme/.test(J.desk) ? `^(?:AÇ|EKLE) ${s} |^Kapatma emri ${s} ` : `^AL ${s} `).test(t)) {
+        if (new RegExp(/^deneme/.test(J.desk) ? `^(?:AÇ|EKLE) ${s} |^Kapatma emri ${s} ` : `^AL ${s} `).test(t)) {
             jobEnd(J, 1);
             return toast(`${J.n} · emir gerçekleşti`);
         }
@@ -1671,7 +1668,7 @@ document.addEventListener('click', async (e) => {
         }
     }
     b.disabled = true;
-    const req = { id: 'c' + Date.now().toString(36), ts: Date.now(), desk, act: desk === 'lev' || /^deneme/.test(desk) ? 'close' : 'sell', sym };
+    const req = { id: 'c' + Date.now().toString(36), ts: Date.now(), desk, act: /^deneme/.test(desk) ? 'close' : 'sell', sym };
     const ok = await cloudPatch(o => { o.desk_cmd = [...(o.desk_cmd || []).filter((r) => r.id !== req.id && Date.now() - (r.ts || 0) < 600000), req]; }, 'Masa komutu: ' + desk + ' ' + sym);
     toast(ok ? 'İstek gönderildi; bot birkaç saniyede piyasa fiyatından kapatır' : 'İstek gönderilemedi, tekrar dene', ok ? '' : patchWhy());
     const w = b.closest('.swr');
@@ -3453,7 +3450,7 @@ function renderOverview() {
         el.hidden = true;
         return;
     }
-    const btcTL = +(LP['BTC-USDT']?.last || LP['BTC-TRY']?.last || 0), btcUsd = btcTL && r ? btcTL / r : +((S.lev?.watch || []).find((w) => w.sym === 'BTC')?.px || 0);
+    const btcTL = +(LP['BTC-USDT']?.last || LP['BTC-TRY']?.last || 0), btcUsd = btcTL && r ? btcTL / r : 0;
     const cur = OV_CUR === 'btc' && !btcUsd ? 'usd' : OV_CUR;
     const cv = (usd, d) => OV_HIDE ? '••••' : cur === 'try' ? tl(usd * r, d ?? 0) : cur === 'btc' ? '₿' + nf(usd / btcUsd, d ?? (Math.abs(usd / btcUsd) < 0.01 ? 6 : 4)) : U(usd, d ?? 2);
     const GS0 = S.gspotr, GS = liveG(GS0), gE = GS ? gReal(GS) : 0;

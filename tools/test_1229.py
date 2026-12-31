@@ -1,9 +1,9 @@
-"""1.229.0: eski Futures / Hisse motorunun giriş, test ve yenileyici kodu silindi; kalan açık işlemin çıkışı aynen çalışır; yedekler silinen
+"""1.229.0 ve 1.230.0: eski Futures / Hisse motoru bütünüyle silindi, geçmiş sonucu kalır; yedekler silinen
 bölümler olmadan da okunur. Ağ yok. Çalıştır: python3 tools/test_1229.py"""
 import os, sys, time
 KOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, KOK)
-from bot import alkac, alkac_trade, kaldirac as K, kaldirac_gercek as G, kurallar as KR, report, run, settings
+from bot import kaldirac_gercek as G, kurallar as KR, report, run
 ok, bad = 0, []
 
 
@@ -14,44 +14,10 @@ def chk(c, n):
         bad.append(n)
 
 
-chk(not any(os.path.exists(os.path.join(KOK, "bot", f)) for f in ("kural_yen.py", "hisse_sec.py")), "yenileyiciler silindi")
-chk(not any(hasattr(K, f) for f in ("_enter", "_decide", "manual_open", "replay", "history", "full")), "motorun açma kodu yok")
-src = "".join(open(os.path.join(KOK, "bot", f), encoding="utf-8").read() for f in ("kaldirac.py", "alkac_trade.py"))
-chk('["open", c' not in src, "açma olayı üretilmez")
-
-# kalan işlem: Al-kaç zarar / kâr / süre ve Al-kaç kapalıyken stop, eğilim dönüşü
+chk(not any(os.path.exists(os.path.join(KOK, "bot", f)) for f in ("kural_yen.py", "hisse_sec.py", "kaldirac.py")), "eski motor ve yenileyiciler silindi")
+chk(not any(hasattr(G, f) for f in ("_sync", "_open", "_loop", "step", "_add")), "eski gerçek masa silindi")
+chk(all(hasattr(G, f) for f in ("_Desk", "_LOCK", "_LEV_SET", "stock_closed", "ak_moves")), "Atılım ve Hisse'nin ortak parçası duruyor")
 now = int(time.time() * 1000)
-P = lambda **k: {"side": -1, "ts": now, "entry": 100.0, "now": 100.0, "qty": 1.0, "margin": 30.0, "atr": 1.0, "stop": 105.0, "tp": 90.0, "liq": 130.0, "why": "x", **k}
-S = {"lev": {"on": True, "coins": ["BTC", "NVDA"], "auto": True}}
-
-
-def tur(x, ak=True, c="NFLX", rows=None, **p):
-    L = {**K.new_state(K.DEFAULT), "positions": {c: P(**p)}, "lad_ver": K.LAD_VER}
-    st = {"lev": L, "alkac": {"on": ak, "since": 1, "d": {}}}
-    alkac.MODE["on"] = ak
-    K._SNAP.update(ts=now + int(time.perf_counter() * 1e6) % 10**6 + 1, px={c: x, "BTC": 1.0}, c={c: rows or [], "BTC": [(now - i * 3600000, 2, 1, 2, 9) for i in range(80, 0, -1)]}, bar="1H")
-    K._TH.update(last=time.time() + 9e9)
-    K.step(st, S)
-    return L
-
-
-K.HISSE = set()
-r = alkac.rule("fut")
-L = tur(100 * (1 + r["sl"]) + .01)
-chk(L["ev"] == [["close", "NFLX", "Al-kaç zarar"]] and not L["positions"], f"zararda kapanır {L.get('ev')}")
-L = tur(100 * (1 - r["tp"]) - .01)
-chk(L["ev"] == [["close", "NFLX", "Al-kaç kâr"]], "kârda kapanır")
-L = tur(100.0, ts=now - int(r["hold_h"] * 3600_000) - 60_000)
-chk(L.get("ev") == [["close", "NFLX", "Al-kaç süre"]], f"süre dolunca kapanır {L.get('ev')}")
-L = tur(100.2)
-chk(not L.get("ev") and set(L["positions"]) == {"NFLX"}, "arada bekler, başka coin açılmaz")
-L = tur(105.1, ak=False)
-chk(L["ev"][0][:2] == ["close", "NFLX"] and "zarar durdur" in L["ev"][0][2], "Al-kaç kapalı: kendi stopu")
-up = [(now - (80 - i) * 3600000, 100 + i * .1, 99 + i * .1, 99.5 + i * .1, 9) for i in range(80)]
-L = tur(100.2, ak=False, rows=up, against=1)
-chk(L.get("ev") and "eğilim döndü" in L["ev"][0][2], "Al-kaç kapalı: eğilim dönüşü")
-L = tur(100.2, ak=False, rows=up)
-chk(not L.get("ev") and L["positions"]["NFLX"]["against"] == 1, "tek mum yetmez")
 
 # Kurallar: yeni yedek iki bölümlü; eski yedekteki silinen bölümler yok sayılır
 g = {"open": False, "cfg": None, "ts": 0}
@@ -66,10 +32,9 @@ chk(set(KR.public(st)["next"]) <= {"gyen", "syen"}, "özet yalnız iki yenileyic
 # kayıt geçişi: hisse / kripto ayrımı kaybolmaz
 st = {"kyen": {"ts": 1}, "hsec": {"ts": 1, "all": ["NVDA", "NFLX"], "r": {"NVDA": [1]}, "fwd": {}}, "levr": {"pos": {"NFLX": {}}}}
 run.hisse_state(st)
-chk("kyen" not in st and st["hsec"] == {"all": ["NVDA", "NFLX"]} and settings.HELD == {"NFLX"} and report._hsec(st) == {"r": {"NVDA": 1, "NFLX": 1}}, "eski kayıt sadeleşir")
+chk("kyen" not in st and st["hsec"] == {"all": ["NVDA", "NFLX"]} and report._hsec(st) == {"r": {"NVDA": 1, "NFLX": 1}}, "eski kayıt sadeleşir")
 run.hisse_state(st)
 chk(st["hsec"] == {"all": ["NVDA", "NFLX"]}, "ikinci turda değişmez")
-chk("NFLX" in settings.hisse_list({"hisse": {"auto": True}}), "açık hisse işlemi hisse sayılır")
 run.hisse_state({})
 chk(report._hsec({}) is None, "kayıt yoksa boş")
 # oturum içi güncelleme denetimi: loop'un "yeni kod açılıyor mu" satırı var olan modülleri ister ve gerçekten açılır

@@ -67,14 +67,14 @@ acts = alkac_trade.gspot_acts({"cash": 100.0, "positions": {}, "pending": {}}, {
 chk(not any(a[0] == "buy" for a in acts), "haber yasağı Global Al-kaç alımını keser")
 haber.BANS = {}
 
-# ters pozisyon: Futures kısa iken Global uzun açılmaz, kayıtlı cross_ok bakılmaz
-st["levr"] = {"pos": {"BBB": {"side": -1}}}
+# ters pozisyon: Atılım kısa iken Global uzun açılmaz, kayıtlı cross_ok bakılmaz
+st["denr"] = {"pos": {"BBB": {"side": -1}}}
 acts = alkac_trade.gspot_acts({"cash": 100.0, "positions": {}, "pending": {}}, {"use": 0.9}, snap, 100, True, now, st)
-chk(not any(a[0] == "buy" for a in acts), "Futures kısa iken Global Al-kaç almaz")
+chk(not any(a[0] == "buy" for a in acts), "Atılım kısa iken Global Al-kaç almaz")
 
 # avoid listesi
 alkac_trade._SEEN.clear()
-st.pop("levr")
+st.pop("denr")
 acts = alkac_trade.gspot_acts({"cash": 100.0, "positions": {}, "pending": {}}, {"use": 0.9}, snap, 100, True, now, st, ("BBB-USDT",))
 chk(not any(a[0] == "buy" for a in acts), "avoid listesindeki coin alınmaz")
 
@@ -87,14 +87,6 @@ chk(not any(a[0] == "buy" for a in acts), "eşitleme kilidi Global alımı keser
 alkac_trade._SEEN.clear()
 acts = alkac_trade.gspot_acts({"cash": 100.0, "positions": {}, "pending": {}}, {"use": 0.9}, snap, 100, True, now, st)
 chk(any(a[0] == "buy" and a[1] == "BBB-USDT" for a in acts), f"kapılar açıkken saatlik kırılım alınır ({acts})")
-
-# hisse: otomatik seçim Al-kaç ölçüm listesini kullanır, elle liste korunur
-alkac.MODE["on"] = True
-auto = settings.hisse_list({"hisse": {"auto": True, "list": ["OLD"]}})
-chk("NVDA" in auto and "OLD" not in auto, f"Al-kaç otomatik hisse listesi ({auto})")
-man = settings.hisse_list({"hisse": {"auto": False, "list": ["OLD"]}})
-chk(man == ["OLD"], f"elle hisse listesi korunur ({man})")
-alkac.MODE["on"] = True
 
 # Spot kullanım payı
 class Live:

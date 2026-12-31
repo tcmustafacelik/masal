@@ -53,13 +53,6 @@ function dnView(v: string) {
   if (k !== DNX) {DNX = k; DN_C = ''; DN_ARM = 0; DN_LARM = -1; DN_VARM = 0; DN_RD.t = 0; DN_K.t = 0; for (const id of ['denBody', 'denForm', 'denMore']) {const e = document.getElementById(id) as any; e.innerHTML = ''; e._h = undefined; e._m = null}}
   DN_D = null; dnDraw(); dnCandles(); dnRadar(); DN_T = setInterval(() => {dnCandles(); dnRadar()}, 2500);
 }
-/** Eski Futures sisteminden kalan açık işlem (1.228.0'da kalktı): kendi stopu ve süresiyle kapanana kadar burada görünür */
-function dnOldH(): string {
-  const P: any[] = ((S as any)?.levr?.positions || []).filter((p: any) => isStk(p.sym) === (DNX === 'h')); if (!P.length) return '';
-  return `<h2 class="mh">${ic('i-clock')}Eski sistemden kalan<span class="hsum">yalnız kapanışı beklenir</span></h2><div class="card list gpos" data-al="1">${P.map(p => {const px = (v: number) => nf(v, v >= 100 ? 2 : 4), busy = p.closing || (DESK_BUSY['lev:' + p.sym] && Date.now() - DESK_BUSY['lev:' + p.sym] < 60000);
-    return `<div class="swr${busy ? ' busy' : ''}" data-i="o:${escH(p.sym)}"><button class="swb" type="button" data-desk="lev" data-sym="${escH(p.sym)}">${ic('i-sell')}${busy ? 'Kapanıyor' : 'Kapat'}</button><div class="row pos swc">${cico(p.sym + '-USDT')}<div class="mid"><b><span class="sy">${escH(p.sym)}</span><i class="kd ${p.side === 'UZUN' ? 'lu' : 'ls'}">${p.side} ${p.lev || ''}x</i></b><span>Giriş ${px(+p.entry)} → şimdi ${px(+p.now)}<br>${ago(p.ts)} açıldı · Stop ${px(+p.stop)} · Hedef ${px(+p.tp)}</span></div><div class="end"><b>${U((+p.margin || 0) + (+p.pnl || 0), 2)}</b><span class="pill ${cls(zc(+p.pnl)) || 'z'}"><i>${p.pnl >= 0 ? '▲' : '▼'}</i>${U(Math.abs(+p.pnl || 0), 2)}</span>${busy ? '<span class="sellst"><i class="spn"></i>Kapanıyor</span>' : ''}</div></div></div>`}).join('')}</div>
-    <p class="hint" style="margin:6px 2px 0">Bu işlem kaldırılan eski Futures sisteminindi. Stopu borsada durur; süresi dolunca ya da stopa / hedefe değince kapanır. Hemen kapatmak için satırı sola kaydır.</p>`;
-}
 function dnDirty(): boolean {
   if (!DN_D) return false; const s = dnSet();
   return ['lev', 'stop_pct', 'brk', 'vwap', 'fund', 'lev_auto'].some(k => DN_D[k] !== s[k]) || dnAmt() !== (+s.budget || 0);
@@ -71,7 +64,7 @@ function dnDraw() {
     setH(box, `<div class="card"><div class="empty">${ic('i-lock')}<div>Masayı görmek için önce gerçek hesabın kilidini aç.</div></div></div>`); setH(form, ''); setH(more, ''); return}
   const ed = dnEdit();
   if (!DN_D) {const s = dnSet(); DN_D = {lev: s.lev, stop_pct: s.stop_pct, brk: s.brk, vwap: s.vwap, fund: s.fund, lev_auto: s.lev_auto}; DN_B = +s.budget > 0 ? String(s.budget).replace('.', ',') : ''}
-  setH(box, dnTopH(ed) + dnOldH());
+  setH(box, dnTopH(ed));
   if (setH(form, ed ? dnFormH() : '')) {const i = document.getElementById('dnAmt') as HTMLInputElement; if (i) {i.value = DN_B; i.oninput = () => {DN_B = i.value; dnTag()}}}
   setH(more, ed ? dnTradesH() : dnLiveH());
   dnTag();
@@ -142,7 +135,6 @@ function dnRadRow(x: DnRad, s: any): [number, string, string, boolean, number] {
 function dnRadNo(c: string, side: number, x: DnRad): string {
   const A: any = S, H: any = A?.haber, r = dnR(), P: any[] = r?.positions || [], s = dnSet(), p = DN_SP[c];
   if (DNX === 'h' && hsShut()) return hsHoliday() ? 'ABD borsası tatilde' : 'ABD borsası kapalı';
-  if ((A?.levr?.positions || []).some((p: any) => p.sym === c)) return 'eski sistemde açık';
   if (banAll(kmSt()).includes(banKey(c))) return 'kara listede';
   if (H && H.mode !== 'uyari' && (H.bans || []).some((b: any) => b?.sym === c)) return 'haber yasağı';
   if (P.length >= 5) return 'yer yok: 5 işlem açık';

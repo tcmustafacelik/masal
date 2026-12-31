@@ -287,12 +287,10 @@ def _equity(G, px):
 
 
 def _fut_short(state):
-    """Futures masasının KISA olduğu coinler (gerçek masa varsa onun, yoksa sinyal motorunun): Global spot bu coinlerde
+    """Atılım masalarının KISA olduğu coinler: Global spot bu coinlerde
     alım yapmaz; biri yükselişe biri düşüşe oynayıp kâr ve zararı birbirini götürmesin, ücret iki kez ödenmesin."""
-    R = (state or {}).get("levr") or {}
-    pos = R.get("pos") if R.get("pos") else ((state or {}).get("lev") or {}).get("positions") or {}
-    den, denh = (((state or {}).get(k) or {}).get("pos") or {} for k in ("denr", "denh"))  # Atılım masalarının kısaları da
-    return {f"{c}-USDT" for q, d in ((pos, "fut"), (den, "atilim"), (denh, "ahis")) if not alkac.cross("global", d)
+    den, denh = (((state or {}).get(k) or {}).get("pos") or {} for k in ("denr", "denh"))
+    return {f"{c}-USDT" for q, d in ((den, "atilim"), (denh, "ahis")) if not alkac.cross("global", d)
             for c, p in q.items() if (p.get("side") or 0) < 0}
 
 

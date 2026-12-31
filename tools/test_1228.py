@@ -63,9 +63,6 @@ def main():
 
 
     A._W["R"], H._W["R"] = rec(A, "BTC"), rec(H, "NVDA")
-    live = {c: {"mgnMode": "isolated", "upl": "1", "markPx": "101", "margin": "5", "realizedPnl": "0"} for c in ("BTC", "NVDA", "NFLX")}
-    s = atilim.share(live)
-    chk(s and abs(s[0] - 42) < 1e-6 and abs(s[1] - 30) < 1e-6 and set(s[3]) == {"NFLX"}, "eski masa iki Atılım masasının parasını ve işlemlerini kendinin saymaz")
     chk(atilim.holds("NVDA") and atilim.holds("BTC") and not atilim.holds("NFLX") and not A.holds("NVDA"), "sembol sahipliği")
     t0 = time.time()
     q = atilim.quiesce()
@@ -116,8 +113,6 @@ def main():
     D.ex.f = 50.0
     chk(abs(H._fund_free(D) - 30) < 1e-6, "kullanıcı ondan sonra açtıysa kullanır")
     gspot.FUNDRES["v"] = 0.0
-    k = open(os.path.join(KOK, "bot", "kaldirac_gercek.py"), encoding="utf-8").read()
-    chk('cfg.get("real") and not cfg.get("son") and not R["dead"] and R["funded"] < want' in k, "emekli masa Fon'dan para çekmez")
 
     # 4) ayar ve kural
     alkac._USER = alkac._user({"alkac": {"r": {"atilim": {"hold": 72, "sl": 2}, "ahis": {"sl": 3}}}})
@@ -128,92 +123,29 @@ def main():
     c = H.cfg_of({"denemeh": {"on": True, "budget": 20, "lev_auto": True}, "deneme": {"on": False}})
     chk(c["on"] and H.lev_for({**c, "ak": True, "ak_sl": .022}, .002, 20) == 20 and H.lev_for({**c, "ak": True, "ak_sl": .022}, .001, 50) == 50, "otomatik kaldıraç OKX sınırını geçmez")
 
-    # 5) eski Futures emekli
-    S = {"lev": {"on": True, "real": True, "real_budget": 30, "coins": ["BTC"]}, "hisse": {"on": True}}
-    K._W["R"] = None
-    st = {"levr": {"on": True, "pos": {"NFLX": {}}, "opening": {}, "eq": 5.0, "funded": 6.0}, "lev": {"positions": {"NFLX": {}}}}
-    chk(run.retire_futures(st, S) is True and S["lev"]["real"] and S["lev"]["hold"] and S["lev"]["hisse_hold"] and S["lev"]["son"] and not S["hisse"]["on"], "açık işlem varken yalnız yönetir")
-    chk(st["levr"]["eq"] == 5.0, "açık işlem varken kayda dokunmaz")
-    # işlem bitti: artan para bir kez Fon'a döner, sonra masa tamamen kapanır
-    class Masa:
-        def __init__(s, eq, hata=None, durum=None):
-            s.eq, s.hata, s.durum, s.mv, s.ex = eq, hata, durum, [], s
-        def balance(s): return s.eq, s.eq
-        def positions(s): return {}
-        def funding(s, c): return 100.0
-        def move(s, ccy, amt, a, b, cid=None):
-            s.mv.append((round(amt, 2), a, b, bool(cid)))
-            if s.hata: raise s.hata
-            s.eq -= amt
-        def move_state(s, cid): return s.durum
-        def __getattr__(s, k): return lambda *a, **kw: None
-    from bot import transfer
-    gspot.PHYS["busy"] = False
-    atilim_share, atilim.share = atilim.share, lambda live, pre=None: None
-
-    def kur(eq=7.0, funded=6.0, **k):
-        R = {**K._new({}), "on": True, "eq": eq, "funded": funded, "realized": eq - funded, "sync": 1, "day": K._day(), "day_eq": eq, "day_pl": eq - funded, "trades": [{"ts": 1, "pnl": 1}], **k}
-        K._W["R"] = None
-        return {"levr": R, "lev": {"positions": {"NFLX": {}}}}, {"lev": {"on": True, "real": True, "real_budget": 30, "coins": ["BTC"]}, "hisse": {"on": True}}
-
-    def tur(D, st, S):
-        a = run.retire_futures(st, S)
-        if a:
-            cfg = {**K.DEFAULT, "coins": [], "daily_loss_pct": 5, "auto": True, "_harvest": True, **S["lev"]}
-            K._sync(D, st["levr"], cfg)
-        return a
-    for ad, eq, fu in (("kârda", 7.0, 6.0), ("zararda", 3.0, 6.0)):
-        st, S = kur(eq, fu)
-        D = Masa(eq)
-        chk(tur(D, st, S) is True and S["lev"]["on"] is False and S["lev"]["hold"] and D.mv == [(eq, transfer.TRADING, transfer.FUNDING, True)], f"{ad}: artan paranın tamamı Fon'a döner {D.mv}")
-        chk(not st["levr"]["dead"] and not st["lev"]["positions"], f"{ad}: masa 'durdu' demez, sinyal kaydı boş")
-        S["lev"]["real_budget"] = 30
-        chk(tur(D, st, S) is False and S["lev"]["real"] is False and len(D.mv) == 1, f"{ad}: ikinci kez taşınmaz, masa kapanır")
-        R = st["levr"]
-        chk(R["eq"] == 0 and R["on"] is False and abs(R["funded"] - (fu - eq)) < 1e-6 and R["son_ok"], f"{ad}: sonuç değişmez {R['funded']}")
-        once = dict(R)
-        chk(tur(D, st, S) is False and st["levr"] == once, f"{ad}: yinelenince değişmez")
-    chk(K._W["cfg"].get("real") is False and K._W["cfg"].get("son") is True, "oturumda dönen işçi de para taşımaz")
-    st, S = kur()
-    D = Masa(7.0, OSError("yanıt yok"), "success")
-    try:
-        tur(D, st, S)
-    except OSError:
-        pass
-    chk(run.retire_futures(st, S) is True and st["levr"].get("ret_try"), "yanıt kayboldu: masa kapanmadan sonuç beklenir")
-    D.hata, D.eq = None, 0.0
-    st["levr"]["ret_try"]["ts"] -= 61
-    st["levr"]["zero_ts"] = time.time() - 61
-    tur(D, st, S)
-    chk(len(D.mv) == 1 and run.retire_futures(st, S) is False, "para gitmişse ikinci kez gönderilmez")
-    st, S = kur()
-    D = Masa(7.0, RuntimeError("58350: ret"))
-    tur(D, st, S)
-    chk(tur(D, st, S) is True and len(D.mv) == 1, "borsa reddederse 5 dk beklenir")
-    st["levr"]["son_ts"] -= 3601
-    chk(run.retire_futures(st, S) is False and K._W["cfg"].get("ret") == 0, "bir saatte olmazsa masa yine kapanır, işçi sonradan para taşımaz")
-    st, S = kur()
-    st["xfer"] = {"jobs": [{"id": 0, "stage": "done"}, {"id": 1, "stage": "sent"}]}
-    D = Masa(7.0)
-    chk(tur(D, st, S) is True and not D.mv, "Kasalar aktarımı sürerken para taşınmaz")
-    st["xfer"]["jobs"][1]["stage"] = "done"
-    chk(tur(D, st, S) is True and len(D.mv) == 1 and tur(D, st, S) is False, "aktarım bitince taşınır ve kapanır")
-    st, S = kur()
-    K._W["R"] = json.loads(json.dumps(st["levr"]))
-    K._W["R"]["ret"] = "son"
-    K._LOCK.acquire()
-    chk(run.retire_futures(st, S) is True and not st["levr"].get("son_ok"), "işçi borsayla konuşurken kapanmaz")
-    K._LOCK.release()
-    chk(run.retire_futures(st, S) is False and st["levr"]["son_ok"] and K._W["R"]["son_ok"] and st["levr"] is not K._W["R"], "kilit boşalınca işçinin son kaydıyla kapanır")
-    st, S = kur(0.2, 0.2)
-    D = Masa(0.2)
-    tur(D, st, S)
-    chk(not D.mv and run.retire_futures(st, S) is False, "kuruş taşınmaz")
-    atilim.share = atilim_share
-    from bot import report
-    chk([report._eski(x) for x in ({"levr": {"pos": {"A": {}}}}, {"levr": {"eq": 1}}, {"levr": {"son_ok": True}}, {})] == ["var", "para", "yok", "yok"], "açık özette yalnız var / para / yok")
-    chk(transfer._desk_live(S, "fut") is False, "yeni yatırma eski Futures'a yazılmaz")
-    chk(run.retire_futures({}, {"lev": {}}) is False, "hiç kaydı olmayan hesap")
+    # 5) eski Futures yok: ayarı okunmaz, geçmiş sonucu kalır
+    from bot import report, transfer
+    S = {"lev": {"on": True, "real": True, "real_budget": 30, "coins": ["BTC"], "ret": 5}, "hisse": {"on": True}}
+    st = {"levr": {"on": False, "pos": {}, "eq": 0.0, "funded": -1.0, "realized": 1.0, "trades": [{"ts": 1, "sym": "NFLX", "side": "KISA", "pnl": 1.0, "open": 1}], "log": [], "equity": []},
+          "lev": {"positions": {}, "trades": [1]}}
+    once = json.dumps(st["levr"])
+    run.old_futures(st, S)
+    chk(not S["lev"]["on"] and not S["lev"]["real"] and not S["lev"]["ret"] and not S["hisse"]["on"], "eski ayar açık kalsa da çalışmaz")
+    chk(json.dumps(st["levr"]) == once and "lev" not in st, "gerçek sonuç kalır, sinyal motorunun kaydı atılır")
+    k = {"levr": {"on": True, "eq": 0.31, "funded": 1.0, "pos": {}, "trades": []}}
+    for _ in range(2):
+        run.old_futures(k, {"lev": {}})
+    chk(k["levr"]["on"] is False and k["levr"]["eq"] == 0 and abs(k["levr"]["funded"] - 0.69) < 1e-9, "eski sürümün geç yazdığı kopya masayı açık göstermez")
+    r = report._levr(st)
+    chk(r["pnl"] == 1.0 and r["closed"] == 1 and r["coins"][0]["realized"] == 1 and r["positions"] == [] and r["equity"] == 0, "geçmiş ekranda ve toplamda görünür")
+    chk(report._levr({}) is None, "hiç kaydı olmayan hesap")
+    from bot import pnl
+    st["hsec"] = {"all": ["NFLX"]}
+    pnl.ingest(st)
+    chk(st["pnl"]["d"]["hisse"]["pnl"] == 1.0 if "d" in st["pnl"] else True, "defterde hisse olarak kalır")
+    chk(transfer._desk_live(S, "fut") is False and transfer._desk_real(st) is False, "yeni yatırma ve aktarım eski Futures'a yazılmaz")
+    run.desk_commands(st, {"desk_cmd": [{"id": "e1", "ts": time.time() * 1000, "desk": "lev", "act": "close", "sym": "BTC"}, {"id": "e2", "ts": time.time() * 1000, "desk": "levr", "act": "sync"}]})
+    chk(st["desk_done"] == ["e1", "e2"], "eski ekrandan gelen komut hata vermez")
 
     # 6) ekran: ayar yedeği ve Kaydet iki masanın kutusuna da dokunmaz (yedekten dönüş kapalı masayı gerçek parayla açmasın)
     rd = lambda p: open(os.path.join(KOK, p), encoding="utf-8").read()

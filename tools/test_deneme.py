@@ -26,7 +26,6 @@ def _sleep(s):
 time.sleep = _sleep
 transfer._pace = lambda *a: None
 haber.banned = lambda i: (False, "")
-G.funding = lambda c: None
 gspot.PHYS.update(v=0.0, busy=False, n=0, adj=0.0)
 gspot.FUNDRES["v"] = transfer.MRES["v"] = transfer.HOLD["v"] = 0.0
 CT = {"BTC": .01, "ETH": .1, "SOL": 1, "HYPE": 1, "XRP": 100, "ZEC": 1, "DOGE": 1000, "CL": 1, "BZ": 1}
@@ -206,8 +205,7 @@ def fresh(fund=100.0, trade=0.0, on=True, **kw):
     T._W.update(t=None, R=None, cfg=None, pub="", sync=0.0, orph=0.0, held=False, cmds=[])
     T._W["try"] = 0.0
     T.FREE["v"] = 0.0
-    G._LEV_SET.clear(), G._ORPH.clear()
-    G._W.update(R=None, cfg={})
+    G._LEV_SET.clear(), G._W.clear()
     st = {}
     S = {"deneme": {**settings.DEFAULTS["deneme"], "on": on, "budget": 50.0, "start": 1, "lev_auto": False, **kw}}
     return st, S, G._Desk()
@@ -248,7 +246,7 @@ d0 = settings.DEFAULTS["deneme"]
 chk(d0["on"] is False and d0["budget"] == 0 and d0 == T.DEFAULT, "varsayılan kapalı ve bütçesiz")
 st, S, D = fresh(on=False, budget=0.0)
 run(st, S, D)
-chk(not B["x"].calls and T._W["t"] is None and "denr" not in st and T.share({}) is None and T.FREE["v"] == 0, f"kapalıyken hiçbir istek yok {B['x'].calls[:3]}")
+chk(not B["x"].calls and T._W["t"] is None and "denr" not in st and T.FREE["v"] == 0, f"kapalıyken hiçbir istek yok {B['x'].calls[:3]}")
 for kw in ({"budget": 0.0}, {"budget": 14.99}, {"brk": False}, {"on": "evet"}, {"budget": float("nan")}):
     st, S, D = fresh(**kw)
     run(st, S, D)
@@ -380,14 +378,12 @@ keep = T.quiesce()
 chk(keep and "SOL" in keep["pos"] and G._LOCK.locked(), "yeniden başlamadan önce kilit alınır, son kayıt döner")
 T.resume()
 chk(not G._LOCK.locked(), "başlamazsa kilit bırakılır")
-G._W["R"] = {"x": 1}
-a = G.quiesce()
+G.quiesce()
 b = T.quiesce()
-chk(a is not None and b is not None, "Futures kilidi almışken Deneme kaydı da alınır")
+chk(b is not None and G._W.get("quit"), "yeniden başlarken yeni emir durur, kayıt alınır")
 T.resume()
-chk(G._LOCK.locked(), "ortak kilidi yalnız alan bırakır")
 G.resume()
-G._W["R"] = None
+chk(not G._LOCK.locked() and not G._W.get("quit"), "başlamazsa masa sürer")
 keep["mv"] = {"way": "in", "amt": 10, "cid": "yok", "ts": 0, "st": "new"}
 T._W.update(R=None, t=None)
 st = {"denr": keep}
@@ -396,16 +392,11 @@ chk(abs(T.FREE["v"] - (T.money(T._W["R"])[1] + 10)) < .001, "yeniden başlayınc
 run(st, S, D, sec=60)
 chk(T._W["R"]["mv"] is None and T._W["R"]["funded"] == 50 and "SOL" in T._W["R"]["pos"], "yapılmamış aktarım düşer, pozisyon sürer")
 
-# 9) sahipsiz pozisyon: kayıt kaybolduysa bu masa kendi emrini tanır ve kapatır; Futures onu elle açılmış sanmaz
+# 9) sahipsiz pozisyon: kayıt kaybolduysa bu masa kendi emrini tanır ve kapatır
 X = B["x"]
 T._W.update(R={**T.blank(), "start": 1}, t=None, orph=0.0)
 CLOCK["t"] += 5
 chk(T.mine(D, "SOL", X.pos["SOL"]["ts"] - 10_000) and not T.mine(D, "SOL", X.pos["SOL"]["ts"] + 5000), "emir kimliğiyle tanınır")
-FC = {"real": True, "hand_sync": True, "coins": ["BTC"], "_held": []}
-FR = G._new(FC)
-G._ORPH.clear()
-G._orphans(D, FR, FC, D.positions())
-chk(not FR["pos"], "Futures bu masanın pozisyonunu almaz")
 T._W["R"] = None
 run({}, S, D, sec=120)
 chk("SOL" not in X.pos, "sahipsiz pozisyon kapatılır")
@@ -413,64 +404,9 @@ X.pos["ETH"] = {"n": 1, "avg": 3000, "m": 10, "lev": 3, "ts": int(time.time() * 
 run({}, S, D, sec=120)
 chk("ETH" in X.pos, "elle açılmış pozisyona dokunulmaz")
 
-# 10) Futures ile aynı hesap: Futures'ın bakiyesi, günlük sınırı ve başlangıcı bu masadan etkilenmez; aynı coin iki masada olmaz
-random.seed(5)
-FCFG = {**G.DEFAULT, "real": True, "real_budget": 40.0, "real_lev": 3, "max_loss": 15.0, "daily_loss_pct": 5, "coins": ["BTC", "ADA"], "_held": ["BTC"], "max_pos": 3, "risk_pct": 1.0, "_harvest": False}
-
-
-def duo(trial):
-    """Aynı fiyat yolunda Futures: Deneme masası açık ve kapalıyken. Dönen: her eşitlemede Futures kaydı."""
-    rnd = random.Random(7)
-    st, S, D = fresh(fund=50.0 + (60 if trial else 0), trade=40.0, on=trial, budget=60.0, lev=10, stop_pct=100)
-    X, F, DF = B["x"], G._new(FCFG), G._Desk()
-    G._W.update(R=F, cfg=FCFG)
-    out = []
-    st["levr"] = F
-    ports = []
-    for i in range(260):
-        if i % 15 == 3:
-            nextbar()
-            pick = {c: (rnd.choice((1, -1)), rnd.uniform(6, 20)) for c in rnd.sample(["ETH", "SOL", "HYPE", "XRP", "ZEC", "DOGE"] + (["BTC"] if i > 5 else []), 4)}
-            bb = bar(**pick)
-        else:
-            bb = None
-        if i == 5:
-            G._open(DF, F, FCFG, ("open", "BTC", 1, X.px["BTC"], X.px["BTC"] * .03, X.px["BTC"] * .5, "test"))
-        if i == 200:
-            S = {"deneme": {**S["deneme"], "on": False}}
-        for c in PX0:
-            if c != "BTC":
-                X.tick(c, X.px[c] * (1 + rnd.gauss(0, .004)))
-        X.tick("BTC", X.px["BTC"] * (1 + rnd.gauss(0, .0015)))
-        run(st, S, D, sec=10, bar=bb)
-        F["sync"] = int(time.time() * 1000)
-        G._sync(DF, F, FCFG)
-        ports.append(port.tick(st, {})["hold"])
-        out.append((round(F["eq"], 2), round(F["funded"], 2), round(F["day_eq"], 2), F["halt"], F["dead"], sorted(F["pos"])))
-    return out, X, ports, st, F
-
-
-o1, X1, p1, st1, F1 = duo(False)
-o2, X2, p2, st2, F2 = duo(True)
-tr = T._W["R"]["trades"]
-chk(len(tr) >= 12 and sum(t["pnl"] for t in tr) < -5, f"karşılaştırma anlamlı: Deneme {len(tr)} işlem, {sum(t['pnl'] for t in tr):.1f} USDT")
-dif = [(i, a, b) for i, (a, b) in enumerate(zip(o1, o2)) if abs(a[0] - b[0]) > .35 or abs(a[1] - b[1]) > .02 or a[3:] != b[3:]]
-chk(not dif, f"Futures aynı kalır: {len(dif)} fark, ilk {dif[:2]}")
-chk([l[2] for l in F1["log"]] == [l[2] for l in F2["log"]], f"Futures yatırma / çekme / zarar sanmaz {[l[2] for l in F2['log']]}")
-chk(p1 == p2 and not any(p2), "Deneme'nin zararı ve para giriş çıkışı portföy frenini tetiklemez")
-chk(all("BTC" != t["sym"] for t in tr) and any("eski sistemde açık" in l[2] for l in T._W["R"]["log"]) and "BTC" in X2.pos, "Futures'ın coinine girilmez")
-chk(abs(X2.eq() - F2["eq"]) < .05, f"kapanınca işlem hesabında yalnız Futures'ın parası kalır {X2.eq()} {F2['eq']}")
-# tersi: Deneme'nin coininde Futures açmaz
-st, S, D = fresh(fund=50, trade=40)
-run(st, S, D)
-nextbar()
-run(st, S, D, bar=bar(BTC=(1, 9)))
-F = G._new(FCFG)
-G._sync(D, F, FCFG)
-G._open(D, F, FCFG, ("open", "BTC", -1, 90000, 2700, 9000, "x"))
-chk("BTC" not in F["pos"] and "Atılım masasında açık" in F["log"][-1][2] and "BTC" in T._W["R"]["pos"], f"Futures Deneme'nin coinine girmez {F['log'][-1:]}")
+# 10) öteki masalarla ortaklık
 chk(gspot._fut_short({"denr": {"pos": {"SOL": {"side": -1}, "ETH": {"side": 1}}}}) == {"SOL-USDT"}, "Global spot, Deneme'nin kısasına ters düşmez")
-# kaldıraç kaydı ortak: Futures 3x'e çevirdikten sonra Deneme kendi kaldıracını yeniden yazar
+# kaldıraç kaydı iki masada ortak
 chk(G._Desk().lev_set is D.lev_set, "kaldıraç kaydı ortak")
 
 # 11) Global spot'ta elde olan coinde kısa açılmaz (ters pozisyon izni kapalıyken)
@@ -508,28 +444,20 @@ src = open(os.path.join(os.path.dirname(__file__), "..", "bot", "report.py"), en
 chk(src.count("_denr(state)") == 2 and '"denr": denr_' in src and "z=True" in src and src.count("denr_") == 3, "özet yalnız şifreli kutuya yazılır")
 
 # 14) 1.208.6: masa açık, para henüz gelmedi: gelen para bu masaya ayrılır; Futures ve Global spot bütçe tamamlarken almaz
-def sira(once):
-    """Fon boşken Atılım açılır, Futures'ın bütçesi de eksiktir; sonra Fon'a 19,2 gelir. once: hangi masa önce davranır."""
+def sira():
+    """Fon boşken Atılım açılır; sonra Fon'a 19,2 gelir."""
     st, S, D = fresh(fund=0.0, budget=20.0, start=7)
     T.prime(st, S)
     run(st, S, D, sec=30)
     w = T.WAIT["v"]
-    FC = {"real": True, "real_budget": 65.0, "max_loss": 45, "daily_loss_pct": 20, "coins": ["BTC"], "_held": [], "_harvest": False, "auto": True}
-    FR = G._new(FC); FR.update(funded=0.8, eq=0.2, sync=1, day=G._day(), day_eq=0.2, day_pl=0.0, trades=[{"ts": 1, "pnl": 0}])
-    B["x"].t = 0.2
     B["x"].f += 19.2  # Simya'dan geldi
     for i in range(20):
-        if once == "futures":
-            G._sync(D, FR, FC)
         run(st, S, D, sec=4)
-        if once != "futures":
-            G._sync(D, FR, FC)
         CLOCK["t"] += 10
-    return w, T._W["R"], FR, st, S, D
-for kim in ("futures", "atilim"):
-    w, R, FR, st, S, D = sira(kim)
-    chk(w == 20.0 and abs(R["funded"] - 19.2) < 1e-6 and R["filled"] and FR["funded"] < 1, f"gelen 19,2 Atılım'a gider, Futures almaz ({kim} önce) {w} {R['funded']} {FR['funded']}")
-    chk(abs(T.WAIT["v"] - 0.8) < 1e-6, f"eksik gelen bütçenin kalanı Atılım'a ayrılır ({T.WAIT['v']})")
+    return w, T._W["R"], st, S, D
+w, R, st, S, D = sira()
+chk(w == 20.0 and abs(R["funded"] - 19.2) < 1e-6 and R["filled"], f"gelen 19,2 Atılım'a gider {w} {R['funded']}")
+chk(abs(T.WAIT["v"] - 0.8) < 1e-6, f"eksik gelen bütçenin kalanı Atılım'a ayrılır ({T.WAIT['v']})")
 nextbar()
 run(st, S, D, bar=bar(BTC=(1, 9), SOL=(1, 8)))
 chk(set(B["x"].pos) == {"BTC", "SOL"}, f"19,2 USDT ile işlem açılabiliyor {list(B['x'].pos)}")
@@ -538,43 +466,21 @@ T.prime(st, {"deneme": {**S["deneme"], "on": False}}); chk(a == 20.0 and T.WAIT[
 T._W["R"]["dead"] = "x"; T._W["R"]["start"] = S["deneme"]["start"]; T.prime(st, S); chk(T.WAIT["v"] == 0.0, "durmuş masa para ayırmaz")
 R = T._W["R"]; R.update(dead="", mv={"way": "out", "amt": 5}, funded=5.0, filled=True); T.prime(st, {"deneme": {**S["deneme"], "start": 99}})
 chk(T.WAIT["v"] == 20.0, f"eski para dönerken yeniden açılırsa da ayrılır {T.WAIT['v']}")
-# Simya'nın SOL satışı İşlem hesabından geçerken Futures onu yatırma saymaz
-st, S, D = fresh(fund=0.0, on=False)
-FC = {"real": True, "real_budget": 1.0, "max_loss": 45, "daily_loss_pct": 20, "coins": ["BTC"], "_held": [], "_harvest": False, "auto": True}
-FR = G._new(FC); FR.update(funded=10.0, eq=10.0, avail=10.0, sync=1, day=G._day(), day_eq=10.0, day_pl=0.0, trades=[{"ts": 1, "pnl": 0}])
-B["x"].t = 10.0; G._sync(D, FR, FC)
-transfer.PASS["v"] = time.time() + 30; B["x"].t = 29.2; G._sync(D, FR, FC)
-chk(FR["eq"] == 10.0 and FR["funded"] == 10.0, f"geçen para Futures'a yazılmaz {FR['eq']} {FR['funded']}")
-transfer.PASS["v"] = 0.0; B["x"].t = 10.0; G._sync(D, FR, FC)
-chk(FR["eq"] == 10.0 and FR["funded"] == 10.0 and not any("çıkmış" in l[2] or "girmiş" in l[2] for l in FR["log"]), "geçtikten sonra kayıt aynı")
-
 st, S, D = fresh(fund=0.0); T.prime(st, S); T._W["R"].update(mv={"way": "out", "amt": 30.0, "st": "new"}, funded=30.0, filled=True)
 T.prime(st, {"deneme": {**S["deneme"], "on": False}}); chk(T.WAIT["v"] == 30.0, "dönüş planlanır planlanmaz ayrılır (Futures araya giremez)")
 T._W["R"].update(mv=None, funded=0.0, back=30.0, back_ts=0.0); gspot.FUNDRES["v"] = 40.0; transfer.FON_SEEN["USDT"] = (time.time(), 40.0)
 T.prime(st, {"deneme": {**S["deneme"], "on": False}}); chk(T.WAIT["v"] == 30.0, "geciken Global kaydı dönen paranın ayrılmasını silemez"); gspot.FUNDRES["v"] = 0.0; transfer.FON_SEEN.clear()
-# 15) 1.208.7: Atılım kapanınca / durunca Fon'a dönen parayı Futures almaz; kullanıcı Futures bütçesini değiştirirse alır
-def don(degis=False, cek=False, yeniden=False):
+# 15) 1.208.7: Atılım kapanınca Fon'a dönen para ayrılmış kalır; yeniden başlama da silmez
+import json
+def don(yeniden=False):
     st, S, D = fresh(fund=30.0, budget=30.0)
-    S["lev"] = {"real_budget": 65.0}
     T.prime(st, S); run(st, S, D)
     kapa = {**S, "deneme": {**S["deneme"], "on": False}}
     for _ in range(3): T.prime(st, kapa); run(st, kapa, D, sec=60)
     if yeniden: st = json.loads(json.dumps(st)); T._W.update(R=None, t=None); T.prime(st, kapa)
-    if degis: kapa = {**kapa, "lev": {"real_budget": 80.0}}
-    FC = {"real": True, "real_budget": 65.0, "max_loss": 45, "daily_loss_pct": 20, "coins": ["BTC"], "_held": [], "_harvest": False, "auto": True}
-    FR = G._new(FC); FR.update(funded=0.2, eq=0.2, sync=1, day=G._day(), day_eq=0.2, day_pl=0.0, trades=[{"ts": 1, "pnl": 0}])
-    B["x"].t = 0.2
-    if cek:
-        B["x"].f = 0.0
-        for _ in range(5): CLOCK["t"] += 160; D.ex.funding("USDT"); T.prime(st, kapa)
-        B["x"].f = 12.0  # parayı başka yere gönderdi, sonra Futures için 12 geldi
-    for _ in range(3): T.prime(st, kapa); G._sync(D, FR, FC); CLOCK["t"] += 10
-    return FR["funded"], B["x"].f
-import json
-a = don(); chk(a[0] < 1 and abs(a[1] - 30) < 1e-6, f"dönen para Fon'da kalır {a}")
-a = don(yeniden=True); chk(a[0] < 1 and abs(a[1] - 30) < 1e-6, f"bot yeniden başlasa da kalır {a}")
-a = don(degis=True); chk(a[0] > 30, f"Futures bütçesi değişince Futures alabilir {a}")
-a = don(cek=True); chk(a[0] > 12 and a[1] < 1, f"kullanıcı parayı götürdüyse sonraki para engellenmez {a}")
+    return T.WAIT["v"], B["x"].f
+for y in (False, True):
+    a = don(y); chk(abs(a[0] - 30) < 1e-6 and abs(a[1] - 30) < 1e-6, f"dönen para Fon'da, ayrılmış {y} {a}")
 
 # 16) 1.209.1: ayrılan tutar tek / kısa süreli eksik okumayla silinmez; gerçekten gittiyse serbest kalır
 def oku(st, S, seri, ara=45):

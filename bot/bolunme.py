@@ -6,11 +6,9 @@ oranla bölünür ya da çarpılır (aşağı yuvarlanır), bekleyen kâr al / z
 kalır. Bu modül olayları OKX'in herkese açık uç noktasından okur (GET /api/v5/public/corporate-actions, IP başına 2 sn'de
 1 istek) ve fiyat çarpanını (k) verir: fiyat ×k, miktar ÷k. İleri bölünmede k < 1, ters bölünmede k > 1.
 
-Sinyal motoru (kaldirac) ve gerçek masa (kaldirac_gercek) bunu kullanır: ayarlama bitene kadar eski fiyattan stop
-kurulmaz ve fiyat sıçraması zarar durdur / kâr al sayılmaz; bitince giriş, stop ve hedef aynı oranla ayarlanır.
+Hisse masası (deneme_h) bunu kullanır: bölünme yakınken yeni işlem açmaz, açık işlemi bölünmeden önce kapatır.
 Emir vermez, hesaba dokunmaz; yalnız okur."""
 import calendar
-import math
 import threading
 import time
 
@@ -119,88 +117,3 @@ def watch(coins, force=False):
         _TH["t"] = threading.Thread(target=_bg, args=(due, force), daemon=True)
         _TH["t"].start()
 
-
-def pending(ev, since, done, now=None):
-    """`since` (ms) anında açılmış pozisyonu etkileyen, henüz uygulanmamış ilk bölünme: olay o pozisyondan sonra ve
-    başladı ya da başlamak üzere (ayarlama sürüyor ya da saatine EARLY sn kaldı). Yoksa None."""
-    now = now if now is not None else time.time() * 1000
-    for e in ev or []:
-        if e["id"] in (done or []) or e["at"] <= since or now - e["at"] > KEEP * 1000:
-            continue
-        if e["st"] in BUSY or e["st"] == "COMPLETED" or now >= e["at"] - EARLY * 1000:
-            return e
-    return None
-
-
-def waiting(e, now=None, jump=False):
-    """Bu olay için ayarlama beklenir mi: ayarlama sürüyor, saatinden bu yana HOLD dolmadı ya da (jump) saatine
-    EARLY sn kala fiyat / miktar sıçradı."""
-    now = now if now is not None else time.time() * 1000
-    if now >= e["at"] + HOLD * 1000:
-        return False  # 1.202.0: olay kaydı "sürüyor"da takılı kalsa da pozisyon süresiz stopsuz beklemez
-    return now >= e["at"] - (EARLY * 1000 if jump or e["st"] in BUSY else 0)
-
-
-def level(r, k):
-    """Fiyat oranı r (şimdiki / son görülen) bölünmenin yeni düzeyine geçildiğini mi gösteriyor: k'ya yakın ve 1'den çok k'ya
-    yakın (5:4 gibi küçük oranlarda da ayırır). Son görülen fiyat beklerken de tazelenir: olağan sürüklenme sıçrama sayılmaz."""
-    return near(r, k) and abs(math.log(r / k)) < abs(math.log(r))
-
-
-def near(r, k, tol=1.3):
-    return r > 0 and k > 0 and abs(math.log(r / k)) < math.log(tol)
-
-
-def fits(n_new, n_old, k, lot):
-    """Borsadaki yeni miktar bölünmenin beklediği miktar mı (eski ÷ k, borsanın adımına aşağı yuvarlanmış)?"""
-    if not n_new or not n_old or not k:
-        return False
-    exp = n_old / k
-    lot = lot or 0
-    fl = math.floor(exp / lot + 1e-9) * lot if lot > 0 else exp
-    return abs(n_new - fl) <= max(lot * 0.5, 1e-9) or abs(n_new / exp - 1) < 0.02
-
-
-def snap(r):
-    """Gözlenen oranı en yakın basit kesre yuvarlar (2:1, 3:2, 1:8 ...); %3'ten yakın kesir yoksa olduğu gibi."""
-    best = None
-    for a in range(1, 51):
-        for b in range(1, 51):
-            q = a / b
-            d = abs(math.log(r / q))
-            if a != b and d < math.log(1.03) and (best is None or d < best[0]):
-                best = (d, q)
-    return best[1] if best else r
-
-
-def double(r, q):
-    """OKX'e sorulamadığında: fiyat (r) ve miktar (q = eski / yeni) aynı oranla ve büyük ölçüde değiştiyse bölünmedir
-    (elle ekleme / kısmi tasfiye fiyatı böyle oynatmaz)."""
-    return (r > JUMP or r < 1 / JUMP) and near(r, q, 1.15)
-
-
-def fix_rows(c, rows):
-    """Bilinen bölünmeden önceki mumlar borsada ayarlanmamışsa (bölünme anında fiyat k kat sıçrıyor) aynı oranla
-    ayarlanır: kırılım, ortalama ve ATR yeni fiyat düzeyiyle hesaplansın. Ayarlanmışsa dokunulmaz. Yalnız önbellek."""
-    with _LOCK:
-        x = _C.get(c)
-    if not rows or not x or not x["ok"]:
-        return rows
-    for e in x["ev"]:
-        i = next((j for j, r in enumerate(rows) if r[0] >= e["at"]), None)
-        if not i:
-            continue  # olay mumların dışında (ya da en başında)
-        q = rows[i][3] / rows[i - 1][3] if rows[i - 1][3] and rows[i][3] else 1.0
-        if abs(math.log(q / e["k"])) < abs(math.log(q)):  # sıçrama k'ya 1'den yakın: ayarlanmamış
-            k = e["k"]
-            rows = [(r[0], r[1] * k, r[2] * k, r[3] * k, r[4] / k) for r in rows[:i]] + list(rows[i:])
-    return rows
-
-
-def scale_engine(p, k):
-    """Sinyal motorundaki pozisyonu bölünmeye göre ayarlar (fiyatlar ×k, miktar ÷k; değer ve teminat aynı)."""
-    for f in ("entry", "now", "stop", "tp", "liq", "atr"):
-        if p.get(f):
-            p[f] = float(p[f]) * k
-    if p.get("qty"):
-        p["qty"] = float(p["qty"]) / k

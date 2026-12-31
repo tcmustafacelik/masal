@@ -57,68 +57,6 @@ chk(i < j and "startup_failure" in Y[j:], "bekleyen yoksa eski yol sürer")
 D = json.loads(rd("docs/en.json"))
 chk("{0} coini izliyor ama yeni alım yapmıyor; eldeki coinler kurallarıyla satılır." in D, "sayılı yeni yazılar İngilizcede kalıp olarak bulunur")
 
-# 1.208.2: para masadan çıkınca zarar sınırı kalan paraya göre
-from bot import kaldirac_gercek as K
-def lim(loss=2.0, want=20, ml=70, **k):
-    r = K._new({}); r.update(k)
-    fl, li = K._loss_floor(r, {"max_loss": ml, "real_budget": want, "_harvest": False, "auto": True}, loss)
-    return round(li, 3), round(loss - fl, 3), loss <= fl
-Z = dict(funded=1.0, taken=3.5, realized=2.0, peak=2.0)
-chk(lim(eq=.2, **Z) == (.14, .14, False), "kayıt sıfırın altında, masada kırıntı: sınır onun %70'i, masa durmaz")
-chk(lim(eq=10.0, **Z) == (3.5, 3.5, False) and lim(eq=2.0, **Z)[0] == 1.4, "sınır masadaki paranın %70'ini aşmaz")
-chk(lim(loss=-6.0, ml=700, eq=2.0, **Z)[2] is True, "paranın %70'i kaybedilince durur")
-chk(lim(loss=0.0, eq=0.0, **Z)[2] is False, "boş masa yanlışlıkla durmaz")
-N = dict(funded=100.0, taken=0.0, realized=0.0, peak=0.0)
-chk(lim(loss=0.0, want=100, eq=100.0, **N) == (70, 70, False) and lim(loss=-70.0, want=100, eq=30.0, **N)[2] is True, "olağan masada kural değişmedi")
-
-# 1.208.3: bağımsız denetimin bulguları
-Q = dict(funded=0.0, peak=0.0, realized=0.0, taken=0.0)
-chk(lim(loss=-8.0, want=100, eq=3.0, fund_try={"eq": 0}, **Q)[2] is False, "yanıtı beklenen bütçe aktarımında masa yanlışlıkla durmaz")
-chk(lim(loss=-8.0, want=100, eq=3.0, pos={"BTC": {"hand": True}}, **Q)[2] is False, "elle pozisyon varken eski kural")
-
-class Desk:
-    def __init__(s, eq): s.eq, s.kapat = eq, []; s.ex = s
-    def balance(s): return s.eq, s.eq
-    def positions(s): return {"BTC": {"pos": "1", "avgPx": "100", "markPx": "90", "last": "90", "upl": "-10", "margin": "30", "mgnMode": "isolated"}}
-    def close(s, c, side): s.kapat.append(c)
-    def funding(s, c): return 0.0
-    def __getattr__(s, k): return lambda *a, **kw: True
-import time as _t
-def masa():
-    r = K._new({}); r.update(funded=100.0, eq=90.0, day=K._day(), day_eq=100.0, day_pl=0.0, sync=1, realized=0.0, pl_prev=-10.0, trades=[{"ts": 1, "pnl": 0}],
-        pos={"BTC": {"side": 1, "ts": 1, "entry": 100.0, "now": 90.0, "qty": 1, "contracts": 1, "margin": 30.0, "stop": 80.0, "tp": 130.0, "upl": -10.0, "prot": True, "stop_chk": _t.time()}})
-    return r
-C = {"real": True, "real_budget": 100.0, "max_loss": 70, "daily_loss_pct": 50, "coins": ["BTC"], "_harvest": False, "auto": True}
-r, d = masa(), Desk(0.0)
-K._sync(d, r, C); r["bal_ok"] = r["bal_ok"] if r.get("bal_ok") else 0; K._sync(d, r, C)
-chk(r["funded"] == 100.0 and r["eq"] == 90.0 and not r["dead"] and not d.kapat, "pozisyon açıkken gelen 0 bakiye çekim sayılmaz, pozisyon kapanmaz")
-chk(r["avail"] == 0.0, "bakiye bilinmiyorken yeni işlem açılmaz")
-r["zero_pos"] = 1; K._sync(d, r, C)
-chk(r["funded"] == 100.0 and not d.kapat and r.get("zero_told") and "zero_ts" not in r, "uzun sürse de kabul edilmez, bir kez haber verilir")
-d.eq = 90.0; K._sync(d, r, C)
-chk(r["funded"] == 100.0 and not r["dead"] and "zero_ts" not in r and r["avail"] == 90.0, "sonraki doğru okumada masa kaldığı yerden sürer")
-# bakiye hiç gelmezken zarar büyürse toplam ve günlük sınır yine zamanında çalışır, taban şişmez
-def duser(gun):
-    r, d = masa(), Desk(0.0); c = {**C, "daily_loss_pct": gun}
-    x = d.positions()["BTC"]; d.positions = lambda: {"BTC": x}
-    for z in range(10, 100):
-        x["upl"] = str(-z); K._sync(d, r, c)
-        if d.kapat: return z, r["funded"]
-    return None, r["funded"]
-chk(duser(999) == (70, 100.0), "bakiye gelmezken toplam zarar sınırı 70'te çalışır")
-chk(duser(20) == (20, 100.0), "bakiye gelmezken günlük sınır 20'de çalışır")
-r["zero_ts"] = 1
-r, d = masa(), Desk(0.0); d.positions = lambda: {}; r.update(pos={}, realized=0.0, pl_prev=0.0, eq=100.0)
-K._sync(d, r, C); chk(r["funded"] == 100.0, "pozisyon yokken tek 0 okuma hemen kabul edilmez")
-r["zero_ts"] = 1; K._sync(d, r, C); chk(r["funded"] == 0.0 and not r["dead"], "1 dakika 0 kalırsa çekilmiş sayılır, masa zarardan durmaz")
-
-# bakiye uzun süre gelmezken stop pozisyonu kapatırsa 1 dk'lık süre o anda başlar (yanlış "MASA DURDU" yok)
-r, d = masa(), Desk(0.0); K._sync(d, r, C); r["zero_pos"] = 1; K._sync(d, r, C)
-d.positions = lambda: {}; d.last_closed = lambda c: {"uTime": str(int(_t.time() * 1000) + 9), "realizedPnl": "-20", "closeAvgPx": "80", "type": "2"}
-K._sync(d, r, C); K._sync(d, r, C)
-chk("BTC" not in r["pos"] and not r["dead"] and r["funded"] == 100.0, f"stop kapanışından sonra masa yanlışlıkla durmaz {r['dead']}")
-d.eq = 80.0; K._sync(d, r, C); chk(r["eq"] == 80.0 and not r["dead"], "bakiye gelince sürer")
-
 # iş akışının son adımı: gerçek betik, sahte curl ile
 import tempfile, textwrap
 adim = textwrap.dedent(Y[Y.index("        run: |\n", Y.index("name: Sonraki oturumu başlat")) + len("        run: |\n"):])

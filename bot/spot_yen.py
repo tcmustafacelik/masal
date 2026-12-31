@@ -10,7 +10,7 @@ Geçmişe uydurmayı önleyen şartlar (HEPSİ gerekir; diğer yenileyicilerle a
   - en büyük düşüş %25'i geçmez, en az 30 satış var (üç beş işlemin şansı sayılmaz).
 Birden çok ayar sağlıyorsa kötü yarısı en yüksek olan adaydır. Tür açıkken şimdiki ayar hâlâ sağlıyorsa yalnız aday
 ondan AÇIKÇA iyiyse değiştirilir (kötü yarısı en az 3 puan yüksek, toplamı düşük değil, en büyük düşüşü en fazla 10 puan
-kötü: kural_yen ile aynı eşik); fark azsa dokunulmaz.
+kötü: global_yen ile aynı eşik); fark azsa dokunulmaz.
 
 Kapı (tek yer: settings.apply): spot.yen açıkken (varsayılan), strateji Kademeli ve parite TL ya da USDT iken yenileyici
 yönetir. Spot aynı anda tek paritede işlem yapar (ayarlardaki "quote"); kapıyı ve dört kuralı (adım, kademe kârı, zarar
@@ -710,7 +710,7 @@ def _stable(R, k):
 
 def better(v, cu):
     """Aday (v) şimdikinden (cu) AÇIKÇA iyi mi: kötü yarısı en az BETTER_LOW puan yüksek, toplamı düşük değil, en büyük
-    düşüşü en fazla BETTER_DD puan kötü (kural_yen ile aynı eşik)."""
+    düşüşü en fazla BETTER_DD puan kötü (global_yen ile aynı eşik)."""
     return min(v[1], v[2]) >= min(cu[1], cu[2]) + BETTER_LOW and v[0] >= cu[0] and v[3] <= cu[3] + BETTER_DD
 
 

@@ -49,21 +49,6 @@ def build(state, spot_eq_tl=None, spot_pos=0, now_ms=None, S=None):
         gs = (S or {}).get("gspot") if isinstance(S, dict) else None
         if isinstance(gs, dict) and gs.get("on", True) is not False and not gs.get("real") and not G.get("halt"):
             lines[-1] += " · yeni alım kapalı"  # yenileyici kapalı tutuyor (settings.apply etkin real'i kapattı)
-    R = state.get("levr") or {}
-    if R.get("pos"):  # eski Futures: yalnız kalan açık işlem varken
-        n, s = _closed(R.get("trades"), since)
-        pos = R.get("pos") or {}
-        lv = (S or {}).get("lev") if isinstance(S, dict) else None
-        gate = " · yalnız kapanışı bekleniyor" if isinstance(lv, dict) and lv.get("hold") and not R.get("dead") else ""  # gerçek kapı (settings/run)
-        lines.append(f"Eski Futures {_u(float(R.get('eq') or 0))} USDT" + (f" · {n} kapanış {_sg(s)}" if n else "") + gate)
-        n_tr += n
-        n_pos += len(pos)
-        if R.get("dead"):
-            warn.append(f"Eski Futures durdu: {R['dead']}")
-        elif R.get("halt"):
-            warn.append("Eski Futures bugün durdu (günlük zarar sınırı)")
-        elif R.get("err"):
-            warn.append(f"Eski Futures hata: {str(R['err'])[:60]}")
     for dk, ad in (("denr", "Atılım"), ("denh", "Atılım · Hisse")):
         E = state.get(dk) or {}
         if E and (E.get("funded") or E.get("pos")):

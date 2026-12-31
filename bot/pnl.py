@@ -116,13 +116,8 @@ def _hisse_syms(state):
     h = state.get("hsec") if isinstance(state.get("hsec"), dict) else {}
     out = set(h.get("all") or [])
     try:
-        from . import kaldirac_gercek
-        out |= set(kaldirac_gercek.HISSE or [])
-    except Exception:
-        pass
-    try:
-        from . import kaldirac
-        out |= set(kaldirac.HISSE or [])
+        from . import alkac_olc
+        out |= {x.split("-")[0] for x in alkac_olc.HISSE}
     except Exception:
         pass
     return out

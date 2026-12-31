@@ -4,7 +4,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from bot import settings, kaldirac, transfer, meme_gercek, pnl, port, config
+from bot import settings, transfer, meme_gercek, pnl, port, config
 
 ok, bad = 0, []
 
@@ -22,7 +22,6 @@ def chk(c, n):
 print("1. Futures varsayılanları")
 chk(settings.DEFAULTS["lev"]["lad_on"] is True, "ayar varsayılanı lad_on açık (1.185.0)")
 chk(settings.DEFAULTS["lev"]["cross_ok"] is False, "ayar varsayılanı cross_ok kapalı")
-chk(kaldirac.DEFAULT["lad_on"] is True, "motor varsayılanı lad_on açık (1.185.0)")
 chk(config.CROSS_OK is False, "config.CROSS_OK varsayılan kapalı")
 s = settings._merge(settings.DEFAULTS, {"lev": {"lad_on": False, "cross_ok": True}})
 chk(s["lev"]["lad_on"] is False and s["lev"]["cross_ok"] is True, "kullanıcının seçimi ayarı ezmez")

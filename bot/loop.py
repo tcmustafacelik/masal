@@ -329,14 +329,12 @@ def flush_desks():
         from . import atilim, dust, kaldirac_gercek, meme_gercek, transfer
         transfer.quiesce()
         dust.quiesce()
-        a, b = kaldirac_gercek.quiesce(), meme_gercek.quiesce()
-        d = atilim.quiesce()  # Futures'tan sonra: kilit ortak
+        kaldirac_gercek.quiesce()
+        b, d = meme_gercek.quiesce(), atilim.quiesce()
         st = run.load_state()
         if st.get("xfer") is not None:
             q = transfer._NoteQ()
             transfer._merge_jobs(st["xfer"], q)
-        if a is not None:
-            st["levr"] = a
         if b is not None:
             st["memer"] = b
         st.update({k: v for k, v in d.items() if v is not None})
@@ -466,7 +464,7 @@ def main():
                 ok = sh("git", "checkout", sha, "--", "bot").returncode == 0
                 sh("git", "reset", "-q", "bot")
                 # yeni kod açılabiliyor mu? açılamıyorsa eski kodla devam (bozuk gönderim botu kilitlemesin)
-                if ok and sh(sys.executable, "-c", "import bot.loop, bot.run, bot.transfer, bot.dust, bot.money, bot.kaldirac, bot.kaldirac_gercek, bot.deneme, bot.deneme_h, bot.atilim, bot.gspot, bot.meme, bot.meme_gercek, bot.meme_aktar, bot.baskatip, bot.global_yen, bot.spot_yen, bot.kurallar, bot.hata, bot.nabiz", timeout=120).returncode == 0:
+                if ok and sh(sys.executable, "-c", "import bot.loop, bot.run, bot.transfer, bot.dust, bot.money, bot.kaldirac_gercek, bot.deneme, bot.deneme_h, bot.atilim, bot.gspot, bot.meme, bot.meme_gercek, bot.meme_aktar, bot.baskatip, bot.global_yen, bot.spot_yen, bot.kurallar, bot.hata, bot.nabiz", timeout=120).returncode == 0:
                     try:
                         flush_desks()
                         push_data(wait=True)

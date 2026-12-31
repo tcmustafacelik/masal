@@ -67,16 +67,6 @@ function dnView(v) {
     dnRadar();
     DN_T = setInterval(() => { dnCandles(); dnRadar(); }, 2500);
 }
-function dnOldH() {
-    const P = (S?.levr?.positions || []).filter((p) => isStk(p.sym) === (DNX === 'h'));
-    if (!P.length)
-        return '';
-    return `<h2 class="mh">${ic('i-clock')}Eski sistemden kalan<span class="hsum">yalnız kapanışı beklenir</span></h2><div class="card list gpos" data-al="1">${P.map(p => {
-        const px = (v) => nf(v, v >= 100 ? 2 : 4), busy = p.closing || (DESK_BUSY['lev:' + p.sym] && Date.now() - DESK_BUSY['lev:' + p.sym] < 60000);
-        return `<div class="swr${busy ? ' busy' : ''}" data-i="o:${escH(p.sym)}"><button class="swb" type="button" data-desk="lev" data-sym="${escH(p.sym)}">${ic('i-sell')}${busy ? 'Kapanıyor' : 'Kapat'}</button><div class="row pos swc">${cico(p.sym + '-USDT')}<div class="mid"><b><span class="sy">${escH(p.sym)}</span><i class="kd ${p.side === 'UZUN' ? 'lu' : 'ls'}">${p.side} ${p.lev || ''}x</i></b><span>Giriş ${px(+p.entry)} → şimdi ${px(+p.now)}<br>${ago(p.ts)} açıldı · Stop ${px(+p.stop)} · Hedef ${px(+p.tp)}</span></div><div class="end"><b>${U((+p.margin || 0) + (+p.pnl || 0), 2)}</b><span class="pill ${cls(zc(+p.pnl)) || 'z'}"><i>${p.pnl >= 0 ? '▲' : '▼'}</i>${U(Math.abs(+p.pnl || 0), 2)}</span>${busy ? '<span class="sellst"><i class="spn"></i>Kapanıyor</span>' : ''}</div></div></div>`;
-    }).join('')}</div>
-    <p class="hint" style="margin:6px 2px 0">Bu işlem kaldırılan eski Futures sisteminindi. Stopu borsada durur; süresi dolunca ya da stopa / hedefe değince kapanır. Hemen kapatmak için satırı sola kaydır.</p>`;
-}
 function dnDirty() {
     if (!DN_D)
         return false;
@@ -100,7 +90,7 @@ function dnDraw() {
         DN_D = { lev: s.lev, stop_pct: s.stop_pct, brk: s.brk, vwap: s.vwap, fund: s.fund, lev_auto: s.lev_auto };
         DN_B = +s.budget > 0 ? String(s.budget).replace('.', ',') : '';
     }
-    setH(box, dnTopH(ed) + dnOldH());
+    setH(box, dnTopH(ed));
     if (setH(form, ed ? dnFormH() : '')) {
         const i = document.getElementById('dnAmt');
         if (i) {
@@ -201,8 +191,6 @@ function dnRadNo(c, side, x) {
     const A = S, H = A?.haber, r = dnR(), P = r?.positions || [], s = dnSet(), p = DN_SP[c];
     if (DNX === 'h' && hsShut())
         return hsHoliday() ? 'ABD borsası tatilde' : 'ABD borsası kapalı';
-    if ((A?.levr?.positions || []).some((p) => p.sym === c))
-        return 'eski sistemde açık';
     if (banAll(kmSt()).includes(banKey(c)))
         return 'kara listede';
     if (H && H.mode !== 'uyari' && (H.bans || []).some((b) => b?.sym === c))

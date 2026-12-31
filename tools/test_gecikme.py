@@ -2,7 +2,7 @@
 ve sahte yatırma olmaz (Simya `_sync`, `_sell`, `_buy`; Futures `_sync`). Kurgu rakamlar. python3 tools/test_gecikme.py"""
 import copy, os, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from bot import kaldirac_gercek as K, meme_gercek as M
+from bot import meme_gercek as M
 
 ok, bad = 0, []
 def chk(c, n):
@@ -116,23 +116,5 @@ SOLB[0] = .5; R = desk(3000, 3.0, 90_000, ui=0.0, add_ts=1, closing="zarar kes",
 M._buy(None, R, ["buy", MINT, "X", "elle", {"usd": 10, "id": "a1"}], cfg)
 chk(P(R).get("adds") == 1 and not P(R).get("closing") and not P(R).get("rest"), f"ekleme eski satış işaretini siler {P(R)}")
 SOLB[0] = .05
-# 7) Futures: ekleme / kademe satışından hemen sonra eski liste; sonra gerçek değişiklik yine görülür
-class Desk:
-    n = 1.0
-    def balance(s): return 90.0, 90.0
-    def positions(s): return {"BTC": {"pos": str(s.n), "avgPx": "100", "markPx": "90", "last": "90", "upl": "-10", "margin": "30", "mgnMode": "isolated"}}
-    def funding(s, c): return 0.0
-    def specs(s): return {"BTC-USDT-SWAP": {"lotSz": 1.0, "minSz": 1.0, "ctVal": 1.0}}
-    def __getattr__(s, k): return lambda *a, **kw: True
-C = {"real": True, "real_budget": 100.0, "max_loss": 70, "daily_loss_pct": 50, "coins": ["BTC"], "_harvest": False, "auto": True}
-def vadeli(ct, live, **k):
-    r, d = K._new({}), Desk(); d.ex, d.n = d, live
-    r.update(funded=100.0, eq=90.0, day=K._day(), day_eq=100.0, day_pl=0.0, sync=1, realized=0.0, pl_prev=-10.0, trades=[{"ts": 1, "pnl": 0}],
-             pos={"BTC": {"side": 1, "ts": 1, "entry": 100.0, "now": 90.0, "qty": ct, "contracts": ct, "margin": 30.0, "stop": 80.0, "tp": 130.0, "upl": -10.0, "stop_chk": time.time(), **k}})
-    K._sync(d, r, C); return r
-r = vadeli(2.0, 1.0, add_ts=now()); chk(r["pos"]["BTC"]["contracts"] == 2.0 and r["realized"] == 0 and len(r["trades"]) == 1, "eklemeden hemen sonra küçülme sayılmaz")
-r = vadeli(2.0, 1.0, add_ts=now() - 20000); chk(r["pos"]["BTC"]["contracts"] == 1.0 and len(r["trades"]) == 2, "gerçek küçülme sonra görülür")
-r = vadeli(1.0, 2.0, red_ok=now()); chk(r["pos"]["BTC"]["contracts"] == 1.0, "kademe satışından hemen sonra ekleme sayılmaz")
-r = vadeli(1.0, 2.0, red_ok=now() - 20000); chk(r["pos"]["BTC"]["contracts"] == 2.0, "gerçek ekleme sonra görülür")
 M.time.sleep = uyku
 print("KALDI", bad); print(f"SONUÇ {ok} / {ok + len(bad)}"); sys.exit(1 if bad else 0)

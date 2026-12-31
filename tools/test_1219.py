@@ -8,7 +8,7 @@ bas = open(g["__file__"], encoding="utf-8").read().split("out = io.StringIO()")[
 with contextlib.redirect_stdout(io.StringIO()):
     exec(compile(bas, "test_1218_bas", "exec"), g)  # sahte OKX, saat ve futures döngüsü
 from bot import alkac, deneme as T, gspot, kaldirac_gercek as K, live as LV, okx
-CLOCK, B, ayar, yeni, tur, ac, algo, P = (g[k] for k in ("CLOCK", "B", "ayar", "yeni", "tur", "ac", "algo", "P"))
+CLOCK, B, ayar = (g[k] for k in ("CLOCK", "B", "ayar"))
 ok, bad = 0, []
 
 
@@ -343,11 +343,11 @@ with contextlib.redirect_stdout(out):
 
     rl = lambda c: {"sl": .022, "tp": .035}
 
-    def oyna(D, desk=K.ak_put, **k):
+    def oyna(D, desk=T._reprot, **k):
         R = {"log": [], "err": "", "pos": {"BTC": {"side": 1, "entry": 100., "now": 101., "stop": 95., "tp": 110., "lev": 3, "contracts": 5, **k}}}
         K.ak_moves(D, R, rl, lambda c, p: desk(D, R, c, p))
         return R, R["pos"]["BTC"]
-    for desk, ad in ((K.ak_put, "Futures"), (T._reprot, "Atılım")):
+    for desk, ad in ((T._reprot, "Atılım"),):
         D = masa([bot])
         R, p = oyna(D, desk)
         chk(yer(D) == [(97.8, 103.5)] and yakin(p["stop"], 97.8) and any("uygulandı" in x[2] for x in R["log"]), f"{ad}: eski stratejinin işlemi Al-kaç yerine taşınır")
@@ -384,19 +384,6 @@ with contextlib.redirect_stdout(out):
     D.ex.req, p["ak_next"] = asil, 0
     K.ak_moves(D, R, rl, lambda c, p: T._reprot(D, R, c, p))
     chk(yer(D) == [(97.8, 103.5)] and D.ex.bare == 0, "sonraki denemede kâr al da kurulur")
-
-    # 5) gerçek futures döngüsü: Al-kaç kapalıyken açılan işlem, açılınca taşınır; kapatınca kalır
-    S, st = ayar(d={"fut": False}), yeni()
-    tur(st, S, c={})
-    ac(st, S, 1200.0, "eski kural")
-    once = algo()
-    chk("ak_r" not in P(), "kapalıyken kural notu yok")
-    S["alkac"]["d"] = {}
-    tur(st, S, n=2)
-    chk(algo() == {"sl": 88020.0, "tp": 93150.0} and algo() != once, f"döngüde taşınır {algo()}")
-    S["alkac"]["d"] = {"fut": False}
-    tur(st, S, n=2)
-    chk(algo() == {"sl": 88020.0, "tp": 93150.0} and "ak_r" not in P(), "kapatınca borsadaki yer kalır, not silinir")
 
 # 6) Ayarlar iki cihazda
 JS = """const M=require(process.argv[1])(undefined,{masal_pw:'x'});

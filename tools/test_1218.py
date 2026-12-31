@@ -7,11 +7,9 @@ bas = open(os.path.join(KOK, "tools", "test_deneme.py"), encoding="utf-8").read(
 g = {"__file__": os.path.join(KOK, "tools", "test_deneme.py"), "__name__": "ortak"}
 with contextlib.redirect_stdout(io.StringIO()):
     exec(compile(bas, "test_deneme_bas", "exec"), g)  # sahte OKX ve saat
-from bot import alkac, deneme as T, httpcache, kaldirac as E, kaldirac_gercek as K, meme, settings
+from bot import alkac, deneme as T, httpcache, kaldirac_gercek as K, meme, settings
 CLOCK, B, CT = g["CLOCK"], g["B"], g["CT"]
 httpcache.get_json = lambda *a, **k: (_ for _ in ()).throw(OSError("ağ yok"))
-sys.path.insert(0, os.path.join(KOK, "tools"))
-import eski_ac
 ok, bad = 0, []
 
 
@@ -54,179 +52,18 @@ class Is:
 
 
 K.threading = types.SimpleNamespace(Thread=Is, Lock=K.threading.Lock)
-E.threading = types.SimpleNamespace(Thread=Is, Lock=E.threading.Lock)
 meme.threading = K.threading
-K._other = T.holds
-
-
-def isci():
-    """kaldirac_gercek._loop'un gerçek gövdesi: kuyruktaki olaylar + bir eşitleme."""
-    al, n = K._Q.get, []
-
-    def get(timeout=1):
-        try:
-            return al(block=False)
-        except queue.Empty:
-            n.append(1)
-            if len(n) > 1:
-                raise Dur()
-            raise
-    K._Q.get = get
-    try:
-        K._loop()
-    except Dur:
-        pass
-    finally:
-        K._Q.get = al
 
 
 def ayar(**ak):
     s = {"alkac": {"on": True, "fix": 1, "desk_fix": 1, "maker": False, "d": {}, "r": {}, **ak},
-         "lev": {**settings.DEFAULTS["lev"], **E.CORE, "on": True, "real": True, "real_budget": 50.0, "max_loss": 35.0, "coins": ["BTC"], "bank": 50},
          "deneme": {**settings.DEFAULTS["deneme"], "on": False}}
     alkac.fix(s)
     return s
 
 
-def yeni():
-    B["x"] = Okx(0.0, 100.0)
-    while not K._Q.empty():
-        K._Q.get_nowait()
-    for d in (K._LEV_SET, K._ORPH, K._SWEPT, K._GHOST):
-        d.clear()
-    K._W.update(R=None, cfg={}, t=None)
-    T._W.update(R=None, cfg=None, t=None)
-    E._SNAP.update(ts=0, px={}, c={}, bar=E.BAR)
-    E._TH.update(t=None, last=0.0, clast=0.0)
-    return {}
-
-
-def tur(st, S, sec=12, c=None, n=1):
-    for _ in range(n):
-        alkac.fix(S)
-        alkac.tick(st, S)
-        E._SNAP.update(ts=int(CLOCK["t"] * 1000), px=dict(B["x"].px), bar=E.BAR)
-        if c is not None:
-            E._SNAP["c"] = c
-        E.step(st, S)
-        lv = {**E.DEFAULT, **S["lev"], "hold": False}
-        K.step(st, S, lv)
-        isci()
-        K.step(st, S, lv)
-        CLOCK["t"] += sec
-
-
-algo = lambda c="BTC": dict(B["x"].algo.get(c) or {})
-P = lambda: K._W["R"]["pos"]["BTC"]
-
-
-def ac(st, S, atr, why, **k):
-    eski_ac.enter(st["lev"], "BTC", 1, {"atr": atr}, 90000.0, {**E.DEFAULT, **S["lev"], **k}, 3, int(CLOCK["t"] * 1000), why)
-    tur(st, S)
-
-
 out = io.StringIO()
 with contextlib.redirect_stdout(out):
-    # 1) kademesi satılmış, izi sürülmüş işlem: Al-kaç açılıp yalnız kâr hedefi değişince kilitli stop gevşemez
-    S, st = ayar(d={"fut": False}), yeni()
-    t0 = int(CLOCK["t"] * 1000) // 3600000 * 3600000
-    tur(st, S, c={"BTC": [(t0 - (300 - i) * 3600000, 90200 + i * 2, 89800 + i * 2, 90000 + i * 2, 10.0) for i in range(300)]})
-    ac(st, S, 400.0, "eski kural kırılım")
-    for px in (91700.0, 91800.0, 91900.0):
-        B["x"].px["BTC"] = px
-        tur(st, S)
-    iz = algo()["sl"]
-    chk(iz > P()["entry"] and P().get("trailed"), "düzenek: stop girişin üstüne taşındı")
-    S["alkac"]["d"] = {}
-    B["x"].px["BTC"] = 91500.0
-    tur(st, S, n=2)
-    S["alkac"]["r"] = {"fut": {"tp": 5}}
-    tur(st, S, n=2)
-    chk({k: algo().get(k) for k in ("sl", "tp")} == {"sl": iz, "tp": 94500.0} and P()["stop"] == iz, "Futures: kâr hedefi yenilenir, kilitli stop yerinde kalır")
-
-    # 2) Al-kaç işlemi masa kapalıyken iz sürdü; yeniden açılınca motorun stopu da gevşemez
-    S, st = ayar(r={"fut": {"tp": 10}}), yeni()
-    tur(st, S, c={})
-    ac(st, S, 1980.0, "Al-kaç kırılım", sl_atr=1, tp_atr=.10 / .022)
-    st["lev"]["positions"]["BTC"]["ak"] = True
-    tur(st, S)
-    S["alkac"]["d"] = {"fut": False}
-    S["lev"].update(sl_atr=1.5, auto=False)
-    for px in (94000., 95500., 96500.):
-        B["x"].px["BTC"] = px
-        tur(st, S)
-    iz = algo()["sl"]
-    S["alkac"]["d"], S["alkac"]["r"] = {}, {"fut": {"tp": 12}}
-    tur(st, S, n=2)
-    chk(iz > 90000 and algo()["sl"] == iz and st["lev"]["positions"]["BTC"]["stop"] >= iz - 1, "masa yeniden açılınca borsa ve motor stopu gevşemez")
-
-    # 2b) iz sürmüş işlemde kural daraltılıp sonra genişletilince stop kuralı izler
-    S, st = ayar(d={"fut": False}), yeni()
-    tur(st, S, c={})
-    ac(st, S, 1200.0, "eski kural")
-    B["x"].px["BTC"] = 91900.0
-    tur(st, S, n=2)
-    chk(P().get("trailed") and P()["stop"] < 90000, "düzenek: zararda duran iz süren stop")
-    S["alkac"]["d"] = {}
-    B["x"].px["BTC"] = 90500.0
-    tur(st, S, n=2)
-    yer = []
-    for x in (1, 5):
-        S["alkac"]["r"] = {"fut": {"sl": x}}
-        tur(st, S, n=2)
-        yer.append(algo()["sl"])
-    chk(yer == [89100.0, 85500.0], f"kural genişletilince borsa stopu izler {yer}")
-
-    # 2c) sahiplenilen pozisyonun yer tutucu stopu (= giriş) gerçek stop sayılmaz: ortalama değişince pozisyon kapatılmaz
-    S, st = ayar(), yeni()
-    tur(st, S, c={})
-    ac(st, S, 1980.0, "Al-kaç kırılım", sl_atr=1, tp_atr=.035 / .022)
-    st["lev"]["positions"]["BTC"]["ak"] = True
-    tur(st, S, n=2)
-    js = json.loads(json.dumps(st))
-    js["levr"].update(pos={}, opening={})
-    K._W.update(R=None, t=None)
-    st.clear()
-    st.update(js)
-    tur(st, S, n=2)
-    B["x"].algo.pop("BTC", None)
-    x = B["x"].pos["BTC"]
-    B["x"].px["BTC"], x["avg"], x["n"], x["m"] = 89000.0, 89500.0, x["n"] * 2, x["m"] * 2
-    CLOCK["t"] += 61
-    tur(st, S, n=6)
-    chk("BTC" in B["x"].pos and algo().get("sl", 9e9) < 89000, "sahiplenilen pozisyon kapatılmaz, stop fiyatın altına kurulur")
-
-    # 3) açılışla ilk eşitleme arasında kural değişti: koruma yine yenilenir; kural aynıysa emir oynamaz
-    S, st = ayar(), yeni()
-    tur(st, S, c={})
-    real, K.ak_moves = K.ak_moves, lambda *a: None
-    ac(st, S, 1980.0, "Al-kaç kırılım", sl_atr=1, tp_atr=.035 / .022)
-    K.ak_moves = real
-    chk(P().get("ak_r") == [0.022, 0.035], "açılış kuralı kayda yazılır")
-    tur(st, S, n=2)
-    chk(not any("Al-kaç kuralı" in x[2] for x in K._W["R"]["log"]), "kural aynıyken koruma oynatılmaz")
-    S, st = ayar(), yeni()
-    tur(st, S, c={})
-    K.ak_moves = lambda *a: None
-    ac(st, S, 1980.0, "Al-kaç kırılım", sl_atr=1, tp_atr=.035 / .022)
-    K.ak_moves = real
-    S["alkac"]["r"] = {"fut": {"sl": 1}}
-    tur(st, S, n=3)
-    chk(algo()["sl"] == 89100.0, "arada değişen kural borsaya geçer")
-
-    # 4) yenileme borsada kurulamadı: bağlantı gelince eski motor stopu değil masanın yeni stopu kurulur
-    S, st = ayar(d={"fut": False}), yeni()
-    tur(st, S, c={})
-    ac(st, S, 1350.0, "eski kural")
-    S["alkac"]["d"] = {}
-    tur(st, S, n=2)
-    S["alkac"]["r"] = {"fut": {"sl": 1}}
-    B["x"].fail["/api/v5/trade/order-algo"] = "drop"
-    tur(st, S)
-    B["x"].fail.clear()
-    tur(st, S, n=6)
-    chk(algo().get("sl") == 89100.0, "eksik stop yeni kuralın yerinden kurulur")
-
     # 5) kullanıcının aynı coindeki çapraz pozisyonunun stopu silinmez, masanın stopu da sayılmaz
     class Ex:
         def __init__(s, ps=False):
@@ -258,9 +95,9 @@ with contextlib.redirect_stdout(out):
     chk(set(D.ex.al) == {"ben", "yeni"}, "çift yön modunda ters yönün emri durur")
     D = masa(True)
     D.ex.req = lambda m, p, b=None, r=D.ex.req: (_ for _ in ()).throw(RuntimeError("51000: ret")) if b and "order-algo" in p and b["ordType"] == "oco" else r(m, p, b)
-    p = {"side": 1, "entry": 100., "now": 101., "stop": 97.8, "tp": 103.5, "lev": 3}
-    K._protect(D, {"err": "", "log": []}, "BTC", p)
-    chk(set(D.ex.al) == {"ben", "yeni"} and p.get("prot"), "hedefli koruma reddedilirse yalnız stop kurulur; ters yönün stopu masanınki sanılmaz")
+    p = {"side": 1, "entry": 100., "now": 101., "stop": 97.8, "tp": 103.5, "lev": 3, "ak_old": [97., 104.], "contracts": 5}
+    T._reprot(D, {"err": "", "log": []}, "BTC", p)
+    chk("ben" in D.ex.al, "hedefli koruma reddedilirken ters yönün stopuna dokunulmaz")
 
     D = masa()
     D.mm, D.lever, D.spec = {"BTC": "cross"}, lambda *a: None, {"BTC-USDT-SWAP": {"tickSz": .1, "lotSz": 1}}

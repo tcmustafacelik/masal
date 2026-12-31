@@ -134,7 +134,7 @@ l = L()
 y = spo(l)
 chk(l.n == 1 and "Spot: Al-kaç yeni alıma açık" in y and "ENGEL" not in y, f"Spot alır {y!r}")
 for l, st, w in ((L(oda=False), None, "Spot ENGEL ZZZ: masanın kullanım payı dolu"), (L(al=False), None, "Spot ENGEL ZZZ: alım kabul edilmedi"),
-                 (L(), {"levr": {"pos": {"ZZZ": {"side": -1}}}}, "Spot ENGEL ZZZ: ters pozisyon var"),
+                 (L(), {"denr": {"pos": {"ZZZ": {"side": -1}}}}, "Spot ENGEL ZZZ: ters pozisyon var"),
                  (L(cash=10.0), None, "kapalı · masada yeterli nakit yok"), (L(paused=True), None, "kapalı · masa duraklatıldı"),
                  (L(yen_hold=True), None, "kapalı · yenileyici kapalı tutuyor")):
     y = spo(l, st)

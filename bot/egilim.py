@@ -11,6 +11,8 @@ import math
 import threading
 import time
 
+from . import httpcache
+
 COINS = ("ADA", "AVAX", "BCH", "BNB", "BTC", "DOGE", "DOT", "ETH", "HYPE", "LINK", "LTC", "PEPE", "SOL", "SUI", "TRX", "WIF", "XRP", "ZEC")
 LOOK, VOL, COST = (40, 60, 90), 20, 0.001
 DAY = 86_400_000
@@ -92,16 +94,22 @@ def closed_day(now=None):
     return (int((now or time.time()) - LATE) // 86400) * DAY - DAY
 
 
+def _get(path):
+    d = httpcache.get_json("https://www.okx.com" + path, timeout=10, headers={"User-Agent": "masal/1.0"})
+    if d.get("code") != "0":
+        raise RuntimeError(d.get("msg"))
+    return d["data"]
+
+
 def _load(last, upto):
-    from . import kaldirac
     rows, fund, miss = {}, {}, []
     for c in COINS:
         try:
             i = f"{c}-USDT-SWAP"
-            r = kaldirac._get(f"/api/v5/market/candles?instId={i}&bar=1Dutc&limit=300")
+            r = _get(f"/api/v5/market/candles?instId={i}&bar=1Dutc&limit=300")
             r = sorted((int(x[0]), float(x[4])) for x in r if x[8] == "1" and int(x[0]) <= upto)
             time.sleep(0.15)
-            f = kaldirac._get(f"/api/v5/public/funding-rate-history?instId={i}&limit=100")
+            f = _get(f"/api/v5/public/funding-rate-history?instId={i}&limit=100")
             f = sorted((int(x["fundingTime"]), float(x.get("realizedRate") or x["fundingRate"])) for x in f)
             time.sleep(0.15)
             if not r or r[-1][0] != upto or (upto > last and (not f or f[0][0] > last + 2 * DAY)):

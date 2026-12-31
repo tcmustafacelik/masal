@@ -255,8 +255,8 @@ def _why_gspot(G, inst, rule):
 
 
 def _opp_short(state, coin):
-    """Futures veya Atılım bu coinde kısa mı? Al-kaç açıkken kayıtlı cross_ok bakılmaz."""
-    for key in ("levr", "lev", "denr"):
+    """Atılım bu coinde kısa mı? Al-kaç açıkken kayıtlı cross_ok bakılmaz."""
+    for key in ("denr",):
         pos = ((state or {}).get(key) or {}).get("pos") or ((state or {}).get(key) or {}).get("positions") or {}
         p = pos.get(coin) if isinstance(pos, dict) else None
         if isinstance(p, dict) and (p.get("side") or 0) < 0:
@@ -326,46 +326,3 @@ def gspot_acts(G, c, snap, base, can_buy, ts, state, avoid=()):
         held += 1
     return acts
 
-
-def lev(L, state, snap, px, ts, cfg):
-    """Kaldırılan eski Futures'tan kalan işlemin Al-kaç çıkışı (zarar / kâr / süre). Yeni işlem açmaz."""
-    from . import kaldirac
-    r_f = alkac.rule("fut", state)
-    r_h = alkac.rule("hisse", state)
-    since = alkac.since(state, "fut")
-    for c, p in list((L.get("positions") or {}).items()):
-        x = px.get(c)
-        if not x:
-            continue
-        if c in kaldirac.HISSE and kaldirac._split(L, c, p, x, ts):
-            continue  # bölünme ayarı sürerken sıçrama kâr ya da zarar sayılmaz
-        r = r_h if c in kaldirac.HISSE else r_f
-        side = p.get("side") or 1
-        entry = float(p.get("entry") or 0)
-        if entry <= 0:
-            continue
-        if p.get("hand_hold"):
-            stop = float(p.get("stop") or 0)
-            if stop and side * (x - stop) > 0:
-                p.pop("hand_hold", None)
-            else:
-                p["now"] = x
-                continue  # elle katılırken stop zaten geçmişti: hemen kapatılmaz
-        p["now"] = x
-        if p.get("ak"):
-            st = entry * (1 - side * r["sl"])  # kural değiştiyse ekran ve borsa (ak_moves) izler; iz sürerek sıkılaşmış stop gevşemez
-            if p.get("trailed") and side * (float(p.get("stop") or st) - st) > 0:
-                st = p["stop"]
-            else:
-                p.pop("trailed", None)
-            p["stop"], p["tp"] = st, entry * (1 + side * r["tp"])
-        move = side * (x / entry - 1)
-        why = ""
-        if move <= -r["sl"]:
-            why = "Al-kaç zarar"
-        elif move >= r["tp"]:
-            why = "Al-kaç kâr"
-        elif _age_h(p.get("ts"), since) >= r["hold_h"]:
-            why = "Al-kaç süre"
-        if why:
-            kaldirac._close(L, c, x, ts, why, cfg)

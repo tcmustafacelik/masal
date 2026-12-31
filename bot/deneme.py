@@ -192,26 +192,6 @@ def holds(c):
     return bool(R) and (c in R["pos"] or c in R["opening"])
 
 
-def share(live, pre=None):
-    """Futures eşitlemesi için (aynı kilit altında): (bu masanın değeri, boş parası, ara durumda mı, masanın coinleri çıkmış liste).
-    Masanın hiçbir şeyi yoksa None: Futures eskisi gibi çalışır. pre / live: bakiyeden hemen önce ve sonra okunan pozisyonlar;
-    bakiye o ikisinin arasındaki fiyatla ölçülmüştür, ortalaması alınır. Arada fiyat sıçradıysa okuma kullanılmaz."""
-    R = _W["R"]
-    if not active(R):
-        return None
-    out = {c: x for c, x in live.items() if not (holds(c) and (x.get("mgnMode") or "isolated") == "isolated")}
-    miss, jump = False, 0.0
-    for c, p in R["pos"].items():
-        x, y = live.get(c), (pre or {}).get(c)
-        if x and (x.get("mgnMode") or "isolated") == "isolated":
-            _mark(p, x)
-            jump += float((y or x).get("upl") or 0) - p["upl"]
-        else:
-            miss = True  # borsada kapanmış, sonucu henüz okunmadı
-    _refresh(R)
-    return R["eq"] + jump / 2, FREE["v"], bool(miss or abs(jump) > 0.4 or R["opening"] or (R["mv"] or {}).get("st") == "ask"), out
-
-
 def mine(D, c, since):
     """Bu coindeki pozisyonu bu masanın emri mi açtı (emir geçmişinden)? Futures onu "elle açılmış" sanıp almasın."""
     if not (_W["R"] or {}).get("start"):
@@ -344,11 +324,6 @@ def _split_out(D, R, now=None):
             _shut(D, R, c, "hisse bölünmesinden önce kapatıldı")
 
 
-def _fut_busy(c):
-    F = K._W["R"] or {}
-    return c in (F.get("pos") or {}) or c in (F.get("opening") or {})
-
-
 def _shut(D, R, c, why):
     p = R["pos"][c]
     p["closing"], p["close_try"] = p.get("closing") or why, time.time()
@@ -367,8 +342,7 @@ def _open(D, R, cfg, c, k, sg, live):
         return False  # elle kapatılan coin aynı mumda yeniden açılmaz
     name = "UZUN" if side > 0 else "KISA"
     hb, hw = haber.banned(f"{c}-USDT")
-    bad = (cfg["hold"] if cfg.get("hold") else "eski sistemde açık" if _fut_busy(c)
-           else "borsada bu coinde başka pozisyon var" if c in live else f"en fazla {SLOT} pozisyon" if len(R["pos"]) + len(R["opening"]) >= SLOT
+    bad = (cfg["hold"] if cfg.get("hold") else "borsada bu coinde başka pozisyon var" if c in live else f"en fazla {SLOT} pozisyon" if len(R["pos"]) + len(R["opening"]) >= SLOT
            else "kara listede" if config.banned("lev", c) else f"haber: {hw}" if hb
            else "Global spot'ta elde (ters pozisyon)" if side < 0 and c in cfg.get("spot", ()) else _stock_block(c))
     sp = None if bad else D.specs().get(f"{c}-USDT-SWAP")
@@ -413,7 +387,7 @@ def _open(D, R, cfg, c, k, sg, live):
     except Exception as e:
         if K._rejected(e):
             del R["opening"][c]
-            _note(R, "risk", f"{c} {name}: borsa emri almadı · {str(e)[:100]}")
+            _note(R, "risk", f"{c} {name}: borsa emri almadı · {K._say(e)[:160]}")
         else:
             w["ask"] = int(time.time() * 1000)
             _note(R, "risk", f"{c} {name}: emrin sonucu öğrenilemedi (bağlantı); borsadan doğrulanacak, emir iki kez verilmez")
@@ -704,7 +678,7 @@ def _orphans(D, R, live):
         return
     _W["orph"] = time.time()
     for c, x in live.items():
-        if c in COINS and not holds(c) and not _fut_busy(c) and (x.get("mgnMode") or "isolated") == "isolated" and mine(D, c, int(float(x.get("cTime") or 0)) - 10_000):
+        if c in COINS and not holds(c) and (x.get("mgnMode") or "isolated") == "isolated" and mine(D, c, int(float(x.get("cTime") or 0)) - 10_000):
             pos = float(x.get("pos") or 0)
             side = (1 if x["posSide"] == "long" else -1) if x.get("posSide") in ("long", "short") else (1 if pos > 0 else -1)
             _note(R, "risk", f"{c}: bu masanın açtığı pozisyon kayıtta yoktu; kapatılıyor")
@@ -985,8 +959,6 @@ def _manual_block(R, cfg, c, side, live, adding):
         return cfg["hold"]
     if c not in COINS:
         return f"bu {'hisse' if STOCK else 'coin'} {TITLE} listesinde değil"
-    if _fut_busy(c):
-        return "eski sistemde açık"
     if c in live and not adding:
         return "borsada bu coinde başka pozisyon var"
     if not adding and len(R["pos"]) + len(R["opening"]) >= SLOT:
@@ -1063,7 +1035,7 @@ def _manual_add(D, R, cfg, c, live):
     except Exception as e:
         if K._rejected(e):
             p.pop("add_chk", None)
-            _note(R, "risk", f"ENGEL {c} {name} (elle): borsa emri almadı · {str(e)[:100]}")
+            _note(R, "risk", f"ENGEL {c} {name} (elle): borsa emri almadı · {K._say(e)[:160]}")
         else:
             _note(R, "risk", f"{c} {name}: ekleme emrinin sonucu öğrenilemedi (bağlantı); borsadan doğrulanacak, emir iki kez verilmez")
         return

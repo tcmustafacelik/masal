@@ -1,6 +1,7 @@
 """Panel için özet dosyası: docs/data/summary.json"""
 import json
 import os
+import time
 
 from . import config, trend, vault
 from .engine import Portfolio
@@ -10,7 +11,7 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "summary.jso
 
 # Herkese açık özette gösterilmeyen ayarlar (para tutarları, cüzdan, kara liste, istekler): uygulama kilidi açınca
 # şifreli kutudaki tam ayarları kullanır
-BOT_VER = "1.229.2"
+BOT_VER = "1.230.0"
 _PRIVATE = {"deneme", "denemeh", "budget", "kasa", "real_total", "target", "xfer", "ban", "fav", "notify", "sell", "buy", "convert", "liquidate",
             "xfer_req", "xfer_cancel", "dust", "desk_cmd", "kural_req", "test_req", "clear", "clear_all", "topup"}
 _PRIVATE_SUB = {"lev": ("real_budget", "max_loss", "real", "real_reset", "cross_ok", "ret", "add_fold"),
@@ -115,14 +116,6 @@ def _xfer(state, S):
         return None
 
 
-def _lev(state):
-    try:
-        from . import kaldirac
-        return kaldirac.public(state)
-    except Exception:
-        return None
-
-
 def _gs(state, k):
     try:
         from . import gspot
@@ -168,12 +161,6 @@ def _krl(state):
 def _bkt(state):
     b = state.get("bkt")
     return {x: b.get(x) for x in ("am", "pm")} if isinstance(b, dict) else None
-
-
-def _eski(state):
-    """Kaldırılan eski Futures'tan kalan iş (yalnız var / para / yok; ad ve tutar yok). "yok" olunca eski motorun kodu silinebilir."""
-    R = state.get("levr") if isinstance(state.get("levr"), dict) else {}
-    return "var" if R.get("pos") or R.get("opening") else "para" if R and not R.get("son_ok") else "yok"
 
 
 def _simya_kapi(state):
@@ -244,12 +231,30 @@ def _egl(state):
         return None
 
 
+def _coins(done):
+    """Coin bazında kâr/zarar: kapanan işlem sayısı, kârlı olan, toplam gerçekleşen."""
+    by = {}
+    for t in done:
+        by.setdefault(t["sym"], []).append(t)
+    out = []
+    for c, L in by.items():
+        p = config.by_position(L)  # bir pozisyonun kademe satışları ve kapanışı tek işlem (1.192.2)
+        out.append({"inst": f"{c}-USDT", "sells": len(p), "w": sum(1 for v in p if v > 0), "realized": round(sum(p), 2)})
+    return out
+
+
 def _levr(state):
-    try:
-        from . import kaldirac_gercek
-        return kaldirac_gercek.public(state)
-    except Exception:
+    """1.228.0'da kaldırılan eski Futures / Hisse masasının kayıtlı sonucu: yalnız geçmiş ve toplamlar için (açık işlemi, parası yoktur)."""
+    R = state.get("levr")
+    if not isinstance(R, dict) or not R:
         return None
+    done = R.get("trades") or []
+    pos_pnl = config.by_position(done)  # kısmi satışlar ve kapanış: tek işlem
+    return {"on": False, "equity": 0.0, "funded": R.get("funded") or 0.0, "harvest": R.get("harvest") or 0.0, "pnl": round(R.get("realized") or 0.0, 2), "upl": 0.0,
+            "today": round((R.get("realized") or 0.0) - R["day_pl"], 2) if R.get("day_pl") is not None and R.get("day") == time.strftime("%Y-%m-%d", time.gmtime(time.time() + 3 * 3600)) else None,
+            "halt": "", "dead": "", "err": "", "sync": R.get("sync"), "positions": [], "trades": done[-40:][::-1], "log": (R.get("log") or [])[-40:][::-1],
+            "equity_series": (R.get("equity") or [])[-200:], "fav": config.top_earners(done), "closed": len(pos_pnl),
+            "win_rate": round(sum(1 for v in pos_pnl if v > 0) / len(pos_pnl) * 100) if pos_pnl else None, "coins": _coins(done)}
 
 
 def _kiyas(state, S, lv, G, F, M, D, P, H=None):
@@ -372,7 +377,7 @@ def build(state, S=None):
         "updated": state.get("updated"), "created": state.get("created"),
         "start_cash": config.START_CASH,
         "risk": config.RISK, "fee": config.FEE_RATE, "slippage": config.SLIPPAGE,
-        "universe": state.get("universe", []), "strategies": strategies, "settings": _no_viop_secret(S), "okx": state.get("okx"), "perf": state.get("perf"), "bot_ver": BOT_VER, "hsec": _hsec(state), "gyen": _gyen(state), "syen": _syen(state), "krl": _krl(state), "egl": _egl(state), "bkt": _bkt(state), "lev": _lev(state), "xfer": _xfer(state, S), "levr": _levr(state), "meme": _meme(state, S), "memer": _memer(state),
+        "universe": state.get("universe", []), "strategies": strategies, "settings": _no_viop_secret(S), "okx": state.get("okx"), "perf": state.get("perf"), "bot_ver": BOT_VER, "hsec": _hsec(state), "gyen": _gyen(state), "syen": _syen(state), "krl": _krl(state), "egl": _egl(state), "bkt": _bkt(state), "xfer": _xfer(state, S), "levr": _levr(state), "meme": _meme(state, S), "memer": _memer(state),
         "gspot": _gs(state, "gspot"), "gspotr": _gs(state, "gspotr"), "haber": _haber(), "piyasa": _piyasa(),
         "pnl": _pnl(state), "port": _port(state), "alkac": __import__("bot.alkac", fromlist=["public"]).public(state),
     }
@@ -384,25 +389,20 @@ def build(state, S=None):
         # Simya sinyal kaydı (token adresi, saat, elle istekler) ve Global aday listesi (gerçek masanın lotları, hedef
         # fiyatlar) da şifreli kutuya: açıkta yalnız sayaçlar kalır (misafirin "Canlı" bölümü)
         mm_, gs_ = out.pop("meme", None), out.pop("gspot", None)
-        # Futures sinyal çekirdeği (kasa, pozisyon, işlem, izleme listesi) levr gibi şifreli. Açıkta yalnız tarama
-        # sayacı kalır; kilit açılınca uygulama kutudaki tam lev'i kullanır (eski özet: lev zaten açıktaysa kutu boş, ekran bozulmaz)
-        lev_ = out.pop("lev", None)
         pnl_, port_ = out.pop("pnl", None), out.pop("port", None)  # 1.183.2: net defter ve portföy (bakiye) yalnız kutuda
         alk_ = state.get("alkac") if isinstance(state.get("alkac"), dict) else None
         if isinstance(mm_, dict):
             out["meme"] = {"stats": mm_.get("stats"), "golge": mm_.get("golge"), "liq": mm_.get("liq"), "yas": mm_.get("yas"), "kay": mm_.get("kay")}  # deneme sayacı: yalnız sayılar, token adı yok
         if isinstance(gs_, dict):
             out["gspot"] = {"warm": gs_.get("warm"), "uni": gs_.get("uni")}
-        if isinstance(lev_, dict):
-            out["lev"] = {"stats": lev_.get("stats") or {}, "updated": lev_.get("updated"), "err": lev_.get("err") or ""}
         # Sıkıştırılıp şifrelenen tam kutu (uygulama 1.82+ bunu okur): şifreli veri sıkışmadığı için önce sıkıştırılır
         denr_, denh_ = _denr(state), _denh(state)
-        out["live_z"] = vault.seal({"kiyas": _kiyas(state, S, lv, gsr_, levr_, memr_, denr_, pnl_, denh_), "strategy": lv, "okx": okx_, "xfer": xfer_, "lev": lev_, "levr": levr_, "gspotr": gsr_, "memer": memr_, "meme": mm_, "gspot": gs_,
+        out["live_z"] = vault.seal({"kiyas": _kiyas(state, S, lv, gsr_, levr_, memr_, denr_, pnl_, denh_), "strategy": lv, "okx": okx_, "xfer": xfer_, "levr": levr_, "gspotr": gsr_, "memer": memr_, "meme": mm_, "gspot": gs_,
                                     "settings": _no_viop_secret(S), "etkin": _etkin(state, S), "pnl": pnl_, "port": port_, "denr": denr_, "denh": denh_, "alkac": alk_}, z=True, level=1)  # her turda yazılır: en hızlı sıkıştırma
         out["settings"] = public_settings(S)  # tam ayarlar şifreli kutuda; açıkta yalnız gizli olmayan alanlar
         # Eski biçimdeki yedek kutu (live_enc) artık yazılmıyor: uygulama 1.82'den beri sıkıştırılmış kutuyu okuyor; özet ~%30 küçüldü
         from .transfer import ADDR_SRC  # adres değil, yalnız nereden okunduğu ("gizli" / "kod")
-        out["live_public"] = {"armed": lv["armed"], "paused": lv["paused"], "addr": ADDR_SRC, "simya": _simya_st(), "simya_kapi": _simya_kapi(state), "eski": _eski(state)}
+        out["live_public"] = {"armed": lv["armed"], "paused": lv["paused"], "addr": ADDR_SRC, "simya": _simya_st(), "simya_kapi": _simya_kapi(state)}
         out["okx"] = None
     with open(OUT, "w", encoding="utf-8") as f:
         f.write(json.dumps(out, ensure_ascii=False, separators=(",", ":")))  # dumps: C kodlayıcı (json.dump ~3 kat yavaş)

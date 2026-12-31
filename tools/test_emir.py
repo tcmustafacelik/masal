@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 for k in ("OKX", "OKXG"):
     for s in ("_API_KEY", "_API_SECRET", "_API_PASSPHRASE"):
         os.environ[k + s] = "test"
-from bot import engine, gspot, kaldirac, kaldirac_gercek as F, live, meme_gercek, port, run, settings, transfer
+from bot import engine, gspot, kaldirac_gercek as F, live, meme_gercek, port, run, settings, transfer
 
 time.sleep = lambda s: None
 ok, bad = 0, []
@@ -101,41 +101,10 @@ chk(isinstance(e, RuntimeError), "ilk denemede gelen ret, ret olarak kalır")
 transfer.urllib.request.urlopen, transfer._pace = _uo, _pace
 
 
-# 4) Futures: yanıtı kaybolan açma emri beklemede kalır, aynı coine ikinci emir verilmez, sonra borsadan alınır
-class Masa:
-    def __init__(self):
-        self.n = 0
-
-    def specs(self):
-        return {"SOL-USDT-SWAP": {"lotSz": 0.01, "minSz": 0.01, "tickSz": 0.01, "ctVal": 1, "lever": 50}}
-
-    def lever(self, *a):
-        pass
-
-    def open(self, *a, **k):
-        self.n += 1
-        raise OSError("bağlantı koptu")
-
-    def find(self, c, cl):
-        return {"state": "filled", "accFillSz": "0.5", "avgPx": "100"}
-
-
-F.entry_block = lambda c, s: None
-cfg = {**kaldirac.DEFAULT, **F.DEFAULT, "real": True, "real_lev": 3, "max_pos": 3, "_held": ["SOL"]}
-R = F._new(cfg)
-R.update(eq=300.0, avail=300.0, funded=300.0)
-ev = ("open", "SOL", 1, 100.0, 5.0, 20.0, "deneme")
-M = Masa()
-F._open(M, R, cfg, ev)
-F._open(M, R, cfg, ev)
-chk(M.n == 1 and "SOL" in R["opening"], f"Futures: sonucu belirsizken ikinci emir verilmez (gönderilen {M.n})")
-F._opening(M, R, cfg, {"SOL": {}})
-chk("SOL" in R["pos"] and not R["opening"], "Futures: dolmuş emir borsadan bulunup masaya alınır")
-
 # 5) Hepsini durdur
 chk(settings.DEFAULTS.get("stop_all") is False, "varsayılan: durdurma kapalı")
 risk = {"risk": {"port_day_pct": 8, "port_week_pct": 15}}
-st = {"xfer": {"usdtry": 40}, "gspotr": {"eq": 100, "start": 100}, "levr": {"eq": 100, "funded": 100}}
+st = {"xfer": {"usdtry": 40}, "gspotr": {"eq": 100, "start": 100}, "levr": {"eq": 0.0, "funded": 0.0}}
 P = port.tick(st, {**risk, "stop_all": True})
 chk(P["hold"] is True and port.stopped(st) and "durduruldu" in P["why"], f"durdurma bütün masaların freninde görünür {P.get('why')}")
 _eq = port.equity
@@ -147,14 +116,6 @@ except ZeroDivisionError:
     pass
 chk(port.hold(st2) and port.stopped(st2), "bakiye hesabı hata verse de durdurma geçerli")
 port.equity = _eq
-R = F._new(cfg)
-R.update(eq=300.0, avail=300.0, funded=300.0)
-M = Masa()
-F._open(M, R, {**cfg, "port_hold": port.hold(st), "port_why": port.why(st)}, ev)
-chk(M.n == 0, "Futures / Hisse: durdurulunca açma emri gitmez")
-R["pos"]["SOL"] = {"side": 1, "lev": 3, "entry": 100, "stop": 90, "tp": 130, "now": 100, "margin": 10, "contracts": 1, "qty": 1}
-F._add(M, R, {**cfg, "port_stop": True}, "SOL")
-chk(M.n == 0 and any("durduruldu" in str(l) for l in R["log"]), "Futures: durdurulunca elle ekleme de yapılmaz")
 G = {"gspotr": gspot.new_state(100.0), "port": st["port"]}
 Sg = json.loads(json.dumps(settings.DEFAULTS))
 Sg["gspot"].update(real=True, on=True, yen=False)

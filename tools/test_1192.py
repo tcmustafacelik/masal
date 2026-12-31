@@ -2,7 +2,7 @@
 iz süren stop notu coin başına tek satır; listeden çıkan hisse kripto sayılmaz. python3 tools/test_1192.py"""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from bot import meme_gercek as M, transfer as T, kaldirac_gercek as K, settings as S
+from bot import meme_gercek as M, transfer as T, report as K, settings as S
 
 ok, bad = 0, []
 def chk(c, n):
@@ -31,27 +31,6 @@ def sweep(h):
 chk(not sweep(0)["log"] and not sweep(0)["jobs"], "kâr 0: not yok, aktarım yok")
 chk(len(sweep(3)["log"]) == 1 and not sweep(3)["jobs"], "eşik altı: günde bir not")
 chk(len(sweep(20)["jobs"]) == 1, "eşik üstü: aktarım eskisi gibi")
-
-class D:
-    def move_stop(self, c, s, side=None): return True
-R = {"log": [], "pos": {c: {"side": 1, "stop": 90.0} for c in ("AAA", "BBB")}}
-for c, s in (("AAA", 92.0), ("BBB", 93.0), ("AAA", 95.0), ("AAA", 98.0)):
-    K._trail(D(), R, ("trail", c, s))
-chk(len(R["log"]) == 2 and "98" in R["log"][-1][2] and R["pos"]["AAA"]["stop"] == 98.0, "coin başına tek stop notu, stop yine taşınır")
-
-S.AUTO_PICK, S.STOCKS, S.HELD = ["NVDA"], {"NVDA", "CRWV"}, {"CRWV", "BTC"}
-L = S.hisse_list({"hisse": {"on": True, "auto": True}})
-chk("CRWV" in L and "BTC" not in L, "listeden çıkan ama açık olan hisse, hisse sayılır")
-# 1.192.1 zarar sınırı masadaki parayı aşamaz
-def fl(ml, funded, loss=0.0, **k):
-    r = {"funded": funded, "harvest": 0.0, "peak": 0.0}
-    return K._loss_floor(r, {"max_loss": ml, "real_budget": funded, "_harvest": False, **k}, loss)
-near = lambda a, b: abs(a - b) < 0.01
-chk(near(fl(40, 24)[1], 16.8) and near(fl(40, 24)[0], -16.8), "sınır paradan büyük: paranın %70'i")
-chk(near(fl(20, 24)[1], 20), "paradan küçük ama %70'ten büyük sınır aynı")
-chk(near(fl(5, 24)[1], 16.8), "otomatik kuralda taban eskisi gibi %70")
-chk(near(fl(40, 24, auto=False)[1], 16.8) and near(fl(5, 24, auto=False)[1], 5), "elle kuralda küçük sınır korunur, büyük sınır küçülür")
-chk(near(fl(40, 24, 10)[1], 40 if 40 < 34 else 23.8), "kârla büyüyen kasada da paradan büyük olamaz")
 # 1.192.1 Simya cüzdan farkı bir kez bugünden
 def b1(jobs=(), **k):
     r = {"start": 100.0, "value": 30.0, "dead": "", "log": [], "trades": [1], **k}

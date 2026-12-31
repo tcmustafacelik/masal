@@ -215,23 +215,11 @@ class Bad:
 
 
 B = Bad()
-K.ak_moves(B, R, lambda c: rl, lambda c, p: K.ak_put(B, R, c, p))
-chk(BTC.get("prot") and B.n == 1 and len(R["log"]) == n0, "Futures: kurulamazsa yalnız stop konur, 'yapıldı' yazılmaz")
-del BTC["prot"]
 from bot import deneme
 BTC.update(ak_r=[1, 1], stop=97.0, tp=105.0)
 K.ak_moves(B, R, lambda c: rl, lambda c, p: deneme._reprot(B, R, c, p))
-chk(B.n == 2 and BTC["ak_r"] is None and not any("yapıldı" in n[2] for n in R["log"][n0:]), "Atılım: kurulamazsa hemen stop, sonraki tur yeniden")
-src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bot", "kaldirac_gercek.py"), encoding="utf-8").read()
-i = src.index("_sync(D, R, cfg)\n                    if cfg.get(\"ak\")")
-chk(src.count("ak_moves(D, R, lambda") == 1 and "time.time() - last >= SYNC" in src[i - 400:i], "Futures'ta her düzenli eşitlemede bakılır")
-
-# 7) gereken para, sayaç, kalan süresi
+chk(B.n == 1 and BTC["ak_r"] is None and not any("yapıldı" in n[2] for n in R["log"][n0:]), "Atılım: kurulamazsa hemen stop, sonraki tur yeniden")
 R = {}
-K._need(R, {"risk_pct": 2}, "BTC", 1, 5, 3, 0.6, 4.0)
-chk(R["need"]["k"][0] == 12.37, "gereken para teminattan")
-K._need(R, {"risk_pct": 1}, "ETH", 0.5, 5, 3, 0.3, 0.1)
-chk(R["need"]["k"][0] == 12.37, "en az tutan coin kalır")
 D = desk("fill")
 D.open("BTC", 1, 4, 98, 103, 3, "mslfab", maker=True)
 K._mk(D, R)

@@ -378,7 +378,7 @@ def clear_old(state, S):
     X["jobs"] = [j for j in X.get("jobs", []) if j.get("stage") not in ("done", "failed")
                  or (j.get("dir") == "g2tr" and nowm - (j.get("sent_ts") or j.get("ts") or 0) < 48 * 3600_000)]
     X["log"] = []
-    for k in ("lev", "levr", "denr", "denh", "gspot", "gspotr", "meme", "memer"):
+    for k in ("levr", "denr", "denh", "gspot", "gspotr", "meme", "memer"):
         d = state.get(k) or {}
         if d:
             d["log"] = d.get("log", [])[-keep:] if keep else []
@@ -391,7 +391,7 @@ def clear_old(state, S):
         keep_ms = lambda k: (15 if k == "memer" else 2) * 86400_000
         recent = lambda rows, k: [t for t in rows or [] if (t.get("ts") or 0) >= nowm - keep_ms(k)]
         L["trades"], L["coin_arch"] = recent(L.get("trades"), "live"), {}
-        for k in ("lev", "levr", "denr", "denh", "gspot", "gspotr", "meme", "memer"):
+        for k in ("levr", "denr", "denh", "gspot", "gspotr", "meme", "memer"):
             if state.get(k):
                 rows = state[k].get("trades") or []
                 kept = recent(rows, k)
@@ -412,8 +412,6 @@ def clear_old(state, S):
         except Exception as e:
             print("Kural geçmişi temizlenemedi:", e)
     try:
-        from . import kaldirac_gercek
-        kaldirac_gercek.trim_log(bool(full))
         from . import meme_gercek
         meme_gercek.trim_log(bool(full))
         from . import atilim
@@ -424,98 +422,25 @@ def clear_old(state, S):
 
 
 def hisse_state(state):
-    """Hisse tanıma için tur başı bilgisi: bilinen hisse sembolleri ve eski sistemin açık pozisyonları."""
-    from . import settings
+    """Hisse sembolleri: eski sonuçların hisse / kripto ayrımı bu listeden yapılır."""
     state.pop("kyen", None)  # 1.229.0: silinen Futures yenileyicisinin kaydı
     h = state.get("hsec")
     if isinstance(h, dict) and set(h) - {"all"}:
         state["hsec"] = h = {"all": [x for x in h.get("all") or h.get("r") or [] if isinstance(x, str)]}  # eski sonuçların hisse / kripto ayrımı buradan
-    settings.STOCKS = set((h or {}).get("all") or []) if isinstance(h, dict) else set()
-    settings.HELD = set((state.get("lev") or {}).get("positions") or {}) | set((state.get("levr") or {}).get("pos") or {})
 
 
-def lev_view(S):
-    """Futures motoruna verilen ayar kopyası: Hisse masası açıksa seçili hisse/fon sembolleri izlenen coinlere eklenir
-    (OKX Global'de aynı USDT-SWAP sözleşme türü). Kayıtlı ayar değişmez; masa kapanınca yeni hisse sinyali çıkmaz,
-    açık hisse pozisyonları Futures masasının kurallarıyla yönetilmeye devam eder."""
-    from . import settings
-    extra = settings.hisse_coins(S)
-    try:
-        from . import kaldirac_gercek
-        kaldirac_gercek.HISSE = set(settings.hisse_list(S))  # masa kapalıyken de: açık kalan hisse pozisyonu hisse sayılır
-        kaldirac_gercek.HISSE_PCT = settings.hisse_pct(S) if extra else 0.0  # masa kapalıyken ayrım yok: kasa kriptonun
-        from . import kaldirac
-        kaldirac.HISSE = kaldirac_gercek.HISSE
-        kaldirac.HISSE_MAX = settings.hisse_max(S) if extra else 0  # pozisyon hakları ayrı (kripto max_pos, hisse bu)
-        kaldirac.KRIPTO_MAX = settings.hisse_max(S, "kripto_max") if extra and kaldirac.HISSE_MAX else 0
-    except Exception:
-        pass
-    lv = S.get("lev") if isinstance(S.get("lev"), dict) else None
-    if not extra or lv is None:
-        return S
-    coins = [c for c in (lv.get("coins") or []) if isinstance(c, str)]
-    return {**S, "lev": {**lv, "coins": coins + [c for c in extra if c not in coins]}}
-
-
-_ESKI = {}  # günlüğe durum değişince bir kez yazılır (tutar yok)
-
-
-def retire_futures(state, S):
-    """1.228.0 · Eski Futures / Hisse sistemi kalktı (Mustafa'nın kararı, 31.12.2026): yeni işlem açmaz, ayarı okunmaz. Yalnız ondan
-    kalan açık işlem kendi stopu ve süresiyle kapanana kadar yönetilir. Dönen: hâlâ yönetilecek iş var mı."""
-    R = state.get("levr") if isinstance(state.get("levr"), dict) else {}
-    from . import kaldirac_gercek
-    live = kaldirac_gercek._W["R"] or R  # işçinin kaydı daha yenidir
-    left = bool(R.get("pos") or R.get("opening") or live.get("pos") or live.get("opening"))
-    lv = S["lev"] = {**(S.get("lev") or {})}
-    lv.update(on=left, real=left, hold=True, hisse_hold=True, hand_sync=False, ret=0, son=True)
+def old_futures(state, S):
+    """1.228.0'da kaldırılan eski Futures / Hisse: ayarı okunmaz, işlem açmaz (1.230.0: motoru da silindi, son işlemi 31.12.2026'da kapandı).
+    Geçmiş sonuçları state["levr"] ve defterde kalır; sinyal motorunun kaydı (state["lev"]) atılır."""
+    S["lev"] = {**(S.get("lev") or {}), "on": False, "real": False, "ret": 0}
     if isinstance(S.get("hisse"), dict):
         S["hisse"] = {**S["hisse"], "on": False}
-    if _ESKI.get("v") != left and R:
-        _ESKI["v"] = left
-        print("Eski Futures: " + ("kalan işlem kendi stopuyla sürüyor" if left else "açık işlem yok"))
-    if left or not R:
-        if not left:
-            kaldirac_gercek._W["cfg"].update(real=False, son=True)
-        return left
-    L = state.get("lev")
-    if isinstance(L, dict) and L.get("positions"):
-        L["positions"] = {}  # gerçekte olmayan sinyal kaydı
-    if not R.get("son_ok"):
-        # 1.228.1: işlem bitti; masada artan boş USDT bir kez Global Fon hesabına döner (Atılım / Hisse bütçesini oradan alır).
-        # Para taşıma eski "Futures → Global" yolunun aynısı: kimlikli aktarım, yanıtı kaybolursa borsaya sorulur.
-        bosalt = {"real": True, "ret": "son", "son": "bosalt", "real_budget": 0.0}
-        X = state.get("xfer") if isinstance(state.get("xfer"), dict) else {}
-        tasi = any(j.get("stage") not in ("done", "failed") and not j.get("hold") and not j.get("wait") for j in X.get("jobs") or [])
-        if tasi and live.get("ret") != "son":
-            R["son_ts"] = live["son_ts"] = time.time()
-            lv.update(bosalt, ret=0)  # süren aktarımın parası İşlem hesabından geçiyor olabilir: bitene kadar taşıma başlamaz
-            return True
-        t0 = live.setdefault("son_ts", R.setdefault("son_ts", time.time()))
-
-        def bitti():
-            return live.get("ret") == "son" and not live.get("ret_try")
-        sure = time.time() - t0 >= 3600
-        if not (bitti() or sure) or not kaldirac_gercek._LOCK.acquire(False):
-            lv.update(bosalt)
-            return True
-        try:
-            tamam = bitti()  # işçi o arada yanıtı kaybolan bir aktarım bırakmış olabilir: kilit altında yeniden bakılır
-            if tamam or sure:
-                live["son_ok"] = True
-                if live is not R:
-                    R = state["levr"] = json.loads(json.dumps(live))
-        finally:
-            kaldirac_gercek._LOCK.release()
-        if not (tamam or sure):
-            lv.update(bosalt)
-            return True
-        print("Eski Futures: " + ("artan para Global Fon hesabına döndü ya da taşınacak para yok; masa kapandı" if tamam else "artan para taşınamadı; İşlem hesabında boşta, Kasalar'dan aktarılabilir"))
-    kaldirac_gercek._W["cfg"].update(real=False, son=True, ret=0)  # işçi bu oturumda dönmeye devam eder: para taşımasın, işlem açmasın
-    eq = float(R.get("eq") or 0)
-    if R.get("on") or eq > 0:  # kalan birkaç kuruş İşlem hesabında boş paradır; masanın değeri 0
-        R.update(on=False, eq=0.0, avail=0.0, funded=round(float(R.get("funded") or 0) - eq, 4), err="", halt="")
-    return False
+    R = state.get("levr")
+    if isinstance(R, dict):
+        state.pop("lev", None)
+        eq = float(R.get("eq") or 0)
+        if R.get("on") or eq > 0:  # eski sürümün oturum sonunda yazdığı son kopya: kuruş artığı masa parası sayılmaz, sonuç değişmez
+            R.update(on=False, eq=0.0, avail=0.0, funded=round(float(R.get("funded") or 0) - eq, 4))
 
 
 def desk_commands(state, S):
@@ -535,11 +460,8 @@ def desk_commands(state, S):
             continue  # Atılım kendi işçisinde, kendi kilidinde işler; ana tur emir vermez
         done.append(cid)
         try:
-            if c.get("desk") == "lev" and c.get("act") in ("open", "add"):
-                print("Masa komutu: eski Futures kalktı, yeni işlem açılmaz")
-            elif c.get("desk") == "lev":
-                from . import kaldirac
-                kaldirac.manual_close(state, str(c.get("sym")), S=lev_view(S))
+            if c.get("desk") == "lev":
+                print("Masa komutu: eski Futures kalktı")
             elif c.get("desk") == "meme" and c.get("act") == "sell":
                 from . import meme
                 meme.manual_sell(state, str(c.get("sym")))
@@ -554,9 +476,6 @@ def desk_commands(state, S):
             elif c.get("act") == "sync" and c.get("desk") == "gspotr":
                 from . import gspot
                 gspot.recon(state.get("gspotr"), force=True)
-            elif c.get("act") == "sync" and c.get("desk") == "levr":
-                from . import kaldirac_gercek
-                kaldirac_gercek.request_sync()
             elif c.get("desk") == "gspotr" and c.get("act") == "buy":
                 from . import gspot
                 gspot.manual_buy(state, S, str(c.get("sym")), c.get("amt"))
@@ -1185,7 +1104,7 @@ def signature(state, S):
     """Kaydedilmesi gereken bir değişiklik olup olmadığını anlamak için özet."""
     parts = []
     tail = lambda d: ((d.get("log") or [None])[-1], (d.get("trades") or [{}])[-1].get("ts"))  # listeler sınıra ulaşınca uzunluk değişmez
-    for k in ("lev", "levr", "denr", "denh", "gspot", "gspotr", "meme", "memer"):
+    for k in ("levr", "denr", "denh", "gspot", "gspotr", "meme", "memer"):
         parts.append(tail(state.get(k) or {}))
     s = state.get("live") or {}
     parts.append(tail(s))
@@ -1197,9 +1116,6 @@ def signature(state, S):
     parts.append([(j.get("id"), j.get("stage"), j.get("msg")) for j in xf.get("jobs", [])] + [xf.get("free_tl"), xf.get("g_val")])
     sp = xf.get("split") or {}  # otomatik bölüştürme: açılış anı, bekleyen yatırma ve eklenen tutar hemen buluta yazılsın
     parts.append([sp.get("on_ts"), sp.get("fut"), sp.get("gs"), sp.get("job"), len(sp.get("pend") or [])])
-    lv = state.get("lev") or {}
-    parts.append([len(lv.get("trades", [])), sorted(lv.get("positions", {})), len(lv.get("log", [])),
-                  [round(v.get("stop", 0), 8) for v in (lv.get("positions") or {}).values()]])
     lr = state.get("levr") or {}
     parts.append([len(lr.get("trades", [])), sorted(lr.get("pos", {})), len(lr.get("log", [])), lr.get("err"),
                   round(lr.get("eq", 0) * 2) / 2, lr.get("halt"), lr.get("dead"), lr.get("on")])
@@ -1309,7 +1225,7 @@ def _turn(state, S, N, t_start):
             live_events += [(ts, inst, i) for i, (ts, _) in enumerate(bars) if ts > seen]
 
     try:  # 2: haber yasağı (arka planda, 10 dk'da bir); yasaklar kayıtta durur, oturum değişince kaybolmaz
-        from . import gspot as _gs
+        from . import deneme as _at, gspot as _gs
         if not getattr(haber, "_LOADED", False):
             haber.load(state.get("haber_kayit"))
             haber._LOADED = True
@@ -1317,8 +1233,7 @@ def _turn(state, S, N, t_start):
         haber.MODE = "uyari" if S.get("haber_mode") == "uyari" else "yasak"
         haber.kick({i.split("-")[0] for i in live_series} | {i.split("-")[0] for i in (_gs._SNAP.get("uni") or [])}
                    | {i.split("-")[0] for i in ((state.get("gspotr") or {}).get("positions") or {})}
-                   | {str(r.get("sym") or "") for r in ((state.get("lev") or {}).get("watch") or []) if isinstance(r, dict)}
-                   | {str(k) for k in ((state.get("levr") or {}).get("pos") or {})})
+                   | set(_at.COINS))  # Atılım'ın kripto listesi (eskiden silinen sinyal motorunun izleme listesinden geliyordu)
     except Exception as e:
         print("Haber kontrolü başlatılamadı:", e)
     try:
@@ -1381,8 +1296,7 @@ def _turn(state, S, N, t_start):
         kurallar.step(state, S, N)
     except Exception as e:
         print("Kurallar çalışmadı:", e)
-    old_fut = retire_futures(state, S)
-    lev_view(S)  # hisse kümesi / payı / hakları masa komutlarından (elle ekleme) önce güncel olsun
+    old_futures(state, S)
     desk_commands(state, S)
     clear_old(state, S)
     check_target(live, S, N)
@@ -1518,35 +1432,6 @@ def _turn(state, S, N, t_start):
         gspot.step(state, S, N)  # Global spot: tarama + gerçek masa (emirler arka planda)
     except Exception as e:
         print("Global spot masası hatası:", e)
-    if old_fut:  # eski sistemden kalan açık işlem: yalnız kapanışı yönetilir
-        try:
-            from . import kaldirac
-            SL = lev_view(S)
-            lv = dict(SL.get("lev") or {})
-            try:
-                from . import port
-                lv["port_hold"] = port.hold(state)
-                lv["port_why"] = port.why(state)
-                lv["port_stop"] = port.stopped(state)
-            except Exception:
-                pass
-            kaldirac.step(state, {**SL, "lev": lv})  # futures sinyal motoru (kararları gerçek masa uygular; ağ işi arka planda)
-        except Exception as e:
-            print("Kaldıraç masası hatası:", e)
-        try:
-            from . import kaldirac, kaldirac_gercek
-            SL = lev_view(S)
-            lv = {**kaldirac.DEFAULT, **(SL.get("lev") or {})}
-            try:
-                from . import port
-                lv["port_hold"] = port.hold(state)
-                lv["port_why"] = port.why(state)
-                lv["port_stop"] = port.stopped(state)
-            except Exception:
-                pass
-            kaldirac_gercek.step(state, SL, lv, N)  # aynı kararlar gerçek parayla (OKX Global)
-        except Exception as e:
-            print("Gerçek kaldıraç masası hatası:", e)
     try:
         from . import atilim
         atilim.step(state, S, N)  # Atılım masası: kendi bütçesi, kendi iş parçacığı (kapalıysa hiçbir şey yapmaz)

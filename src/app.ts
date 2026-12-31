@@ -1,4 +1,4 @@
-const APP_VERSION='1.229.2';
+const APP_VERSION='1.230.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -166,10 +166,10 @@ async function openLive(s: Summary){
 /** Gerçek hesap kutusu: bot sıkıştırılıp şifrelenmiş tek kutu (live_z) yazar */
 async function unsealLive(s: Summary, p: string): Promise<any> {
   return unseal(s.live_z,p)}
-/** Kutudaki gerçek hesap alanları. lev (sinyal çekirdeği) levr gibi şifrelidir; eski özette lev kutuda yoksa açık özet kalır. */
+/** Kutudaki gerçek hesap alanları. levr: kaldırılan eski Futures / Hisse masasının geçmiş sonucu. */
 function applyBox(s: Summary, o: any){
   s.strategies.live=o.strategy;s.okx=o.okx;(s as any).xfer=o.xfer;(s as any).levr=o.levr;(s as any).gspotr=o.gspotr;(s as any).memer=o.memer;(s as any).denr=o.denr;(s as any).denh=o.denh;(s as any).kiyas=o.kiyas;
-  if(o.lev)(s as any).lev=o.lev;if(o.pnl)(s as any).pnl=o.pnl;if(o.port)(s as any).port=o.port;if(o.alkac)(s as any).alkac=o.alkac;if(o.meme)(s as any).meme=o.meme;if(o.gspot)(s as any).gspot=o.gspot;(s as any).etkin=o.etkin;if(o.settings)s.settings=o.settings}
+  if(o.pnl)(s as any).pnl=o.pnl;if(o.port)(s as any).port=o.port;if(o.alkac)(s as any).alkac=o.alkac;if(o.meme)(s as any).meme=o.meme;if(o.gspot)(s as any).gspot=o.gspot;(s as any).etkin=o.etkin;if(o.settings)s.settings=o.settings}
 
 // Bot kayıtları ayrı "data" dalında tutulur (site her turda yeniden yayınlanmasın diye)
 /** Süre sınırlı istek: VPN ya da zayıf bağlantıda askıda kalan istek sonsuza kadar beklenmez. */
@@ -810,7 +810,7 @@ const jobSave = () => localStore('masal_jobs', JSON.stringify(JOBS));
 const jobOf = (d: string) => JOBS.find(j => j.desk === d && !j.end);
 function jobAdd(j: Job) {JOBS = [...JOBS.filter(x => !(x.desk === j.desk && (j.desk === 'meme' || x.sym === j.sym))), j].slice(-4); jobSave()}
 function jobEnd(J: Job|undefined, st: number, err?: string) {if (!J) return; J.st = st; J.end = Date.now(); if (err) J.err = err.slice(0, 90); jobSave()}
-const jobLogs = (d: string): any[] => (d === 'lev' ? [...((S as any)?.lev?.log || []), ...((S as any)?.levr?.log || [])] : d === 'deneme' || d === 'denemeh' ? (dnR(d === 'deneme' ? 'k' : 'h')?.log || []) : (S as any)?.gspotr?.log || []).filter((l: any) => Array.isArray(l));
+const jobLogs = (d: string): any[] => (d === 'deneme' || d === 'denemeh' ? (dnR(d === 'deneme' ? 'k' : 'h')?.log || []) : (S as any)?.gspotr?.log || []).filter((l: any) => Array.isArray(l));
 function jobStart(desk: string, sym: string, n: string, run: string) {
   jobAdd({desk, sym, n, ts: Date.now(), st: 1, seen: jobLogs(desk).reduce((m: number, l: any) => Math.max(m, +l[0] || 0), 0), steps: [['İstek', ''], ['Kontrol ve emir', run]]}); renderDeck();
 }
@@ -821,11 +821,10 @@ function jobStep(J: Job) {
   const s = J.sym.replace(/[^A-Za-z0-9]/g, ''), no = (e: string) => {jobEnd(J, 1, e); toast(`${J.n} · emir yapılmadı`, J.err)};
   if (Date.now() - J.ts > 240000) return no('sonuç gelmedi; bot notlarına bak');
   for (const l of jobLogs(J.desk).filter((l: any) => +l[0] > J.seen).sort((a: any, b: any) => +a[0] - +b[0])) {
-    const t = String(l[2]), bad = (J.desk === 'lev' ? new RegExp(`^(?:ENGEL ${s} \\S+ \\(elle\\)|GERÇEK (?:EKLEME )?ENGEL ${s}(?: \\S+)?|GERÇEK ${s} (?:eklenemedi|açılamadı)): (.+)$`)
-      : /^deneme/.test(J.desk) ? new RegExp(`^ENGEL ${s}(?: \\S+)? \\(elle\\): (.+)$`)
+    const t = String(l[2]), bad = (/^deneme/.test(J.desk) ? new RegExp(`^ENGEL ${s}(?: \\S+)? \\(elle\\): (.+)$`)
       : new RegExp(`^(?:${s}: elle alım yapılmadı ·|ENGEL ${s}:|HATA alım ${s}:) (.+)$`)).exec(t);
     if (bad) return no(bad[1]);
-    if (new RegExp(J.desk === 'lev' ? `^GERÇEK (?:AÇ|EKLE) ${s}[ :]` : /^deneme/.test(J.desk) ? `^(?:AÇ|EKLE) ${s} |^Kapatma emri ${s} ` : `^AL ${s} `).test(t)) {jobEnd(J, 1); return toast(`${J.n} · emir gerçekleşti`)}
+    if (new RegExp(/^deneme/.test(J.desk) ? `^(?:AÇ|EKLE) ${s} |^Kapatma emri ${s} ` : `^AL ${s} `).test(t)) {jobEnd(J, 1); return toast(`${J.n} · emir gerçekleşti`)}
   }
 }
 function jobCard(desk: string, stk?: boolean): string {
@@ -1012,7 +1011,7 @@ document.addEventListener('click', async e => {
   const b = (e.target as HTMLElement).closest?.('[data-desk]') as HTMLButtonElement; if (!b) return;
   if (!token) { toast('Önce Ayarlar\'dan GitHub bağlantısını kur'); return; }
   const desk = b.dataset.desk, sym = b.dataset.sym, lbl = b.textContent; DESK_BUSY[desk + ':' + sym] = Date.now(); swOpen = ''; {const r = b.closest('.swr'); if (r) {r.classList.remove('open', 'drag', 'sx'); r.classList.add('busy')}} b.disabled = true; // satır yerine döner, 'Kapanıyor' rozetiyle bekler if (b.classList.contains('swb')) b.innerHTML = '<i class="spn"></i>Gönderildi'; else b.textContent = 'Gönderildi…';
-  const req = {id: 'c' + Date.now().toString(36), ts: Date.now(), desk, act: desk === 'lev' || /^deneme/.test(desk) ? 'close' : 'sell', sym};
+  const req = {id: 'c' + Date.now().toString(36), ts: Date.now(), desk, act: /^deneme/.test(desk) ? 'close' : 'sell', sym};
   const ok = await cloudPatch(o => { (o as any).desk_cmd = [...((o as any).desk_cmd || []).filter((r: any) => r.id !== req.id && Date.now() - (r.ts || 0) < 600000), req]; }, 'Masa komutu: ' + desk + ' ' + sym);
   toast(ok ? 'İstek gönderildi; bot birkaç saniyede piyasa fiyatından kapatır' : 'İstek gönderilemedi, tekrar dene', ok ? '' : patchWhy());
   // kaydırılan satır geri kayar ("Kapanıyor" durumu satırın kendisinde görünür); başka satır açıldıysa ona dokunulmaz
@@ -2047,7 +2046,7 @@ function renderOverview(){
   const X: any=(S as any).xfer,sp=S.strategies?.live,R0: any=(S as any).levr,R: any=liveF(R0),r=+(X?.usdtry||USDTTRY||0);
   if(VIEW!=='home'||document.getElementById('deck')?.hidden||!X||!sp||sp.locked||!r){el.hidden=true;return}
   // BTC fiyatı (USD): OKX TR canlı fiyatı TL'den çevrilir; yoksa futures izleme listesindeki fiyat
-  const btcTL=+(LP['BTC-USDT']?.last||LP['BTC-TRY']?.last||0),btcUsd=btcTL&&r?btcTL/r:+(((S as any).lev?.watch||[]).find((w: any)=>w.sym==='BTC')?.px||0);
+  const btcTL=+(LP['BTC-USDT']?.last||LP['BTC-TRY']?.last||0),btcUsd=btcTL&&r?btcTL/r:0;
   const cur=OV_CUR==='btc'&&!btcUsd?'usd':OV_CUR;
   /** USD tutarını seçili birimde yazar; gizliyse yıldız */
   const cv=(usd: number,d?: number)=>OV_HIDE?'••••':cur==='try'?tl(usd*r,d??0):cur==='btc'?'₿'+nf(usd/btcUsd,d??(Math.abs(usd/btcUsd)<0.01?6:4)):U(usd,d??2);

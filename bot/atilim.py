@@ -1,4 +1,4 @@
-"""Atılım'ın iki masası (kripto: deneme, hisse: deneme_h) dışarıdan tek yer gibi kullanılır: aktarımlar, eski Futures eşitlemesi, ana tur."""
+"""Atılım'ın iki masası (kripto: deneme, hisse: deneme_h) dışarıdan tek yer gibi kullanılır: aktarımlar, ana tur."""
 from . import deneme, deneme_h
 
 DESKS = (deneme, deneme_h)
@@ -20,21 +20,6 @@ def active():
 
 def holds(c):
     return any(m.holds(c) for m in DESKS)
-
-
-def share(live, pre=None):
-    """deneme.share, iki masa için art arda: (değer, boş para, ara durum, iki masanın sembolleri çıkmış liste) ya da None."""
-    eq = fr = 0.0
-    busy = hit = False
-    for m in DESKS:
-        s = m.share(live, pre)
-        if s:
-            hit, eq, fr, busy, live = True, eq + s[0], fr + s[1], busy or s[2], s[3]
-    return (eq, fr, busy, live) if hit else None
-
-
-def mine(D, c, since):
-    return any(m.mine(D, c, since) for m in DESKS)
 
 
 def prime(state, S=None):

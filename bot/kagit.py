@@ -1,4 +1,4 @@
-"""Kâğıt üstünde deneme: haftalık yenileyicinin (kural_yen, global_yen, spot_yen) bulduğu yeni ayar gerçek parayla hemen
+"""Kâğıt üstünde deneme: haftalık yenileyicinin (global_yen, spot_yen) bulduğu yeni ayar gerçek parayla hemen
 kullanılmaz; önce seçildiği andan SONRAKİ en az DAYS günün mumlarında parasız sınanır.
 
 Neden: yenileyici her seferinde 24-45 ayarı aynı geçmişte dener. Bu kadar denemede şans eseri iyi görünen bir ayar çıkabilir;

@@ -41,9 +41,9 @@ two = [T(i, -1, bts=1) for i in range(6)] + [T(i, -1, bts=2) for i in range(6)]
 chk(M._edge_bad({"trades": hs + two}) is not None, "elle satış, botun ayrı alımlarını birleştirmez")
 # 1.183.12 sabah/akşam özeti
 from bot import baskatip as BK
-body = BK.build({"levr": {"eq": 25, "pos": {"NFLX": {}}}, "gspotr": {"eq": 30}}, S={"lev": {"hold": True}, "gspot": {"on": True, "real": False}})
-chk("yalnız kapanışı bekleniyor" in body and "Global 30" in body and "yeni alım kapalı" in body, "özet: eski Futures ve Global kapısı yazılır")
-body = BK.build({"levr": {"eq": 25, "pos": {"NFLX": {}}}, "gspotr": {"eq": 30}}, S={"lev": {"hold": False}, "gspot": {"on": True, "real": True}})
+body = BK.build({"gspotr": {"eq": 30}}, S={"lev": {"hold": True}, "gspot": {"on": True, "real": False}})
+chk("Global 30" in body and "yeni alım kapalı" in body, "özet: Global kapısı yazılır")
+body = BK.build({"gspotr": {"eq": 30}}, S={"lev": {"hold": False}, "gspot": {"on": True, "real": True}})
 chk("kapalı" not in body, "özet: kapı açıkken yazılmaz")
 # 1.183.19 işaretler (uygulama metinden tahmin etmez)
 from bot import kurallar as KR

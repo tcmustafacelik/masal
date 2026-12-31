@@ -204,20 +204,18 @@ with contextlib.redirect_stdout(out):
     def ayar(izin, **d):
         config.CROSS_OK = izin
         alkac.fix({"alkac": {"on": True, "fix": 1, "desk_fix": 1, "d": {**{k: False for k in alkac.DESKS}, **d}}})
-    st = {"levr": {"pos": {"AAA": {"side": -1}, "UZ": {"side": 1}}}, "denr": {"pos": {"BBB": {"side": -1}}}}
+    st = {"denr": {"pos": {"BBB": {"side": -1}, "UZ": {"side": 1}}}}
     fs = lambda: gspot._fut_short(st)
     ayar(True)
     chk(fs() == set(), "izin açık, Al-kaç kapalı: serbest")
     ayar(True, spot=True, simya=True)
     chk(fs() == set(), "ilgisiz masanın Al-kaç'ı izni kapatmaz")
-    ayar(True, fut=True)
-    chk(fs() == {"AAA-USDT"}, "Futures Al-kaç'ta: yalnız onun kısası engel")
     ayar(True, atilim=True)
     chk(fs() == {"BBB-USDT"}, "Atılım Al-kaç'ta: yalnız onun kısası engel")
     ayar(True, **{"global": True})
-    chk(fs() == {"AAA-USDT", "BBB-USDT"}, "Global Al-kaç'ta: hepsi engel")
+    chk(fs() == {"BBB-USDT"}, "Global Al-kaç'ta: hepsi engel")
     ayar(False)
-    chk(fs() == {"AAA-USDT", "BBB-USDT"}, "izin kapalı: engel")
+    chk(fs() == {"BBB-USDT"}, "izin kapalı: engel")
     chk(not any(alkac.cross(a, b) for a in alkac.DESKS for b in alkac.DESKS), "izin kapalıyken hiçbir çift serbest değil")
     src = open(os.path.join(KOK, "bot", "alkac_trade.py"), encoding="utf-8").read()
     chk("CROSS_OK" not in src, "Al-kaç girişleri izne bakmaz")
