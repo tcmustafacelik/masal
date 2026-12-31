@@ -24,6 +24,8 @@ RULES = {
               "note": "12 hisse: doğrulama −%5,8; seçim −%10,6; düşüş %9,7; hiçbiri artı değil"},
     "atilim": {"tp": 0.035, "sl": 0.022, "hold_h": 16,
                "note": "9 coin, 15 dk: kullanılan kural seçim −%8,6, doğrulama +%0,4; seçim yarısı eksi. Daha iyi aday %2,8 / %1,8 / 12 saat doğrulama +%1,3 ama seçim −%13,3; kural değişmedi"},
+    "ahis": {"tp": 0.035, "sl": 0.022, "hold_h": 16,
+             "note": "12 hisse, 9 ay, 2.670 sinyal: 10x kademeli işlem başına −%0,5 (16 sa) / −%1,0 (72 sa); hiçbiri artı değil"},
     "simya": {"tp_pct": 12, "sl_pct": 8, "hold_h": 2, "tp_part": 50, "rest_h": 24,
               "note": "gidiş-dönüş kayma+ücret ~%3; kâr %12'de yarısı satılır, kalan zirveden zarar kes kadar dönünce ya da en çok 24 saatte satılır; geçmişle ölçülemedi"},
 }
@@ -60,7 +62,7 @@ def cfg(S):
     return out
 
 
-DESKS = ("spot", "global", "fut", "atilim", "simya")  # Al-kaç anahtarı masa başına (ayar alkac.d); Hisse, Futures ile aynı motorda: "fut"
+DESKS = ("spot", "global", "fut", "atilim", "ahis", "simya")  # Al-kaç anahtarı masa başına (ayar alkac.d); Hisse, Futures ile aynı motorda: "fut"
 
 
 def flags(S):
@@ -143,7 +145,9 @@ def _user(S):
 def rule(desk, state=None):
     """Masanın geçerli kuralı: kodun kuralı + kullanıcının ayarı. Kayıttaki eski kopya okunmaz (1.217.0: kod ya da
     ayar değişse de canlıda ilk günkü kural kalıyordu)."""
-    return {**(RULES.get(desk) or RULES["spot"]), **(_USER.get(desk) or {})}
+    # Atılım · Hisse, Atılım'ın aynısıdır: kendine yazılmamış alan Atılım'da yazdığını izler
+    base = _USER.get("atilim") or {} if desk == "ahis" else {}
+    return {**(RULES.get(desk) or RULES["spot"]), **base, **(_USER.get(desk) or {})}
 
 
 def maker(S, desk="fut"):
@@ -260,7 +264,7 @@ def _exposure(state):
     for pos in (G.get("positions") or {}).values():
         if isinstance(pos, dict):
             tot += _lots_cost(pos)
-    for key in ("levr", "denr"):
+    for key in ("levr", "denr", "denh"):
         R = state.get(key) if isinstance(state.get(key), dict) else {}
         pos = R.get("pos") if isinstance(R.get("pos"), dict) else {}
         for p in pos.values():
@@ -288,11 +292,12 @@ def _equity(state):
         eq = float(port.equity(state) or 0)
     except Exception:
         eq = 0.0
-    D = state.get("denr") if isinstance(state.get("denr"), dict) else {}
-    try:
-        eq += max(0.0, float(D.get("eq") or 0))
-    except (TypeError, ValueError):
-        pass
+    for key in ("denr", "denh"):
+        D = state.get(key) if isinstance(state.get(key), dict) else {}
+        try:
+            eq += max(0.0, float(D.get("eq") or 0))
+        except (TypeError, ValueError):
+            pass
     return eq
 
 

@@ -30,11 +30,12 @@ st = {"alkac": {"on": True}}
 S = {"alkac": {"on": True}, "lev": {}, "gspot": {}, "hisse": {}}
 alkac.MODE["on"] = True
 k = kurallar._k(st)
-kurallar._do(st, S, k, {"id": "t1", "act": "test", "who": "kyen"}, None)
-chk("fut" in (st["alkac"].get("mq") or {}), "Al-kaç testi ölçüm kuyruğuna girer")
-chk("kyen" not in k["q"], "eski Futures taraması sıraya girmez")
-kurallar._do(st, S, k, {"id": "a1", "act": "apply", "who": "kyen", "pid": "x"}, None)
-chk("uygulanmaz" in str((k.get("msg") or {}).get("kyen", {}).get("txt")), "Al-kaç açıkken eski öneri uygulanmaz")
+kurallar._do(st, S, k, {"id": "t1", "act": "test", "who": "gyen"}, None)
+chk("global" in (st["alkac"].get("mq") or {}), "Al-kaç testi ölçüm kuyruğuna girer")
+kurallar._do(st, S, k, {"id": "t2", "act": "test", "who": "kyen"}, None)
+chk("kyen" not in k["q"] and "fut" not in st["alkac"]["mq"] and "kalktı" in str(k["msg"]["kyen"]["txt"]), "eski Futures testi yok")
+kurallar._do(st, S, k, {"id": "a1", "act": "apply", "who": "gyen", "pid": "x"}, None)
+chk("uygulanmaz" in str((k.get("msg") or {}).get("gyen", {}).get("txt")), "Al-kaç açıkken eski öneri uygulanmaz")
 kurallar._do(st, S, k, {"id": "r1", "act": "restore", "rules": {}}, None)
 chk("geri yüklenmez" in str((k.get("msg") or {}).get("yedek", {}).get("txt")), "Al-kaç açıkken yedek geri yüklenmez")
 

@@ -1,4 +1,4 @@
-/* ---------- Atılım masası (Futures sekmesindeki karttan açılır) ----------
+/* ---------- Atılım masaları (alt sekmeler: Atılım = kripto, Hisse) ----------
  * Ayrı dosya (docs/deneme.js): app.js'teki ortak yardımcıları yalnız çalışırken kullanır (üst düzeyde app.js işlevi çağrılmaz).
  * Bir videoda anlatılan giriş fikirlerinin yorumu (bot/deneme.py): kendi bütçesi, kendi kaldıracı, kendi aç / kapa düğmesi.
  * Ayar: buluttaki şifreli ayarlarda "deneme"; kayıt: şifreli kutudaki "denr". Kapalı ve bütçesiz gelir; yalnız "Kaydet ve aç" ile başlar. */
@@ -26,12 +26,20 @@ const dnTwo = (a: number, b: number): string => a === b ? `%${b}` : `%${a} ile %
 let DN_ON = false, DN_D: any = null, DN_B = '', DN_BUSY = false, DN_ARM = 0, DN_T: any = 0;
 
 const dnPc = (v: number): string => `<span class="${v < 0 ? 'dn' : 'up'}">${v < 0 ? '−' : '+'}%${nf(Math.abs(v), 0)}</span>`;
-function dnSet(): any {const d = kmSt().deneme; return {...DN_DEF, ...(d && typeof d === 'object' ? d : {})}}
-function dnR(): any {const r = (S as any)?.denr; return r && typeof r === 'object' ? r : null}
+/** 1.228.0 · Aynı ekran iki masayı da çizer. k: kripto (deneme / denr) · h: hisse (denemeh / denh); bottaki deneme.py ve deneme_h.py ile aynı adlar.
+ *  DNX: ekranda açık olan masa. Başka ekranlar masayı açıkça yazar: dnR('k'), dnSt('h') … */
+type DnK = 'k' | 'h';
+const DN_M: Record<DnK, {set: string, rec: string, ak: string, nm: string, v: string, net: string, coins: string[], base: string}> = {
+  k: {set: 'deneme', rec: 'denr', ak: 'atilim', nm: 'Atılım', v: 'fut', net: 'atilim', base: 'BTC', coins: ['BTC', 'ETH', 'SOL', 'HYPE', 'XRP', 'ZEC', 'DOGE', 'CL', 'BZ']},
+  h: {set: 'denemeh', rec: 'denh', ak: 'ahis', nm: 'Hisse', v: 'viop', net: 'ahis', base: 'NVDA', coins: ['NVDA', 'TSM', 'AVGO', 'GOOGL', 'AAPL', 'MSFT', 'AMZN', 'META', 'TSLA', 'AMD', 'NFLX', 'COIN']}};
+let DNX: DnK = 'k';
+const dnAk = (k: DnK = DNX): boolean => typeof akOn === 'function' && akOn(DN_M[k].ak);
+function dnSet(k: DnK = DNX): any {const d = kmSt()[DN_M[k].set]; return {...DN_DEF, ...(d && typeof d === 'object' ? d : {})}}
+function dnR(k: DnK = DNX): any {const r = (S as any)?.[DN_M[k].rec]; return r && typeof r === 'object' ? r : null}
 const dnBusy = (r: any): boolean => !!r && (+r.funded > 0 || (r.positions || []).length > 0 || !!r.mv);
 /** Durum: [yazı, rozet sınıfı] */
-function dnSt(): [string, string] {
-  const s = dnSet(), r = dnR();
+function dnSt(k: DnK = DNX): [string, string] {
+  const s = dnSet(k), r = dnR(k);
   if (r?.dead && s.on) return dnBusy(r) ? ['KAPANIYOR', 'run'] : ['DURDU', 'hold'];
   if (!s.on) return dnBusy(r) ? ['KAPANIYOR', 'run'] : ['KAPALI', 'off'];
   if (r?.on && +r.funded > 0) return ['ÇALIŞIYOR', 'ok'];
@@ -39,18 +47,18 @@ function dnSt(): [string, string] {
 }
 /** Masa boşta mı (ayarlar düzenlenebilir)? */
 const dnEdit = (): boolean => ['KAPALI', 'DURDU'].includes(dnSt()[0]);
-/** Futures sekmesindeki ve (para varken) Özet'teki giriş kartı */
-function dnEntry(home?: boolean): string {
-  if (!pw || !(S as any)?.live_z) return '';
-  const r = dnR(), [t, c] = dnSt(), b = dnBusy(r);
-  if (home && !b) return '';
-  return `${home ? '' : `<h2 class="mh">${ic('i-flag')}Ayrı masa<span class="hsum">kendi bütçesiyle</span></h2>`}<button type="button" class="card dnin" data-dn="open"><span class="kmi k-e">${ic('i-flag')}</span><span class="dnt"><b>Atılım masası</b><small>${b ? `<span>${U(+r.equity || 0, 2)}</span> · <span class="${cls(deskNet('atilim') || 0)}">${sgnU(deskNet('atilim') || 0)}</span>` : '<span>ayrı bütçe · videodaki giriş fikirleri</span>'}</small></span><em class="kst s-${c}"><i></i>${t}</em></button>`;
+/** Sekme değişince (app.ts showView): '' = masa ekranı kapalı. Zamanlayıcılar yalnız ekran açıkken çalışır */
+function dnView(v: string) {
+  clearInterval(DN_T); const k: DnK | '' = v === 'fut' ? 'k' : v === 'viop' ? 'h' : ''; DN_ON = !!k; if (!k) return;
+  if (k !== DNX) {DNX = k; DN_C = ''; DN_ARM = 0; DN_LARM = -1; DN_VARM = 0; DN_RD.t = 0; DN_K.t = 0; for (const id of ['denBody', 'denForm', 'denMore']) {const e = document.getElementById(id) as any; e.innerHTML = ''; e._h = undefined; e._m = null}}
+  DN_D = null; dnDraw(); dnCandles(); dnRadar(); DN_T = setInterval(() => {dnCandles(); dnRadar()}, 2500);
 }
-function showDen(on: boolean) {
-  if (!on && DN_ON && OF_OV) {ofBack(); return} // Canlı Ofis'ten açıldıysa oraya dönülür
-  DN_ON = on; overlayView(on); mainShow(on); document.getElementById('denv').hidden = !on;
-  document.querySelector('header').hidden = on; scrollTo(0, 0);
-  clearInterval(DN_T); if (on) {DN_D = null; dnDraw(); dnCandles(); dnRadar(); DN_T = setInterval(() => {dnCandles(); dnRadar()}, 2500)} else pollMarket();
+/** Eski Futures sisteminden kalan açık işlem (1.228.0'da kalktı): kendi stopu ve süresiyle kapanana kadar burada görünür */
+function dnOldH(): string {
+  const P: any[] = ((S as any)?.levr?.positions || []).filter((p: any) => isStk(p.sym) === (DNX === 'h')); if (!P.length) return '';
+  return `<h2 class="mh">${ic('i-clock')}Eski sistemden kalan<span class="hsum">yalnız kapanışı beklenir</span></h2><div class="card list gpos" data-al="1">${P.map(p => {const px = (v: number) => nf(v, v >= 100 ? 2 : 4), busy = p.closing || (DESK_BUSY['lev:' + p.sym] && Date.now() - DESK_BUSY['lev:' + p.sym] < 60000);
+    return `<div class="swr${busy ? ' busy' : ''}" data-i="o:${escH(p.sym)}"><button class="swb" type="button" data-desk="lev" data-sym="${escH(p.sym)}">${ic('i-sell')}${busy ? 'Kapanıyor' : 'Kapat'}</button><div class="row pos swc">${cico(p.sym + '-USDT')}<div class="mid"><b><span class="sy">${escH(p.sym)}</span><i class="kd ${p.side === 'UZUN' ? 'lu' : 'ls'}">${p.side} ${p.lev || ''}x</i></b><span>Giriş ${px(+p.entry)} → şimdi ${px(+p.now)}<br>${ago(p.ts)} açıldı · Stop ${px(+p.stop)} · Hedef ${px(+p.tp)}</span></div><div class="end"><b>${U((+p.margin || 0) + (+p.pnl || 0), 2)}</b><span class="pill ${cls(zc(+p.pnl)) || 'z'}"><i>${p.pnl >= 0 ? '▲' : '▼'}</i>${U(Math.abs(+p.pnl || 0), 2)}</span>${busy ? '<span class="sellst"><i class="spn"></i>Kapanıyor</span>' : ''}</div></div></div>`}).join('')}</div>
+    <p class="hint" style="margin:6px 2px 0">Bu işlem kaldırılan eski Futures sisteminindi. Stopu borsada durur; süresi dolunca ya da stopa / hedefe değince kapanır. Hemen kapatmak için satırı sola kaydır.</p>`;
 }
 function dnDirty(): boolean {
   if (!DN_D) return false; const s = dnSet();
@@ -60,10 +68,10 @@ const dnAmt = (): number => Math.max(0, Math.round((parseFloat(String(DN_B).repl
 function dnDraw() {
   const box = document.getElementById('denBody'), form = document.getElementById('denForm'), more = document.getElementById('denMore'); if (!box) return;
   if (!pw || (S?.strategies?.live as any)?.locked) {
-    setH(box, `<div class="card"><div class="empty">${ic('i-lock')}<div>Atılım masasını görmek için önce gerçek hesabın kilidini aç.</div></div></div>`); setH(form, ''); setH(more, ''); return}
+    setH(box, `<div class="card"><div class="empty">${ic('i-lock')}<div>Masayı görmek için önce gerçek hesabın kilidini aç.</div></div></div>`); setH(form, ''); setH(more, ''); return}
   const ed = dnEdit();
   if (!DN_D) {const s = dnSet(); DN_D = {lev: s.lev, stop_pct: s.stop_pct, brk: s.brk, vwap: s.vwap, fund: s.fund, lev_auto: s.lev_auto}; DN_B = +s.budget > 0 ? String(s.budget).replace('.', ',') : ''}
-  setH(box, dnTopH(ed));
+  setH(box, dnTopH(ed) + dnOldH());
   if (setH(form, ed ? dnFormH() : '')) {const i = document.getElementById('dnAmt') as HTMLInputElement; if (i) {i.value = DN_B; i.oninput = () => {DN_B = i.value; dnTag()}}}
   setH(more, ed ? dnTradesH() : dnLiveH());
   dnTag();
@@ -74,24 +82,9 @@ function dnTick() {if (DN_ON) {dnDraw(); dnCandles()}}
 /* 1.197.0 · Canlı görünüm: bakiye göstergesi, adımlı canlı grafik, çubuklu son işlemler (yalnız ekran; emir ve kural yolu değişmez) */
 let DN_C = '';
 const DN_K: {c: string, t: number, rows: number[][], busy: string, err: boolean} = {c: '', t: 0, rows: [], busy: '', err: false};
-/** Bakiye göstergesi: sol uç zarar sınırı (masa orada durur), orta bütçe, sağ uç aynı uzaklıkta kâr */
-function dnGaugeH(eq: number, funded: number, lim: number, pnl: number): string {
-  const f = funded > 0 && lim > 0 ? Math.max(0, Math.min(1, .5 + (eq - funded) / (2 * lim))) : .5, R = 84, P = (k: number) => {const a = (150 + 240 * k) * Math.PI / 180; return [100 + R * Math.cos(a), 100 + R * Math.sin(a)]};
-  const arc = (a: number, b: number) => {const [x, y] = P(a), [u, v] = P(b); return `M${x.toFixed(1)} ${y.toFixed(1)}A${R} ${R} 0 ${(b - a) * 240 > 180 ? 1 : 0} 1 ${u.toFixed(1)} ${v.toFixed(1)}`};
-  const c = pnl > 0 ? 'up' : pnl < 0 ? 'dn' : '', [x, y] = P(f), t = usdTL(eq);
-  const tick = Array.from({length: 41}, (_, i) => {const a = (150 + 6 * i) * Math.PI / 180, l = i % 10 ? 73 : 70; return `M${(100 + 75.5 * Math.cos(a)).toFixed(1)} ${(100 + 75.5 * Math.sin(a)).toFixed(1)}L${(100 + l * Math.cos(a)).toFixed(1)} ${(100 + l * Math.sin(a)).toFixed(1)}`}).join('');
-  return `<div class="dng1 ${c}"><svg viewBox="0 0 200 156" aria-hidden="true"><path class="g0" d="${arc(0, 1)}"/><path class="gk" d="${tick}"/>${funded > 0 && Math.abs(f - .5) > .004 ? `<path class="g1" d="${arc(Math.min(.5, f), Math.max(.5, f))}"/>` : ''}<circle class="g2" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7"/></svg>
-    <div class="dngv"><small>Bakiye</small><strong>${nf(eq, 2)}</strong><span>USDT</span>${t && eq > 0 ? `<em>≈ ${t}</em>` : ''}<b class="${c}">${funded > 0 ? `${pnl < 0 ? '−' : '+'}${U(Math.abs(pnl), 2)} · ${pnl < 0 ? '−' : '+'}%${nf(Math.abs(pnl / funded * 100), 1)}` : 'masada para yok'}</b></div></div>
-    ${funded > 0 ? `<div class="dnge"><span>Durma sınırı<b>${U(Math.max(0, funded - lim), 2)}</b></span><span>Bütçe<b>${U(funded, 2)}</b></span><span>Ölçek sonu<b>${U(funded + lim, 2)}</b></span></div>` : ''}`;
-}
-function dnTilesH(r: any): string {
-  const T: any[] = r?.trades || [], best = T.length ? Math.max(...T.map(t => +t.pnl || 0)) : null;
-  const x = (k: string, v: string, c = '') => `<span><small>${k}</small><b class="${c}">${v}</b></span>`;
-  return `<div class="dnt4">${x('İşlem', String(+r?.closed || 0))}${x('Kazanma', r?.win_rate == null ? '—' : '%' + r.win_rate)}${x('En iyi', best == null ? '—' : (best < 0 ? '−' : '+') + nf(Math.abs(best), 2), best == null ? '' : best < 0 ? 'dn' : 'up')}${x('Açık', String((r?.positions || []).length))}</div>`;
-}
 /** Canlı kart: açık işlem varsa onun, yoksa BTC'nin 15 dk grafiği (OKX Global vadeli); altında işlemin adımları */
 function dnCardH(): string {
-  const r = dnR(), P: any[] = r?.positions || [], p = P.find(x => x.sym === DN_C) || P[0], c = p ? p.sym : 'BTC', st = dnSt()[0];
+  const r = dnR(), P: any[] = r?.positions || [], p = P.find(x => x.sym === DN_C) || P[0], c = p ? p.sym : DN_M[DNX].base, st = dnSt()[0];
   const on = !!r?.on && !r?.dead && +r?.funded > 0, wait = on && !(typeof stopAll === 'function' && stopAll()) && !(S as any)?.port?.hold;
   const at = p ? (p.closing ? 3 : 2) : wait ? 0 : -1;
   const ok = DN_K.c === c && DN_K.rows.length > 1, rows = ok ? DN_K.rows.map(x => x.slice()) : [];
@@ -108,7 +101,7 @@ function dnCardH(): string {
 /** Grafiğin mumları: ekran açıkken 10 sn'de bir, yalnız herkese açık fiyat */
 async function dnCandles() {
   if (!DN_ON || document.hidden || !pw) return;
-  const P: any[] = dnR()?.positions || [], c = (P.find(x => x.sym === DN_C) || P[0])?.sym || 'BTC';
+  const P: any[] = dnR()?.positions || [], c = (P.find(x => x.sym === DN_C) || P[0])?.sym || DN_M[DNX].base;
   if (DN_K.busy === c || (DN_K.c === c && Date.now() - DN_K.t < 10000)) return;
   DN_K.busy = c;
   let rows: number[][] = [];
@@ -122,7 +115,7 @@ async function dnCandles() {
 }
 /* 1.209.0 · Sinyal radarı (YALNIZ EKRAN): botun izlediği coinler sinyale ne kadar yakın. Hesap bot/deneme.py calc + signals ile aynı tanım
    (test: tools/test_radar.py); burada oluşmakta olan mumla yapılır. Kararı bot, mum kapanınca kendi verisiyle verir. */
-const DN_COINS = ['BTC', 'ETH', 'SOL', 'HYPE', 'XRP', 'ZEC', 'DOGE', 'CL', 'BZ'], DN_CN: Record<string, string> = {CL: 'Petrol (CL)', BZ: 'Brent (BZ)'};
+const DN_CN: Record<string, string> = {CL: 'Petrol (CL)', BZ: 'Brent (BZ)'};
 type DnRad = {vr: number, up: number, dn: number, vw: number, turn: number, px: number, atr: number};
 /** Sözleşme bilgisi (herkese açık; oturumda bir kez): en küçük işlem ve en yüksek kaldıraç */
 const DN_SP: Record<string, {ct: number, lot: number, min: number, lev: number}> = {};
@@ -148,37 +141,38 @@ function dnRadRow(x: DnRad, s: any): [number, string, string, boolean, number] {
 /** Şart tamam olsa bile bu coinde işlem açılmaz mı? Botun bakacağı engellerin ekranda bilinenleri ('' yoksa) */
 function dnRadNo(c: string, side: number, x: DnRad): string {
   const A: any = S, H: any = A?.haber, r = dnR(), P: any[] = r?.positions || [], s = dnSet(), p = DN_SP[c];
-  if ((A?.levr?.positions || []).some((p: any) => p.sym === c)) return 'Futures\'ta açık';
+  if (DNX === 'h' && hsShut()) return hsHoliday() ? 'ABD borsası tatilde' : 'ABD borsası kapalı';
+  if ((A?.levr?.positions || []).some((p: any) => p.sym === c)) return 'eski sistemde açık';
   if (banAll(kmSt()).includes(banKey(c))) return 'kara listede';
   if (H && H.mode !== 'uyari' && (H.bans || []).some((b: any) => b?.sym === c)) return 'haber yasağı';
   if (P.length >= 5) return 'yer yok: 5 işlem açık';
-  const on = (d: string) => typeof akOn === 'function' && akOn(d), ak = on('atilim'), no = (d: string) => ak || on(d) || !kmSt()?.lev?.cross_ok; // bot: alkac.cross
+  const on = (d: string) => typeof akOn === 'function' && akOn(d), ak = dnAk(), no = (d: string) => ak || on(d) || !kmSt()?.lev?.cross_ok; // bot: alkac.cross
   const held = no('global') && (A?.gspotr?.positions || []).some((g: any) => g.sym === c) || no('spot') && (A?.strategies?.live?.positions || []).some((g: any) => String(g.sym || g.inst || '').split('-')[0] === c);
   if (side < 0 && held) return 'Spot\'ta elde, kısa açılmaz';
   const eq = +r?.equity || 0, free = Math.max(0, eq - P.reduce((a, q) => a + (+q.margin || 0) + (+q.pnl || 0), 0));
-  const sl = ak ? +(((A?.alkac?.rules || {}).atilim || {}).sl || 0.022) : (x.atr > 0 ? 4 * x.atr / x.px : 0);
+  const sl = ak ? +(((A?.alkac?.rules || {})[DN_M[DNX].ak] || {}).sl || 0.022) : (x.atr > 0 ? 4 * x.atr / x.px : 0);
   const lev = dnLevFor(s, x.px > 0 ? x.atr / x.px : 0, p?.lev || 0, ak, sl);
   if (sl > 0 && dnSl(lev, sl) >= .8 / lev) return 'stop, tasfiyeye çok yakın';
   return p && eq > 0 && Math.floor(Math.min(eq / 5, free) * .97 / (lev > DN_HI ? 1 + .0012 * lev : 1) * lev / x.px / p.ct / p.lot + 1e-9) * p.lot < p.min ? 'tutar çok küçük' : '';
 }
 function dnRadH(): string {
   const s = dnSet(); if (!s.brk && !s.vwap) return '';
-  const P: any[] = dnR()?.positions || [], L = DN_COINS.filter(c => DN_RD.v[c]).map(c => ({c, r: dnRadRow(DN_RD.v[c], s)})).sort((a, b) => +b.r[3] - +a.r[3] || b.r[0] - a.r[0]);
-  const left = Math.max(1, Math.ceil((9e5 - Date.now() % 9e5) / 6e4)), tv = dnTest({...s, vwap: true}, s.lev_auto ? DN_HI : s.lev), can = s.brk || s.fund, ak = typeof akOn === 'function' && akOn('atilim');
+  const P: any[] = dnR()?.positions || [], L = DN_M[DNX].coins.filter(c => DN_RD.v[c]).map(c => ({c, r: dnRadRow(DN_RD.v[c], s)})).sort((a, b) => +b.r[3] - +a.r[3] || b.r[0] - a.r[0]);
+  const left = Math.max(1, Math.ceil((9e5 - Date.now() % 9e5) / 6e4)), tv = DNX === 'h' ? null : dnTest({...s, vwap: true}, s.lev_auto ? DN_HI : s.lev), can = s.brk || s.fund, ak = dnAk();
   return `<h2 class="mh">${ic('i-target')}Sinyal radarı<span class="hsum">karara ${left} dk</span></h2><div class="card dnrd">${L.length ? L.map(({c, r}) => {const op = P.find(p => p.sym === c), o = !!op, no = o ? '' : dnRadNo(c, r[4], DN_RD.v[c]);
     return `<div class="dnrr${r[3] && !o && !no ? ' hot' : ''}${no ? ' no' : ''}"><b>${DN_CN[c] || c}</b><span>${o ? 'işlem açık' : no || (r[3] ? 'şart tamam, kapanış bekleniyor' : r[1])}</span><em>${r[2]}${o ? ` · ${op.lev}×` : s.lev_auto && DN_SP[c]?.lev ? ` · ${dnCoinLev(c, DN_RD.v[c])}×` : ''}</em><i class="dnrb"><u style="width:${(r[0] * 100).toFixed(0)}%"></u></i>${o || no ? '' : `<span class="dnman"><button type="button" class="ladd" data-dnopen="${escH(c)}" data-sd="1">UZUN</button><button type="button" class="ladd" data-dnopen="${escH(c)}" data-sd="-1">KISA</button></span>`}</div>`}).join('') : DN_RD.t && !DN_RD.busy ? `<div class="empty">${ic('i-target')}<div>Fiyatlar alınamadı</div></div>` : skRows(4)}
     <p class="dnn">Sağdaki sayı, son mumun hacminin normale göre katı; mum yeni açıldıysa düşük görünür. ${ak ? `Al-kaç açık: giriş yine 15 dk mum kapanınca bakılır; çıkış anlık fiyatla: ${dnEnd(dnL(s))}.` : 'Bot 15 dakikada bir, mum kapanınca karar verir.'} Elle açmak için satırdaki UZUN ya da KISA.</p>
-    ${s.vwap && !can ? '' : `<div class="dnvw"><span><b>${s.vwap ? 'VWAP açık' : 'VWAP kapalı'}</b><small>${ak ? 'Al-kaç çıkışı geçerli. ' : ''}${s.vwap ? 'Bu kurallarla' : 'Açılırsa'} ${s.lev_auto || s.lev > DN_HI ? DN_HI + '× ve üstünde' : s.lev + '×'} eski çıkış testinde ${dnRng(tv)}; 90 günde paranın yarısını kaybetme olasılığı ${dnOdd(tv)}</small></span><button type="button" class="btn${DN_VARM ? ' kwarn' : ''}" data-dn="vwap"${DN_BUSY ? ' disabled' : ''}>${DN_VARM ? 'Onayla' : s.vwap ? 'VWAP\'ı kapat' : 'VWAP\'ı aç'}</button></div>`}</div>`;
+    ${s.vwap && !can ? '' : `<div class="dnvw"><span><b>${s.vwap ? 'VWAP açık' : 'VWAP kapalı'}</b><small>${!tv ? 'Hissede VWAP, geçmiş ölçümde kırılımdan daha çok kaybettirdi (10×: işlem başına −%2,1)' : `${ak ? 'Al-kaç çıkışı geçerli. ' : ''}${s.vwap ? 'Bu kurallarla' : 'Açılırsa'} ${s.lev_auto || s.lev > DN_HI ? DN_HI + '× ve üstünde' : s.lev + '×'} eski çıkış testinde ${dnRng(tv)}; 90 günde paranın yarısını kaybetme olasılığı ${dnOdd(tv)}`}</small></span><button type="button" class="btn${DN_VARM ? ' kwarn' : ''}" data-dn="vwap"${DN_BUSY ? ' disabled' : ''}>${DN_VARM ? 'Onayla' : s.vwap ? 'VWAP\'ı kapat' : 'VWAP\'ı aç'}</button></div>`}</div>`;
 }
 /** Radarın mumları: Atılım ekranı açıkken 30 sn'de bir, yalnız herkese açık fiyat */
 async function dnRadar() {
   const s = dnSet(); if (!DN_ON || document.hidden || !pw || DN_RD.busy || !s.on || (!s.brk && !s.vwap) || Date.now() - DN_RD.t < 30000) return;
   DN_RD.busy = true; const v: Record<string, DnRad> = {};
-  await Promise.all(DN_COINS.map(async c => {try {
+  const me = DNX; await Promise.all(DN_M[me].coins.map(async c => {try {
     if (!DN_SP[c]) tfetch(`https://www.okx.com/api/v5/public/instruments?instType=SWAP&instId=${c}-USDT-SWAP`, {}, 8000).then(r => r.json()).then(j => {const z = j?.data?.[0]; if (z && +z.ctVal > 0 && +z.lotSz > 0) DN_SP[c] = {ct: +z.ctVal, lot: +z.lotSz, min: +z.minSz, lev: +z.lever || 0}}).catch(() => {});
     const j = await tfetch(`https://www.okx.com/api/v5/market/candles?instId=${c}-USDT-SWAP&bar=15m&limit=110`, {cache: 'no-store'}, 8000).then(r => r.json());
     const x = dnRadCalc((j?.data || []).map((r: any) => [+r[0], +r[2], +r[3], +r[4], +r[7]]).filter((r: number[]) => r.every(isFinite)).reverse()); if (x) v[c] = x} catch (e) {}}));
-  DN_RD.t = Date.now(); DN_RD.busy = false; DN_RD.v = v;
+  DN_RD.busy = false; if (me !== DNX) return; DN_RD.t = Date.now(); DN_RD.v = v;
   if (DN_ON) dnDraw();
 }
 /** VWAP kuralını masa açıkken açar (iki dokunuş) ya da kapatır (tek dokunuş; riski azaltır). Yalnız vwap alanı değişir; açık işlemler kendi kuralıyla
@@ -186,8 +180,8 @@ async function dnRadar() {
 async function dnVwap() {
   const s = dnSet(), on = !s.vwap; if (DN_BUSY || !s.on) return;
   if (on && !DN_VARM) {DN_VARM = 1; setTimeout(() => {DN_VARM = 0; if (DN_ON) dnDraw()}, 5000); dnDraw(); return}
-  DN_VARM = 0; DN_BUSY = true; dnDraw(); let was = false;
-  const ok = await cloudPatch((o, cloud) => {const d = (o as any).deneme, y = d?.on === true && (on || d.brk === true || d.fund === true); if (cloud) was = y; if (y) d.vwap = on}, 'Atılım masası');
+  DN_VARM = 0; DN_BUSY = true; dnDraw(); let was = false; const me = DN_M[DNX];
+  const ok = await cloudPatch((o, cloud) => {const d = (o as any)[me.set], y = d?.on === true && (on || d.brk === true || d.fund === true); if (cloud) was = y; if (y) d.vwap = on}, me.nm + ' masası');
   DN_BUSY = false;
   toast(!ok ? 'Kaydedilemedi, tekrar dene' : !was ? 'Masa kapalı olduğu için VWAP değişmedi' : on ? 'Kaydedildi: VWAP açık; bot sonraki mumda bakar' : 'Kaydedildi: VWAP kapalı', ok ? '' : patchWhy());
   dnDraw(); if (S) render();
@@ -195,14 +189,16 @@ async function dnVwap() {
 /** 20× üstünün kısa uyarısı */
 const dnHiH = (lev: number): string => `<p class="kmn bad">${ic('i-info')}<span>${lev}×: fiyat yaklaşık %${nf((1 / lev - (lev <= 50 ? .0065 : .004)) * 100, 1)} ters giderse borsa pozisyonu siler. Zarar durdur bu yüzden %${dnSlS(lev)} uzağa kurulur; küçük dalgalanmada sık çalışır.</span></p>${lev > 50 ? `<p class="dnn">OKX sınırı daha düşük olan coin kendi sınırıyla açılır: DOGE ve HYPE 50×, ZEC 70×.</p>` : ''}`;
 /** Kademeli çıkışın ölçümü (31.12.2026, 2.374 sinyal; kural değişirse yeniden ölçülmeli) */
-const dnOlcH = (): string => `<p class="dnn"><span>2.374 geçmiş sinyalde işlem başına ortalama sonuç, teminata göre:</span> ${['10× +%0,4 ·', '20× %0 ·', '30× −%0,6 ·', 'otomatik −%2 ·', '50× −%4,6 ·', '100× −%9,1.'].map(x => `<span class="nw1">${x}</span>`).join(' ')} <span>Kaldıraç büyüdükçe kayıp büyüyor.</span>${akOn('atilim') && akSaved('atilim', 'hold') !== 16 ? ` <span>Ölçüm en çok 16 saat tutmaya göre; sendeki süre ${hrs(akSaved('atilim', 'hold'))} saat.</span>` : ''}</p>`;
+const dnOlcH = (): string => DNX === 'h' ? `<p class="dnn"><span>12 hissede 9 ayın 2.670 sinyali, işlem başına ortalama sonuç, teminata göre (en çok 16 saat / 72 saat):</span> ${['3× −%0,1 / −%0,3 ·', '10× −%0,5 / −%1 ·', '20× −%1 / −%2.'].map(x => `<span class="nw1">${x}</span>`).join(' ')} <span>Hiçbiri kazandırmadı.</span></p>` : `<p class="dnn"><span>2.374 geçmiş sinyalde işlem başına ortalama sonuç, teminata göre:</span> ${['10× +%0,4 ·', '20× %0 ·', '30× −%0,6 ·', 'otomatik −%2 ·', '50× −%4,6 ·', '100× −%9,1.'].map(x => `<span class="nw1">${x}</span>`).join(' ')} <span>Kaldıraç büyüdükçe kayıp büyüyor.</span>${akOn('atilim') && akSaved(DN_M[DNX].ak, 'hold') !== 16 ? ` <span>Ölçüm en çok 16 saat tutmaya göre; sendeki süre ${hrs(akSaved(DN_M[DNX].ak, 'hold'))} saat.</span>` : ''}</p>`;
+/** Seçilebilen kaldıraçlar: hisselerde OKX sınırı en çok 50× (çoğunda 20×) */
+const dnLvs = (): number[] => DNX === 'h' ? DN_LV.filter(v => v <= 50) : DN_LV;
 /** Otomatik kaldıraç düğmesi (formda ve çalışan masada aynı) */
-const dnAutoB = (on: boolean, at: string): string => `<button type="button" ${at} class="dnau${on ? ' on' : ''}"${DN_BUSY ? ' disabled' : ''}><i>${ic('i-spark')}</i><span><b>Otomatik</b><small>Bot her coine uygun kaldıracı seçer: sakin coin yüksek, oynak coin düşük <span class="nw1">(10× – 100×)</span></small></span>${on ? ic('i-check') : ''}</button>`;
+const dnAutoB = (on: boolean, at: string): string => `<button type="button" ${at} class="dnau${on ? ' on' : ''}"${DN_BUSY ? ' disabled' : ''}><i>${ic('i-spark')}</i><span><b>Otomatik</b><small>${DNX === 'h' ? 'Bot her hisseye uygun kaldıracı seçer; hissenin OKX sınırı geçilmez <span class="nw1">(çoğu 20×, bazıları 50×)</span>' : 'Bot her coine uygun kaldıracı seçer: sakin coin yüksek, oynak coin düşük <span class="nw1">(10× – 100×)</span>'}</small></span>${on ? ic('i-check') : ''}</button>`;
 /** Masa çalışırken kaldıraç: yalnız bundan sonra açılacak işlemler; açık işlemlere dokunmaz. 0 = otomatik, -1 = seçim yok */
 let DN_LARM = -1, DN_LT: any = 0;
 function dnLevH(s: any): string {
   const arm = DN_LARM >= 0, cur = dnL(s), a = arm ? DN_LARM : cur, ad = (v: number) => v ? v + '×' : 'otomatik';
-  return `<h2 class="mh">${ic('i-bolt')}Kaldıraç<span class="hsum">yeni işlemler ${ad(cur)}</span></h2><div class="card dnkx">${dnAutoB(!a, 'data-dnlv="0"')}<div class="lvt lv4">${DN_LV.map(v => `<button type="button" data-dnlv="${v}" class="${v === a ? 'on' : ''}${v > 3 ? ' hi' : ''}"${DN_BUSY ? ' disabled' : ''}><b>${v}×</b><small>stop %${dnSlS(v)}</small></button>`).join('')}</div>
+  return `<h2 class="mh">${ic('i-bolt')}Kaldıraç<span class="hsum">yeni işlemler ${ad(cur)}</span></h2><div class="card dnkx">${dnAutoB(!a, 'data-dnlv="0"')}<div class="lvt lv4">${dnLvs().map(v => `<button type="button" data-dnlv="${v}" class="${v === a ? 'on' : ''}${v > 3 ? ' hi' : ''}"${DN_BUSY ? ' disabled' : ''}><b>${v}×</b><small>stop %${dnSlS(v)}</small></button>`).join('')}</div>
     ${a > DN_HI ? dnHiH(a) : ''}${arm ? `<button type="button" class="btn kwarn dnlgo" data-dnlv="${a}" data-ok="1">${ic('i-check')}Yeni işlemler ${ad(a)} olsun</button>` : ''}
     ${dnOlcH()}
     <p class="dnn">Yalnız bundan sonra açılacak işlemlere uygulanır; açık işlemler kendi kaldıracıyla sürer.${a ? '' : ' Bir sayıya dokunursan otomatik kapanır ve hep o kaldıraç kullanılır.'}</p></div>`;
@@ -212,18 +208,18 @@ async function dnLevSet(v: number, go: boolean) {
   if (v && (+dnR()?.funded || +s.budget || 0) < dnMin(v)) {toast(`${v}× için bütçe en az ${dnMin(v)} USDT olmalı`); return}
   if (!go) {DN_LARM = v === dnL(s) ? -1 : v; DN_LT = setTimeout(() => {DN_LARM = -1; if (DN_ON) dnDraw()}, 15000); dnDraw(); return}
   if (DN_LARM !== v) return;
-  DN_BUSY = true; dnDraw(); let was = false;
-  const ok = await cloudPatch((o, cloud) => {const d = (o as any).deneme, y = d?.on === true; if (cloud) was = y; if (y) {d.lev_auto = !v; if (v) d.lev = v}}, 'Atılım masası');
+  DN_BUSY = true; dnDraw(); let was = false; const me = DN_M[DNX];
+  const ok = await cloudPatch((o, cloud) => {const d = (o as any)[me.set], y = d?.on === true; if (cloud) was = y; if (y) {d.lev_auto = !v; if (v) d.lev = v}}, me.nm + ' masası');
   DN_BUSY = false; DN_LARM = -1;
   toast(!ok ? 'Kaydedilemedi, tekrar dene' : !was ? 'Masa kapalı olduğu için kaldıraç değişmedi' : v ? `Kaydedildi: yeni işlemler ${v}×` : 'Kaydedildi: kaldıracı bot seçer', ok ? '' : patchWhy());
   dnDraw(); if (S) render();
 }
 function dnTopH(ed: boolean): string {
   const s = dnSet(), r = dnR(), [t, c] = dnSt(), b = dnBusy(r), hold = typeof stopAll === 'function' && stopAll() ? 'Hepsini durdurdun: bu masa da yeni işlem açmaz.' : (S as any)?.port?.hold ? ((S as any).port.alkac ? 'Al-kaç sınırı: bu masa da yeni işlem açmaz. Açık işlemler kurallarıyla sürer.' : 'Portföy freni devrede: bu masa da yeni işlem açmaz. Açık işlemler kurallarıyla sürer.') : '';
-  const funded = +r?.funded || 0, eq = b ? +r.equity || 0 : 0, pnl = b ? deskNet('atilim') || +r.pnl || 0 : 0, lim = Math.min(funded * s.stop_pct / 100, funded * 0.95), left = Math.max(0, lim + (+r?.pnl || 0));
+  const funded = +r?.funded || 0, eq = b ? +r.equity || 0 : 0, pnl = b ? deskNet(DN_M[DNX].net) || +r.pnl || 0 : 0, lim = Math.min(funded * s.stop_pct / 100, funded * 0.95), left = Math.max(0, lim + (+r?.pnl || 0));
   const hero = typeof deskHero === 'function' ? deskHero('Masa', eq, `<span class="nw1">bütçe ${U(funded, 2)}</span>${b && funded > 0 ? ` · <span class="nw1">bu açılışta ${sgnU(+r?.pnl || 0)}</span>` : ''}`, pnl, funded, left, lim || 1,
     [['Pozisyon', String((r?.positions || []).length)], ['İşlem', String(+r?.closed || 0)], ['Kazanma', r?.win_rate == null ? '—' : '%' + r.win_rate], ['Kaldıraç', s.lev_auto ? 'Oto' : s.lev + 'x']], 'toplam') : '';
-  let h = `<h2 class="mh">${ic('i-flag')}Atılım<span class="hsum"><em class="rbadge">GERÇEK</em>OKX Global</span><em class="kst s-${c}"><i></i>${t}</em></h2><div class="card mdesk lvh">${hero}`;
+  let h = `<h2 class="mh">${ic(DNX === 'h' ? 'i-trend' : 'i-flag')}${DN_M[DNX].nm}<span class="hsum"><em class="rbadge">GERÇEK</em>OKX Global</span><em class="kst s-${c}"><i></i>${t}</em></h2><div class="card mdesk lvh">${hero}`;
   if (b && s.on && !r?.dead && +r.funded > 0 && +r.funded < (+s.budget || 0) - 0.5) h += `<p class="mnote">${ic('i-info')}Bütçenin ${U(+r.funded, 2)} kadarı geldi; masa bu tutarla çalışıyor. Artırmak için kapatıp yeniden aç.</p>`;
   if (!b && ed) h += `<p class="mnote">${ic('i-info')}Videodaki kesin kurallar bilinmiyor. Buradakiler, anlatılan üç giriş fikrinin bizim yorumumuz.</p>`;
   if (r?.dead) h += `<p class="mnote" data-al="1">${ic('i-stop')}Durdu: ${escH(r.dead)}. Kalan para Global Fon hesabına döner. Yeniden açmak senin elinde.</p>`;
@@ -233,24 +229,27 @@ function dnTopH(ed: boolean): string {
   if (r?.err && (b || s.on)) h += `<p class="mnote" data-al="1">${ic('i-info')}${escH(typeof trErr === 'function' ? trErr(String(r.err)) : r.err)}</p>`;
   if (hold && s.on) h += `<p class="mnote" data-al="1">${ic('i-shield')}${hold}</p>`;
   if (s.on && !r?.dead) h += `<button type="button" class="btn dnoff${DN_ARM ? ' kwarn' : ''}" data-dn="close"${DN_BUSY ? ' disabled' : ''}>${ic('i-power')}${DN_ARM ? 'Emin misin? Tekrar dokun' : 'Kapat ve parayı geri al'}</button>`;
-  return h + '</div>' + (typeof jobCard === 'function' ? jobCard('deneme') : '') + dnCardH() + (s.on && !r?.dead ? dnRadH() : '') + (ed ? dnTestH() : '');
+  return h + '</div>' + (typeof jobCard === 'function' ? jobCard(DN_M[DNX].set) : '') + dnCardH() + (s.on && !r?.dead ? dnRadH() : '') + (ed ? dnTestH() : '');
 }
 /** Simya'dan para getirme: yalnız Kasalar'ı Simya → OKX Global seçili açar; göndermek kullanıcının dokunuşudur */
 const dnGetH = (): string => `<button type="button" class="btn dnget" data-dn="get">${ic('i-out')}Simya'dan getir: Kasalar'ı aç</button>`;
 function dnTestH(): string {
-  return `<div class="card kmc dnte"><div class="kmh"><span class="kmi a">${ic('i-info')}</span><div class="kmt"><b>Geçmiş testte kazandırmadı</b><small>1 Nisan – 24 Aralık 2026 · 7 kripto ve petrol</small>${typeof akOn === 'function' && akOn('atilim') ? '<small>eski çıkış kuralıyla; şimdiki çıkışın ölçümü Kaldıraç bölümünde</small>' : ''}</div></div>
+  if (DNX === 'h') return `<div class="card kmc dnte"><div class="kmh"><span class="kmi a">${ic('i-info')}</span><div class="kmt"><b>Geçmiş testte kazandırmadı</b><small>12 hisse · 9 ay · 2.670 sinyal · şimdiki çıkışla</small></div></div>
+    <div class="kmng dng"><span class="kmtl"><small>Kırılım · 10×</small><span class="dn">−%0,4</span></span><span class="kmtl"><small>VWAP · 10×</small><span class="dn">−%2,1</span></span></div>
+    <p class="kmy">İşlem başına, teminata göre ortalama; en çok 72 saat, her alım satımda %0,06 maliyet. Fonlama kuralı hissede sınanmadı. Hafta sonu ve tatilde yeni işlem açılmaz. Yalnız kaybetmeyi göze aldığın parayla aç.</p></div>`;
+  return `<div class="card kmc dnte"><div class="kmh"><span class="kmi a">${ic('i-info')}</span><div class="kmt"><b>Geçmiş testte kazandırmadı</b><small>1 Nisan – 24 Aralık 2026 · 7 kripto ve petrol</small>${dnAk() ? '<small>eski çıkış kuralıyla; şimdiki çıkışın ölçümü Kaldıraç bölümünde</small>' : ''}</div></div>
     <div class="kmng dng">${DN_RULE.map(([, n, , , v]) => `<span class="kmtl"><small>${n}</small>${dnPc(v)}</span>`).join('')}</div>
     <p class="kmy">Gerçek fonlama ve her alım satımda %0,1 maliyetle, kaldıraçsız. Denenen 40 ayarın hepsi bu dönemde zarar etti. Yalnız kaybetmeyi göze aldığın parayla aç.</p></div>`;
 }
 function dnFormH(): string {
-  const d = DN_D, X: any = (S as any)?.xfer || {}, tst = dnTest(d, d.lev), st = dnSt()[0], akf = typeof akOn === 'function' && akOn('atilim');
-  const lv = DN_LV, on = DN_RULE.filter(x => d[x[0]]);
+  const d = DN_D, X: any = (S as any)?.xfer || {}, tst = DNX === 'h' ? null : dnTest(d, d.lev), st = dnSt()[0], akf = dnAk();
+  const lv = dnLvs(), on = DN_RULE.filter(x => d[x[0]]);
   return `<h2 class="mh">${ic('i-gear')}Ayarlar<button class="mset" type="button" data-dn="def">${ic('i-refresh')}Varsayılan</button></h2><div class="card dnf">
     <div class="dnl"><b>Bütçe</b><span>Global Fon hesabından geçer; en fazla bunu kaybedersin</span></div>
     <div class="dna"><input class="inp" id="dnAmt" type="text" inputmode="decimal" autocomplete="off" maxlength="9" placeholder="en az ${dnMin(d.lev_auto ? 3 : d.lev)}" aria-label="Bütçe"><em>USDT</em></div>
     ${X.g_fund != null ? `<p class="dnn">Fon hesabında boşta: <b>${U(Math.max(0, +X.g_fund), 2)}</b>${+X.g_fund < dnMin(d.lev_auto ? 3 : d.lev) ? '<span> · önce masayı açabilirsin; gelen para ona ayrılır</span>' : ''}</p>` : ''}
-    <div class="dnl"><b>Giriş kuralları</b><span>${typeof akOn === 'function' && akOn('atilim') ? `Al-kaç açık: giriş bu kurallar, çıkış ${dnEnd(dnL(d))}` : 'Birini ya da birkaçını seç; yüzde, geçmiş testin sonucu'}</span></div>
-    <div class="lvt dnr">${DN_RULE.map(([k, n, i, c, v]) => `<button type="button" class="k-${c}${d[k] ? ' on' : ''}" data-dnr="${k}"><i>${ic(i)}</i><b>${n}</b><small>${dnPc(v)}</small></button>`).join('')}</div>
+    <div class="dnl"><b>Giriş kuralları</b><span>${dnAk() ? `Al-kaç açık: giriş bu kurallar, çıkış ${dnEnd(dnL(d))}` : 'Birini ya da birkaçını seç; yüzde, geçmiş testin sonucu'}</span></div>
+    <div class="lvt dnr">${DN_RULE.map(([k, n, i, c, v]) => `<button type="button" class="k-${c}${d[k] ? ' on' : ''}" data-dnr="${k}"><i>${ic(i)}</i><b>${n}</b><small>${DNX === 'h' ? (k === 'fund' ? 'sınanmadı' : k === 'brk' ? '−%0,4' : '−%2,1') : dnPc(v)}</small></button>`).join('')}</div>
     ${on.map(x => `<p class="dnn"><b>${x[1]}:</b> <span>${x[5]}</span></p>`).join('')}
     <div class="dnl"><b>Kaldıraç</b><span>${akf ? 'Altındaki yüzde, zarar durdurun girişe uzaklığı' : 'Altındaki yüzde, seçtiğin kurallarla testin sonucu'}</span></div>
     ${dnAutoB(d.lev_auto, 'data-dnl="0"')}<div class="lvt lv4${d.lev_auto ? ' dim' : ''}">${lv.map(v => `<button type="button" data-dnl="${v}" class="${v === d.lev && !d.lev_auto ? 'on' : ''}${v > 3 ? ' hi' : ''}"><b>${v}×</b><small>${akf || v > DN_HI ? `stop %${dnSlS(v)}` : tst ? dnPc(-dnTest(d, v)[0]) : '—'}</small></button>`).join('')}</div>${!d.lev_auto && d.lev > DN_HI ? dnHiH(d.lev) : ''}
@@ -269,19 +268,19 @@ const DN_LEVK = 3, dnLevFor = (s: any, atr: number, top: number, ak: boolean, ba
   return ok.length && atr > 0 ? Math.max(...ok) : Math.min(DN_LADLEV, t);
 };
 /** Radarın mumundan bu coinde bot kaç x açardı */
-const dnCoinLev = (c: string, x: any): number => {const ak = typeof akOn === 'function' && akOn('atilim'); return dnLevFor(dnSet(), x?.px > 0 ? x.atr / x.px : 0, DN_SP[c]?.lev || 0, ak, ak ? akSaved('atilim', 'sl') / 100 : 0)};
+const dnCoinLev = (c: string, x: any): number => {const ak = dnAk(); return dnLevFor(dnSet(), x?.px > 0 ? x.atr / x.px : 0, DN_SP[c]?.lev || 0, ak, ak ? akSaved(DN_M[DNX].ak, 'sl') / 100 : 0)};
 /** Ekran yazıları için: 0 = otomatik */
 const dnL = (s: any): number => s.lev_auto ? 0 : s.lev;
-const dnSlS = (lev: number): string => nf(dnSl(lev, akSaved('atilim', 'sl') / 100) * 100, lev > DN_HI ? 2 : 1);
+const dnSlS = (lev: number): string => nf(dnSl(lev, akSaved(DN_M[DNX].ak, 'sl') / 100) * 100, lev > DN_HI ? 2 : 1);
 /** Kademeli kâr alma (bot: deneme.LAD, LAD_MIN, LAD_LEV; test ikisinin aynı olduğuna bakar): [teminata göre kâr %, satılmış olacak toplam %, en az fiyat %] */
 const DN_LAD: [number, number, number][] = [[40, 25, .3], [70, 40, .4], [100, 65, .55]], DN_LADLEV = 10;
 /** Al-kaç açıkken masanın çıkışı: 10x ve üstünde kâr üç kademede alınır */
 function dnEnd(lev: number): string {
-  return !lev || lev >= DN_LADLEV ? `3 kademeli kâr +%${DN_LAD[0][0]} / +%${DN_LAD[1][0]} / +%${DN_LAD[2][0]} · ${lev ? `zarar %${dnSlS(lev)}` : 'zarar kaldıraca göre'} · en\u00a0çok\u00a0${hrs(akSaved('atilim', 'hold'))}\u00a0saat` : akEnd('atilim');
+  return !lev || lev >= DN_LADLEV ? `3 kademeli kâr +%${DN_LAD[0][0]} / +%${DN_LAD[1][0]} / +%${DN_LAD[2][0]} · ${lev ? `zarar %${dnSlS(lev)}` : 'zarar kaldıraca göre'} · en\u00a0çok\u00a0${hrs(akSaved(DN_M[DNX].ak, 'hold'))}\u00a0saat` : akEnd(DN_M[DNX].ak);
 }
 /** Açılışta borsaya konan hedefin uzaklığı (oran): kademeliyse son kademenin üstünde (bot: lad_tp) */
 function dnTp(lev: number): number {
-  const b = akSaved('atilim', 'tp') / 100, l = DN_LAD[2]; return lev >= DN_LADLEV ? Math.max(b, 1.2 * Math.max(l[0] / lev, l[2]) / 100) : b;
+  const b = akSaved(DN_M[DNX].ak, 'tp') / 100, l = DN_LAD[2]; return lev >= DN_LADLEV ? Math.max(b, 1.2 * Math.max(l[0] / lev, l[2]) / 100) : b;
 }
 /** Kademe satırı: sıradaki kademenin fiyatı ve payı ya da alınan kâr */
 function dnLadH(p: any, pf: (v: number) => string): string {
@@ -293,7 +292,7 @@ function dnLadH(p: any, pf: (v: number) => string): string {
 function dnPosH(p: any): string {
   const up = p.side === 'UZUN', pf = (v: number) => nf(v, v >= 100 ? 2 : v >= 1 ? 4 : Math.min(8, 2 - Math.floor(Math.log10(v || 1))));
   const a = +p.stop, z = p.tp != null ? +p.tp : +p.entry + (+p.entry - a) * 2, k = (v: number) => Math.max(0, Math.min(100, (v - a) / ((z - a) || 1) * 100));
-  const val = (+p.margin || 0) + (+p.pnl || 0), g = p.margin ? p.pnl / p.margin * 100 : 0, busy = p.closing || (typeof DESK_BUSY !== 'undefined' && DESK_BUSY['deneme:' + p.sym] && Date.now() - DESK_BUSY['deneme:' + p.sym] < 60000);
+  const val = (+p.margin || 0) + (+p.pnl || 0), g = p.margin ? p.pnl / p.margin * 100 : 0, busy = p.closing || (typeof DESK_BUSY !== 'undefined' && DESK_BUSY[DN_M[DNX].set + ':' + p.sym] && Date.now() - DESK_BUSY[DN_M[DNX].set + ':' + p.sym] < 60000);
   const row = `<div class="row pos swc">${cico(p.sym + '-USDT')}<div class="mid"><b><span class="sy">${escH(p.sym)}</span><i class="kd ${up ? 'lu' : 'ls'}">${p.side} ${p.lev}x</i></b><span>Giriş ${pf(+p.entry)} → şimdi ${pf(+p.now)}<br>${ago(p.ts)} açıldı · teminat ${U(+p.margin || 0, 2)} · ${escH(p.why)}</span>
       <div class="rng">${(Array.isArray(p.lad) ? p.lad : []).map((t: any) => `<i class="tk${+p.got > 0 && +t[1] <= +p.sold + 1e-6 ? ' ok' : ''}" style="left:${k(+t[0]).toFixed(1)}%"></i>`).join('')}<i class="av" style="left:${k(+p.entry).toFixed(1)}%"></i><i class="mk ${cls(p.pnl)}" style="left:${k(+p.now).toFixed(1)}%"></i></div><div class="rngl"><em class="dn">Stop ${pf(a)}</em><em class="up">${p.tp != null ? 'Hedef ' + pf(z) : 'iz süren stop'}</em></div>${dnLadH(p, pf)}</div>
     <div class="end"><b>${U(val, 2)}</b><small class="etl">${usdTL(val)}</small>${busy ? `<span class="sellst"><i class="spn"></i>Kapanıyor</span>` : `<span class="pill ${cls(p.pnl) || 'z'}"><i>${p.pnl >= 0 ? '▲' : '▼'}</i>${U(Math.abs(p.pnl), 2)}</span><span class="est ${cls(p.pnl)}">${spc(g, 1)}${typeof pTL === 'function' ? pTL(p.pnl) : ''}</span><button type="button" class="ladd" data-dnadd="${escH(p.sym)}">${ic('i-plus')}Ekle</button>`}</div></div>`;
@@ -312,22 +311,22 @@ function dnLiveH(): string {
     ${dnLevH(s)}
     ${eqCard([...(r.equity_series || []), ...(+r.equity > 0 ? [[Date.now(), +r.equity]] : [])], +r.funded || 0)}${dnTradesH()}
     <h2 class="mh">${ic('i-gear')}Ayarlar<span class="hsum">değiştirmek için masayı kapat</span></h2>
-    <div class="card"><div class="kmd"><span>Bütçe</span><b>${U(+r.funded || +s.budget || 0, 2)}${usdTL(+r.funded || +s.budget || 0) ? ' · ' + usdTL(+r.funded || +s.budget || 0) : ''}</b></div><div class="kmd"><span>Giriş kuralları</span><b>${rl}</b></div>${typeof akOn === 'function' && akOn('atilim') ? `<div class="kmd"><span>Al-kaç çıkış</span><b>${dnEnd(dnL(s))}</b></div>` : ''}${r.fee != null ? `<div class="kmd"><span>OKX'in senden aldığı ücret</span><b>%${nf(+r.fee, 3)}</b></div>` : ''}<div class="kmd dnlast"><span>Zarar sınırı</span><b>%${s.stop_pct}</b></div></div>${dnTestH()}`;
+    <div class="card"><div class="kmd"><span>Bütçe</span><b>${U(+r.funded || +s.budget || 0, 2)}${usdTL(+r.funded || +s.budget || 0) ? ' · ' + usdTL(+r.funded || +s.budget || 0) : ''}</b></div><div class="kmd"><span>Giriş kuralları</span><b>${rl}</b></div>${dnAk() ? `<div class="kmd"><span>Al-kaç çıkış</span><b>${dnEnd(dnL(s))}</b></div>` : ''}${r.fee != null ? `<div class="kmd"><span>OKX'in senden aldığı ücret</span><b>%${nf(+r.fee, 3)}</b></div>` : ''}<div class="kmd dnlast"><span>Zarar sınırı</span><b>%${s.stop_pct}</b></div></div>${dnTestH()}`;
 }
 /** Al-kaç açıkken botun kullanacağı çıkış; değilse pozisyonun borsa stopu ve hedefi */
 function dnExit(p: any): {stop: number, tp: number | null, note: string} {
-  const ak = typeof akOn === 'function' && akOn('atilim'), side = p.side === 'UZUN' ? 1 : -1, e = +p.entry || 0;
-  if (ak && e) return {stop: +p.stop > 0 ? +p.stop : e * (1 - side * dnSl(+p.lev, akSaved('atilim', 'sl') / 100)), tp: +p.tp > 0 ? +p.tp : e * (1 + side * akSaved('atilim', 'tp') / 100), // bot önce çalışacak yeri gönderir (deneme._levels)
+  const ak = dnAk(), side = p.side === 'UZUN' ? 1 : -1, e = +p.entry || 0;
+  if (ak && e) return {stop: +p.stop > 0 ? +p.stop : e * (1 - side * dnSl(+p.lev, akSaved(DN_M[DNX].ak, 'sl') / 100)), tp: +p.tp > 0 ? +p.tp : e * (1 + side * akSaved(DN_M[DNX].ak, 'tp') / 100), // bot önce çalışacak yeri gönderir (deneme._levels)
     note: `Al-kaç: ${dnEnd(+p.lev)}. Borsadaki stop da bu zarar seviyesindedir.`};
   return {stop: +p.stop, tp: p.tp != null ? +p.tp : null, note: 'Bot kendi kuralıyla yönetir: borsa stopu, hedef ve süre.'};
 }
 function dnSend(act: string, sym: string, side?: number) {
-  const req: any = {id: act[0] + Date.now().toString(36), ts: Date.now(), desk: 'deneme', act, sym};
+  const req: any = {id: act[0] + Date.now().toString(36), ts: Date.now(), desk: DN_M[DNX].set, act, sym};
   if (side) req.side = side;
-  return cloudPatch(o => {(o as any).desk_cmd = [...((o as any).desk_cmd || []).filter((x: any) => Date.now() - (x.ts || 0) < 600000), req]}, 'Atılım elle ' + act + ': ' + sym);
+  return cloudPatch(o => {(o as any).desk_cmd = [...((o as any).desk_cmd || []).filter((x: any) => Date.now() - (x.ts || 0) < 600000), req]}, DN_M[DNX].nm + ' elle ' + act + ': ' + sym);
 }
 function openDnClose(sym: string) {
-  const p: any = (dnR()?.positions || []).find((x: any) => x.sym === sym); if (!p) {toast(`${sym} Atılım'da açık değil`); return}
+  const p: any = (dnR()?.positions || []).find((x: any) => x.sym === sym); if (!p) {toast(`${sym} bu masada açık değil`); return}
   const q = document.getElementById('qsh'), x = dnExit(p), tl = typeof pTL === 'function' ? pTL(+p.pnl || 0) : '';
   q.dataset.n = ''; qHead('i-sell', 'Vazgeç'); document.getElementById('qTitle').textContent = `${sym} · kapat`;
   document.getElementById('qText').innerHTML = `<div class="xfs"><div class="xinfo">
@@ -336,18 +335,18 @@ function openDnClose(sym: string) {
       <div>${ic('i-layers')}<span>Teminat</span><b>${U(+p.margin || 0, 2)}${usdTL(+p.margin || 0) ? ' · ' + usdTL(+p.margin || 0) : ''}</b></div>
       <div>${ic('i-pnl')}<span>Kâr/zarar</span><b class="${cls(+p.pnl)}">${sgnU(+p.pnl || 0)}${tl}</b></div>
       <div>${ic('i-stop')}<span>Stop / hedef</span><b>${nf(x.stop, x.stop >= 100 ? 2 : 4)} / ${x.tp == null ? 'iz' : nf(x.tp, x.tp >= 100 ? 2 : 4)}</b></div></div>
-    <p class="hint">Piyasa fiyatından kapanır. Aynı mumda bu coin yeniden açılmaz. ${x.note}</p>
+    <p class="hint">Piyasa fiyatından kapanır. Aynı mumda ${DNX === 'h' ? 'bu hisse' : 'bu coin'} yeniden açılmaz. ${x.note}</p>
     <button class="btn primary xgo" id="dnClGo">${ic('i-sell')}Kapat</button></div>`;
   (document.getElementById('dnClGo') as HTMLButtonElement).onclick = async () => {
     if (!token) {toast('Önce Ayarlar\'dan GitHub bağlantısını kur'); return}
     const ok = await dnSend('close', sym);
-    if (ok) {q.hidden = true; jobStart('deneme', sym, sym + ' · kapat', 'bot kapatıyor'); toast(`${sym} kapatma isteği gönderildi`)} else toast('İstek gönderilemedi, tekrar dene', patchWhy());
+    if (ok) {q.hidden = true; jobStart(DN_M[DNX].set, sym, sym + ' · kapat', 'bot kapatıyor'); toast(`${sym} kapatma isteği gönderildi`)} else toast('İstek gönderilemedi, tekrar dene', patchWhy());
   };
   q.hidden = false;
 }
 function openDnAdd(sym: string) {
   const r = dnR(), p: any = (r?.positions || []).find((x: any) => x.sym === sym);
-  if (!p) {toast(`${sym} Atılım'da açık değil; ekleme yalnız açık pozisyona yapılır`); return}
+  if (!p) {toast(`${sym} bu masada açık değil; ekleme yalnız açık pozisyona yapılır`); return}
   const eq = +r.equity || +r.funded || 0, used = (r.positions || []).reduce((a: number, q: any) => a + (+q.margin || 0), 0), free = Math.max(0, eq - used);
   const mg = Math.max(0, Math.min(eq / 5, free) * 0.97), x = dnExit(p), why = r.dead ? 'masa durdu' : mg < 0.5 ? 'boş teminat yetmiyor' : '';
   const q = document.getElementById('qsh'); q.dataset.n = ''; qHead('i-layers', 'Vazgeç'); document.getElementById('qTitle').textContent = `${sym} · pozisyona ekle`;
@@ -363,17 +362,17 @@ function openDnAdd(sym: string) {
   (document.getElementById('dnAdGo') as HTMLButtonElement).onclick = async () => {
     if (!token) {toast('Önce Ayarlar\'dan GitHub bağlantısını kur'); return}
     const ok = await dnSend('add', sym);
-    if (ok) {q.hidden = true; jobStart('deneme', sym, sym + ' · ekle', 'bot ekliyor'); toast(`${sym} ekleme isteği gönderildi`)} else toast('İstek gönderilemedi, tekrar dene', patchWhy());
+    if (ok) {q.hidden = true; jobStart(DN_M[DNX].set, sym, sym + ' · ekle', 'bot ekliyor'); toast(`${sym} ekleme isteği gönderildi`)} else toast('İstek gönderilemedi, tekrar dene', patchWhy());
   };
   q.hidden = false;
 }
 function openDnOpen(sym: string, side0: number) {
   if ((dnR()?.positions || []).some((x: any) => x.sym === sym)) {openDnAdd(sym); return}
   let side = side0; const s = dnSet(), r = dnR(), x0 = DN_RD.v[sym], px = x0?.px || 0, atr = x0?.atr || 0;
-  const q = document.getElementById('qsh'); q.dataset.n = ''; qHead('i-layers', 'Vazgeç'); document.getElementById('qTitle').textContent = `${sym} · Atılım`;
+  const q = document.getElementById('qsh'); q.dataset.n = ''; qHead('i-layers', 'Vazgeç'); document.getElementById('qTitle').textContent = `${sym} · ${DN_M[DNX].nm}`;
   const draw = () => {
     const up = side > 0, d = 4 * atr, stop = px - side * d, tp = px + side * 2 * d, eq = +r?.equity || +r?.funded || 0;
-    const lv = dnCoinLev(sym, x0), ak = typeof akOn === 'function' && akOn('atilim'), aStop = ak && px ? px * (1 - side * dnSl(lv, akSaved('atilim', 'sl') / 100)) : stop, aTp = ak && px ? px * (1 + side * dnTp(lv)) : tp;
+    const lv = dnCoinLev(sym, x0), ak = dnAk(), aStop = ak && px ? px * (1 - side * dnSl(lv, akSaved(DN_M[DNX].ak, 'sl') / 100)) : stop, aTp = ak && px ? px * (1 + side * dnTp(lv)) : tp;
     document.getElementById('qText').innerHTML = `<div class="xfs">
       <div class="seg lseg"><button type="button" data-sd="1" class="${up ? 'on up' : ''}">${ic('i-buy')}<b>UZUN</b><small>yükselişe</small></button><button type="button" data-sd="-1" class="${!up ? 'on dn' : ''}">${ic('i-sell')}<b>KISA</b><small>düşüşe</small></button></div>
       <div class="xinfo">
@@ -389,7 +388,7 @@ function openDnOpen(sym: string, side0: number) {
     (document.getElementById('dnOpGo') as HTMLButtonElement).onclick = async () => {
       if (!token) {toast('Önce Ayarlar\'dan GitHub bağlantısını kur'); return}
       const ok = await dnSend('open', sym, side);
-      if (ok) {q.hidden = true; jobStart('deneme', sym, `${sym} ${side > 0 ? 'UZUN' : 'KISA'}`, 'bot açıyor'); toast(`${sym} açma isteği gönderildi`)} else toast('İstek gönderilemedi, tekrar dene', patchWhy());
+      if (ok) {q.hidden = true; jobStart(DN_M[DNX].set, sym, `${sym} ${side > 0 ? 'UZUN' : 'KISA'}`, 'bot açıyor'); toast(`${sym} açma isteği gönderildi`)} else toast('İstek gönderilemedi, tekrar dene', patchWhy());
     };
   };
   draw(); q.hidden = false;
@@ -402,30 +401,29 @@ async function dnSave(open: boolean) {
   }
   if (b > 100000) {toast('Bütçe çok yüksek'); return}
   const v = {budget: b, lev: d.lev, lev_auto: !!d.lev_auto, stop_pct: d.stop_pct, brk: !!d.brk, vwap: !!d.vwap, fund: !!d.fund, ...(open ? {on: true, start: Date.now()} : {on: false})};
-  DN_BUSY = true; dnDraw();
-  const ok = await cloudPatch(o => {(o as any).deneme = {...DN_DEF, ...((o as any).deneme || {}), ...v}}, 'Atılım masası');
+  const me = DN_M[DNX]; DN_BUSY = true; dnDraw();
+  const ok = await cloudPatch(o => {(o as any)[me.set] = {...DN_DEF, ...((o as any)[me.set] || {}), ...v}}, me.nm + ' masası');
   DN_BUSY = false; if (ok) DN_D = null;
-  toast(ok ? open ? X.g_fund != null && +X.g_fund < dnMin(d.lev_auto ? 3 : d.lev) ? 'Atılım açıldı; para Global Fon hesabına gelince başlar' : X.g_fund != null && b > +X.g_fund + 0.005 ? `Atılım açıldı; başlangıç en çok ${U(Math.min(b, +X.g_fund), 2)}, kalanı para gelince tamamlanır` : 'Atılım masası açıldı; bot birkaç saniyede başlar' : 'Kaydedildi. Masa kapalı' : 'Kaydedilemedi, tekrar dene', ok ? '' : patchWhy());
+  toast(ok ? open ? X.g_fund != null && +X.g_fund < dnMin(d.lev_auto ? 3 : d.lev) ? 'Masa açıldı; para Global Fon hesabına gelince başlar' : X.g_fund != null && b > +X.g_fund + 0.005 ? `Masa açıldı; başlangıç en çok ${U(Math.min(b, +X.g_fund), 2)}, kalanı para gelince tamamlanır` : 'Masa açıldı; bot birkaç saniyede başlar' : 'Kaydedildi. Masa kapalı' : 'Kaydedilemedi, tekrar dene', ok ? '' : patchWhy());
   dnDraw(); if (S) render();
 }
 async function dnClose() {
   if (DN_BUSY) return;
   if ((dnR()?.positions || []).length && !DN_ARM) {DN_ARM = 1; setTimeout(() => {DN_ARM = 0; if (DN_ON) dnDraw()}, 5000); dnDraw(); return} // açık işlem piyasa fiyatından kapanır: ikinci dokunuş
-  DN_ARM = 0; DN_BUSY = true; dnDraw();
-  const ok = await cloudPatch(o => {(o as any).deneme = {...DN_DEF, ...((o as any).deneme || {}), on: false}}, 'Atılım masası');
+  const me = DN_M[DNX]; DN_ARM = 0; DN_BUSY = true; dnDraw();
+  const ok = await cloudPatch(o => {(o as any)[me.set] = {...DN_DEF, ...((o as any)[me.set] || {}), on: false}}, me.nm + ' masası');
   DN_BUSY = false; if (ok) DN_D = null;
   toast(ok ? 'Masa kapanıyor; kalan para Global Fon hesabına dönecek' : 'Kapatılamadı, tekrar dene', ok ? '' : patchWhy());
   dnDraw(); if (S) render();
 }
 function dnBind() {
-  document.getElementById('closeDen').onclick = () => showDen(false);
-  document.addEventListener('click', e => {
+    document.addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest?.('[data-dn],[data-dnc],[data-dnr],[data-dnl],[data-dnlv],[data-dns]') as HTMLButtonElement; if (!b || b.disabled) return;
     const {dn, dnc, dnr, dnl, dnlv, dns, dnclose, dnopen, sd} = b.dataset as any;
     if (dnlv) {dnLevSet(+dnlv, !!b.dataset.ok); return}
     if (dnclose) {openDnClose(dnclose); return}
     if (dnopen) {openDnOpen(dnopen, +sd || 1); return}
-    if (dnc) {DN_C = dnc; dnDraw(); dnCandles()} else if (dn === 'open') showDen(true); else if (dn === 'close') dnClose(); else if (dn === 'vwap') dnVwap(); else if (dn === 'get') {OF_RET = OF_OV = false; showDen(false); KV_FROM = 'm'; KV_TO = 'g'; showView('kasa')} else if (dn === 'save' || dn === 'go') dnSave(dn === 'go');
+    if (dnc) {DN_C = dnc; dnDraw(); dnCandles()} else if (dn === 'close') dnClose(); else if (dn === 'vwap') dnVwap(); else if (dn === 'get') {OF_RET = OF_OV = false; KV_FROM = 'm'; KV_TO = 'g'; showView('kasa')} else if (dn === 'save' || dn === 'go') dnSave(dn === 'go');
     else if (!DN_D) return;
     else if (dn === 'def') {const {lev, stop_pct, brk, vwap, fund} = DN_DEF; DN_D = {lev, stop_pct, brk, vwap, fund}; dnDraw()} // bütçeye dokunmaz
     else if (dnr) {DN_D[dnr] = !DN_D[dnr]; dnDraw()} else if (dnl) {if (+dnl) DN_D.lev = +dnl; DN_D.lev_auto = !+dnl; dnDraw()} else if (dns) {DN_D.stop_pct = +dns; dnDraw()}

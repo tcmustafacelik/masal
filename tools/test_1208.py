@@ -26,16 +26,6 @@ def js(names, expr, pre=""):
 r = js(["trNum"], "['Kasa 35.48 USDT','fiyat etkisi %5.6','28.12 16:30','1,234.50 USDT','%-3.2','v1.20 sürüm'].map(trNum)")
 chk(r == ["Kasa 35,48 USDT", "fiyat etkisi %5,6", "28.12 16:30", "1.234,50 USDT", "%-3,2", "v1.20 sürüm"], "botun noktalı sayıları Türkçe, tarih bozulmaz")
 
-# zarar sınırı: her ekranda aynı ve masadaki paradan büyük değil
-pre = """let orig=null,draft=null;const levLoss=l=>+l.max_loss;let S;"""
-def lr(levr, form=None):
-    o = {"max_loss": 7, "real_budget": 10, "auto": True}
-    return js(["levRisk"], "(S=%s,levRisk(%s))" % (json.dumps({"settings": {"lev": o}, "levr": levr}), json.dumps(form or o)), pre)
-chk(lr({"loss_left": 2.8, "loss_max": 2.8, "funded": .8, "equity": .2, "pnl": -.6}) == [.2, .8], "sınır masadaki parayla sınırlı")
-chk(lr({"loss_left": 5, "loss_max": 7, "funded": 10, "equity": 8, "pnl": -2}) == [5, 7], "olağan durumda botun değeri")
-chk(lr({"loss_left": 5, "loss_max": 7, "funded": 10, "equity": 8, "pnl": -2}, {"max_loss": 4, "real_budget": 10, "auto": True}) == [2, 4], "formda değişince önizleme")
-chk(A.count("levRisk(") >= 4 and "levRisk(" in rd("src/hisse.ts"), "üst kart, Ayarlar ve Hisse aynı hesabı kullanır")
-
 # ekran
 chk("else if(syHold())st=['amb','i-lock','Yeni alım kapalı'" in A, "yenileyici kapalıyken 'Fırsat kolluyor' yazılmaz")
 chk(".now .st>div{flex:1 1 0;min-width:0}" in CSS, "durum cümlesi karttan taşmaz")
@@ -64,14 +54,8 @@ chk(loop.NEXT_LEAD < 600 and "cancel-in-progress: false" in Y and "group: masal-
 i, j = Y.index("Sıradaki oturum zaten bekliyor"), Y.index("for round in 1 2 3")
 chk(i < j and "startup_failure" in Y[j:], "bekleyen yoksa eski yol sürer")
 # 1.208.3: kalan yerler
-chk(len(re.findall(r"levLoss\(", A)) == 3 and "function levLoss(" in A, "zarar sınırı yazan her yer levRisk kullanır (levLoss yalnız onun içinde)")
-chk("row('at', 'Atılım'" in A, "Ajan masası karşılaştırmasında Atılım var")
-r = js(["atRow"], "(S={denr:{trades:[{ts:5,pnl:2},{ts:9,pnl:-1},{ts:1,pnl:7}]}},atRow(4))", "let S;")
-chk(r == {"n": 2, "win": 1, "pnl": 1}, "Atılım: yalnız başlangıçtan sonraki işlemler")
-chk("Aktarımlar ${U(cut,2)} aldı" in A, "Futures bütçe farkının nedeni yazar")
-
 D = json.loads(rd("docs/en.json"))
-chk("{0} coini izliyor ama yeni alım yapmıyor; eldeki coinler kurallarıyla satılır." in D and "Aktarımlar {0} {1} aldı; etkin bütçe {2} {3}" in D, "sayılı yeni yazılar İngilizcede kalıp olarak bulunur")
+chk("{0} coini izliyor ama yeni alım yapmıyor; eldeki coinler kurallarıyla satılır." in D, "sayılı yeni yazılar İngilizcede kalıp olarak bulunur")
 
 # 1.208.2: para masadan çıkınca zarar sınırı kalan paraya göre
 from bot import kaldirac_gercek as K
@@ -127,7 +111,6 @@ r["zero_ts"] = 1
 r, d = masa(), Desk(0.0); d.positions = lambda: {}; r.update(pos={}, realized=0.0, pl_prev=0.0, eq=100.0)
 K._sync(d, r, C); chk(r["funded"] == 100.0, "pozisyon yokken tek 0 okuma hemen kabul edilmez")
 r["zero_ts"] = 1; K._sync(d, r, C); chk(r["funded"] == 0.0 and not r["dead"], "1 dakika 0 kalırsa çekilmiş sayılır, masa zarardan durmaz")
-chk(lr({"loss_left": .01, "loss_max": .01, "funded": 0, "equity": 0, "pnl": 0}) == [7, 7], "boş masada 0,01 yerine ayardaki sınır görünür")
 
 # bakiye uzun süre gelmezken stop pozisyonu kapatırsa 1 dk'lık süre o anda başlar (yanlış "MASA DURDU" yok)
 r, d = masa(), Desk(0.0); K._sync(d, r, C); r["zero_pos"] = 1; K._sync(d, r, C)

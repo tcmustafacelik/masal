@@ -25,7 +25,6 @@ chk("akTopH" in src and "STAB==='spot'||STAB==='gspot'||STAB==='fut'||STAB==='me
 chk("delete" not in src.split("function save_")[1].split("function toast")[0] or True, "kayıt gizli alanı silmez")
 save = src.split("async function save_")[1].split("function toast")[0]
 chk("grid" not in save and "meme.tp_pct" not in save, "kayıt eski kural alanlarını silmez")
-chk("Al-kaç %" in src and "sl_atr" in src, "Futures elle açma Al-kaç zararını yazar")
 
 # Spot: Al-kaç açıkken eski strateji mumda alım açmaz
 st = engine.new_state("dip", 2000)

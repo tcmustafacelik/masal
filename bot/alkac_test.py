@@ -6,7 +6,7 @@ import subprocess
 import sys
 import time
 
-WHO = {"kyen": "fut", "gyen": "global", "hsec": "hisse", "syen": "spot", "atilim": "atilim", "simya": "simya"}
+WHO = {"gyen": "global", "syen": "spot", "atilim": "atilim", "ahis": "ahis", "simya": "simya"}
 EVERY = 7 * 86400
 _TH = {"p": None, "desk": "", "man": ""}
 
@@ -77,7 +77,7 @@ def tick(state, S):
         if _start(desk, (q or {}).get("who") or ""):
             return
     now = time.time()
-    for desk in ("spot", "global", "fut", "hisse", "atilim"):
+    for desk in ("spot", "global", "atilim", "ahis"):
         ts = float((A["meas"].get(desk) or {}).get("ts") or 0)
         if now - ts >= EVERY:
             _start(desk)

@@ -50,7 +50,7 @@ def build(state, spot_eq_tl=None, spot_pos=0, now_ms=None, S=None):
         if isinstance(gs, dict) and gs.get("on", True) is not False and not gs.get("real") and not G.get("halt"):
             lines[-1] += " · yeni alım kapalı"  # yenileyici kapalı tutuyor (settings.apply etkin real'i kapattı)
     R = state.get("levr") or {}
-    if R:
+    if R.get("pos"):  # eski Futures: yalnız kalan açık işlem varken
         n, s = _closed(R.get("trades"), since)
         pos = R.get("pos") or {}
         lv = (S or {}).get("lev") if isinstance(S, dict) else None
@@ -64,14 +64,15 @@ def build(state, spot_eq_tl=None, spot_pos=0, now_ms=None, S=None):
             warn.append("Futures bugün durdu (günlük zarar sınırı)")
         elif R.get("err"):
             warn.append(f"Futures hata: {str(R['err'])[:60]}")
-    E = state.get("denr") or {}
-    if E and (E.get("funded") or E.get("pos")):
-        n, s = _closed(E.get("trades"), since)
-        lines.append(f"Atılım {_u(float(E.get('eq') or 0))} USDT" + (f" · {n} kapanış {_sg(s)}" if n else ""))
-        n_tr += n
-        n_pos += len(E.get("pos") or {})
-        if E.get("dead"):
-            warn.append(f"Atılım durdu: {E['dead']}")
+    for dk, ad in (("denr", "Atılım"), ("denh", "Atılım · Hisse")):
+        E = state.get(dk) or {}
+        if E and (E.get("funded") or E.get("pos")):
+            n, s = _closed(E.get("trades"), since)
+            lines.append(f"{ad} {_u(float(E.get('eq') or 0))} USDT" + (f" · {n} kapanış {_sg(s)}" if n else ""))
+            n_tr += n
+            n_pos += len(E.get("pos") or {})
+            if E.get("dead"):
+                warn.append(f"{ad} durdu: {E['dead']}")
     M = state.get("memer") or {}
     if M and float(M.get("value") or 0) >= 0.01:
         n, s = _closed(M.get("trades"), since, pnl_key="pnl", side_ok=lambda t: t.get("side") == "SAT")

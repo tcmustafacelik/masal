@@ -326,11 +326,11 @@ def weekly_backtest():
 def flush_desks():
     """Yeniden başlamadan / oturum bitmeden önce: aktarım işleri ve gerçek masaların son hâli kayda yazılır."""
     try:
-        from . import deneme, dust, kaldirac_gercek, meme_gercek, transfer
+        from . import atilim, dust, kaldirac_gercek, meme_gercek, transfer
         transfer.quiesce()
         dust.quiesce()
         a, b = kaldirac_gercek.quiesce(), meme_gercek.quiesce()
-        d = deneme.quiesce()  # Futures'tan sonra: kilit ortak
+        d = atilim.quiesce()  # Futures'tan sonra: kilit ortak
         st = run.load_state()
         if st.get("xfer") is not None:
             q = transfer._NoteQ()
@@ -339,8 +339,7 @@ def flush_desks():
             st["levr"] = a
         if b is not None:
             st["memer"] = b
-        if d is not None:
-            st["denr"] = d
+        st.update({k: v for k, v in d.items() if v is not None})
         run.save_state(st)
         if st.get("xfer") is not None and q.items:
             n = notifier()
@@ -364,8 +363,8 @@ def flush_desks():
 
 def resume_desks():
     try:
-        from . import deneme, kaldirac_gercek, meme_gercek
-        deneme.resume()
+        from . import atilim, kaldirac_gercek, meme_gercek
+        atilim.resume()
         kaldirac_gercek.resume()
         meme_gercek.resume()
     except Exception as e:
@@ -467,7 +466,7 @@ def main():
                 ok = sh("git", "checkout", sha, "--", "bot").returncode == 0
                 sh("git", "reset", "-q", "bot")
                 # yeni kod açılabiliyor mu? açılamıyorsa eski kodla devam (bozuk gönderim botu kilitlemesin)
-                if ok and sh(sys.executable, "-c", "import bot.loop, bot.run, bot.transfer, bot.dust, bot.money, bot.kaldirac, bot.kaldirac_gercek, bot.deneme, bot.gspot, bot.meme, bot.meme_gercek, bot.meme_aktar, bot.hisse_sec, bot.baskatip, bot.kural_yen, bot.global_yen, bot.spot_yen, bot.kurallar, bot.hata, bot.nabiz", timeout=120).returncode == 0:
+                if ok and sh(sys.executable, "-c", "import bot.loop, bot.run, bot.transfer, bot.dust, bot.money, bot.kaldirac, bot.kaldirac_gercek, bot.deneme, bot.deneme_h, bot.atilim, bot.gspot, bot.meme, bot.meme_gercek, bot.meme_aktar, bot.hisse_sec, bot.baskatip, bot.kural_yen, bot.global_yen, bot.spot_yen, bot.kurallar, bot.hata, bot.nabiz", timeout=120).returncode == 0:
                     try:
                         flush_desks()
                         push_data(wait=True)

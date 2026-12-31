@@ -1,5 +1,5 @@
 "use strict";
-const KM_WHO = ['kyen', 'gyen', 'hsec', 'syen'];
+const KM_WHO = ['gyen', 'syen'];
 const KM_KINDS = [['tl', 'TL'], ['usdt', 'USDT']];
 const KM_DESK = {
     kyen: ['Futures kuralı', 'i-layers', 'v', 'haftada bir · 180 günlük test'],
@@ -7,7 +7,7 @@ const KM_DESK = {
     hsec: ['Hisse seçimi', 'i-trend', 'p', 'haftada bir · 90 günlük test'],
     syen: ['Spot kuralı', 'i-coins', 'b', 'haftada bir · 180 günlük test · TL ve USDT ayrı']
 };
-const KM_SHORT = { kyen: 'Futures', gyen: 'Global', hsec: 'Hisse', syen: 'Spot', smy: 'Simya' };
+const KM_SHORT = { kyen: 'Eski Futures', gyen: 'Global', hsec: 'Eski Hisse', syen: 'Spot', smy: 'Simya' };
 const KM_ACT = {
     change: ['kural değişti', 'i-refresh', 'b'], switch: ['ayar değişti', 'i-refresh', 'b'], open: ['yeni alıma açıldı', 'i-check', 'g'],
     close: ['yeni alıma kapandı', 'i-lock', 'a'], apply: ['öneri uygulandı', 'i-check', 'g'], reject: ['öneri uygulanmadı', 'i-minus', 'm'],
@@ -117,7 +117,7 @@ function kmLast(who) {
     const H = s.hsec;
     if (!H?.ts)
         return [null, ''];
-    return [null, `${(H.pick || []).length} / ${Object.keys(H.r || {}).length} hisse şartları sağladı · ${S?.hsec?.fwd ? 'ileriye dönük test ' + hsFwd() : 'ileriye dönük ilk test sürüyor'}`];
+    return [null, `${(H.pick || []).length} / ${Object.keys(H.r || {}).length} hisse şartları sağladı`];
 }
 function kmTrialH(who) {
     const s = S?.[who];
@@ -149,8 +149,6 @@ function kmStatus(who) {
         const d = rec[typeof syKind === 'function' ? syKind() : ''] || {};
         return d.open ? (d.changed === rec.ts ? ['DEĞİŞTİRDİ', 'chg'] : ['İZLİYOR', 'ok']) : ['KAPALI TUTUYOR', 'hold'];
     }
-    if (typeof hsHold === 'function' ? hsHold() : rec.closed === true)
-        return ['KAPALI TUTUYOR', 'hold'];
     const last = KM_HIST.filter(h => h.d === 'hsec' && h.a === 'change').pop();
     return last && Math.abs(last.t - rec.ts) < 3600 ? ['DEĞİŞTİRDİ', 'chg'] : ['İZLİYOR', 'ok'];
 }
@@ -300,41 +298,35 @@ function kmPendH(who, p) {
         : `<button type="button" class="btn ${p.ok ? 'primary' : 'kwarn'}" data-km="apply" data-w="${who}">${ic('i-check')}${p.ok ? 'Uygula' : arm ? 'Emin misin? Tekrar dokun' : 'Yine de uygula'}</button><button type="button" class="btn" data-km="reject" data-w="${who}">${ic('i-minus')}Öneriyi geç</button>`}</div></div>`;
 }
 const AK_DESK = [
-    ['fut', 'Futures', 'i-layers', 'v', 'kyen'], ['global', 'Global', 'i-globe', 't', 'gyen'],
-    ['hisse', 'Hisse', 'i-trend', 'p', 'hsec'], ['spot', 'Spot', 'i-coins', 'b', 'syen'],
-    ['atilim', 'Atılım', 'i-flag', 'e', 'atilim'], ['simya', 'Simya', 'i-bolt', 'a', 'simya']
+    ['global', 'Global', 'i-globe', 't', 'gyen'],
+    ['spot', 'Spot', 'i-coins', 'b', 'syen'],
+    ['atilim', 'Atılım', 'i-flag', 'e', 'atilim'], ['ahis', 'Hisse', 'i-trend', 'p', 'ahis'], ['simya', 'Simya', 'i-bolt', 'a', 'simya']
 ];
 const akRules = (desk) => (S?.alkac?.rules || {})[desk] || {};
 function akRuleText(desk) {
     const r = akRules(desk), pc = (v) => '%' + nf(Math.abs(+v || 0) * 100, 1);
     if (desk === 'simya')
         return `<span>kâr ${pc(r.tp_pct != null ? +r.tp_pct / 100 : 0.12)} · zarar ${pc(r.sl_pct != null ? +r.sl_pct / 100 : 0.08)} · en çok ${hrs(+r.hold_h || 2)} saat · kârda ${+r.tp_part >= 100 || r.tp_part == null ? 'tamamı' : `%${nf(+r.tp_part, 0)} kadarı`} satılır</span>`;
-    if (desk === 'atilim') {
-        const s = typeof dnSet === 'function' ? dnSet() : {};
+    if (akDn(desk)) {
+        const s = dnSet(akK(desk));
         const g = [s.brk ? 'kırılım' : '', s.vwap ? 'VWAP' : '', s.fund ? 'fonlama' : ''].filter(Boolean).join(' · ') || 'giriş kuralı yok';
         return `<span>giriş: ${g}</span><br><span>çıkış: ${s.lev_auto || +s.lev >= DN_LADLEV ? `3 kademeli kâr +%${DN_LAD[0][0]} / +%${DN_LAD[1][0]} / +%${DN_LAD[2][0]}` : `kâr ${pc(r.tp || 0.035)}`} · zarar ${s.lev_auto ? 'kaldıraca göre' : +s.lev > DN_HI ? '%' + nf(dnSl(+s.lev, +r.sl || 0.022) * 100, 2) : pc(r.sl || 0.022)} · en çok ${hrs(+r.hold_h || 16)} saat</span>`;
     }
-    if (desk === 'spot' || desk === 'global')
-        return `<span>${+r.look || 16} saatlik kırılım · kâr ${pc(r.tp || 0.022)} · zarar ${pc(r.sl || 0.016)} · en çok ${hrs(+r.hold_h || 8)} saat</span>`;
-    return `<span>${+r.brk || 20} saatlik kırılım · kâr ${pc(r.tp || 0.035)} · zarar ${pc(r.sl || 0.022)} · en çok ${hrs(+r.hold_h || 16)} saat</span>`;
+    return `<span>${+r.look || 16} saatlik kırılım · kâr ${pc(r.tp || 0.022)} · zarar ${pc(r.sl || 0.016)} · en çok ${hrs(+r.hold_h || 8)} saat</span>`;
 }
 function akStatus(desk) {
     const st = kmSt(), P = S?.port || {}, A = S?.alkac || {};
     if (A.q && (A.busy || (A.q || []).includes(desk)))
         return ['ÖLÇÜM SÜRÜYOR', 'run'];
-    if (desk === 'fut' && st.lev?.on === false)
-        return ['SAHİBİ KAPATTI', 'off'];
     if (desk === 'global' && st.gspot?.on === false)
         return ['SAHİBİ KAPATTI', 'off'];
     if (desk === 'spot' && S?.strategies?.live?.paused)
         return ['SAHİBİ KAPATTI', 'off'];
-    if (desk === 'hisse' && (st.hisse?.on !== true || st.lev?.on === false))
-        return ['SAHİBİ KAPATTI', 'off'];
-    if (desk === 'atilim' && st.deneme?.on !== true)
+    if (akDn(desk) && dnSet(akK(desk)).on !== true)
         return ['SAHİBİ KAPATTI', 'off'];
     if (desk === 'simya' && st.meme?.real !== true)
         return ['SAHİBİ KAPATTI', 'off'];
-    const four = desk === 'spot' || desk === 'global' || desk === 'fut' || desk === 'hisse', sh = four ? deskShort(desk) : '', dn = desk === 'atilim' ? dnSt() : null, M = desk === 'simya' ? mmR() : null;
+    const sh = desk === 'spot' || desk === 'global' ? deskShort(desk) : '', dn = akDn(desk) ? dnSt(akK(desk)) : null, M = desk === 'simya' ? mmR() : null;
     if (sh === 'durdu' || M?.dead)
         return ['DURDU', 'hold'];
     if (dn && (dn[0] === 'DURDU' || dn[0] === 'KAPANIYOR'))
@@ -343,6 +335,8 @@ function akStatus(desk) {
         return [P.hold && P.alkac && !stopAll() ? 'AL-KAÇ SINIRI' : 'ALIM DURDURULDU', 'hold'];
     if (sh)
         return [sh.toLocaleUpperCase('tr'), 'hold'];
+    if (desk === 'ahis' && dn?.[0] === 'ÇALIŞIYOR' && hsShut())
+        return ['BORSA KAPALI', 'hold'];
     if (dn && dn[0] !== 'ÇALIŞIYOR')
         return dn;
     if (desk === 'simya' && !M)
@@ -363,7 +357,7 @@ function kmAkH() {
         if (!akOn(AK_OF[desk]))
             continue;
         const [stt, stc] = akStatus(desk), m = meas[desk] || {}, sent = Date.now() - (KM_SENT[who] || 0) < 60000;
-        const stocks = desk === 'hisse' && typeof hsSet === 'function' ? (hsSet().list || []).slice(0, 8).join(' · ') : '';
+        const stocks = desk === 'ahis' ? HS_ALL.join(' · ') : '';
         h += `<div class="card kmc k-${col}"><div class="kmh"><span class="kmi">${ic(icn)}</span><div class="kmt"><b>${name}</b><small>Al-kaç · botun kullandığı kural</small></div><em class="kst s-${stc}"><i></i>${stt}</em></div>
       <div class="kmd"><span>Şu anki kural</span><b>${akRuleText(desk)}</b></div>
       ${stocks ? `<div class="kmd"><span>İşlem gören hisseler</span><b>${escH(stocks)}</b></div>` : ''}
@@ -383,7 +377,7 @@ function kmRulesH() {
         return kmAkH();
     return kmOldH(KM_WHO) + kmSmyH() + kmEglH() + `<p class="hint kmhint">Haftalık otomatik test şartları sağlayan kuralı önce 30 gün kâğıt üstünde dener; artıda biterse kendisi uygular. Elle testte bot uygulamaz: sonucu gösterir, kararı sen verirsin. Şartlar: iki yarı artı · komşular artı · 1,5 kat ücretle artı.</p>`;
 }
-const KM_AK = { kyen: 'fut', hsec: 'fut', gyen: 'global', syen: 'spot' };
+const KM_AK = { gyen: 'global', syen: 'spot' };
 function kmOldH(list) {
     const k = kmK();
     let h = '';
@@ -398,7 +392,7 @@ function kmOldH(list) {
       ${res || note ? `<div class="kmd kmdb"><span>Test sonucu</span>${note ? `<small>${note}</small>` : ''}${res ? kmTiles(res) : ''}</div>` : ''}
       ${on ? kmTrialH(who) : ''}
       <div class="kmd kmd2"><span>Test</span><b><span class="kmdl"><small>son</small>${rec?.ts ? kmDT(rec.ts) : '<span>henüz yok</span>'}</span><span class="kmdl"><small>sonraki</small>${!on ? '<span>kapalı</span>' : next ? (next * 1000 < Date.now() ? '<span>sırası geldi</span>' : kmDT(next)) : '<span>ilk test bekleniyor</span>'}</span></b></div>
-      ${!on ? `<p class="kmn">${ic('i-info')}<span>${who === 'kyen' ? 'Futures kendi ayarınla çalışıyor; otomatik kural kapalı.' : who === 'gyen' ? 'Global yenileyici kapalı (masa kapalı ya da kendi yönetiminde).' : who === 'syen' ? 'Spot yenileyici kapalı (kendi yönetiminde, başka strateji ya da sınanmayan parite).' : 'Hisseler elle seçiliyor; otomatik seçim kapalı.'}</span></p>` : ''}
+      ${!on ? `<p class="kmn">${ic('i-info')}<span>${who === 'gyen' ? 'Global yenileyici kapalı (masa kapalı ya da kendi yönetiminde).' : 'Spot yenileyici kapalı (kendi yönetiminde, başka strateji ya da sınanmayan parite).'}</span></p>` : ''}
       ${m && !p && !q && Date.now() / 1000 - (+m.t || 0) < 86400 ? (() => {
             const nt = m.tone ? m.tone === 'info' : m.ok && /uygulanmadı|değişiklik önerisi yok|aynı kaldı/i.test(String(m.txt));
             const okc = m.tone ? m.tone === 'ok' : m.ok;
@@ -465,7 +459,7 @@ function kmTiles(r) {
 }
 function kmHistH() {
     const all = KM_HIST.slice().reverse(), rows = all.filter(x => !KM_HF || x.d === KM_HF);
-    const F = [['', 'Tümü', 'i-clock', 'm'], ['kyen', 'Futures', 'i-layers', 'v'], ['gyen', 'Global', 'i-globe', 't'], ['hsec', 'Hisse', 'i-trend', 'b'], ['syen', 'Spot', 'i-coins', 'g'], ['smy', 'Simya', 'i-shield', 'a']];
+    const F = [['', 'Tümü', 'i-clock', 'm'], ['kyen', 'Eski Futures', 'i-layers', 'v'], ['gyen', 'Global', 'i-globe', 't'], ['hsec', 'Eski Hisse', 'i-trend', 'b'], ['syen', 'Spot', 'i-coins', 'g'], ['smy', 'Simya', 'i-shield', 'a']];
     let h = `<div class="kmhf kmhf6" id="kmHf">${F.map(([k, n, i, c]) => `<button type="button" class="k-${c} ${KM_HF === k ? 'on' : ''}" data-hf="${k}"><span>${ic(i)}</span><b>${n}</b></button>`).join('')}</div>`;
     const ak = [...new Set(Object.values(KM_AK))].filter(d => akOn(d)), all_ = ak.length === new Set(Object.values(KM_AK)).size;
     if (ak.length)
@@ -501,7 +495,7 @@ function kmBakRow(b, up) {
     const r = b.rules || {};
     return `<div class="kmbk${up ? ' kup' : ''}"><div class="kmh"><span class="kmi ${b.auto ? 'm' : 'a'}">${ic(up ? 'i-in' : 'i-vault')}</span><div class="kmt"><b>${escH(String(b.name || 'Yedek').replace(/^(otomatik|elle)\s*·\s*/i, ''))}</b><small><time>${kmDT(b.t)}</time></small></div>
       <div class="kmtg"><em class="kby ${b.auto ? '' : 'man'}">${up ? 'dosya' : b.auto ? 'otomatik' : 'elle'}</em>${b.set ? `<em class="kby set">ayarlar dahil</em>` : ''}</div></div>
-    <div class="kmd"><span>Futures</span><b>${kmRule('kyen', r.kyen)}</b></div><div class="kmd"><span>Global</span><b>${kmRule('gyen', r.gyen)}</b></div><div class="kmd"><span>Hisse</span><b>${kmRule('hsec', r.hsec)}</b></div>${r.syen ? `<div class="kmd"><span>Spot</span><b>${kmRule('syen', r.syen)}</b></div>` : ''}
+    <div class="kmd"><span>Global</span><b>${kmRule('gyen', r.gyen)}</b></div>${r.syen ? `<div class="kmd"><span>Spot</span><b>${kmRule('syen', r.syen)}</b></div>` : ''}
     <div class="kma">${up ? `<button type="button" class="btn sm primary" data-km="upgo">${ic('i-check')}Geri yükle</button><button type="button" class="btn sm" data-km="upno">${ic('i-minus')}Vazgeç</button>`
         : `<button type="button" class="btn sm" data-km="res" data-id="${escH(b.id)}">${ic('i-refresh')}Geri dön</button>${b.set ? `<button type="button" class="btn sm" data-km="resset" data-id="${escH(b.id)}">${ic('i-gear')}Ayarlar</button>` : ''}<button type="button" class="btn sm" data-km="dl" data-id="${escH(b.id)}">${ic('i-out')}İndir</button><button type="button" class="btn sm kdel" data-km="del" data-id="${escH(b.id)}">${ic('i-trash')}Sil</button>`}</div></div>`;
 }

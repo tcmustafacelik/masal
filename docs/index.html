@@ -9,13 +9,13 @@
 <script>(function(){var m;try{m=localStorage.getItem('masal-tema')}catch(e){}m=m||'auto';var d=m==='dark'||(m==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';})()</script>
 <title>Masal</title>
 <link rel="preload" href="geist-a.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="hisse.js?v=1.227.0" as="script">
-<link rel="preload" href="meme.js?v=1.227.0" as="script">
-<link rel="preload" href="kurallar.js?v=1.227.0" as="script">
-<link rel="preload" href="deneme.js?v=1.227.0" as="script">
-<link rel="preload" href="ofis.js?v=1.227.0" as="script">
-<link rel="preload" href="hareket.js?v=1.227.0" as="script">
-<link rel="preload" href="app.js?v=1.227.0" as="script">
+<link rel="preload" href="hisse.js?v=1.228.0" as="script">
+<link rel="preload" href="meme.js?v=1.228.0" as="script">
+<link rel="preload" href="kurallar.js?v=1.228.0" as="script">
+<link rel="preload" href="deneme.js?v=1.228.0" as="script">
+<link rel="preload" href="ofis.js?v=1.228.0" as="script">
+<link rel="preload" href="hareket.js?v=1.228.0" as="script">
+<link rel="preload" href="app.js?v=1.228.0" as="script">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.svg?v=5" type="image/svg+xml">
 <link rel="apple-touch-icon" href="logo-192.png?v=2">
@@ -975,7 +975,7 @@ h2{font-weight:700;letter-spacing:.7px}
 /* menü karoları (üst menü, ayar sekmeleri): seçili = kendi rengi */
 .deck button{--tc:var(--acc);--tb:var(--acc-bg);box-shadow:var(--soft);transition:background .18s,border-color .18s}
 .deck button[data-v=spot]{--tc:var(--blue);--tb:var(--blue-bg)}.deck button[data-v=gspot]{--tc:var(--teal);--tb:var(--teal-bg)}
-.deck button[data-v=fut]{--tc:var(--violet);--tb:var(--violet-bg)}.deck button[data-v=kasa]{--tc:var(--amber);--tb:var(--amber-bg)}
+.deck button[data-v=fut]{--tc:var(--gold);--tb:var(--amber-bg)}.deck button[data-v=kasa]{--tc:var(--amber);--tb:var(--amber-bg)}
 .deck .dic{background:var(--tb);color:var(--tc);transition:background .18s,color .18s}
 .deck b{font-weight:650}
 .deck button.on{background:color-mix(in srgb,var(--tb) 78%,var(--surface));border-color:color-mix(in srgb,var(--tc) 48%,var(--line));box-shadow:none}
@@ -1437,7 +1437,7 @@ img,canvas,table,pre{max-width:100%}.card,.agent,.ct,.agrid>*,.ctg>*,.cols>*{min
 /* Sekme tutarları: sayı kalın ve masanın renginde, birim küçük ikinci satırda (her sekmede aynı düzen) */
 .deck button{--dk:var(--muted)}
 .deck button[data-v=home]{--dk:var(--acc)}.deck button.dpos[data-v=home]{--dk:var(--green)}.deck button.dneg[data-v=home]{--dk:var(--red)}.deck button[data-v=spot]{--dk:var(--blue)}.deck button[data-v=gspot]{--dk:var(--teal)}
-.deck button[data-v=fut]{--dk:var(--violet)}.deck button[data-v=kasa]{--dk:var(--amber)}
+.deck button[data-v=fut]{--dk:var(--gold)}.deck button[data-v=kasa]{--dk:var(--amber)}
 .deck button[data-v=viop]{--dk:color-mix(in srgb,var(--blue) 55%,var(--violet))}.deck button[data-v=meme]{--dk:color-mix(in srgb,var(--red) 62%,var(--amber))}
 .deck small{font-size:9.5px!important;line-height:1.15!important;letter-spacing:.2px;color:var(--faint)!important;margin-top:1px}
 .deck button{justify-content:flex-start!important}
@@ -2100,7 +2100,7 @@ main.wrap:not([hidden]),.ovw:not([hidden]){animation:vin .16s ease-out}@keyframe
 .rbadge:not(.pp){background:var(--pri-bg)!important;color:var(--pri-fg)!important}
 .db .ring .fg.hi,.ov2 .ring .fg.hi{stroke:var(--amber)}
 .db-hs{--dc:var(--plum)}.dbm-b,.db-hs+.dbg .dbm-b{--mc:var(--acc)}.dbm-c,.db-ft+.dbg .dbm-c{--mc:var(--muted)}.db-hs+.dbg .dbm-a{--mc:var(--plum)}
-.deck .d6,.deck button[data-v=viop]{--tc:var(--plum);--tb:var(--plum-bg);--dk:var(--plum)}.hdesk button:has(.h6){--dk:var(--plum)}.hk.h6{background:var(--plum)}.h6{color:var(--plum)}
+.deck .d6,.deck button[data-v=viop]{--tc:var(--plum);--tb:var(--plum-bg);--dk:var(--plum)}.hdesk button:has(.h6){--dk:var(--plum)}.hdesk button:has(.h8){--dk:var(--gold)}.hk.h6{background:var(--plum)}.h6{color:var(--plum)}
 .k-e{--kc:var(--gold);--kb:var(--amber-bg)}.k-p{--kc:var(--plum);--kb:var(--plum-bg)}
 .c-green{--cc:var(--acc);--cb:var(--acc-bg)}#setv h2 .hb.c-green{color:var(--acc)}
 .cds i.al,.cdk i.al{background:var(--blue)}
@@ -2329,7 +2329,7 @@ button.acch:active:not(:disabled){transform:none}
   <button data-v="home" class="on"><span class="dic d0"><svg class="i"><use href="#i-home"/></svg></span><b>Özet</b><small id="dkHome">…</small></button>
   <button data-v="spot"><span class="dic d1"><svg class="i"><use href="#i-coins"/></svg></span><b>Spot</b><small id="dkSpot">…</small></button>
   <button data-v="gspot"><span class="dic d5"><svg class="i"><use href="#i-globe"/></svg></span><b>Global</b><small id="dkG">…</small></button>
-  <button data-v="fut"><span class="dic d2"><svg class="i"><use href="#i-layers"/></svg></span><b>Futures</b><small id="dkFut">…</small></button>
+  <button data-v="fut"><span class="dic d2"><svg class="i"><use href="#i-flag"/></svg></span><b>Atılım</b><small id="dkFut">…</small></button>
   <button data-v="viop"><span class="dic d6"><svg class="i"><use href="#i-trend"/></svg></span><b>Hisse</b><small id="dkViop">…</small></button>
   <button data-v="meme"><span class="dic d7"><svg class="i"><use href="#i-bolt"/></svg></span><b>Simya</b><small id="dkMeme">…</small></button>
   <button data-v="kasa"><span class="dic d4"><svg class="i"><use href="#i-vault"/></svg></span><b>Kasalar</b><small id="dkKasa">…</small></button>
@@ -2347,9 +2347,7 @@ button.acch:active:not(:disabled){transform:none}
 <section class="wrap ovw" id="ovw" hidden></section>
 <main class="wrap" id="guestv" hidden><div id="guestBody"></div></main>
 <main class="wrap" id="homev"><div id="cmdAll"></div><div id="homeBody"></div></main>
-<main class="wrap" id="futv" hidden><div id="futBody"></div></main>
 <main class="wrap" id="gspotv" hidden><div id="gspotBody"></div></main>
-<main class="wrap" id="viopv" hidden><div id="viopBody"></div></main>
 <main class="wrap" id="memev" hidden><div id="memeBody"></div></main>
 <main class="wrap" id="kasav" hidden><div id="xfer" hidden></div></main>
 <main class="wrap" id="mainv" hidden>
@@ -2445,11 +2443,7 @@ button.acch:active:not(:disabled){transform:none}
   <div id="kuralBody"></div>
 </main>
 <main class="wrap" id="denv" hidden>
-  <div class="sethead">
-    <button class="ibtn" id="closeDen" aria-label="Geri"><svg class="i"><use href="#i-back"/></svg></button>
-    <b>Atılım masası</b>
-    <span class="dirty" id="dnTag" hidden>Kaydedilmedi</span>
-  </div>
+  <span class="dirty dntag" id="dnTag" hidden>Kaydedilmedi</span>
   <div id="denBody"></div>
   <div id="denForm"></div>
   <div id="denMore"></div>
@@ -2501,12 +2495,12 @@ button.acch:active:not(:disabled){transform:none}
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script defer src="hisse.js?v=1.227.0"></script>
-<script defer src="meme.js?v=1.227.0"></script>
-<script defer src="kurallar.js?v=1.227.0"></script>
-<script defer src="deneme.js?v=1.227.0"></script>
-<script defer src="ofis.js?v=1.227.0"></script>
-<script defer src="hareket.js?v=1.227.0"></script>
-<script defer src="app.js?v=1.227.0"></script>
+<script defer src="hisse.js?v=1.228.0"></script>
+<script defer src="meme.js?v=1.228.0"></script>
+<script defer src="kurallar.js?v=1.228.0"></script>
+<script defer src="deneme.js?v=1.228.0"></script>
+<script defer src="ofis.js?v=1.228.0"></script>
+<script defer src="hareket.js?v=1.228.0"></script>
+<script defer src="app.js?v=1.228.0"></script>
 </body>
 </html>

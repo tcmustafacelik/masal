@@ -24,9 +24,9 @@ ok(D._exit_why(k, {"closeAvgPx": "96.9", "realizedPnl": "2.2"}) == "iz süren st
 
 A = open("src/app.ts", encoding="utf8").read()
 ev = A[A.index("function tradeEvents()"):A.index("function tradeWatch()")]
-for m in ("'Spot'", "'Hisse' : 'Futures'", "'Global'", "'Simya'", "'Atılım'"):
+for m in ("'Spot'", "'Eski Futures'", "'Global'", "'Simya'", "DN_M[k].nm", "['k', 'h']"):
     ok(m in ev, "saat şeridi / işlem kartı: " + m)
-ok(ev.index(".filter((l: any) => l[1] === 'buy' && /^GERÇEK") < ev.index(".slice(0, 15)"), "açılış notu önce süzülür, sonra kesilir")
+ok(ev.index(".filter((l: any) => l[1] === 'buy')") < ev.index(".slice(0, 15)"), "açılış notu önce süzülür, sonra kesilir")
 ok("zc(v)?" in A and "sınır ${nf(ml, 2)} + kâr" in A, "işaretsiz sıfır, kalan risk")
 ok("Giriş küçük" not in open("src/meme.ts", encoding="utf8").read(), "Simya: para yetersiz her ekranda aynı söz")
 print(f"test_1227: {n} denetim tamam")

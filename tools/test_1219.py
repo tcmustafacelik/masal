@@ -418,15 +418,15 @@ def cih(kod, ilk=ILK, cak=0, ara=""):
 
 
 r = cih("ac();D.alkac.d={spot:false,global:true,fut:true,atilim:true,simya:true};D.risk.b=5;D.l=[9];D.notify.topic={enc:1,salt:'c',ct:'d'};D.yeni=7;akToggle('atilim');draft.risk.a=3;await save_();return [AKS(D),D.risk,D.l,D.notify.topic.ct,D.yeni,D.grid,JSON.stringify(orig)===JSON.stringify(clean(draft))]")
-chk(r == ["global,fut,simya", {"a": 3, "b": 5}, [9], "d", 7, {"use_pct": 40, "step_pct": 3}, True], f"iki cihazın değişikliği de kalır {r}")
+chk(r == ["global,ahis,simya", {"a": 3, "b": 5}, [9], "d", 7, {"use_pct": 40, "step_pct": 3}, True], f"iki cihazın değişikliği de kalır {r}")
 r = cih("ac();D.alkac.d={spot:false,global:true,fut:true,atilim:true,simya:true};akToggle('spot');akToggle('spot');akToggle('global');await save_();return AKS(D)")
-chk(r == "fut,atilim,simya", f"dokunulup geri alınan anahtar değişmiş sayılmaz {r}")
+chk(r == "atilim,ahis,simya", f"dokunulup geri alınan anahtar değişmiş sayılmaz {r}")
 r = cih("ac();for(const x of AK_DESKS)if(x!=='simya')akToggle(x==='global'?'global':x);D.alkac.d={spot:true,global:true,fut:true,atilim:true,simya:false};await save_();return [AKS(D),D.alkac.on]")
 chk(r == ["", False], f"birlikte hepsi kapandıysa mod kapanır {r}")
 r = cih("ac();D.risk.a=8;draft.risk.a=3;await save_();return D.risk.a")
 chk(r == 3, "aynı alan iki yerde değiştiyse son kaydeden geçerli")
 r = cih("ac();draft.risk.a=3;await save_();return [D.risk,D.l,AKS(D),put]", cak=1, ara="D.risk.b=6;D.alkac.d={spot:false}")
-chk(r == [{"a": 3, "b": 6}, [1, 2], "global,fut,atilim,simya", 2], f"çakışmada güncel dosyayla birleşir {r}")
+chk(r == [{"a": 3, "b": 6}, [1, 2], "global,atilim,ahis,simya", 2], f"çakışmada güncel dosyayla birleşir {r}")
 r = cih("ac();D.risk.b=5;draft.risk.a=9;const k=J(orig);k.paused=true;await save(k,'x',true);const a=J(D);await save_();return [a.risk,a.paused,D.risk,D.paused]")
 chk(r == [{"a": 1, "b": 5}, True, {"a": 9, "b": 5}, True], f"tek düğme kaydı taslağı da öteki cihazı da bozmaz {r}")
 r = cih("ac();D.alkac.r={fut:{sl:3}};(draft.alkac.r={fut:{tp:5}});await save_();return D.alkac.r")

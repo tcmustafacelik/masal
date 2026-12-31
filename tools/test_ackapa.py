@@ -15,12 +15,13 @@ for t in ("Açık pozisyonlar", "Elde tokenler", "Eldeki coinler", "Elimdeki coi
     ok(f"'{t}'" not in shut, t + " kapalı gelmemeli (açık para görünür kalmalı)")
 ok(".kmp,.kmq" in app, "bekleyen kural önerisi kapalı kartta kalmamalı")
 ok(".mmulk" in app, "kilit satırı katlanan listede kalmamalı")
-for i in ("sptr", "jrn", "msf", "ftn", "gln"):
+for i in ("sptr", "jrn", "msf", "gln"):
     ok(f"'{i}'" in app, "liste seçimi yok: " + i)
 for i in ("mmtr", "mmlg"):
     ok(f"'{i}'" in mm, "liste seçimi yok: " + i)
 ok(".acg.acg.acg.acg{display:none!important}" in css, "kapalı bölüm gizlenmiyor")
-ok(app.count('data-al="1"') >= 3 and mm.count('data-al="1"') >= 3, "uyarı işareti eksik: durdu / para çıktı yazısı kapalı bölümde kalır")
+dn = open(os.path.join(R, "src/deneme.ts"), encoding="utf-8").read()
+ok(app.count('data-al="1"') >= 1 and dn.count('data-al="1"') >= 3 and mm.count('data-al="1"') >= 3, "uyarı işareti eksik: durdu / para çıktı yazısı kapalı bölümde kalır")
 ok("open=al||" in app and "Uyarı varken bu bölüm kapanmaz" in app, "uyarılı bölüm zorla açık değil")
 ok("'Simya',sell?" in app, "Son hareketler'de Simya yok")
 km = open(os.path.join(R, "src/kurallar.ts"), encoding="utf-8").read()

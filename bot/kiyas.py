@@ -46,6 +46,9 @@ def desks(o):
         out["simya"] = [_n(M.get("value") or 0), led("simya") + pl]
     if isinstance(D, dict):
         out["atilim"] = [_n(D.get("equity") or 0), _n(D.get("total") or 0) + _n(D.get("upl") or 0)]
+    H = o.get("denh")
+    if isinstance(H, dict):
+        out["ahis"] = [_n(H.get("equity") or 0), _n(H.get("total") or 0) + _n(H.get("upl") or 0)]
     return out
 
 

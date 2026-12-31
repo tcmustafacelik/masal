@@ -695,8 +695,8 @@ def _split_apply(D, R, c, p, x, k, eid):
 
 def _sync(D, R, cfg):
     R["err"] = ""  # bu eşitlemede yeniden oluşmayan eski uyarı kalmasın
-    from . import deneme, gspot
-    pre = D.positions() if deneme.active(deneme._W["R"]) else None  # Atılım masası boşken buradaki yol eskisiyle birebir aynıdır
+    from . import atilim, gspot
+    pre = D.positions() if atilim.active() else None  # Atılım masası boşken buradaki yol eskisiyle birebir aynıdır
     g_n, g_busy, g_adj = gspot.PHYS.get("n", 0), gspot.PHYS.get("busy"), gspot.PHYS.get("adj", 0.0)
     eq, avail = D.balance()
     live = D.positions()
@@ -716,7 +716,7 @@ def _sync(D, R, cfg):
     else:
         for k_ in ("zero_ts", "zero_pos", "zero_told"):
             R.pop(k_, None)
-    oth = deneme.share(live, pre)
+    oth = atilim.share(live, pre)
     if oth:  # aynı işlem hesabındaki Atılım masası: parası ve pozisyonları bu masanın değildir
         eq, avail, live = max(0.0, eq - oth[0]), max(0.0, avail - oth[1]), oth[3]
     # İşlem hesabındaki USDT Global spot masasıyla ortak. Onun emri sürerken (ya da sonucu henüz kayda geçmemişken)
@@ -1012,10 +1012,10 @@ def _sync(D, R, cfg):
                     R["funded"] = round(R["funded"] + over, 4)
                     R["day_eq"] = round(R["day_eq"] + over, 4)
                     _note(R, "info", f"Hesaba {over:.2f} USDT girmiş (yatırma/aktarım); kâr sayılmadı")
-            elif cfg.get("real") and not R["dead"] and R["funded"] < want:
+            elif cfg.get("real") and not cfg.get("son") and not R["dead"] and R["funded"] < want:  # emekli masa (son) Fon'dan para çekmez
                 from . import gspot
                 # Global spot'a ayrılan para ve Simya payı birikimi (transfer.MRES) futures bütçesine alınmaz
-                free = max(0.0, D.ex.funding("USDT") - gspot.FUNDRES["v"] - transfer.MRES["v"] - transfer.HOLD["v"] - deneme.WAIT["v"])  # Atılım'ın beklediği ve Atılım'dan dönen para alınmaz
+                free = max(0.0, D.ex.funding("USDT") - gspot.FUNDRES["v"] - transfer.MRES["v"] - transfer.HOLD["v"] - atilim.wait())  # Atılım'ın beklediği ve Atılım'dan dönen para alınmaz
                 base = eq if R["funded"] <= 0 else R["funded"]
                 amt = min(max(0.0, want - base), free)
                 if R["funded"] <= 0 and amt < 1 and base >= 1:
@@ -1265,8 +1265,8 @@ def entry_block(c, side):
 
 def _other(c):
     """Aynı coinde Atılım masasının pozisyonu var mı? OKX aynı coindeki pozisyonları birleştirir: ikisi birden tutamaz."""
-    from . import deneme
-    return deneme.holds(c)
+    from . import atilim
+    return atilim.holds(c)
 
 
 def _say(e):
@@ -1682,9 +1682,9 @@ def _shut(D, R, c, why, now=True):
 
 
 def _trial(D, c, since):
-    from . import deneme
+    from . import atilim
     try:
-        return deneme.mine(D, c, since)
+        return atilim.mine(D, c, since)
     except Exception:
         return True  # sorulamadı: bir dakika sonra yeniden bakılır
 
@@ -1938,6 +1938,8 @@ def step(state, S, paper_cfg, N=None):
     cut = transfer.fut_cut(state, S)
     if cut > 0:  # aktarımın İşlem hesabından aldığı para: masa onu fondan geri çekmesin (bütçe o kadar düşük)
         cfg["real_budget"] = round(max(0.0, float(cfg["real_budget"] or 0) - cut), 2)
+    if cfg.get("son"):  # emekli masa: Fon'dan bütçe tamamlamaz
+        cfg["real_budget"] = min(float(cfg["real_budget"] or 0), float(R.get("funded") or 0))
     cfg["_harvest"] = bool((S.get("xfer") or {}).get("wd_on"))  # Çekim izni kapalı: kâr masada kalır (bileşik)
     cfg["_held"] = list(L.get("positions") or {})
     cfg["_stops"] = {c: p.get("stop") for c, p in (L.get("positions") or {}).items()}

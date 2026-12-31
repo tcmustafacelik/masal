@@ -106,9 +106,9 @@ finally:
 chk(said and "değişti" in said[0], "eski kuralın testi öneri yazmaz")
 # 1.183.12 sabah/akşam özeti
 from bot import baskatip as BK
-body = BK.build({"levr": {"eq": 25}, "gspotr": {"eq": 30}}, S={"lev": {"hold": True}, "gspot": {"on": True, "real": False}})
+body = BK.build({"levr": {"eq": 25, "pos": {"NFLX": {}}}, "gspotr": {"eq": 30}}, S={"lev": {"hold": True}, "gspot": {"on": True, "real": False}})
 chk("yeni kripto girişi kapalı" in body and "Global 30" in body and "yeni alım kapalı" in body, "özet: Futures ve Global kapısı yazılır")
-body = BK.build({"levr": {"eq": 25}, "gspotr": {"eq": 30}}, S={"lev": {"hold": False}, "gspot": {"on": True, "real": True}})
+body = BK.build({"levr": {"eq": 25, "pos": {"NFLX": {}}}, "gspotr": {"eq": 30}}, S={"lev": {"hold": False}, "gspot": {"on": True, "real": True}})
 chk("kapalı" not in body, "özet: kapı açıkken yazılmaz")
 # 1.183.19 işaretler (uygulama metinden tahmin etmez)
 st3 = {"kyen": {"ts": int(time.time()), "weak": False}}

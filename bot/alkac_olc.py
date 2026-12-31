@@ -307,7 +307,7 @@ def main():
     print("yazildi /tmp/alkac_sonuc.json")
 
 
-DESK_TAG = {"spot": "spot-tr", "global": "global", "fut": "futures", "hisse": "hisse", "atilim": "atilim"}
+DESK_TAG = {"spot": "spot-tr", "global": "global", "fut": "futures", "hisse": "hisse", "atilim": "atilim", "ahis": "atilim-hisse"}
 
 
 def measure(desk):
@@ -327,12 +327,13 @@ def measure(desk):
             ("dip tp2.5 sl1.8 hold10", dict(tp=0.025, sl=0.018, hold=10, look=20, mode="dip")),
         ]
         rows = _score_spot(fee, data, SPOT, rules)
-    elif desk == "atilim":
-        from bot import deneme
+    elif desk in ("atilim", "ahis"):
+        from bot import deneme as D0, deneme_h
+        deneme = deneme_h if desk == "ahis" else D0
         coins = [c + "-USDT-SWAP" for c in deneme.COINS]
         n15 = (TRAIN_H + TEST_H) * 4 + 200
         data = {i: candles(i, "15m", n15) for i in coins}
-        funds = {i: funding(i) for i in coins}
+        funds = {i: funding(i) for i in coins} if desk == "atilim" else {}
         rules = [
             ("atilim tp3.5 sl2.2 hold16", dict(tp=0.035, sl=0.022, hold_h=16)),
             ("atilim tp2.8 sl1.8 hold12", dict(tp=0.028, sl=0.018, hold_h=12)),

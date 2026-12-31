@@ -319,12 +319,9 @@ chk((a["spot"], a["gspot"]) == ("on", "wait"), f"misafir: Global eski kuralda be
 chk((b["spot"], b["gspot"]) == ("wait", "on"), f"misafir: Spot eski kuralda bekler {b}")
 chk((c["spot"], c["gspot"]) == ("on", "on"), f"misafir: Futures anahtarı Spot ve Global'i etkilemez {c}")
 oz = "STAB='fut';SUMS['Al-kaç']()"
-chk(ekran({"fut": False, "atilim": False}, oz).startswith("Bu masada kapalı") and ekran({"fut": False}, oz) == "Futures ve Hisse kapalı · Atılım açık" and "%0 kadarı" in ekran({}, oz), "Futures sekmesi özeti")
-chk(ekran({}, "[levNeed('k'),levShort('k')]") == [38, 38], "para yetmiyor: açık işlem yok")
-chk(ekran({}, "[levNeed('k'),levShort('k')]", levr={"funded": 20, "equity": 20, "positions": [{"sym": "ETH"}], "need": {"k": [35.5, 9e15, "BTC"]}}) == [38, 0], "açık işlem varken masa duruyor sayılmaz")
+chk(ekran({"atilim": False, "ahis": False}, oz).startswith("Bu masada kapalı") and ekran({"atilim": False}, oz) == "Atılım kapalı · Hisse açık" and "%0 kadarı" in ekran({}, oz), "Atılım sekmesi özeti")
 chk(ekran({}, "dnExit({side:'UZUN',entry:100,stop:98.6,tp:102.8}).stop") == 98.6, "Atılım kapat / ekle: borsadaki stop")
-chk(ekran({}, "[akStop({sym:'BTC',side:'UZUN',entry:100,stop:100,tp:100}),akStop({sym:'BTC',side:'UZUN',entry:100,stop:101}),akStop({sym:'BTC',side:'UZUN',entry:100,stop:90}),akStop({sym:'BTC',side:'KISA',entry:100,stop:99})].map(x=>+x.toFixed(2))") == [97.8, 101, 97.8, 99], "Futures: önce çalışacak stop")
-chk(ekran({}, "draft.alkac.r={fut:{tp:2.5,hold:1.5}};LANG='en';akEnd('fut')") == "kâr %2,5 · zarar %2,2 · en\u00a0çok\u00a01,5\u00a0saat", "sayı biçimi (İngilizceye tx çevirir)")
+chk(ekran({}, "draft.alkac.r={atilim:{tp:2.5,hold:1.5}};S.settings.alkac.r=draft.alkac.r;LANG='en';akEnd('atilim')") == "kâr %2,5 · zarar %2,2 · en\u00a0çok\u00a01,5\u00a0saat", "sayı biçimi (İngilizceye tx çevirir)")
 
 print(f"{ok} geçti" + (f" · KALDI: {bad}" if bad else ""))
 sys.exit(1 if bad else 0)

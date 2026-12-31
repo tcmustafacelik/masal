@@ -33,7 +33,7 @@ chk(m["alkac"]["r"]["spot"]["tp"] == 1.5 and m["alkac"]["r"]["global"]["tp"] is 
 src = open(os.path.join(os.path.dirname(__file__), "..", "src", "app.ts"), encoding="utf-8").read()
 js = src[src.index("const AK_DEF"):]
 js = js[js.index("= {") + 2:js.index("};") + 1]
-chk(json.loads(re.sub(r"(\w+):", r'"\1":', js)) == alkac.defaults(), "ekrandaki varsayılan bottakiyle aynı")
+chk(json.loads(re.sub(r"(\w+):", r'"\1":', js)) == {k: v for k, v in alkac.defaults().items() if k not in ("fut", "hisse")}, "ekrandaki varsayılan bottakiyle aynı")
 alkac.fix({"alkac": {"on": True, "fix": 1}})
 chk(alkac.rules() == alkac.RULES, "ayar silinince kodun kuralı")
 chk(alkac.maker({"alkac": {"on": True}}) and not alkac.maker({"alkac": {"on": True, "maker": False}}) and not alkac.maker({"alkac": {"on": False}}), "ucuz giriş anahtarı")
@@ -175,7 +175,7 @@ alkac.fix(S)
 chk(not alkac.on(S) and not alkac.on(), "hepsi kapalıysa mod kapalı")
 chk(alkac.on({"alkac": {"on": True, "d": {"fut": "x"}}}, "fut"), "bozuk alan masayı kapatmaz")
 m = settings._merge(settings.DEFAULTS, {"alkac": {"on": True, "d": {"spot": False}}})
-chk(m["alkac"]["d"] == {"spot": False, "global": True, "fut": True, "atilim": True, "simya": True}, "ayar dosyasından geçer (anahtar)")
+chk(m["alkac"]["d"] == {"spot": False, "global": True, "fut": True, "atilim": True, "ahis": True, "simya": True}, "ayar dosyasından geçer (anahtar)")
 
 # 6) kural değişince borsadaki koruma yenilenir
 sent = []

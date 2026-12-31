@@ -5,7 +5,7 @@ const ofLocked = () => { const L = S?.strategies?.live; return isGuest() || !pw 
 const ofSum = (d) => d.bars.reduce((a, v) => a + v, 0);
 const ofAmt = (d) => { const v = ofSum(d); return OV_HIDE ? '••••' : d.tl ? `${v < 0 ? '−' : '+'}${tl(Math.abs(v), 0)}` : sgnU(v); };
 function ofDesks() {
-    const s = S, st = kmSt(), L = s.strategies.live, G = liveG(s.gspotr), F = liveF(s.levr), M = mmR(), D = dnR();
+    const s = S, st = kmSt(), L = s.strategies.live, G = liveG(s.gspotr), M = mmR();
     const P = s.port || {}, PY = s.piyasa, pend = kmK().pend || {}, pn = (a) => (a || []).map((p) => +p.pnl || 0);
     const all = stopAll() ? ['Hepsini durdur açık', 'Hepsini durdur açık: yeni işlem açılmaz, eldekiler korunur'] : P.hold === true ? (P.alkac ? ['Al-kaç sınırı', `<span>Al-kaç:</span> <span>${escH(portWhy() || 'yeni alım yok')}</span>`] : ['Portföy freni devrede', `<span>Portföy freni:</span> <span>${escH(portWhy() || 'devrede')}</span>`]) : null;
     const old = (R) => +R?.sync > 0 && +s.updated - +R.sync > OF_SYNC;
@@ -55,24 +55,16 @@ function ofDesks() {
     add('gspot', 'Global', 'i-globe', 'var(--teal)', 'gspot', 'gyen', { has: !!G, off: gs.on === false, pos: pn(G?.positions), idle: 'OKX Global spot · alım fırsatı aranıyor', err: G?.err,
         dead: G?.halt ? ['Zarar sınırında durdu', `<span>Yeni alım durdu:</span> <span>${escH(G.halt)}</span>`] : null,
         rest: all || (st.paused ? ['Beklemede', 'Masa beklemede: yeni alım yok'] : gyHold() ? yen : g0 && gReal(G) < 0.5 ? ['Masada para yok', 'Masada para yok; hata ya da zarar değil'] : g0 && gReal(G) < 5 ? az : (typeof akOn === 'function' && akOn('global') ? null : mkt)) });
-    const lv = st.lev || {}, fo = lv.on === false || (F?.on === false && !F.dead && !F.halt), fp = F?.positions || [];
-    const fd = F?.dead ? ['Zarar sınırında durdu', `<span>Durdu:</span> <span>${escH(F.dead)}</span>`] : F?.halt ? day : s.lev?.halt ? ['Günlük zarar sınırı', 'Sinyal motoru günlük zarar sınırında; bugün yeni işlem yok', 'BUGÜN DURDU'] : null;
-    const ort = (a, t) => a && [a[0], `${a[1]}<br><span>${t}</span>`, a[2] || ''];
-    const fe = F && !(+F.funded > 0) && !fp.length ? ['Masada para yok', 'Masada para yok; hata ya da zarar değil'] : null;
-    const nd = (k) => { const v = levShort(k); return v ? ['Para yetersiz', `En küçük işlem için masada en az ${U(v, 0)} olmalı`] : null; };
-    add('fut', 'Futures', 'i-layers', 'var(--violet)', 'fut', 'kyen', { has: !!F, off: fo, old: old(F), pos: pn(fp.filter(p => !isStk(p.sym))), idle: 'OKX Global vadeli · kripto sinyali aranıyor', err: F?.err, dead: ort(fd, 'Sınır Hisse masasıyla ortak'),
-        rest: all || (akOn('fut') ? fe || nd('k') : (s.kyen?.closed === true ? ['Kural testi kapalı tutuyor', 'Futures kuralı testte artıda değil ya da sınanıyor: yeni kripto girişi yok'] : fe || nd('k'))) });
-    const hv = hsSet(), hp = fp.filter(p => isStk(p.sym));
-    add('hisse', 'Hisse', 'i-trend', 'var(--plum)', 'viop', 'hsec', { has: !!F, off: !hv.on || fo, old: old(F), pos: pn(hp), idle: hp.length && levNeed('h') > 0 ? 'Hisseye ayrılan para bu işlemde; kapanmadan yenisi açılmaz' : 'OKX hisse vadelisi · hisse sinyali aranıyor', err: F?.err, dead: hv.on ? ort(fd, 'Sınır Futures masasıyla ortak') : null,
-        rest: all || (typeof akOn === 'function' && akOn('fut') ? (!hv.list.length ? ['Hisse seçilmedi', 'İzlenecek hisse seçilmedi'] : hsShut() ? ['ABD borsası kapalı', hsHoliday() ? 'ABD borsası resmî tatilde: yeni hisse işlemi açılmaz' : 'ABD borsası hafta sonu arasında: yeni hisse işlemi açılmaz'] : fe || nd('h')) : hv.gate !== false && !s.hsec ? ['Test kapısı kapalı', 'İlk test henüz bitmedi: yeni otomatik giriş yok'] : hsHold() ? ['Test kapısı kapalı', 'İleriye dönük test artıda değil: yeni otomatik giriş yok'] : !hv.list.length ? ['Hisse seçilmedi', 'İzlenecek hisse seçilmedi'] : hsShut() ? ['ABD borsası kapalı', hsHoliday() ? 'ABD borsası resmî tatilde: yeni hisse işlemi açılmaz' : 'ABD borsası hafta sonu arasında: yeni hisse işlemi açılmaz'] : fe || nd('h')) });
+    for (const q of ['k', 'h']) {
+        const m = DN_M[q], D = dnR(q), [dt0] = dnSt(q), dd = dnSet(q);
+        add(m.net, m.nm, q === 'h' ? 'i-trend' : 'i-flag', q === 'h' ? 'var(--plum)' : 'var(--gold)', m.v, '', { has: !!D || !dd.on, off: dt0 === 'KAPALI' || dt0 === 'KAPANIYOR', offWhy: dt0 === 'KAPANIYOR' ? ['Kapanıyor', 'İşlemler kapanıyor, kalan para Global Fon hesabına dönüyor'] : undefined, old: !!dd.on && old(D), pos: pn(D?.positions), idle: 'Ayrı bütçe · sinyal aranıyor', err: D?.err,
+            dead: dt0 === 'DURDU' ? ['Zarar sınırında durdu', `<span>Durdu:</span> <span>${escH(D?.dead)}</span>`] : null,
+            rest: all || (dt0 === 'PARA BEKLİYOR' ? ['Para bekliyor', 'Global Fon hesabında yeterli boş USDT yok'] : dt0 === 'BAŞLIYOR' ? ['Hazırlanıyor', 'Bot bütçeyi alıyor'] : q === 'h' && hsShut() ? ['ABD borsası kapalı', hsHoliday() ? 'ABD borsası resmî tatilde: yeni hisse işlemi açılmaz' : 'ABD borsası hafta sonu arasında: yeni hisse işlemi açılmaz'] : null) });
+    }
     const mv = mmSet(), ms = mmState(), mr = !!M && !!mv.on && !!mv.real;
     add('simya', 'Simya', 'i-bolt', 'var(--coral)', 'meme', 'smy', { has: !!M, off: !mv.on || !mv.real, old: mr && old(M), pos: (M?.positions || []).map((p) => p.pnl != null ? +p.pnl || 0 : mmPl(p)), idle: 'Solana · yeni token aranıyor', err: M?.err,
         dead: M?.dead && mv.on ? ['Zarar sınırında durdu', `<span>Durdu:</span> <span>${escH(M.dead)}</span>`] : null,
         rest: all || (ms[2] ? null : typeof M?.gate === 'string' && M.gate ? ['Test kapısı kapalı', OV_HIDE && /USDT/.test(String(ms[1])) ? 'Test kapısı kapalı: yeni otomatik alım yok' : escH(String(ms[1]))] : [escH(ms[0]), OV_HIDE && /\d USDT/.test(String(ms[1]).replace(/\u00a0/g, ' ')) ? 'Cüzdandaki para işlem için yetmiyor' : escH(String(ms[1]))]) });
-    const [dt0] = dnSt(), dd = dnSet();
-    add('atilim', 'Atılım', 'i-flag', 'var(--gold)', 'den', '', { has: !!D, off: dt0 === 'KAPALI' || dt0 === 'KAPANIYOR', offWhy: dt0 === 'KAPANIYOR' ? ['Kapanıyor', 'İşlemler kapanıyor, kalan para Global Fon hesabına dönüyor'] : undefined, old: !!dd.on && old(D), pos: pn(D?.positions), idle: 'Ayrı bütçe · sinyal aranıyor', err: D?.err,
-        dead: dt0 === 'DURDU' ? ['Zarar sınırında durdu', `<span>Durdu:</span> <span>${escH(D?.dead)}</span>`] : null,
-        rest: all || (dt0 === 'PARA BEKLİYOR' ? ['Para bekliyor', 'Global Fon hesabında yeterli boş USDT yok'] : dt0 === 'BAŞLIYOR' ? ['Hazırlanıyor', 'Bot bütçeyi alıyor'] : null) });
     return o;
 }
 const ofP = (x, y, z = 0) => [x - y, (x + y) / 2 - z];
@@ -214,32 +206,28 @@ function ofGo(k) {
     ofClear();
     if (k === 'kural')
         showKural(true);
-    else if (k === 'atilim')
-        showDen(true);
     else {
-        VIEW = { spot: 'spot', gspot: 'gspot', fut: 'fut', hisse: 'viop', simya: 'meme' }[k] || 'home';
+        VIEW = { spot: 'spot', gspot: 'gspot', atilim: 'fut', ahis: 'viop', simya: 'meme' }[k] || 'home';
         document.querySelector('header').hidden = false;
         overlayView(false);
         mainShow(false);
     }
     OF_RET = true;
-    OF_OV = k === 'kural' || k === 'atilim';
+    OF_OV = k === 'kural';
     ofBar();
     navSave();
 }
 function ofBack() {
     if (!OF_RET || OF_ON)
         return false;
-    document.getElementById('denv').hidden = true;
     document.getElementById('kuralv').hidden = true;
-    DN_ON = KM_ON = false;
-    clearInterval(DN_T);
+    KM_ON = false;
     VIEW = 'home';
     showOfis(true);
     return true;
 }
 function ofBar() { const b = document.getElementById('ofBar'); if (b)
-    b.hidden = !OF_RET || ['setv', 'histv', 'masav', 'denv', 'kuralv', 'ofisv'].some(id => !document.getElementById(id).hidden); }
+    b.hidden = !OF_RET || ['setv', 'histv', 'masav', 'kuralv', 'ofisv'].some(id => !document.getElementById(id).hidden); }
 function ofBind() {
     document.getElementById('closeOfis').onclick = () => showOfis(false);
     document.getElementById('ofRet').onclick = () => { ofBack(); };

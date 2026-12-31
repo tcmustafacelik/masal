@@ -52,6 +52,13 @@ FRESH = 90             # sn: mum kapanışından sonra giriş için en geç sür
 SYNC = 10
 CL = "msld"            # açma emirlerinin kimlik öneki (Futures: mslf)
 TITLE = "Atılım"
+# Aynı kod ikinci masayı da çalıştırır (bot/deneme_h.py: Atılım · Hisse). Masaya özel adlar yalnız bunlardır:
+KEY = "denr"           # durum kaydı
+SET = "deneme"         # ayar kutusu ve elle komutların masa adı
+AKD = "atilim"         # Al-kaç kuralı ve anahtarı
+MVP = "dn"             # para aktarımının kimlik öneki
+STOCK = False          # hisse: ABD borsası kapalıyken (hafta sonu / tatil) ve bölünme çevresinde yeni işlem açılmaz
+CA_PRE, CA_OUT, CA_POST = 24 * 3600, 2 * 3600, 30 * 3600  # sn: bölünmeden önce giriş yok · açık işlem kapanır · sonra eski düzeydeki mumlar çıkana kadar giriş yok
 RULE = {"B": "kırılım", "A": "VWAP", "C": "fonlama dönüşü", "M": "elle"}
 _KEEP = ("back", "back_ts", "back_key", "lack", "lost", "lost_key")  # dönen paranın kaydı: masa kapalıyken de yazılır
 # 1.223.0 kademeli kâr alma (Mustafa'nın isteği; Simya'nın mantığı): yalnız kaldıraç LAD_LEV ve üstünde. Oranlar teminata göre kâr:
@@ -139,7 +146,7 @@ def broken(p, k, sign=0):
 
 # ---------- ayar ve kayıt ----------
 def cfg_of(S):
-    d = (S or {}).get("deneme") if isinstance((S or {}).get("deneme"), dict) else {}
+    d = (S or {}).get(SET) if isinstance((S or {}).get(SET), dict) else {}
 
     def num(k, lo, hi):
         try:
@@ -216,7 +223,7 @@ def mine(D, c, since):
 
 
 def _note(R, kind, text):
-    print("[deneme]", text)
+    print(f"[{SET}]", text)
     R["log"] = (R["log"] + [[int(time.time() * 1000), kind, text]])[-80:]
     if kind in ("buy", "exit") or text.startswith("MASA DURDU"):
         R.setdefault("out", []).append([kind, text])
@@ -237,12 +244,26 @@ def _mark(p, x):
 # ---------- para: Fon ↔ İşlem ----------
 def _fund_free(D):
     from . import gspot
-    return max(0.0, D.ex.funding("USDT") - gspot.FUNDRES["v"] - transfer.MRES["v"] - transfer.HOLD["v"])
+    return max(0.0, D.ex.funding("USDT") - gspot.FUNDRES["v"] - transfer.MRES["v"] - transfer.HOLD["v"] - _peer_hold())
+
+
+def _peer_hold():
+    """Öteki Atılım masasının Fon'daki parası: yola çıkmak üzere olan bütçesi ve oraya dönmüş parası. Dönen para, kullanıcı bu masayı
+    ondan SONRA açtıysa serbesttir (parayı buraya vermeye karar vermiştir)."""
+    from . import atilim
+    t = 0.0
+    for m in atilim.DESKS:
+        R = m._W["R"] if m._W is not _W else None
+        if R:
+            mv = R.get("mv") or {}
+            t += float(mv.get("amt") or 0) if mv.get("way") == "in" else 0.0
+            t += float(R.get("back") or 0) if float((_W["R"] or {}).get("start") or 0) / 1000 < float(R.get("back_ts") or 0) else 0.0
+    return t
 
 
 def _plan(R, way, amt):
     """Aktarım önce kayda geçer, kayıt yazıldıktan sonra yapılır: bot o an kapanırsa sonucu kimliğiyle sorulur."""
-    R["mv"] = {"way": way, "amt": round(amt, 2), "cid": "dn" + os.urandom(8).hex(), "ts": time.time(), "st": "new"}
+    R["mv"] = {"way": way, "amt": round(amt, 2), "cid": MVP + os.urandom(8).hex(), "ts": time.time(), "st": "new"}
 
 
 def _moved(R):
@@ -250,7 +271,7 @@ def _moved(R):
     if m["way"] == "in":
         R["funded"], R["filled"] = round(R["funded"] + m["amt"], 4), True
         R["back"] = round(max(0.0, float(R.get("back") or 0.0) - m["amt"]), 2)
-        _note(R, "info", f"{config.usdt(m['amt'])} Global fon hesabından Atılım masasına geçti")
+        _note(R, "info", f"{config.usdt(m['amt'])} Global fon hesabından {TITLE} masasına geçti")
     else:
         pnl = R["realized"]
         R.update(funded=0.0, realized=0.0, filled=False, back=round(float(R.get("back") or 0.0) + m["amt"], 2), back_ts=time.time())
@@ -263,6 +284,10 @@ def _transfer(D, R):
     if m["st"] == "new":
         if _W["pub"] != m["cid"] or time.time() - m["ts"] < 6:
             return  # kayıt henüz diske / buluta yazılmadı
+        if m["way"] == "in" and m["amt"] > _fund_free(D) + 0.01:
+            R["mv"] = None  # plandan bu yana Fon'daki boş para azaldı: başka masanın parası alınmaz, yeniden planlanır
+            _refresh(R)
+            return
         m["st"], m["ts"] = "ask", time.time()
         _refresh(R)  # gelen para, gelir gelmez korunur
         a, b = (transfer.FUNDING, transfer.TRADING) if m["way"] == "in" else (transfer.TRADING, transfer.FUNDING)
@@ -297,6 +322,28 @@ def _transfer(D, R):
 
 
 # ---------- borsa ----------
+def _stock_block(c, now=None):
+    """Hisseye özel giriş engeli: ABD borsası kapalı ya da bölünme yakın; yoksa None."""
+    if not STOCK:
+        return None
+    if K.stock_closed(now):
+        return "seans: ABD borsası kapalı (hafta sonu / tatil)"
+    from . import bolunme
+    now = now or time.time()
+    if bolunme.cached(c) is None:
+        return "bölünme takvimi henüz okunamadı"
+    return "hisse bölünmesi yakın" if any(-CA_PRE <= now - e["at"] / 1000 <= CA_POST for e in bolunme.cached(c) or []) else None
+
+
+def _split_out(D, R, now=None):
+    """OKX bölünmede eski pozisyonu ve stopu siler, yenisini başka miktarla açar: açık işlem bölünmeden önce kapatılır."""
+    from . import bolunme
+    now = now or time.time()
+    for c, p in list(R["pos"].items()):
+        if not p.get("closing") and any(-CA_OUT <= now - e["at"] / 1000 <= 0 for e in bolunme.cached(c) or []):
+            _shut(D, R, c, "hisse bölünmesinden önce kapatıldı")
+
+
 def _fut_busy(c):
     F = K._W["R"] or {}
     return c in (F.get("pos") or {}) or c in (F.get("opening") or {})
@@ -323,7 +370,7 @@ def _open(D, R, cfg, c, k, sg, live):
     bad = (cfg["hold"] if cfg.get("hold") else "Futures masasında açık" if _fut_busy(c)
            else "borsada bu coinde başka pozisyon var" if c in live else f"en fazla {SLOT} pozisyon" if len(R["pos"]) + len(R["opening"]) >= SLOT
            else "kara listede" if config.banned("lev", c) else f"haber: {hw}" if hb
-           else "Global spot'ta elde (ters pozisyon)" if side < 0 and c in cfg.get("spot", ()) else None)
+           else "Global spot'ta elde (ters pozisyon)" if side < 0 and c in cfg.get("spot", ()) else _stock_block(c))
     sp = None if bad else D.specs().get(f"{c}-USDT-SWAP")
     if not bad and not sp:
         bad = "sözleşme bilgisi yok"
@@ -893,11 +940,11 @@ def _cmd_done(R, cid):
 
 
 def pending_cmds(S, R):
-    """Ayarlardaki Atılım komutları: işlenmemiş ve kimliği olanlar."""
+    """Ayarlardaki masa komutları: işlenmemiş ve kimliği olanlar."""
     done = set((R or {}).get("cmd_done") or [])
     out = []
     for c in (S or {}).get("desk_cmd") or []:
-        if not isinstance(c, dict) or c.get("desk") != "deneme":
+        if not isinstance(c, dict) or c.get("desk") != SET:
             continue
         cid = str(c.get("id") or "")
         if cid and cid not in done:
@@ -937,7 +984,7 @@ def _manual_block(R, cfg, c, side, live, adding):
     if cfg.get("hold"):
         return cfg["hold"]
     if c not in COINS:
-        return "bu coin Atılım listesinde değil"
+        return f"bu {'hisse' if STOCK else 'coin'} {TITLE} listesinde değil"
     if _fut_busy(c):
         return "Futures masasında açık"
     if c in live and not adding:
@@ -950,6 +997,8 @@ def _manual_block(R, cfg, c, side, live, adding):
         return f"haber: {hw}"
     if side < 0 and c in cfg.get("spot", ()):
         return "Global spot'ta elde (ters pozisyon)"
+    if _stock_block(c):
+        return _stock_block(c)
     if not adding and _cooled(R, c):
         return "bu mumda elle kapatıldı; aynı mumda yeniden açılmaz"
     if c in R["opening"] or (R["pos"].get(c) or {}).get("add_chk"):
@@ -1076,9 +1125,9 @@ def _add_pending(D, R, c):
         p.pop("add_from", None)
         try:
             from . import alkac
-            if alkac.on(desk="atilim") and c in R["pos"]:
+            if alkac.on(desk=AKD) and c in R["pos"]:
                 q = R["pos"][c]
-                rr = alkac.rule("atilim")
+                rr = alkac.rule(AKD)
                 q["stop"] = q["entry"] * (1 - q["side"] * lad_sl(q.get("lev"), rr["sl"]))
                 q["tp"] = q["entry"] * (1 + q["side"] * rr["tp"])
                 q.pop("trailed", None)
@@ -1161,6 +1210,8 @@ def turn(D, R, cfg):
         return
     with K._LOCK:
         live = sync(D, R, cfg)
+        if STOCK:
+            _split_out(D, R)
         if pending or _W.get("cmds"):
             _cmds(D, R, cfg, live)
         if cfg.get("ak") and R.get("pos"):
@@ -1259,11 +1310,11 @@ def _wait(S):
 def prime(state, S=None):
     """Kayıt, aktarımlar ve Futures eşitlemesi çalışmadan ÖNCE yüklenir (yeniden başlamada masanın parası sahipsiz görünmesin)."""
     if _W["R"] is None:
-        R = state.get("denr")
+        R = state.get(KEY)
         _W["R"] = R = {**blank(), **copy.deepcopy(R)} if isinstance(R, dict) else blank()
         if (R.get("mv") or {}).get("st"):
             R["mv"].update(st="ask", ts=time.time())  # önceki süreç aktarımı yapmış olabilir: önce sorulur
-        if (state.get("locked") or {}).get("denr") and not state.get("denr"):
+        if (state.get("locked") or {}).get(KEY) and not state.get(KEY):
             R["lost"] = True
             R["dead"] = "kayıt açılamadı (şifre değişmiş olabilir); OKX'te açık işlemine ve bakiyene bak"
         _refresh(R)
@@ -1276,48 +1327,51 @@ def step(state, S, N=None):
     R, cfg = prime(state, S), cfg_of(S)
     if not cfg["on"] and not active(R) and _W["t"] is None:
         if pending_cmds(S, R):
-            refuse_cmds(R, S, "Atılım işçisi çalışmıyor; masa kapalı, elle komut uygulanmadı")
-            state["denr"] = json.loads(json.dumps(R))
-        if state.get("denr") is not None and state["denr"].get("on"):
-            state["denr"]["on"] = R["on"] = False
-        if R.get("lost") and state.get("denr") is None:
-            state["denr"] = json.loads(json.dumps(R))  # her yeniden başlamada baştan kilitlenmesin (açılamayan eski kayıt state.locked'da durur)
-        if isinstance(state.get("denr"), dict):
-            state["denr"].update({k: copy.deepcopy(R[k]) for k in _KEEP if k in R})
+            refuse_cmds(R, S, f"{TITLE} işçisi çalışmıyor; masa kapalı, elle komut uygulanmadı")
+            state[KEY] = json.loads(json.dumps(R))
+        if state.get(KEY) is not None and state[KEY].get("on"):
+            state[KEY]["on"] = R["on"] = False
+        if R.get("lost") and state.get(KEY) is None:
+            state[KEY] = json.loads(json.dumps(R))  # her yeniden başlamada baştan kilitlenmesin (açılamayan eski kayıt state.locked'da durur)
+        if isinstance(state.get(KEY), dict):
+            state[KEY].update({k: copy.deepcopy(R[k]) for k in _KEEP if k in R})
             for k in _KEEP:
                 if k not in R:
-                    state["denr"].pop(k, None)
+                    state[KEY].pop(k, None)
         return  # hiç açılmadı ya da kapalı ve boş: iş parçacığı bile başlamaz
     if not transfer.Ex("https://www.okx.com", "OKXG").ok:
         if pending_cmds(S, R):
-            refuse_cmds(R, S, "Atılım işçisi çalışmıyor; OKX anahtarı yok, elle komut uygulanmadı")
-            state["denr"] = json.loads(json.dumps(R))
+            refuse_cmds(R, S, f"{TITLE} işçisi çalışmıyor; OKX anahtarı yok, elle komut uygulanmadı")
+            state[KEY] = json.loads(json.dumps(R))
         return
     from . import port
     G = state.get("gspotr") if isinstance(state.get("gspotr"), dict) else {}
     cfg["hold"] = port.why(state) or "portföy düşüş freni" if port.hold(state) or port.stopped(state) or (S or {}).get("stop_all") is True else "bütçe bu kaldıraç için az" if cfg.get("low") else ""
     try:
         from . import alkac
-        if alkac.on(S, "atilim"):
-            rr = alkac.rule("atilim", state)
+        if alkac.on(S, AKD):
+            rr = alkac.rule(AKD, state)
             cfg["ak"], cfg["ak_tp"], cfg["ak_sl"], cfg["ak_hold"] = True, rr["tp"], rr["sl"], rr["hold_h"]
-            cfg["maker"] = alkac.maker(S, "atilim")
-            cfg["ak_since"] = alkac.since(state, "atilim")
+            cfg["maker"] = alkac.maker(S, AKD)
+            cfg["ak_since"] = alkac.since(state, AKD)
     except Exception as e:
-        print("Al-kaç Atılım:", e)
-        if isinstance(S, dict) and isinstance(S.get("alkac"), dict) and S["alkac"].get("on") is True and alkac.flags(S)["atilim"]:
+        print(f"Al-kaç {TITLE}:", e)
+        if isinstance(S, dict) and isinstance(S.get("alkac"), dict) and S["alkac"].get("on") is True and alkac.flags(S)[AKD]:
             rr = {"tp": 0.035, "sl": 0.022, "hold_h": 16}
             cfg["ak"], cfg["ak_tp"], cfg["ak_sl"], cfg["ak_hold"] = True, rr["tp"], rr["sl"], rr["hold_h"]
             cfg["hold"] = cfg.get("hold") or "Al-kaç ayarı okunamadı"
     from . import alkac
     tr = ((state.get("live") or {}).get("positions") or {}) if isinstance(state.get("live"), dict) else {}
-    cfg["spot"] = tuple({i.split("-")[0] for q, d in ((G.get("positions") or {}, "global"), (tr, "spot")) if not alkac.cross("atilim", d) for i in q})
+    cfg["spot"] = tuple({i.split("-")[0] for q, d in ((G.get("positions") or {}, "global"), (tr, "spot")) if not alkac.cross(AKD, d) for i in q})
     _W["cfg"] = cfg
+    if STOCK:
+        from . import bolunme
+        bolunme.watch(COINS)
     if _W["t"] is None or not _W["t"].is_alive():
-        _W["t"] = threading.Thread(target=_loop, daemon=True, name="deneme")
+        _W["t"] = threading.Thread(target=_loop, daemon=True, name=SET)
         _W["t"].start()
     if _W.get("cmds") and (_W["t"] is None or not _W["t"].is_alive()):
-        refuse_cmds(R, S, "Atılım işçisi çalışmıyor; elle komut uygulanmadı")
+        refuse_cmds(R, S, f"{TITLE} işçisi çalışmıyor; elle komut uygulanmadı")
         _W["cmds"] = []
     if not K._LOCK.acquire(False):
         return
@@ -1328,7 +1382,7 @@ def step(state, S, N=None):
             if N:
                 N.add("trades" if kind != "risk" else "alerts", f"{TITLE} · {text.split(' ')[0].capitalize()}", text, 4,
                       ["chart_with_upwards_trend" if kind == "buy" else "moneybag" if "+" in text else "warning"])
-        state["denr"] = json.loads(json.dumps(R))
+        state[KEY] = json.loads(json.dumps(R))
         _W["pub"] = (R["mv"] or {}).get("cid", "")
     finally:
         K._LOCK.release()
@@ -1363,16 +1417,16 @@ def quiesce(timeout=20):
     """Yeniden başlamadan önce: kilit alınır (Futures zaten aldıysa ortaktır), işçi yeni iş başlatamaz; son kayıt döner."""
     if _W["R"] is None or (_W["t"] is None and not active(_W["R"])):
         return None
-    if not K._W.get("held"):
+    if not K._W.get("held") and not K._W.get("held2"):  # eski Futures ya da öteki Atılım masası aldıysa kilit ortaktır
         if not K._LOCK.acquire(timeout=timeout):
             return None
-        _W["held"] = True
+        _W["held"] = K._W["held2"] = True
     return json.loads(json.dumps(_W["R"]))
 
 
 def resume():
     if _W["held"]:
-        _W["held"] = False
+        _W["held"] = K._W["held2"] = False
         K._LOCK.release()
 
 
@@ -1380,9 +1434,9 @@ def _levels(state, p):
     """Ekrandaki zarar durdur ve hedef. Al-kaç açıkken kuralın yeri ile borsada kurulu olanın fiyata yakın olanı: kural sonradan
     değişse de açık işlemde önce çalışacak olan yazılır."""
     from . import alkac
-    if not alkac.live(state, "atilim") or not p.get("entry"):
+    if not alkac.live(state, AKD) or not p.get("entry"):
         return {"stop": p["stop"], "tp": p["tp"] if p["rule"] != "A" else None}
-    r, sd, e = alkac.rule("atilim"), p["side"], p["entry"]
+    r, sd, e = alkac.rule(AKD), p["side"], p["entry"]
     sl = lad_sl(p.get("lev"), r["sl"])
     pick = max if sd > 0 else min
     far = min if sd > 0 else max
@@ -1399,7 +1453,7 @@ def _lad_pub(p):
 
 
 def public(state):
-    R = state.get("denr")
+    R = state.get(KEY)
     if not isinstance(R, dict):
         return None
     done = R["trades"]

@@ -496,7 +496,8 @@ def _switches(k, S):
         k["sw"][who] = on
 
 
-AK_OF = {"kyen": "fut", "hsec": "fut", "gyen": "global", "syen": "spot", "atilim": "atilim", "simya": "simya"}  # masanın Al-kaç anahtarı
+OLD = ("kyen", "hsec")  # 1.228.0: eski Futures / Hisse kuralları kalktı; geçmişleri okunur, test ve uygulama yok
+AK_OF = {"kyen": "fut", "hsec": "fut", "gyen": "global", "syen": "spot", "atilim": "atilim", "ahis": "ahis", "simya": "simya"}  # masanın Al-kaç anahtarı
 
 
 def _do(state, S, k, r, N):
@@ -512,7 +513,11 @@ def _do(state, S, k, r, N):
             pass
         _bump(k)
         return
-    if act == "test" and who in WHO + ("atilim", "simya"):
+    if who in OLD and act in ("test", "apply"):
+        k["pend"].pop(who, None)
+        _say(k, who, "Eski Futures sistemi kalktı; bu kural artık kullanılmıyor.", tone="info")
+        return
+    if act == "test" and who in WHO + ("atilim", "ahis", "simya"):
         from . import alkac
         if alkac.on(S, AK_OF[who]):
             from . import alkac_test
@@ -636,6 +641,9 @@ def _queue(state, S, k):
     from . import alkac
     for who, q in list(k["q"].items()):
         if who not in WHO or not isinstance(q, dict) or not q.get("id"):
+            k["q"].pop(who, None)
+            continue
+        if who in OLD:
             k["q"].pop(who, None)
             continue
         if alkac.on(S, AK_OF[who]):

@@ -55,6 +55,8 @@ DEFAULTS = {
     # Atılım masası (bot.deneme): videodaki giriş fikirlerinin yorumu, kendi bütçesiyle. Kapalı ve bütçesiz gelir; açmak ve
     # bütçeyi yazmak kullanıcınındır. start: "Aç" anı (yeni çalışma). Bozuk değer: masa kapalı sayılır
     "deneme": {"on": False, "budget": 0.0, "lev": 3, "brk": True, "vwap": False, "fund": False, "stop_pct": 50, "start": 0, "lev_auto": True},
+    # Atılım · Hisse (bot.deneme_h): aynı masa, hisselerde; ayrı bütçe
+    "denemeh": {"on": False, "budget": 0.0, "lev": 3, "brk": True, "vwap": False, "fund": False, "stop_pct": 50, "start": 0, "lev_auto": True},
     "lev": {"loss_fix": 0, "hand_sync": True, "on": True, "preset": 0, "bank": 100.0, "lev": 3, "risk_pct": 1.0, "max_pos": 3, "sl_atr": 6.0, "tp_atr": 24.0, "auto": True, "daily_loss_pct": 5, "fee_pct": 0.05, "slip_pct": 0.05, "coins": ["BTC", "ETH", "SOL", "XRP", "DOGE", "HYPE", "ZEC", "PEPE"], "brk_h": 20, "trend_h": 200, "trend_on": True, "real": False, "real_budget": 30.0, "real_lev": 3, "max_loss": 10.0, "real_reset": 0, "cross_ok": False, "ret": 0,
             "kural_on": False, "kural": {"dir": "both", "long_in": [], "long_out": [], "short_in": [], "short_out": []},
             "add_fold": 0.0, "lad_on": True},  # futures masası (OKX Global); kural: kendi kuralım (kaldirac.kural_lev). 1.183.0: ters pozisyon varsayılan kapalı; 1.185.0: kademe varsayılan açık
@@ -86,9 +88,9 @@ DEFAULTS = {
     "notify": {"enabled": False, "topic": "", "trades": True, "alerts": True, "daily": True, "money": True, "rules": True, "daily_hour": 21, "cleared": 0},
     # Al-kaç: kilitli kâr ve ortak açık işlem sınırı. Kapıları açmaz (90 günlük test eksi). fix 1 olunca kullanıcının anahtarı geçerli.
     "alkac": {"on": True, "fix": 0, "desk_fix": 0, "lock_pct": 40, "cap_pct": 70, "maker": True,
-              "d": {k: True for k in ("spot", "global", "fut", "atilim", "simya")},  # Al-kaç anahtarı masa başına (Hisse, Futures ile)
+              "d": {k: True for k in ("spot", "global", "fut", "atilim", "ahis", "simya")},  # Al-kaç anahtarı masa başına (Hisse, Futures ile)
               # masa başına kural (Ayarlar › Al-kaç): None = kodun kuralı (alkac.RULES); kullanıcı yazarsa o geçerli (alkac.FIELDS)
-              "r": {d: dict.fromkeys(("tp", "sl", "hold", "look", "coins", "part", "rest")) for d in ("spot", "global", "fut", "hisse", "atilim", "simya")}},
+              "r": {d: dict.fromkeys(("tp", "sl", "hold", "look", "coins", "part", "rest")) for d in ("spot", "global", "fut", "hisse", "atilim", "ahis", "simya")}},
 }
 
 
@@ -141,7 +143,7 @@ _FILE = {"key": None, "data": None}  # açılmış ayar dosyası: mtime/boyut de
 MEME_GUARD_SW = ("gate", "ladder_on", "need_lp_lock", "no_authority")
 MEME_GUARD_NUM = {"be_pct": (1, 1000), "tp1_pct": (1, 1000), "tp1_part": (1, 100), "tp2_pct": (1, 1000), "tp2_part": (1, 100), "tp3_pct": (1, 1000), "tp3_part": (1, 100), "max_top10": (0, 100), "min_age_min": (5, 1440)}
 # Bozuk gelirse varsayılanı zararsız olan alanlar (görünüm, bildirim, tek seferlik istek listeleri)
-_SOFT = {"deneme", "spot", "hisse", "meme", "avci", "alkac", "clear_all", "ban", "haber_mode", "lang", "theme", "accent", "notify", "dust", "buy", "desk_cmd", "kural_req", "xfer_cancel", "xfer_req", "sell", "convert", "clear", "liquidate", "kural"}
+_SOFT = {"deneme", "denemeh", "spot", "hisse", "meme", "avci", "alkac", "clear_all", "ban", "haber_mode", "lang", "theme", "accent", "notify", "dust", "buy", "desk_cmd", "kural_req", "xfer_cancel", "xfer_req", "sell", "convert", "clear", "liquidate", "kural"}
 # ("kural" bozuk gelirse bot durmaz: strateji "grid"e düşer, bkz. kural_rules · "haber_mode" bozuk gelirse temkinli olan "yasak" geçerlidir)
 _SOFT_PATHS = ("lev.kural", "lev.kural_on", "xfer.auto_split", "xfer.meme_on", "xfer.meme_pct", "lev.add_fold", "gspot.add_fold", "gspot.yen", "gspot.reset", "lev.lad_on", "risk.port_fix")  # Futures kendi kuralım: türü bozuk gelirse bot durmaz, kural kullanılmaz
 
@@ -279,8 +281,9 @@ def load():
         s["spot"] = {"yen": True}  # bozuk değer: temkinli olan geçerli (kapıyı Spot yenileyici yönetir; testi geçmeyen parite açılmaz)
     if any(p.split(".")[0] == "avci" for p in bad) or s["avci"].get("on") not in ("auto", "on", "off"):
         s["avci"]["on"] = "off"  # bozuk / tanınmayan değer: alım başlatan özellik kapalı sayılır
-    if any(p.split(".")[0] == "deneme" for p in bad):
-        s["deneme"] = copy.deepcopy(DEFAULTS["deneme"])  # bozuk değer: Atılım masası kapalı sayılır
+    for k in ("deneme", "denemeh"):
+        if any(p.split(".")[0] == k for p in bad):
+            s[k] = copy.deepcopy(DEFAULTS[k])  # bozuk değer: Atılım masası kapalı sayılır
     if s["strategy"] not in config.STRATEGIES:
         s["strategy"] = "grid"
     # Kendi kuralım seçiliyken kural şeması bozuk / eksikse (ya da türü yanlış gelip atlandıysa) bot çökmez,

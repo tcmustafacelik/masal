@@ -340,10 +340,10 @@ def _g_ask(g, path, key):
 def g_buyable(g, avail=None):
     """İşlem hesabında spot alıma OKX'in GERÇEKTEN izin verdiği USDT (Global spot'un nakdi hariç). availBal tek başına
     yetmez: açık pozisyonların zararı / çapraz teminatı ondan düşülmemiş olabilir ve emir "bakiye yetersiz" diye reddedilir."""
-    from . import deneme, gspot
+    from . import atilim, gspot
     a = g.trading("USDT") if avail is None else float(avail)
     b = _g_ask(g, "/api/v5/account/max-avail-size?instId=SOL-USDT&tdMode=cash", "availBuy")
-    return max(0.0, (a if b is None else min(a, b)) - max(0.0, gspot.PHYS.get("v", 0.0)) - deneme.FREE["v"])
+    return max(0.0, (a if b is None else min(a, b)) - max(0.0, gspot.PHYS.get("v", 0.0)) - atilim.free())
 
 
 def g_trade_free(g, avail=None):
@@ -351,12 +351,12 @@ def g_trade_free(g, avail=None):
     1.194.1: bot kendi hesaplamaz, OKX'e sorar: bakiye, alınabilir (max-avail-size) ve hesaptan çıkarılabilir
     (max-withdrawal) tutarların EN KÜÇÜĞÜ. Ekrandaki "boşta" da budur. avail: az önce okunan availBal (yeniden sorulmaz).
     Global spot emri sürerken 0: o an okunan bakiye ara durumdadır."""
-    from . import deneme, gspot
+    from . import atilim, gspot
     if gspot.PHYS.get("busy"):
         return 0.0
     b = g_buyable(g, avail)
     w = _g_ask(g, "/api/v5/account/max-withdrawal?ccy=USDT", "maxWd")
-    return b if w is None else min(b, max(0.0, w - max(0.0, gspot.PHYS.get("v", 0.0)) - deneme.FREE["v"]))
+    return b if w is None else min(b, max(0.0, w - max(0.0, gspot.PHYS.get("v", 0.0)) - atilim.free()))
 
 
 def g_fund_free(g, pay=False, own=0.0):
@@ -1319,7 +1319,7 @@ def _split_step(X, state, cfg, C, N, now, busy, S=None):
     if on and not sp.get("on_ts"):
         sp["on_ts"] = int(now * 1000)
         _note(X, "Otomatik bölüştürme açık: bundan sonra OKX TR'ye yatırılan para "
-                 + ("Simya'ya gider" if cfg.get("auto_split") == "simya" else "yarı yarıya Futures ve Global spota gider"))
+                 + ("Simya'ya gider" if cfg.get("auto_split") == "simya" else "Global spot masasına gider (masa kapalıysa fonda nakit kalır)"))
     elif not on and sp.get("on_ts"):
         sp.pop("on_ts", None)
         if sp["pend"]:
@@ -1360,7 +1360,7 @@ def _split_step(X, state, cfg, C, N, now, busy, S=None):
             job["msg"] = f"Simya'ya aktarılacak: {sim:.2f} USDT (Simya birikimine yazıldı)"
         else:
             if not fut_live and not gs_live:
-                text = f"{src} yatırıldı → masalara yazılmadı (Spot/Global/Futures yeni alıma kapalı); para fonda nakit"
+                text = f"{src} yatırıldı → masalara yazılmadı (Global yeni alıma kapalı); para fonda nakit"
                 job["msg"] = "bölüştürülmedi: açık masa yok, para fonda duruyor"
             else:
                 text = f"{src} yatırıldı → Futures {fut:.2f} USDT, Global {gs:.2f} USDT" + (f", Simya payı {pay:.2f} USDT" if pay else "")
