@@ -407,7 +407,7 @@ def clear_old(state, S):
             k = kurallar._k(state)
             k["hist"] = []
             if wipe:
-                k["bak"] = []  # şimdiki kurallar kyen/gyen/hsec/syen kayıtlarında durur; yalnız geri dönüş noktaları gider
+                k["bak"] = []  # şimdiki kurallar gyen/syen kayıtlarında durur; yalnız geri dönüş noktaları gider
             kurallar._bump(k)
         except Exception as e:
             print("Kural geçmişi temizlenemedi:", e)
@@ -424,20 +424,14 @@ def clear_old(state, S):
 
 
 def hisse_state(state):
-    """Aylık hisse seçimi (arka planda) ve hisse tanıma için tur başı bilgisi: seçim, hisse sembolleri, açık pozisyonlar."""
-    try:
-        from . import settings, hisse_sec
-        h = state.get("hsec") if isinstance(state.get("hsec"), dict) else {}
-        from . import kaldirac
-        kaldirac.HISSE_BRK["v"] = hisse_sec.hbrk(state)   # hisse kırılımı (None: Futures çekirdeği)
-        raw = [x for x in (h.get("pick") or []) if isinstance(x, str)]
-        rr = h.get("r") if isinstance(h.get("r"), dict) else {}
-        # 1.183.0: yalnız iki yarıda artı olanlar; PICK_N'e doldurmak için eksi sembol alınmaz
-        settings.AUTO_PICK = [x for x in raw if (not rr) or hisse_sec.both_ok(rr.get(x))][: hisse_sec.PICK_N]
-        settings.STOCKS = set(h.get("all") or [])
-        settings.HELD = set((state.get("lev") or {}).get("positions") or {}) | set((state.get("levr") or {}).get("pos") or {})
-    except Exception as e:
-        print("Hisse seçimi bilgisi alınamadı:", e)
+    """Hisse tanıma için tur başı bilgisi: bilinen hisse sembolleri ve eski sistemin açık pozisyonları."""
+    from . import settings
+    state.pop("kyen", None)  # 1.229.0: silinen Futures yenileyicisinin kaydı
+    h = state.get("hsec")
+    if isinstance(h, dict) and set(h) - {"all"}:
+        state["hsec"] = h = {"all": [x for x in h.get("all") or h.get("r") or [] if isinstance(x, str)]}  # eski sonuçların hisse / kripto ayrımı buradan
+    settings.STOCKS = set((h or {}).get("all") or []) if isinstance(h, dict) else set()
+    settings.HELD = set((state.get("lev") or {}).get("positions") or {}) | set((state.get("levr") or {}).get("pos") or {})
 
 
 def lev_view(S):
@@ -1227,11 +1221,6 @@ def main():
     state = load_state()
     from . import atilim
     atilim.prime(state)  # Atılım masasının parası, bakiyeye bakan her şeyden (aktarım, Futures) önce bilinsin
-    try:  # kural yenileyicinin seçtiği çekirdek, ayarlar okunmadan önce motora (settings.apply Futures'a yazar)
-        from . import kural_yen
-        kural_yen.apply(state)
-    except Exception as e:
-        print("Kural yenileyici kaydı okunamadı:", e)
     try:  # Global yenileyicinin kararı (açık / kapalı + seçtiği kurallar), ayarlar okunmadan önce (settings.apply kapıyı kurar)
         from . import global_yen
         global_yen.apply(state)

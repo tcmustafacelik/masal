@@ -481,23 +481,6 @@ def apply(s):
     config.STRATEGIES["trend"].update(trailing=t["trailing_pct"] / 100)
     # Kendi kuralım: geçerli şema motora yazılır; bozuksa varsayılan örnek kalır (load zaten "grid"e düşürür)
     config.STRATEGIES["kural"]["rules"] = kural_rules(s.get("kural")) or copy.deepcopy(config.KURAL_VARSAYILAN)
-    # Futures yenileyici: sağlam artı kural yoksa yeni giriş durur (eldeki pozisyonlar yönetilir)
-    lv = s.get("lev")
-    if isinstance(lv, dict):
-        lv["hold"] = False
-        try:
-            from . import kural_yen
-            if lv.get("real") and lv.get("auto", True) is not False:
-                lv["hold"] = kural_yen.allow(lv) is not True
-        except Exception as e:
-            lv["hold"] = lv.get("auto", True) is not False
-            print("Kural yenileyici okunamadı; Futures yeni işleme kapalı sayıldı:", e)
-    try:
-        from . import alkac
-        if alkac.on(desk="fut") and isinstance(lv, dict):
-            lv["hold"] = False
-    except Exception:
-        pass
 
 
 def risk_cfg(r, base=None):
@@ -531,8 +514,8 @@ def grid_cfg(g, base=None):
 
 
 HISSE_MAX = 40  # hisse masasında aynı anda izlenen en fazla sembol
-# Her tur run.py doldurur: aylık otomatik seçim (hisse_sec), OKX'teki hisse sembolleri ve açık Futures pozisyonları
-AUTO_PICK, STOCKS, HELD = [], set(), set()
+# Her tur run.py doldurur: OKX'teki hisse sembolleri ve eski Futures'ın açık pozisyonları
+STOCKS, HELD = set(), set()
 
 
 def hisse_coins(S):
@@ -550,15 +533,8 @@ def hisse_list(S):
     h = S.get("hisse") if isinstance(S.get("hisse"), dict) else {}
     out = []
     manual = h.get("list") if isinstance(h.get("list"), list) else []
-    # Otomatik seçim (varsayılan açık): aylık testin seçtikleri; test artı hisse bulamadıysa elle liste geçerli
-    base = list(AUTO_PICK) if h.get("auto", True) is not False and AUTO_PICK else manual
-    try:
-        from . import alkac
-        if alkac.on(desk="fut") and h.get("auto", True) is not False:
-            from . import alkac_olc
-            base = [x.replace("-USDT-SWAP", "") for x in alkac_olc.HISSE]
-    except Exception:
-        pass
+    from . import alkac_olc
+    base = [x.replace("-USDT-SWAP", "") for x in alkac_olc.HISSE] if h.get("auto", True) is not False else manual
     # Açık pozisyonu olan hisse listeden çıksa da hisse sayılır (pay, hak, seans bekçisi); kripto sanılmasın
     held = sorted(c for c in HELD if c in STOCKS or c in manual)
     for x in list(base) + held:  # liste değilse (bozuk ayar) harf harf sembol sayılmasın

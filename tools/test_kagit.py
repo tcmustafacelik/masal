@@ -1,7 +1,7 @@
 """1.211.0 kâğıt üstünde deneme (bot/kagit.py) ve "hiç dokunmasaydım" (bot/kiyas.py). Çalıştır: python3 tools/test_kagit.py"""
 import os, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from bot import kagit, kiyas, global_yen as GY, spot_yen as SY, kural_yen as KY, kaldirac
+from bot import kagit, kiyas, global_yen as GY, spot_yen as SY
 
 ok, bad = 0, []
 
@@ -126,56 +126,6 @@ st = {}
 SY._record(st, {"tl": {"err": "yok"}, "usdt": G(s1)}, S, n); tr = st["syen"]["usdt"]["trial"]; clock[0] += 31 * D
 SY._record(st, {"tl": {"err": "yok"}, "usdt": G(s1, fwd=f(tr, 1, 12))}, S, n)
 chk(st["syen"]["usdt"]["open"] is True and st["krl"]["hist"][-1]["a"] == "open", "bir tür hep veri hatası verirken öbürü açılır, geçmişe yazılır")
-
-print("4. Futures yenileyici")
-cur = {k: kaldirac.CORE[k] for k in KY.KEYS}
-new = {**cur, "brk_h": 48 if cur["brk_h"] != 48 else 42}
-R = lambda pick, cu, weak=False, **k: {"pick": pick, "cur": cu, "weak": weak, "why": "test.", "best": None, **k}
-st = {"kyen": {"ts": 1, "weak": True, "open": False, "core": cur}}; KY.apply(st)
-KY._record(st, R(new, [-5, -2, -3, 10, 9]), n)
-chk(st["kyen"]["open"] is False and {k: kaldirac.CORE[k] for k in KY.KEYS} == cur and st["kyen"]["trial"]["cfg"] == new, "kapalı masa yeni kuralla hemen açılmaz, çekirdek değişmez")
-tr = st["kyen"]["trial"]; clock[0] += 32 * D
-KY._record(st, R(new, [-5, -2, -3, 10, 9], fwd=f(tr, 2, 10)), n)
-chk(st["kyen"]["open"] is True and {k: kaldirac.CORE[k] for k in KY.KEYS} == new, "deneme artı: kurala geçer ve açar")
-KY._record(st, R(cur, [5, 2, 3, 10, 9]), n)
-chk(st["kyen"]["open"] is True and {k: kaldirac.CORE[k] for k in KY.KEYS} == new and st["kyen"]["trial"]["cfg"] == cur, "açıkken şimdiki sağlam: sürer, yenisi denenir")
-n.q.clear()
-KY._record(st, R(cur, [-5, 2, -3, 10, 9]), n)
-chk(st["kyen"]["open"] is False and any("kapalı" in q[0] for q in n.q), "şimdiki zayıfladı: kapanır ve bildirir")
-KY._record(st, R(None, [-5, 2, -3, 10, 9], weak=True), n); clock[0] += 7 * D
-KY._record(st, R(None, [5, 2, 3, 10, 9]), n)
-chk(st["kyen"]["open"] is False and st["kyen"]["trial"]["cfg"] == new, "kapalıyken şimdiki kural düzelirse o da önce denenir")
-KY.set_core(st, cur, "elle", True)
-chk(st["kyen"]["open"] is True and st["kyen"]["trial"] is None, "elle uygulama beklemez")
-cur = {k: kaldirac.CORE[k] for k in KY.KEYS}
-st = {"kyen": {"ts": 1, "weak": True, "open": False, "core": cur}}; KY.apply(st)
-ac = 0
-for w in range(12):     # dört haftada bir zayıflayan, denemesi artıda kural
-    tt = (st["kyen"].get("trial") or {}); fw = f(tt, 3, 20) if tt else None; kotu = w % 4 == 3
-    KY._record(st, R(None, [-1, -1, 1, 9, 9] if kotu else [5, 2, 3, 9, 9], weak=kotu, fwd=fw, trial_ok=not kotu), n)
-    ac = ac or (st["kyen"]["open"] and w); clock[0] += 7 * D
-chk(ac and ac <= 7, f"arada bir zayıflayan kural sonsuza dek beklemez (hafta {ac})")
-st = {"kyen": {"ts": 1, "weak": True, "open": False, "core": cur}}; KY.apply(st)
-KY._record(st, R(None, [5, 2, 3, 9, 9]), n); tr = st["kyen"]["trial"]; clock[0] += 28 * D
-KY._record(st, R(new if new != cur else {**cur, "brk_h": 30}, [5, 2, 3, 9, 9], fwd=f(tr, 2, 9), trial_ok=True), n)
-chk(st["kyen"]["trial"]["ts"] == tr["ts"] and st["kyen"]["trial"]["cfg"] == cur and not st["kyen"]["open"], "denemesi süren kural sağlamsa daha iyi aday denemeyi sıfırlamaz")
-KY.set_core(st, cur, "Yedekten", False)
-n.q.clear(); KY._record(st, R(None, [5, 2, 3, 9, 9]), n)
-chk(any("açıldı" in q[0] for q in n.q), "açılınca bildirim gider")
-chk(st["kyen"]["open"] is True, "yedekten dönülen kural testte sağlam çıkarsa beklemeden açılır")
-KY.set_core(st, cur, "Yedekten", False)
-KY._record(st, R(None, [-5, -2, 3, 9, 9], weak=True), n)
-chk(st["kyen"]["open"] is False, "yedekten dönülen kural zayıfsa kapalı kalır")
-n.q.clear(); KY._record(st, R(None, [-5, -2, 3, 9, 9], weak=True), n)
-chk([q[0] for q in n.q] == ["Kural yenileyici · kapalı tutuyor"] and "durdu" not in n.q[0][1], "zaten kapalı masa her testte 'yeni giriş durdu' diye uyarmaz")
-st = {}; KY.apply(st); n.q.clear(); KY._record(st, R(None, [-5, -2, 3, 9, 9], weak=True), n)
-chk([q[0] for q in n.q] == ["Kural yenileyici · yeni giriş kapalı"], "açık masa kapanınca uyarır")
-from bot import kurallar
-st = {"krl": {}, "kyen": {"ts": 1000}, "levr": {"funded": 100, "eq": 95}}
-a = kurallar.public(st)["next"]["kyen"]; st["levr"]["eq"] = 80; b = kurallar.public(st)["next"]["kyen"]
-chk(a == 1000 + 7 * D and b == 1000 + D, "masa eridiyse 'sonraki test' bir gün sonrası yazar (acil test)")
-st = {}; KY.apply(st); KY._record(st, R(None, [5, 2, 3, 10, 9]), n)
-chk(st["kyen"]["open"] is True and st["kyen"]["trial"] is None, "açık masa ve sağlam kural: hiçbir şey değişmez")
 
 print("5. Hiç dokunmasaydım")
 

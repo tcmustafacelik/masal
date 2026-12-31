@@ -19,8 +19,8 @@ bars[-1] = (bars[-1][0], 200)
 chk(alkac_trade._fire_h([(t, c, 2.0 if c == 200 else 1.0, c) for t, c in bars], 16, "mom"), "kırılım ateşlenir")
 n = 0
 for _ in range(8):
-    if alkac_trade._fresh("spot", "BTC-USDT", alkac_trade._bar(bars)):
-        alkac_trade._remember("spot", "BTC-USDT", alkac_trade._bar(bars))
+    if alkac_trade._fresh("spot", "BTC-USDT", int(bars[-1][0])):
+        alkac_trade._remember("spot", "BTC-USDT", int(bars[-1][0]))
         n += 1
 chk(n == 1, f"aynı mumda tek karar ({n})")
 bars2 = bars + [(bars[-1][0] + 3_600_000, 210)]
@@ -43,27 +43,7 @@ chk(any(a[0] == "buy" and a[1] == "BBB-USDT" for a in acts), f"satılan pay yeni
 acts2 = alkac_trade.gspot_acts({"cash": 100.0, "positions": {}, "pending": {}}, {"use": 0.9}, snap, 100, True, int(time.time() * 1000), st)
 chk(not any(a[0] == "buy" and a[1] == "BBB-USDT" for a in acts2), "aynı mumda ikinci alım yok")
 
-# futures: seans, yön sınırı, kaldıraç
-alkac_trade._SEEN.clear()
-kaldirac.HISSE = {"NVDA"}
-L = kaldirac.new_state({"bank": 100})
-rows = [(1_700_000_000_000 + i * 3_600_000, 10, 9, 9.5, 1) for i in range(24)]
-rows[-1] = (rows[-1][0], 12, 11, 11.5, 1)
-snap = {"c": {"BTC": rows, "NVDA": rows}, "px": {"BTC": 11.5, "NVDA": 11.5}}
-cfg = {"coins": ["BTC", "NVDA"], "real_lev": 5, "lev": 3, "max_pos": 3, "hold": False, "hisse_hold": False, "port_hold": False,
-       "slip_pct": 0.05, "fee_pct": 0.05, "risk_pct": 1.0}
-# hafta sonu: stock_closed True ise hisse açılmaz
-import bot.kaldirac_gercek as KG
-was = KG.stock_closed
-KG.stock_closed = lambda ts=None: True
-alkac_trade.lev(L, st, snap, snap["px"], rows[-1][0], cfg)
-KG.stock_closed = was
-chk("NVDA" not in L["positions"], "hafta sonu hisse açılmaz")
-chk("BTC" in L["positions"] and L["positions"]["BTC"].get("ak"), "kripto al-kaç ile açılır")
-# aynı mum
-n0 = len(L["positions"])
-alkac_trade.lev(L, st, snap, snap["px"], rows[-1][0], cfg)
-chk(len(L["positions"]) == n0, "futures aynı mumda ikinci giriş yok")
+cfg = {"coins": ["BTC", "NVDA"], "max_pos": 3, "slip_pct": 0.05, "fee_pct": 0.05}
 
 # simya kuralı: yarısı satılır (1.217.0), kâr maliyetin üstünde
 r = alkac.RULES["simya"]

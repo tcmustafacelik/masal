@@ -1,28 +1,11 @@
-"""Futures sinyal motoru: OKX Global sürekli vadeli (perpetual) piyasasında gerçek fiyatlarla karar verir; kararlar gerçek masada uygulanır.
-
-Bu dosya emir göndermez: kararlar olay olarak gerçek masaya (kaldirac_gercek.py) gider, emri o verir.
-Yöntem (62 günlük 1 saatlik veride denendi): 20 saatlik kanal kırılımı, 200 saatlik ortalamanın yönünde
-(pencereler ayarlardan: brk_h, trend_h, trend_on).
-  Gözcü   1 sa mumlar: fiyat son 20 saatin zirvesini kırarsa ve 200 sa ortalamanın üstündeyse UZUN;
-          dibini kırarsa ve altındaysa KISA
-  Bekçi   aynı anda en fazla max_pos pozisyon, izole marjin; günlük zarar sınırında masayı o gün kapatır
-  Ölçücü  her işlemde kasanın %risk_pct'i riske edilir (zarar durdurmaya kadar); teminat kasanın en fazla 1/3'ü
-  Çıkışçı zarar durdur sl_atr (6) ATR, kâr al tp_atr (24) ATR, kâra geçince iz süren stop; 20/50 ortalamalar
-          art arda 2 mum ters kalırsa çık
-Veri çekme arka planda yapılır; ana turu bekletmez. Herkese açık OKX verisi kullanılır, anahtar gerekmez.
-
-KANITLANMIŞ ÇEKİRDEK (CORE, "auto" açıkken ayarların üstüne yazılır): 12 coinin 2,5 yıllık (22.000 saat) verisi,
-60 günlük 15 pencere, ücret %0,05 + kayma %0,05/yön. Eski kural (zarar durdur 2 ATR) yalnız ayarlandığı son iki
-pencerede kârlıydı: önceki 13 pencerede ortalama sıfır, 2,5 yıl bileşik hesapta kasa eriyor (risk %3, 10x: 100 → 3).
-Zarar durdur genişledikçe (3–10 ATR, hepsi 2'den iyi; plato) işlem sayısı ve ücret yükü düşüyor: 6 ATR ile 15
-pencerenin 11'i artıda, 12 rastgele coin kümesinin 12'si artıda, kayma %0,15'te de artıda, uzun ve kısa taraf ayrı
-ayrı artıda (düşen piyasada kazanç kısa taraftan gelir; ayrı rejim anahtarı fayda vermedi). Bileşik büyüme işlem
-başına %2–3 riskte en yüksek, üstünde azalıyor (%5: düşüş %80+): "daha çok risk" daha hızlı kazandırmıyor.
-"""
+"""Kaldırılan eski Futures / Hisse sisteminden (1.228.0) kalan açık işlemin çıkış yönetimi. YENİ İŞLEM AÇMAZ: giriş sinyali, geçmiş test ve
+yenileyiciler 1.229.0'da silindi. Zarar durdur / kâr al / iz süren stop / kademe / süre kararı olay olarak gerçek masaya (kaldirac_gercek)
+gider, emri o verir. Kalan işlem kapanınca (özet live_public.eski = "yok") bu dosya da silinebilir; başkasının kullandığı parçalar: _get
+(günlük kayıt), CORE / CORE_MAX_LOSS (settings, kaldirac_gercek). Veri arka planda, herkese açık OKX adresinden okunur."""
 import threading
 import time
 
-from . import akis, alkac, bolunme, config, httpcache
+from . import alkac, bolunme, config, httpcache
 
 BASE = "https://www.okx.com"
 DEFAULT = {
@@ -56,9 +39,6 @@ DEFAULT = {
 CORE = {"brk_h": 36, "trend_h": 200, "trend_on": True, "sl_atr": 7.0, "tp_atr": 12.0,
         "risk_pct": 3.0, "max_pos": 8, "daily_loss_pct": 10}  # risk %3: testte verimli bandın (%2-3) üst ucu.
 # 1.126.0 agresif (kullanıcı isteği, geçmiş testi yapılmadan): kırılım 20→12 saat (daha sık sinyal), en çok 6→8 pozisyon
-# Portföy yöneticisi: kriptolar BTC ile birlikte hareket eder; aynı yönde 5 coin aslında tek büyük bahistir.
-# 90 günlük testte aynı yönde en çok 3: iki yarıda da zarar ve en büyük düşüş azaldı (%53 → %40). Hisse sayılmaz.
-SIDE_MAX = 3
 # (Geçmiş) Kademeli kâr alma (1.170.0, kullanıcı isteği: "çok ileri gidip satmıyor, stop ile hedef arası çok açık").
 # 180 günlük testte (8 coin, en çok 5 pozisyon) şimdiki çıkış −%21,2 (yarılar −%19,6 / −%1,6, düşüş %29); 4/6/9 ATR'de
 # ilk tutarın %25 / %15 / %25'i satılıp ilk satıştan sonra iz 7 yerine 4 ATR: −%1,4 (yarılar −%4,1 / +%5,6, düşüş %23),
@@ -167,57 +147,10 @@ def _ema(a, n):
     return o
 
 
-def _windows(cfg):
-    """Ayarlardaki pencereler (saat = mum) güvenli aralığa çekilir: kırılım 2-200, eğilim 20-280 mum
-    (300 mumluk veri yeter)."""
-    def num(k, lo, hi):
-        try:
-            return int(max(lo, min(hi, float(cfg.get(k) or DEFAULT[k]))))
-        except (TypeError, ValueError):
-            return int(max(lo, min(hi, DEFAULT[k])))
-    return num("brk_h", 2, 200), num("trend_h", 20, 280), bool(cfg.get("trend_on", True))
-
-
-def _ind(rows, brk=20, trend=200):
+def _ind(rows):
     h, l, c = [r[1] for r in rows], [r[2] for r in rows], [r[3] for r in rows]
     tr = [h[0] - l[0]] + [max(h[i] - l[i], abs(h[i] - c[i - 1]), abs(l[i] - c[i - 1])) for i in range(1, len(c))]
-    v = [r[4] for r in rows if len(r) > 4]
-    base = sum(v[-21:-1]) / 20 if len(v) > 21 else 0  # önceki 20 mumun ortalama hacmi
-    vr = round(v[-1] / base, 1) if base > 0 else 0     # hacim oranı: 2 = ortalamanın 2 katı (yalnız gösterim, karara girmez)
-    return {"t": rows[-1][0], "c": c[-1], "vr": vr, "atr": _ema(tr, 14)[-1], "e20": _ema(c, 20)[-1], "e50": _ema(c, 50)[-1],
-            "e200": _ema(c, trend)[-1], "hh": max(h[-brk - 1:-1]), "ll": min(l[-brk - 1:-1])}  # e200: eğilim ortalaması (trend_h)
-
-
-def kural_lev(k):
-    """Futures "kendi kuralım" şemasını denetler: geçerliyse temiz kopya (dir + gereken listeler), değilse None.
-    Yön neyse yalnız o yanın listeleri aranır; giriş listesi dolu olmalı, çıkış listesi boş kalabilir."""
-    from . import engine
-    if not isinstance(k, dict) or k.get("dir", "both") not in ("both", "long", "short"):
-        return None
-    d = k.get("dir", "both")
-    keys = (("long_in", "long_out") if d != "short" else ()) + (("short_in", "short_out") if d != "long" else ())
-    out = engine.kural_temiz(k, keys, ("long_out", "short_out"))
-    if out is None:
-        return None
-    out["dir"] = d
-    return out
-
-
-def sinyal_modu(cfg):
-    """Sinyali kim üretiyor: ("cekirdek" | "elle" | "kural" | "kural_bozuk", temiz kural ya da None).
-    Otomatik kurallar açıkken her zaman çekirdek; kapalıyken "kural_on" seçiliyse kural yapıcı, değilse elle ayar."""
-    if cfg.get("auto", True) is not False:
-        return "cekirdek", None
-    if not cfg.get("kural_on"):
-        return "elle", None
-    k = kural_lev(cfg.get("kural"))
-    return ("kural", k) if k else ("kural_bozuk", None)
-
-
-def _kural_n(rule):
-    """Kuraldaki en uzun gösterge penceresi (mum)."""
-    return max([side.get("n", 0) for key, conds in rule.items() if key != "dir" for c in conds
-                for side in (c["a"], c["b"])] or [0])
+    return {"t": rows[-1][0], "c": c[-1], "atr": _ema(tr, 14)[-1], "e20": _ema(c, 20)[-1], "e50": _ema(c, 50)[-1]}
 
 
 def new_state(cfg):
@@ -272,7 +205,6 @@ def step(state, S):
     if not L:
         L = state["lev"] = new_state(cfg)
         L["lad_ver"] = LAD_VER
-    lev = max(1, min(3, float(cfg["lev"])))  # en fazla 3x (güvenlik sınırı, ayarla aşılamaz)
     now = time.time()
     th = _TH["t"]
     if (th is None or not th.is_alive()) and now - _TH["last"] >= EVERY:
@@ -285,8 +217,7 @@ def step(state, S):
         _TH["last"] = now
         if need_c:
             _TH["clast"] = now
-        # açık pozisyonu olan coin ayarlardan çıkarılsa da fiyatı okunur (zarar durdur / kâr al çalışmaya devam etsin)
-        want = list(dict.fromkeys(list(cfg["coins"]) + list(L["positions"]) + list(L.get("hand_req") or {})))
+        want = list(dict.fromkeys(list(L["positions"]) + list(L.get("hand_req") or {})))
         _TH["t"] = threading.Thread(target=_fetch, args=(want, need_c, bar), daemon=True)
         _TH["t"].start()
     with _LOCK:
@@ -302,7 +233,7 @@ def step(state, S):
 
     if L.get("lad_ver") != LAD_VER:
         _lad_migrate(L, cfg, px)  # ilk canlı fiyatla: bot kapalıyken geçilen kademe de satışsız sayılır
-    hs = [c for c in dict.fromkeys(list(cfg.get("coins") or []) + list(L["positions"])) if c in HISSE]
+    hs = [c for c in L["positions"] if c in HISSE]
     if hs:
         bolunme.watch(hs)  # 1.201.0: hisselerin bölünme olayları arka planda okunur
     # Çıkışçı: zarar durdur / kâr al / iz süren stop (her fiyat kontrolünde)
@@ -336,25 +267,12 @@ def step(state, S):
                 alkac_trade.lev(L, state, snap, px, ts, {**cfg, "hold": True})  # yalnız koruyucu çıkış
             except Exception as e2:
                 print("Al-kaç Futures çıkış:", e2)
-    # Gözcü + Bekçi + Ölçücü: kapanan saatlik mumla karar
-    win = _windows(cfg)
-    mod, rule = sinyal_modu(cfg)
-    need = _need(win, rule)
-    coins = {c for c in (cfg.get("coins") or []) if not config.banned("lev", c)}  # kara listedekiler yeni sinyal üretmez
-    hb = HISSE_BRK.get("v")
-    win_h = (max(2, min(200, int(hb))),) + tuple(win[1:]) if isinstance(hb, int) and cfg.get("auto", True) is not False else win
-    need_h = _need(win_h, rule)
     if not ak_done:
-        for c, rows in (snap["c"] or {}).items():
-            w = win_h if c in HISSE else win  # hisse kendi kırılımıyla (otomatik kuralda); kripto çekirdekle
-            if len(rows) < (need_h if c in HISSE else need):
-                continue
-            _decide(L, state, c, rows, px, ts, cfg, lev, w, coins, mod, rule)
-
-    # Ayarlardan çıkarılmış coin izleme listesinde kalmasın (yeniden başlamadan sonra mumu bellekte olmadığı için
-    # yukarıdaki döngü ona hiç uğramaz ve kayıt sonsuza kadar taşınırdı)
-    for c in [c for c in (L.get("watch") or {}) if c not in coins and c not in L["positions"]]:
-        del L["watch"][c]
+        for c in list(L["positions"]):
+            rows = (snap["c"] or {}).get(c) or []
+            if len(rows) >= 60:
+                _donus(L, c, _ind(rows), px, ts, cfg)
+    L.pop("watch", None)
     L["trades"] = L["trades"][-300:]
     eq = L["bank"] + sum(_upnl(p, p["now"]) for p in L["positions"].values())
     if not L["equity"] or ts - L["equity"][-1][0] >= 15 * 60000:
@@ -388,7 +306,7 @@ def _hand_take(L, snap, px, ts, cfg):
         x = px.get(c)
         if len(rows) < 30 or not x:
             continue  # mum/fiyat henüz yok: sonraki turda
-        k = _ind(rows, 20, min(200, len(rows)))
+        k = _ind(rows)
         atr, s, e = k["atr"], r["side"], float(r["entry"])
         if not atr or not e:
             continue
@@ -553,287 +471,24 @@ def _daily(L, ts, cfg, day):
         _note(L, ts, "risk", f"Günlük zarar sınırı (%{cfg['daily_loss_pct']}) doldu; bugün yeni işlem yok")
 
 
-def _need(win, rule):
-    """Göstergelerin oturması için gereken mum sayısı."""
-    brk, trend, trend_on = win
-    if rule:
-        return max(60, brk + 2, _kural_n(rule) + 2)
-    return max(60, brk + 2, trend + 10 if trend_on else 0)
-
-
-def _decide(L, state, c, rows, px, ts, cfg, lev, win, coins, mod, rule):
-    """Bir coinin kapanmış son mumuyla karar (Gözcü + Bekçi): çıkış sinyali ya da yeni pozisyon. Canlı tur ve geçmiş
-    test aynı kodu kullanır. mod "kural": giriş/çıkış kullanıcının koşullarından; "kural_bozuk": yeni işlem açılmaz."""
-    brk, trend, trend_on = win
-    if c not in coins and c not in L["positions"]:
-        # ayarlardan çıkarılan coin (mumları oturum sonuna kadar bellekte kalır): yeni sinyal üretmez, izleme listesinden düşer
-        (L.get("watch") or {}).pop(c, None)
-        return
-    k = _ind(rows, brk, trend)
-    L.setdefault("watch", {})[c] = {"hh": k["hh"], "ll": k["ll"], "e200": k["e200"], "up": k["e20"] > k["e50"],
-                                    "trend": trend_on, "atr": k["atr"], "vr": k["vr"]}
+def _donus(L, c, k, px, ts, cfg):
+    """Eğilim (20/50 ort.) art arda 2 saatlik mum ters kalırsa kapatılır (yalnız Al-kaç kapalıyken)."""
+    p = L["positions"][c]
     if L["seen"].get(c) == k["t"]:
         return  # bu mum için karar verildi
     L["seen"][c] = k["t"]
-    L["stats"]["checked"] += 1
-    p = L["positions"].get(c)
-    if mod == "kural_bozuk":
-        if not p:
-            _note(L, ts, "risk", "ENGEL kendi kuralın okunamadı; yeni işlem açılmıyor (Ayarlar › Futures)")
-        return  # eldeki pozisyonu zarar durdur / kâr al / iz süren stop yönetir
-    if mod == "kural":
-        from . import engine
-        closes = [r[3] for r in rows]
-        if p:
-            if engine._conds_ok(closes, rule.get("long_out" if p["side"] > 0 else "short_out")):
-                _close(L, c, px.get(c, k["c"]), ts, "kural çıkışı", cfg)
-            return
-        li = rule["dir"] != "short" and engine._conds_ok(closes, rule.get("long_in"))
-        si = rule["dir"] != "long" and engine._conds_ok(closes, rule.get("short_in"))
-        side = 0 if li == si else 1 if li else -1  # iki yön birden sağlanıyorsa (çelişki) işlem açılmaz
-        if not side:
-            return
-        why = f"kendi kuralın: {'uzun' if side > 0 else 'kısa'} giriş koşulları sağlandı"
-    else:
-        if p and ((p["side"] > 0 and k["e20"] < k["e50"]) or (p["side"] < 0 and k["e20"] > k["e50"])):
-            # Tek mumluk dönüş çoğu zaman sahte çıkıyordu (giriş sonrası 1 saatte küçük zararla kapanma):
-            # eğilim art arda 2 saatlik mum ters kalırsa kapatılır; arada zarar durdur zaten borsada korur.
-            p["against"] = p.get("against", 0) + 1
-            if p["against"] >= 2:
-                _close(L, c, px.get(c, k["c"]), ts, "eğilim döndü (20/50 ort., 2 mum)", cfg)
-            return
-        if p:
-            p["against"] = 0
-            return
-        if trend_on:
-            side = 1 if k["c"] > k["hh"] and k["c"] > k["e200"] else -1 if k["c"] < k["ll"] and k["c"] < k["e200"] else 0
-        else:  # eğilim süzgeci kapalı: yönü yalnız kırılım belirler
-            side = 1 if k["c"] > k["hh"] else -1 if k["c"] < k["ll"] else 0
-        if not side:
-            return
-        # Kısa vadeli eğilim (20/50 ort.) kırılımın tersindeyse girilmez: aksi hâlde pozisyon bir sonraki mumda
-        # "eğilim döndü" diye küçük zararla kapanıyordu (deneme masasındaki kayıpların çoğu buydu).
-        if (side > 0) != (k["e20"] > k["e50"]):
-            return
-        hs = lambda n: f"{n:g} sa"
-        why = (f"{hs(brk)} zirvesi kırıldı ({k['hh']:.6g})" if side > 0 else f"{hs(brk)} dibi kırıldı ({k['ll']:.6g})")
-        if trend_on:
-            why += f", {hs(trend)} ort. {'üstünde' if side > 0 else 'altında'}"
-    L["stats"]["signals"] += 1
-    name = "UZUN" if side > 0 else "KISA"
-    bad = None
-    if cfg.get("hold") and c not in HISSE:  # 1.183.5: kapı yalnız kripto kuralı için; hisse kendi haftalık testiyle seçilir (hisse_sec)
-        bad = "kural yenileyici yeni girişi kapattı (sağlam artı ayar yok)"
-    elif cfg.get("hisse_hold") and c in HISSE:  # 1.196.0: ileriye dönük hisse testi artıda değil (hisse_sec.allow)
-        bad = "kural yenileyici hisse girişini kapattı (ileriye dönük test artıda değil)"
-    elif cfg.get("port_hold"):
-        bad = cfg.get("port_why") or "portföy düşüş freni"
-    elif L["halt"]:
-        bad = "günlük zarar sınırı dolu"
-    elif full(L, c, cfg)[0]:
-        bad = f"en fazla {full(L, c, cfg)[1]} {full(L, c, cfg)[2]}pozisyon"
-    elif c not in HISSE and sum(1 for k2, q in L["positions"].items()
-                                if k2 not in HISSE and q.get("side") == side) >= SIDE_MAX:
-        bad = f"aynı yönde zaten {SIDE_MAX} kripto pozisyon (birlikte hareket eder, tek bahis sayılır)"
-    elif _seans(c, ts if L.get("replay") else None):
-        bad = _seans(c, ts if L.get("replay") else None)
-    elif not px.get(c):
-        bad = "fiyat yok"
-    elif side < 0 and not alkac.cross("fut", "global") and f"{c}-USDT" in ((state.get("gspotr") or {}).get("positions") or {}):
-        bad = "Global spot'ta elde (yükselişe oynuyor); ters pozisyon açılmaz"
-    if not L.get("replay"):
-        akis.note(L, c, ts, bad, FLOW)
-    if bad:
-        L["stats"]["blocked"] += 1
-        _note(L, ts, "risk", f"ENGEL {c} {name}: {bad}")
+    if (p["side"] > 0 and k["e20"] < k["e50"]) or (p["side"] < 0 and k["e20"] > k["e50"]):
+        p["against"] = p.get("against", 0) + 1
+        if p["against"] >= 2:
+            _close(L, c, px.get(c, k["c"]), ts, "eğilim döndü (20/50 ort., 2 mum)", cfg)
         return
-    _enter(L, c, side, k, px[c], cfg, lev, ts, why)
+    p["against"] = 0
 
 
-def _enter(L, c, side, k, x, cfg, lev, ts, why):
-    """Pozisyon açar (sinyalle ya da elle): risk, stop ve kâr al aynı kurallarla hesaplanır; olay gerçek masaya gider."""
-    name = "UZUN" if side > 0 else "KISA"
-    if not L.get("replay"):
-        LAD_SKIP.discard(c)
-    entry = x * (1 + side * cfg["slip_pct"] / 100)
-    dist = cfg["sl_atr"] * (k.get("atr") or 0)
-    if not dist > 0 or not entry > 0:  # oynaklık (ATR) sıfır / eksik: stop mesafesi hesaplanamaz, işlem açılmaz
-        return
-    # Sinyal motoru: büyüklük yalnız kayıt içindir; gerçek tutarı gerçek masa kendi hesabına göre belirler.
-    # (Eskiden sanal kasanın boş teminatı yetmeyince sinyal engelleniyor, gerçek hesapta para olsa da işlem açılmıyordu.)
-    qty = min(L["bank"] * cfg["risk_pct"] / 100 / dist, L["bank"] / max(3, int(cfg.get("max_pos") or 3)) * lev / entry)
-    if qty <= 0:
-        return False
-    margin = qty * entry / lev
-    L["bank"] -= entry * qty * cfg["fee_pct"] / 100
-    L["positions"][c] = {"side": side, "ts": ts, "entry": entry, "now": x, "qty": qty, "margin": margin,
-                         "atr": k["atr"], "stop": entry - side * dist, "tp": entry + side * cfg["tp_atr"] * k["atr"],
-                         "liq": entry * (1 - side * (1 / lev - 0.005)), "why": why}
-    L["stats"]["entered"] += 1
-    L.setdefault("ev", []).append(["open", c, side, x, dist, cfg["tp_atr"] * k["atr"], why])
-    _note(L, ts, "buy", f"AÇ {c} {name} {lev:g}x · teminat {config.usdt(margin)} · {why}")
-    return True
-
-
-# ---------- geçmiş test (uygulamadaki "kendi kuralını test et": bot/backtest.py çağırır) ----------
-# Hisse masası açıkken pozisyon hakları ayrılır: kripto en çok max_pos, hisseler en çok HISSE_MAX pozisyon (biri ötekinin
-# hakkını doldurmaz). HISSE_MAX = 0 ise eski ortak sınır (toplam max_pos). run.lev_view doldurur.
+# run.lev_view doldurur: hisse sembolleri ve ayrı pozisyon hakları (gerçek masanın pay hesabı okur)
 HISSE = set()
-FLOW = (("kural yenileyici", "yenileyici kapalı"), ("günlük zarar", "günlük sınır"), ("en fazla", "yer dolu"), ("aynı yönde", "aynı yön dolu"),
-        ("seans", "seans kapalı"), ("fiyat yok", "fiyat yok"), ("Global spot", "ters yön"))  # akış çubuğundaki kısa sebepler (akis.note)
-# Hisse kırılımı (saat): haftalık hisse testi (hisse_sec) seçer; None → Futures çekirdeğinin kırılımı (CORE). 1.160: 48
-HISSE_BRK = {"v": 48}
 HISSE_MAX = 0
-KRIPTO_MAX = 0  # ayrım varken kripto hakkı (0: Futures ayarındaki max_pos)
-
-
-def full(L, c, cfg):
-    """Bu coinin tarafında pozisyon hakkı dolu mu: (dolu mu, sınır, taraf adı)."""
-    if not HISSE_MAX:
-        return len(L["positions"]) >= cfg["max_pos"], cfg["max_pos"], ""
-    stock = c in HISSE
-    n = sum(1 for k in L["positions"] if (k in HISSE) == stock)
-    lim = HISSE_MAX if stock else (KRIPTO_MAX or cfg["max_pos"])
-    return n >= lim, lim, "hisse " if stock else "kripto "
-
-
-def _seans(c, ts=None):
-    """Hisse ve ABD hafta sonu arası: sinyal motoru da pozisyon açmaz (gerçek masanın seans bekçisiyle aynı kural).
-    Yoksa gerçek masanın reddettiği giriş sinyal kaydında karşılıksız pozisyon olarak kalıyor, hafta sonu biriken bu
-    kayıtlar hisse pozisyon haklarını doldurup pazartesi gerçek girişleri engelliyordu. Kripto etkilenmez.
-    ts (ms): geçmiş testte mumun kapanış anı (1.196.0); canlıda yasak olan hafta sonu girişleri testte de sayılmaz."""
-    if c not in HISSE:
-        return None
-    from . import kaldirac_gercek
-    return "seans: ABD borsası kapalı (hafta sonu / tatil)" if kaldirac_gercek.stock_closed(ts / 1000 if ts else None) else None
-
-
-def history(c, bars, get=None):
-    """Kapanmış saatlik mumlar (sayfalı, herkese açık veri), eskiden yeniye: (ts, yüksek, düşük, kapanış, hacim)."""
-    out, after = {}, None
-    while len(out) < bars:
-        rows = (get or _get)(f"/api/v5/market/history-candles?instId={c}-USDT-SWAP&bar={BAR}&limit=100" + (f"&after={after}" if after else ""))
-        if not rows:
-            break
-        for r in rows:
-            if r[8] == "1":
-                out[int(r[0])] = (int(r[0]), float(r[2]), float(r[3]), float(r[4]), float(r[5] or 0))
-        after = rows[-1][0]
-        if not get:  # verilen indirici kendi hızını ayarlar (hisse_sec.download)
-            time.sleep(0.12)
-    return [out[t] for t in sorted(out)][-bars:]
-
-
-def replay(series, cfg, days, sched=None):
-    """Sinyal motorunu geçmiş saatlik mumlarda yürütür; canlı turla aynı karar kodu (_manage, _daily, _decide, _enter,
-    _close), aynı ücret ve kayma. İleriye bakmaz: karar, kapanmış mumun kapanışıyla verilir; pozisyon bir sonraki
-    mumdan itibaren yönetilir. Mum içinde önce aleyhe olan uç denenir (zarar durdur, kâr aldan önce: temkinli sıra).
-    sched: [(ts, [coin])] izlenen liste zamanla değişir (hisse_sec.forward); ilk andan önceki mumlar işlenmez.
-    series: {coin: [(ts, yüksek, düşük, kapanış, hacim)]}. Dönen: getiri, işlem, kazanma oranı, en büyük düşüş."""
-    cfg = {**DEFAULT, **cfg}
-    L = new_state(cfg)
-    L["replay"] = True  # geçmiş test: canlı masanın LAD_SKIP kaydına dokunmaz, onu kullanmaz
-    lev = max(1, min(3, float(cfg["lev"])))
-    win = _windows(cfg)
-    mod, rule = sinyal_modu(cfg)
-    need = _need(win, rule)
-    coins = {c for c in (cfg.get("coins") or []) if c in series and not config.banned("lev", c)}
-    idx = {c: {r[0]: i for i, r in enumerate(series[c])} for c in coins}
-    times = sorted({t for c in coins for t in idx[c]})[-int(days) * 24:]
-    peak, mdd, eqs = L["bank"], 0.0, []
-    known, sched = coins, list(sched or [])
-    if sched:
-        times = [t for t in times if t >= sched[0][0]]
-    for t in times:
-        while sched and t >= sched[0][0]:
-            coins = known & set(sched.pop(0)[1])
-        ts = t + BAR_SEC * 1000  # mumun kapanış anı
-        bars = {c: series[c][idx[c][t]] for c in known if t in idx[c]}
-        # known: listeden çıkan coinin açık pozisyonu da yönetilir
-        day = time.strftime("%Y-%m-%d", time.gmtime(ts / 1000 + 3 * 3600))
-        if day != L["day"]:
-            eq = L["bank"] + sum(_upnl(p, p["now"]) for p in L["positions"].values())
-            L["day"], L["day_eq"], L["halt"] = day, eq, ""
-        for c, p in list(L["positions"].items()):
-            b = bars.get(c)
-            if not b or p["ts"] >= ts:
-                continue
-            hi, lo, cl = b[1], b[2], b[3]
-            s = p["side"]
-            bad, good = (lo, hi) if s > 0 else (hi, lo)
-            if s * (bad - p["stop"]) <= 0:
-                _manage(L, c, p, p["stop"], ts, cfg)  # stop seviyesinden dolar (kayma _close içinde)
-            elif s * (good - p["tp"]) >= 0:
-                _manage(L, c, p, p["tp"], ts, cfg)
-            else:
-                _manage(L, c, p, cl, ts, cfg)
-        _daily(L, ts, cfg, day)
-        px = {c: b[3] for c, b in bars.items()}
-        for c in sorted(bars):
-            i = idx[c][t]
-            rows = series[c][max(0, i - 299): i + 1]
-            if len(rows) >= need:
-                _decide(L, {}, c, rows, px, ts, cfg, lev, win, coins, mod, rule)
-        L.pop("ev", None)
-        eq = L["bank"] + sum(_upnl(p, p["now"]) for p in L["positions"].values())
-        peak = max(peak, eq)
-        mdd = max(mdd, (peak - eq) / peak if peak > 0 else 0)
-        eqs.append([ts, round(eq, 2)])
-    done = L["trades"]
-    pos_pnl = config.by_position(done)  # kısmi satışlar ve kapanış: tek işlem
-    wins = [v for v in pos_pnl if v > 0]
-    eq = L["bank"] + sum(_upnl(p, p["now"]) for p in L["positions"].values())
-    return {"pnl_pct": round((eq / L["start"] - 1) * 100, 2), "trades": len(pos_pnl),
-            "win_rate": round(len(wins) / len(pos_pnl) * 100, 1) if pos_pnl else 0, "max_drawdown": round(mdd * 100, 2),
-            "long": sum(1 for x in done if x["side"] == "UZUN"), "short": sum(1 for x in done if x["side"] == "KISA"),
-            "open": len(L["positions"]), "mod": mod, "equity": eqs[::6]}
-
-
-def manual_open(state, S, sym, side):
-    """Uygulamadan elle açma: botun kurallarıyla (ATR'ye göre zarar durdur, kâr al, iz süren stop, eğilim dönünce kapat)
-    açılır ve sonrasını bot yönetir. Günlük zarar sınırı ve pozisyon sayısı sınırı elle açmada da geçerlidir."""
-    cfg = {**DEFAULT, **(S.get("lev") or {})}
-    L = state.get("lev")
-    side = 1 if int(side or 0) > 0 else -1
-    name = "UZUN" if side > 0 else "KISA"
-    ts = int(time.time() * 1000)
-    if not cfg.get("on") or not L:
-        return
-    with _LOCK:
-        rows = list((_SNAP["c"] or {}).get(sym) or []) if _SNAP.get("bar") == BAR else []
-        x = _SNAP["px"].get(sym)
-    brk, trend, trend_on = _windows(cfg)
-    try:
-        from . import port
-        stop = port.why(state) if port.stopped(state) else ""
-    except Exception:
-        stop = ""
-    bad = (stop if stop else "zaten açık" if sym in L["positions"] else "kara listede" if config.banned("lev", sym) else "izlenen coinler arasında değil" if sym not in (cfg.get("coins") or [])
-           else "günlük zarar sınırı dolu" if L["halt"]
-           else f"en fazla {full(L, sym, cfg)[1]} {full(L, sym, cfg)[2]}pozisyon" if full(L, sym, cfg)[0]
-           else _seans(sym) if _seans(sym)
-           else "fiyat yok" if not x else "mumlar henüz yüklenmedi" if len(rows) < max(60, brk + 2) else None)
-    if bad:
-        _note(L, ts, "risk", f"ENGEL {sym} {name} (elle): {bad}")
-        return
-    lev = max(1, min(3, float(cfg["lev"])))
-    _enter(L, sym, side, _ind(rows, brk, trend), x, cfg, lev, ts, "elle açıldı")
-
-
-def watch_list(L, px):
-    """Uygulama için: izlenen coinler, fiyat ve sinyale uzaklık (brk_h sa zirve/dip kırılımı, trend_h sa ortalama yönü)."""
-    out = []
-    for c, w in (L.get("watch") or {}).items():
-        x = px.get(c) or 0
-        if not x:
-            continue
-        if w.get("trend", True):
-            side = "UZUN" if x > w["e200"] else "KISA"
-        else:  # eğilim süzgeci kapalı: hangi kırılım daha yakınsa o
-            side = "UZUN" if abs(w["hh"] - x) <= abs(x - w["ll"]) else "KISA"
-        lvl = w["hh"] if side == "UZUN" else w["ll"]
-        out.append({"sym": c, "px": x, "side": side, "lvl": lvl, "dist": round((lvl / x - 1) * 100, 2), "open": c in L["positions"], "up": bool(w.get("up")), "atr": w.get("atr"), "vr": w.get("vr") or 0})
-    return sorted(out, key=lambda r: abs(r["dist"]))
+KRIPTO_MAX = 0
 
 
 def manual_close(state, sym, reason="elle kapatıldı", S=None):
@@ -859,7 +514,5 @@ def public(state):
                            "now": p["now"], "stop": p["stop"], "tp": p["tp"], "liq": p["liq"], "margin": round(p["margin"], 2),
                            "pnl": round(_upnl(p, p["now"]), 2), "why": p["why"]} for c, p in L["positions"].items()],
             "trades": done[-40:][::-1], "log": L["log"][-40:][::-1], "equity_series": L["equity"][-200:], "fav": config.top_earners(done),
-            "watch": watch_list(L, {c: p for c, p in _SNAP.get("px", {}).items()}),
             "closed": len(pos_pnl), "win_rate": round(len(wins) / len(pos_pnl) * 100) if pos_pnl else None,
-            "updated": L.get("snap"), "err": _SNAP.get("err") or "",
-            "flow": akis.public(L, lambda c: c not in HISSE, state.get("levr")), "flow_h": akis.public(L, lambda c: c in HISSE, state.get("levr"))}
+            "updated": L.get("snap"), "err": _SNAP.get("err") or ""}

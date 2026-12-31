@@ -1,13 +1,13 @@
-"""Kurallar menüsü: dört yenileyicinin (kural_yen → Futures çekirdeği, global_yen → Global kapısı + kuralları, hisse_sec →
-hisse seçimi, spot_yen → Spot kapısı + kuralları: TL ve USDT çiftleri ayrı) kalıcı geçmişi, yedekleri ve elle test / elle
-uygulama istekleri. Emir vermez, paraya dokunmaz: yalnız yenileyicilerin kendi kayıtlarını (state.kyen / gyen / hsec / syen)
+"""Kurallar menüsü: iki yenileyicinin (global_yen → Global kapısı + kuralları, spot_yen → Spot kapısı + kuralları: TL ve USDT
+çiftleri ayrı; Futures ve Hisse yenileyicileri 1.229.0'da silindi, geçmişleri okunur) kalıcı geçmişi, yedekleri ve elle test / elle
+uygulama istekleri. Emir vermez, paraya dokunmaz: yalnız yenileyicilerin kendi kayıtlarını (state.gyen / syen)
 onların kendi uygulama işlevleriyle değiştirir.
 
 Kayıt: state["krl"] (run.SEALED: yedek adları ve yedekteki şifreli ayar kutusu açıkta durmasın)
   hist  son HIST_MAX değişiklik: {t, d: kyen|gyen|hsec|syen|smy, a, by: oto|elle, old, new, res, why}  (para bilgisi yok)
         a: change · open · switch · close (otomatik) · apply · reject (elle test önerisi) · restore · on · off
         d "smy" = Simya bekçisi (meme_gercek._guard; yenileyici değil, yalnız geçmişe yazar): a cut · back, old/new {size}
-  bak   yedekler: {id, t, name, auto, rules: {kyen, gyen, hsec, syen?}, set?}  (syen: eski yedeklerde yok → Spot'a dokunulmaz)  set: uygulamanın kullanıcının şifresiyle
+  bak   yedekler: {id, t, name, auto, rules: {gyen, syen?}, set?}  (syen: eski yedeklerde yok → Spot'a dokunulmaz)  set: uygulamanın kullanıcının şifresiyle
         şifrelediği ayar kutusu (bot açmaz, aynen saklar; ayarı uygulama geri yükler)
   pend  bekleyen öneri (elle test sonucu; bot KENDİSİ UYGULAMAZ): {who: {id, t, old, new, ok, fails, res, cur, why}}
   q     sırada / süren elle test: {who: {id, ts, n}} (oturumlar arası kalır; tarama yeniden başlatılır)
@@ -28,8 +28,8 @@ import time
 
 from . import vault
 
-WHO = ("kyen", "gyen", "hsec", "syen")
-DESK = {"kyen": "Futures", "gyen": "Global", "hsec": "Hisse", "syen": "Spot"}
+WHO = ("gyen", "syen")
+DESK = {"gyen": "Global", "syen": "Spot"}
 HIST_MAX = 200
 AUTO_MAX = 12           # otomatik yedek: en eskisi düşer
 MAN_MAX = 12            # elle yedek: dolunca yenisi alınmaz (kullanıcının yedeği sessizce silinmez)
@@ -59,12 +59,12 @@ def _bump(k):
 
 
 def _mod(who):
-    from . import global_yen, hisse_sec, kural_yen, spot_yen
-    return {"kyen": kural_yen, "gyen": global_yen, "hsec": hisse_sec, "syen": spot_yen}[who]
+    from . import global_yen, spot_yen
+    return {"gyen": global_yen, "syen": spot_yen}[who]
 
 
 def scanning(me=None):
-    """Yenileyicilerden biri (me dışında) şu an ağır tarama yapıyor mu? Dördü de 90–180 günlük geçmişi ayrı süreçte
+    """Yenileyicilerden biri (me dışında) şu an ağır tarama yapıyor mu? İkisi de 180 günlük geçmişi ayrı süreçte
     sınar; aynı anda başlarlarsa işlemciyi paylaşıp birbirini (ve botun turunu) yavaşlatır. Her biri kendi taramasını
     başlatmadan önce buna bakar: süren tarama varsa sıradaki tura / oturuma kalır (takvimine dokunulmaz)."""
     for who in WHO:
@@ -104,14 +104,6 @@ def _f(v):
     return v if math.isfinite(v) else None
 
 
-def nums_kyen(c):
-    """kural_yen adayı {res: [toplam, yarı1, yarı2, düşüş, işlem], hard} → {tot, h1, h2, dd, n, fee}"""
-    if not isinstance(c, dict) or not isinstance(c.get("res"), (list, tuple)) or len(c["res"]) < 5:
-        return None
-    r = c["res"]
-    return {"tot": _f(r[0]), "h1": _f(r[1]), "h2": _f(r[2]), "dd": _f(r[3]), "n": _f(r[4]), "fee": _f(c.get("hard"))}
-
-
 def nums_gyen(r):
     """global_yen sonucu [toplam, yarı1, yarı2, düşüş, 1,5 kat ücretle, satış] → aynı biçim"""
     if not isinstance(r, (list, tuple)) or len(r) < 6:
@@ -130,26 +122,20 @@ def nums_syen(res):
 
 def current(state, who):
     try:
-        if who == "kyen":
-            from . import kaldirac, kural_yen
-            return {x: kaldirac.CORE[x] for x in kural_yen.KEYS}
         if who == "gyen":
             from . import global_yen
             g = global_yen._rec(state)
             c = global_yen._clean(g.get("cfg"))
             return {"open": bool(g.get("open") is True and c), "cfg": c}
-        if who == "syen":
-            from . import spot_yen
-            return spot_yen.current(state)
-        from . import hisse_sec
-        return {"pick": hisse_sec.picks(state)}
+        from . import spot_yen
+        return spot_yen.current(state)
     except Exception as e:
         print("Kurallar: şimdiki kural okunamadı:", e)
         return None
 
 
 def snapshot(state):
-    """Yedek içeriği: dört yenileyicinin şu an yürürlükteki kaydı (para bilgisi yok)."""
+    """Yedek içeriği: iki yenileyicinin şu an yürürlükteki kaydı (para bilgisi yok)."""
     out = {w: current(state, w) for w in WHO}
     if any(v is None for v in out.values()):
         return None
@@ -168,15 +154,14 @@ def snapshot(state):
 
 def valid_rules(r):
     """Yedekten / dosyadan gelen kurallar: bölümlerin hepsi geçerliyse temiz kopya, değilse None (hiçbiri uygulanmaz).
-    "syen" (Spot) eski yedeklerde yoktur: yoksa None kalır ve geri dönüşte Spot'a dokunulmaz; varsa geçerli olmalıdır."""
+    "syen" (Spot) eski yedeklerde yoktur: yoksa None kalır ve geri dönüşte Spot'a dokunulmaz; varsa geçerli olmalıdır.
+    Eski yedeklerdeki kyen / hsec (silinen Futures ve Hisse kuralları) yok sayılır."""
     try:
-        from . import global_yen, kural_yen
+        from . import global_yen
         if not isinstance(r, dict):
             return None
-        core = kural_yen.clean(r.get("kyen"))
         g = r.get("gyen")
-        h = r.get("hsec")
-        if not core or not isinstance(g, dict) or not isinstance(h, dict) or g.get("open") not in (True, False):
+        if not isinstance(g, dict) or g.get("open") not in (True, False):
             return None
         cfg = global_yen._clean(g.get("cfg"))
         if (g.get("cfg") is not None and not cfg) or (g["open"] and not cfg):
@@ -184,12 +169,6 @@ def valid_rules(r):
         ts = g.get("ts", 0)
         if isinstance(ts, bool) or not isinstance(ts, (int, float)) or not math.isfinite(ts) or ts < 0:
             return None
-        pick = h.get("pick")
-        if not isinstance(pick, list) or len(pick) > 40:
-            return None
-        for x in pick:
-            if not (isinstance(x, str) and 1 <= len(x) <= 16 and x.isalnum() and x == x.upper()):
-                return None
         sy = None
         if r.get("syen") is not None:
             from . import spot_yen
@@ -199,8 +178,7 @@ def valid_rules(r):
             if not sy or isinstance(sts, bool) or not isinstance(sts, (int, float)) or not math.isfinite(sts) or sts < 0:
                 return None
             sy["ts"] = int(sts)
-        return {"kyen": core, "gyen": {"open": g["open"], "cfg": cfg, "ts": int(ts)}, "hsec": {"pick": list(dict.fromkeys(pick))},
-                "syen": sy}
+        return {"gyen": {"open": g["open"], "cfg": cfg, "ts": int(ts)}, "syen": sy}
     except Exception:
         return None
 
@@ -299,16 +277,6 @@ def _propose(state, who, res):
     if old is None:
         return None
     why = str(res.get("why") or "")[:400]
-    if who == "kyen":
-        from . import kural_yen
-        cand = res.get("cand") if isinstance(res.get("cand"), dict) else {}
-        pick = kural_yen.clean(res.get("pick"))
-        new = pick or kural_yen.clean(cand.get("core"))
-        cur = res.get("cur")
-        out = {"old": old, "new": new if new != old else None, "ok": bool(pick), "res": nums_kyen(cand),
-               "fails": [] if pick else [x for x in (cand.get("fails") or []) if isinstance(x, str)][:6],
-               "cur": nums_kyen({"res": cur}) if isinstance(cur, (list, tuple)) else None, "why": why}
-        return out
     if who == "gyen":
         from . import global_yen as Y
         cand = res.get("cand") if isinstance(res.get("cand"), dict) else {}
@@ -352,28 +320,19 @@ def _propose(state, who, res):
         new = {kind: chg.get(kind) or dict(old[kind]) for kind in Y.KINDS} if chg else None
         return {"old": old, "new": new, "ok": bool(conf) or not forced, "fails": [] if conf else fl[:6], "res": nums_syen(rs), "cur": None,
                 "why": "\n".join(whys)[:400]}
-    pick = res.get("pick")
-    if not (isinstance(res.get("r"), dict) and isinstance(pick, list) and all(isinstance(x, str) for x in pick)):
-        return None
-    new = {"pick": list(pick)}
-    return {"old": old, "new": new if new != old else None, "ok": True, "fails": [], "res": None, "cur": None,
-            "why": f"{res.get('days', 90)} günlük test: iki yarıda ve 1,5 kat ücretle artı olan {len(pick)} hisse.", "_raw": res}
+    return None
 
 
 def _apply(state, who, new, why, res=None, ts=None, raw=None, forced=False):
     """Tek uygulama yolu (elle uygulama ve geri dönüş): yenileyicinin kendi işlevi. Dönen: değişti mi."""
     m = _mod(who)
-    if who == "kyen":
-        ok = (not forced and isinstance(res, dict) and (res.get("h1") or 0) > 0 and (res.get("h2") or 0) > 0
-              and (res.get("tot") or 0) > 0 and res.get("fee") is not None and res.get("fee") >= 0)  # fee 1 haneye yuvarlı: 0,0 = 0..0,05 artı  # 1.183.8: zorla uygulama ve bilinmeyen ücret testi açmaz
-        return m.set_core(state, new, why, ok)
     if who == "gyen":
         r = [res.get(x) for x in ("tot", "h1", "h2", "dd", "fee", "n")] if isinstance(res, dict) else None
         return m.set_manual(state, new.get("open"), new.get("cfg"), r, ts, why)
     if who == "syen":
         r = {k: [v.get(x) for x in ("tot", "h1", "h2", "dd", "fee", "n")] for k, v in res.items() if isinstance(v, dict)} if isinstance(res, dict) else None
         return m.set_manual(state, new, r, ts, why)
-    return m.set_pick(state, new.get("pick"), raw)
+    return False
 
 
 # ---------------- durdurulabilir tarama ----------------
@@ -478,10 +437,9 @@ def step(state, S, N=None):
 def _switches(k, S):
     try:
         from . import global_yen
-        if not isinstance(S, dict) or not all(isinstance(S.get(x), dict) for x in ("lev", "gspot", "hisse")):
+        if not isinstance(S, dict) or not all(isinstance(S.get(x), dict) for x in ("gspot",)):
             return      # eksik / bozuk ayar: açık-kapalı durumu bilinmiyor, geçmişe bir şey yazılmaz
-        sw = {"kyen": (S.get("lev") or {}).get("auto", True) is not False, "gyen": bool(global_yen.managing(S.get("gspot"))),
-              "hsec": (S.get("hisse") or {}).get("auto", True) is not False}
+        sw = {"gyen": bool(global_yen.managing(S.get("gspot")))}
         if isinstance(S.get("spot"), dict):     # eski / eksik ayarda Spot anahtarı yoksa Spot için geçmişe bir şey yazılmaz
             from . import spot_yen
             sw["syen"] = bool(spot_yen.managing(S))
@@ -496,8 +454,7 @@ def _switches(k, S):
         k["sw"][who] = on
 
 
-OLD = ("kyen", "hsec")  # 1.228.0: eski Futures / Hisse kuralları kalktı; geçmişleri okunur, test ve uygulama yok
-AK_OF = {"kyen": "fut", "hsec": "fut", "gyen": "global", "syen": "spot", "atilim": "atilim", "ahis": "ahis", "simya": "simya"}  # masanın Al-kaç anahtarı
+AK_OF = {"gyen": "global", "syen": "spot", "atilim": "atilim", "ahis": "ahis", "simya": "simya"}  # masanın Al-kaç anahtarı
 
 
 def _do(state, S, k, r, N):
@@ -512,10 +469,6 @@ def _do(state, S, k, r, N):
         except Exception:
             pass
         _bump(k)
-        return
-    if who in OLD and act in ("test", "apply"):
-        k["pend"].pop(who, None)
-        _say(k, who, "Eski Futures sistemi kalktı; bu kural artık kullanılmıyor.", tone="info")
         return
     if act == "test" and who in WHO + ("atilim", "ahis", "simya"):
         from . import alkac
@@ -641,9 +594,6 @@ def _queue(state, S, k):
     from . import alkac
     for who, q in list(k["q"].items()):
         if who not in WHO or not isinstance(q, dict) or not q.get("id"):
-            k["q"].pop(who, None)
-            continue
-        if who in OLD:
             k["q"].pop(who, None)
             continue
         if alkac.on(S, AK_OF[who]):

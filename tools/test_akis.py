@@ -37,13 +37,14 @@ t("güven puanı 100 − risk", meme._safe({"score_normalised": 12}) == 88 and m
 
 # Futures sinyali gerçek karar yolundan geçer (_step_coin yerine sayım noktası): kapı kapalıyken kripto elenir, hisse ayrı sayılır
 kaldirac.HISSE = {"NVDA"}
+FLOW = (("kural yenileyici", "yenileyici kapalı"), ("en fazla", "yer dolu"))
 L = {"flow": {}}
-akis.note(L, "BTC", now, "kural yenileyici yeni girişi kapattı (sağlam artı ayar yok)", kaldirac.FLOW)
-akis.note(L, "NVDA", now, None, kaldirac.FLOW)
+akis.note(L, "BTC", now, "kural yenileyici yeni girişi kapattı (sağlam artı ayar yok)", FLOW)
+akis.note(L, "NVDA", now, None, FLOW)
 k, h = akis.public(L, lambda c: c not in kaldirac.HISSE), akis.public(L, lambda c: c in kaldirac.HISSE)
 t("kripto ve hisse akışı ayrı", k["sig"] == 1 and k["red"] == [["yenileyici kapalı", 1]] and h["sig"] == 1 and h["ok"] == 1 and h["red"] == [])
 t("sayım başlangıcı bir kez yazılır", k["t0"] == h["t0"] == L["flow_t0"])
-t("geçen, sonraki elenmeyle geri düşmez", (akis.note(L, "NVDA", now, "en fazla 5 pozisyon", kaldirac.FLOW), L["flow"]["NVDA"][1])[1] == "ok")
+t("geçen, sonraki elenmeyle geri düşmez", (akis.note(L, "NVDA", now, "en fazla 5 pozisyon", FLOW), L["flow"]["NVDA"][1])[1] == "ok")
 
 # emir yolunda hiçbir durumda hata vermez
 try:
@@ -63,7 +64,7 @@ ev = lambda c, why="36 sa zirvesi": ["open", c, 1, 100, 5, 10, why]
 L = {"flow": {}}
 akis.public(L)  # sayım sürümü
 for c in ("SOL", "XRP", "ADA", "BNB", "LTC"):
-    akis.note(L, c, now - 5, None, kaldirac.FLOW)
+    akis.note(L, c, now - 5, None, FLOW)
 
 
 def ac(c, text=None, pos=False, why="36 sa zirvesi"):
@@ -100,7 +101,5 @@ t("Simya: boş SOL yok iki token için de sayılır, not bir kez", [v[1] for v i
 mg._buy(None, R, ["buy", "m3", "CCC", "elle", {"usd": 5, "id": "x1"}], cfg)
 t("Simya: elle alım akışa sayılmaz", "m3" not in R["flow"])
 
-src = open(os.path.join(os.path.dirname(__file__), "..", "bot", "kaldirac.py"), encoding="utf-8").read()
-t("geçmiş test canlı sayıma yazmaz", 'if not L.get("replay"):\n        akis.note(' in src)
 print(f"\nSONUÇ {ok} / {n}")
 sys.exit(ok != n)

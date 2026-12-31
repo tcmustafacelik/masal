@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.228.1';
+const APP_VERSION = '1.229.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -4464,8 +4464,6 @@ let token = localStore('masal_token') || '', orig = null, draft = null, origRaw 
 const SNAMES = { grid: 'Kademeli', dip: 'Düşüşte al', trend: 'Trend takibi', kural: 'Kendi kuralım' };
 const P = (o, k) => k.split('.').reduce((a, x) => a?.[x], o);
 const SETP = (o, k, v) => { const ks = k.split('.'); const last = ks.pop(); ks.reduce((a, x) => a[x], o)[last] = v; };
-const LEV_CORE_BASE = { brk_h: 36, trend_h: 200, trend_on: true, sl_atr: 7, tp_atr: 12, risk_pct: 3, max_pos: 8, daily_loss_pct: 10 };
-const levCore = () => ({ ...LEV_CORE_BASE, ...((S?.kyen?.core) || {}) });
 function rawSet(st) { if (!st)
     return null; const o = JSON.parse(JSON.stringify(st)); for (const k of ['lev', 'gspot'])
     if (o[k]?.raw) {
@@ -4483,7 +4481,6 @@ function sySt(st) { return st || orig || S?.settings || {}; }
 function syKind(st) { const q = sySt(st).quote ?? 'USDT'; return q === 'TRY' ? 'tl' : q === 'USDT' ? 'usdt' : ''; }
 function syMan(st) { st = sySt(st); return st.spot?.yen !== false && (st.strategy ?? 'grid') === 'grid' && !!syKind(st); }
 function syHold(st) { return !akOn('spot') && syMan(st) && !(S?.syen?.[syKind(st)]?.open); }
-function syCfg(st) { return syMan(st) ? S?.syen?.[syKind(st)]?.cfg || null : null; }
 function gsLive(g) {
     const e = gsEff(g), c = S?.gyen?.cfg;
     return c && gyMan(g) ? { ...e, step_pct: +c.step, lot_tp_pct: +c.tp, stop_pct: +c.stop, max_coins: +c.coins, coins: +c.uni, instant: true, trail: false } : e;

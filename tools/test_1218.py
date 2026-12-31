@@ -10,6 +10,8 @@ with contextlib.redirect_stdout(io.StringIO()):
 from bot import alkac, deneme as T, httpcache, kaldirac as E, kaldirac_gercek as K, meme, settings
 CLOCK, B, CT = g["CLOCK"], g["B"], g["CT"]
 httpcache.get_json = lambda *a, **k: (_ for _ in ()).throw(OSError("ağ yok"))
+sys.path.insert(0, os.path.join(KOK, "tools"))
+import eski_ac
 ok, bad = 0, []
 
 
@@ -119,7 +121,7 @@ P = lambda: K._W["R"]["pos"]["BTC"]
 
 
 def ac(st, S, atr, why, **k):
-    E._enter(st["lev"], "BTC", 1, {"atr": atr}, 90000.0, {**E.DEFAULT, **S["lev"], **k}, 3, int(CLOCK["t"] * 1000), why)
+    eski_ac.enter(st["lev"], "BTC", 1, {"atr": atr}, 90000.0, {**E.DEFAULT, **S["lev"], **k}, 3, int(CLOCK["t"] * 1000), why)
     tur(st, S)
 
 

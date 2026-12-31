@@ -2,9 +2,7 @@
 const KM_WHO = ['gyen', 'syen'];
 const KM_KINDS = [['tl', 'TL'], ['usdt', 'USDT']];
 const KM_DESK = {
-    kyen: ['Futures kuralı', 'i-layers', 'v', 'haftada bir · 180 günlük test'],
     gyen: ['Global kuralı', 'i-globe', 't', 'haftada bir · 180 günlük test'],
-    hsec: ['Hisse seçimi', 'i-trend', 'p', 'haftada bir · 90 günlük test'],
     syen: ['Spot kuralı', 'i-coins', 'b', 'haftada bir · 180 günlük test · TL ve USDT ayrı']
 };
 const KM_SHORT = { kyen: 'Eski Futures', gyen: 'Global', hsec: 'Eski Hisse', syen: 'Spot', smy: 'Simya' };
@@ -56,38 +54,21 @@ function kmRule(who, o) {
 const kmWhy = (w) => String(w).split('\n').filter(Boolean).map(l => `<span>${escH(l)}</span>`).join('<br>');
 function kmCur(who) {
     const s = S || {};
-    if (who === 'kyen')
-        return { ...(typeof levCore === 'function' ? levCore() : {}), ...(s.kyen?.core || {}) };
     if (who === 'gyen')
         return { open: !!s.gyen?.open, cfg: s.gyen?.cfg || null };
-    if (who === 'syen') {
-        const o = {};
-        for (const [k] of KM_KINDS)
-            o[k] = { open: !!s.syen?.[k]?.open, cfg: s.syen?.[k]?.cfg || null };
-        return o;
-    }
-    return { pick: s.hsec?.pick || [] };
+    const o = {};
+    for (const [k] of KM_KINDS)
+        o[k] = { open: !!s.syen?.[k]?.open, cfg: s.syen?.[k]?.cfg || null };
+    return o;
 }
 function kmOn(who) {
     const st = kmSt();
-    if (who === 'kyen')
-        return st.lev?.auto !== false;
     if (who === 'gyen')
         return typeof gyMan === 'function' ? gyMan(st.gspot || {}) : true;
-    if (who === 'syen')
-        return typeof syMan === 'function' ? syMan(st) : true;
-    return st.hisse?.auto !== false;
+    return typeof syMan === 'function' ? syMan(st) : true;
 }
 function kmLast(who) {
     const s = S || {};
-    if (who === 'kyen') {
-        const K = s.kyen;
-        if (!K?.ts)
-            return [null, ''];
-        if (K.changed === K.ts && K.pick)
-            return [K.pick, ''];
-        return [Array.isArray(K.cur) ? { tot: K.cur[0], h1: K.cur[1], h2: K.cur[2], dd: K.cur[3], fee: K.curh } : null, ''];
-    }
     if (who === 'gyen') {
         const Y = s.gyen;
         if (!Y?.ts)
@@ -114,10 +95,7 @@ function kmLast(who) {
         }
         return [o.tl || o.usdt ? o : null, none && KM_KINDS.some(([k]) => Y[k]?.trial && !Y[k]?.open) ? 'en iyi ayarlar; şartları sağlayan ayar aşağıda deneniyor' : none ? (none === 2 ? 'en iyi ayarlar; şartları sağlayan yok' : 'kapalı türde en iyi ayar; şartları sağlayan yok') : ''];
     }
-    const H = s.hsec;
-    if (!H?.ts)
-        return [null, ''];
-    return [null, `${(H.pick || []).length} / ${Object.keys(H.r || {}).length} hisse şartları sağladı`];
+    return [null, ''];
 }
 function kmTrialH(who) {
     const s = S?.[who];
@@ -126,8 +104,8 @@ function kmTrialH(who) {
     const L = who === 'syen' ? KM_KINDS.map(([k, n]) => [n, s[k]?.trial]) : [['', s.trial]];
     return L.filter(x => x[1]?.ts).map(([n, t]) => {
         const D = +t.days || 30, d = Math.min(D, Math.max(0, Math.floor((Date.now() / 1000 - t.ts) / 86400)));
-        return `<div class="kmd kmdb kmtr"><span>Kâğıt üstünde deneme${n ? ` · ${n}` : ''}</span><b>${who === 'kyen' ? kmRule('kyen', t.cfg) : `<span>${kmCfg(t.cfg)}</span>`}</b>
-      <div class="kmtb"><i style="width:${(d / D * 100).toFixed(0)}%"></i></div><small>${d} / ${D} gün${t.pct == null ? ' · ilk sonuç haftalık testte' : ` · şimdiye dek ${kmPc(+t.pct)}`}${t.n == null ? '' : ` · ${t.n} ${who === 'kyen' ? 'işlem' : 'satış'}`}</small></div>`;
+        return `<div class="kmd kmdb kmtr"><span>Kâğıt üstünde deneme${n ? ` · ${n}` : ''}</span><b><span>${kmCfg(t.cfg)}</span></b>
+      <div class="kmtb"><i style="width:${(d / D * 100).toFixed(0)}%"></i></div><small>${d} / ${D} gün${t.pct == null ? ' · ilk sonuç haftalık testte' : ` · şimdiye dek ${kmPc(+t.pct)}`}${t.n == null ? '' : ` · ${t.n} satış`}</small></div>`;
     }).join('');
 }
 function kmStatus(who) {
@@ -142,15 +120,8 @@ function kmStatus(who) {
         return ['İLK TEST SÜRÜYOR', 'run'];
     if (who === 'gyen')
         return rec.open ? (rec.changed === rec.ts ? ['DEĞİŞTİRDİ', 'chg'] : ['İZLİYOR', 'ok']) : ['KAPALI TUTUYOR', 'hold'];
-    if (who === 'kyen')
-        return rec.closed === true || (rec.closed == null && (rec.weak === true || rec.open === false)) ? ['KAPALI TUTUYOR', 'hold']
-            : rec.changed === rec.ts ? ['DEĞİŞTİRDİ', 'chg'] : ['İZLİYOR', 'ok'];
-    if (who === 'syen') {
-        const d = rec[typeof syKind === 'function' ? syKind() : ''] || {};
-        return d.open ? (d.changed === rec.ts ? ['DEĞİŞTİRDİ', 'chg'] : ['İZLİYOR', 'ok']) : ['KAPALI TUTUYOR', 'hold'];
-    }
-    const last = KM_HIST.filter(h => h.d === 'hsec' && h.a === 'change').pop();
-    return last && Math.abs(last.t - rec.ts) < 3600 ? ['DEĞİŞTİRDİ', 'chg'] : ['İZLİYOR', 'ok'];
+    const d = rec[typeof syKind === 'function' ? syKind() : ''] || {};
+    return d.open ? (d.changed === rec.ts ? ['DEĞİŞTİRDİ', 'chg'] : ['İZLİYOR', 'ok']) : ['KAPALI TUTUYOR', 'hold'];
 }
 function showKural(on) {
     if (!on && KM_ON && OF_OV) {
@@ -400,7 +371,7 @@ function kmOldH(list) {
         })() : ''}
       ${p ? kmPendH(who, p) : ''}
       ${q ? `<div class="kmb kmq"><button type="button" class="btn" data-km="test" data-w="${who}" disabled>${ic('i-refresh')}${btn}</button><button type="button" class="btn kstop" data-km="stop" data-w="${who}"${KM_STOP[who] ? ' disabled' : ''}>${ic('i-minus')}${KM_STOP[who] ? 'Durduruluyor…' : q.st ? 'Durdur' : 'Sıradan çıkar'}</button></div>${qn ? `<p class="kmn">${ic('i-clock')}<span>${qn}</span></p>` : ''}`
-            : `<button type="button" class="btn kmgo" data-km="test" data-w="${who}"${sent || (!on && who !== 'hsec') ? ' disabled' : ''}>${ic('i-refresh')}${btn}</button>`}
+            : `<button type="button" class="btn kmgo" data-km="test" data-w="${who}"${sent || !on ? ' disabled' : ''}>${ic('i-refresh')}${btn}</button>`}
       ${who === 'gyen' && on && !q ? `<p class="hint kmhint">Global testi yaklaşık 25 dakika sürer; bot yalnız oturumunun başında başlatabilir.</p>` : ''}
       ${who === 'syen' && on && !q ? `<p class="hint kmhint">Spot testi yaklaşık 10 dakika sürer; bot yalnız oturumunun başında başlatabilir. Kapıyı seçili paritenin türü belirler.</p>` : ''}</div>`;
     }
@@ -667,9 +638,7 @@ function kmStrip(o) {
 }
 function kmValid(r) {
     const n = (v) => typeof v === 'number' && isFinite(v);
-    if (!r || typeof r !== 'object' || !r.kyen || !r.gyen || !r.hsec)
-        return false;
-    if (!n(r.kyen.brk_h) || !n(r.kyen.sl_atr) || !n(r.kyen.tp_atr))
+    if (!r || typeof r !== 'object' || !r.gyen || typeof r.gyen !== 'object')
         return false;
     if (typeof r.gyen.open !== 'boolean' || (r.gyen.open && !r.gyen.cfg))
         return false;
@@ -684,7 +653,7 @@ function kmValid(r) {
                 return false;
         }
     }
-    return Array.isArray(r.hsec.pick) && r.hsec.pick.length <= 40 && r.hsec.pick.every((x) => typeof x === 'string' && /^[A-Z0-9]{1,16}$/.test(x));
+    return true;
 }
 async function kmDownload(b) {
     if (!pw) {

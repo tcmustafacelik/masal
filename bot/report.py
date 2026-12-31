@@ -10,7 +10,7 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "summary.jso
 
 # Herkese açık özette gösterilmeyen ayarlar (para tutarları, cüzdan, kara liste, istekler): uygulama kilidi açınca
 # şifreli kutudaki tam ayarları kullanır
-BOT_VER = "1.228.1"
+BOT_VER = "1.229.0"
 _PRIVATE = {"deneme", "denemeh", "budget", "kasa", "real_total", "target", "xfer", "ban", "fav", "notify", "sell", "buy", "convert", "liquidate",
             "xfer_req", "xfer_cancel", "dust", "desk_cmd", "kural_req", "test_req", "clear", "clear_all", "topup"}
 _PRIVATE_SUB = {"lev": ("real_budget", "max_loss", "real", "real_reset", "cross_ok", "ret", "add_fold"),
@@ -133,34 +133,9 @@ def _gs(state, k):
 
 
 def _hsec(state):
-    """Aylık hisse testi (yalnız piyasa testi; para bilgisi yok): uygulama seçim ekranında gösterir."""
+    """Hisse sembolleri (herkese açık liste): uygulama eski Futures geçmişinde hisseyi kriptodan ayırır."""
     h = state.get("hsec")
-    if not isinstance(h, dict):
-        return None
-    from . import hisse_sec
-    return {**{k: h.get(k) for k in ("ts", "days", "r", "pick", "hwhy", "hres", "fwd")}, "hbrk": hisse_sec.hbrk(state), "closed": not hisse_sec.fwd_ok(h)}
-
-
-def _kyen(state, S=None):
-    """Kural yenileyici (yalnız piyasa testi; para bilgisi yok): uygulama Ajan masasında gösterir."""
-    k = state.get("kyen")
-    if not isinstance(k, dict):
-        return None
-    o = {x: k.get(x) for x in ("ts", "core", "prev", "changed", "cur", "curh", "pick", "best", "why", "weak", "open", "untested")}
-    try:
-        from . import kagit, kural_yen as ky
-        o["trial"] = kagit.public(kagit.clean(k.get("trial"), ky.clean))
-    except Exception:
-        pass
-    try:
-        from . import kural_yen
-        lv = (S or {}).get("lev") if isinstance(S, dict) else None
-        lv = lv if isinstance(lv, dict) else {}
-        # 1.183.7: rozet gerçek kapıyla aynı: yalnız gerçek masa ve botun kuralı (auto) kullanılırken
-        o["closed"] = kural_yen.ST.get("open") is False and bool(lv.get("real")) and lv.get("auto", True) is not False
-    except Exception:
-        pass
-    return o
+    return {"r": {x: 1 for x in h.get("all") or []}} if isinstance(h, dict) and h.get("all") else None
 
 
 def _gyen(state):
@@ -222,7 +197,7 @@ def _simya_st():
 
 def _etkin(state, S):
     """Ayarlar ekranı için: botun şu an kayıtlı ayardan FARKLI kullandığı değerler {yol: [değer, kaynak]}.
-    Kaynaklar: Futures otomatik kural (kaldirac.CORE, kural yenileyici), Spot / Global yenileyici seçimi, Simya
+    Kaynaklar: Spot / Global yenileyici seçimi, Simya
     otomatik likidite. Şifreli kutuya girer; uygulama bu alanları kilitli ve gerçek değeriyle gösterir."""
     E = {}
     try:
@@ -238,11 +213,6 @@ def _etkin(state, S):
                 E["gspot." + k] = [v, "Global yenileyici"]
     except Exception:
         pass
-    lv = S.get("lev") or {}
-    if lv.get("auto", True) is not False and not lv.get("kural_on"):
-        from . import kaldirac
-        for k, v in kaldirac.CORE.items():
-            E["lev." + k] = [v, "Otomatik kural"]
     mm = S.get("meme") or {}
     L = (state.get("meme") or {}).get("liq")
     if mm.get("liq_auto") is not False and isinstance(L, dict) and isinstance(L.get("val"), (int, float)):
@@ -402,7 +372,7 @@ def build(state, S=None):
         "updated": state.get("updated"), "created": state.get("created"),
         "start_cash": config.START_CASH,
         "risk": config.RISK, "fee": config.FEE_RATE, "slippage": config.SLIPPAGE,
-        "universe": state.get("universe", []), "strategies": strategies, "settings": _no_viop_secret(S), "okx": state.get("okx"), "perf": state.get("perf"), "bot_ver": BOT_VER, "hsec": _hsec(state), "kyen": _kyen(state, S), "gyen": _gyen(state), "syen": _syen(state), "krl": _krl(state), "egl": _egl(state), "bkt": _bkt(state), "lev": _lev(state), "xfer": _xfer(state, S), "levr": _levr(state), "meme": _meme(state, S), "memer": _memer(state),
+        "universe": state.get("universe", []), "strategies": strategies, "settings": _no_viop_secret(S), "okx": state.get("okx"), "perf": state.get("perf"), "bot_ver": BOT_VER, "hsec": _hsec(state), "gyen": _gyen(state), "syen": _syen(state), "krl": _krl(state), "egl": _egl(state), "bkt": _bkt(state), "lev": _lev(state), "xfer": _xfer(state, S), "levr": _levr(state), "meme": _meme(state, S), "memer": _memer(state),
         "gspot": _gs(state, "gspot"), "gspotr": _gs(state, "gspotr"), "haber": _haber(), "piyasa": _piyasa(),
         "pnl": _pnl(state), "port": _port(state), "alkac": __import__("bot.alkac", fromlist=["public"]).public(state),
     }

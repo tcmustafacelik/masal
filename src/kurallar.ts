@@ -1,18 +1,16 @@
 /* ---------- Kurallar menüsü (üst başlıktaki düğme): Kurallar · Geçmiş · Yedekler ----------
  * Ayrı dosya (docs/kurallar.js): app.js'teki ortak yardımcıları yalnız çalışırken kullanır (üst düzeyde app.js işlevi çağrılmaz).
- * Botun yenileyicileri (bot/kural_yen → Futures çekirdeği, bot/global_yen → Global kapısı + kuralları, bot/hisse_sec →
- * hisse seçimi, bot/spot_yen → Spot kapısı + kuralları: TL ve USDT çiftleri ayrı) için: şu anki kural, son test, durum, sonraki test; "Şimdi test et" (bot KENDİSİ UYGULAMAZ, bekleyen öneri
+ * Botun yenileyicileri (bot/global_yen → Global kapısı + kuralları,
+ * bot/spot_yen → Spot kapısı + kuralları: TL ve USDT çiftleri ayrı) için: şu anki kural, son test, durum, sonraki test; "Şimdi test et" (bot KENDİSİ UYGULAMAZ, bekleyen öneri
  * olur; Uygula / Uygulama kararı kullanıcının); kalıcı geçmiş; yedekler (al, geri dön, indir, dosyadan geri yükle).
  * Veri: özet "krl" (öneri, sıra, sonraki test) + docs/data/kurallar.json (geçmiş düz, yedekler şifreli; bot/kurallar.py).
  * İstekler: buluttaki şifreli ayarlarda {kural_req: [{id, ts, act, ...}]} (desk_cmd ile aynı kalıp; her biri bir kez işlenir). */
-type KmWho = 'kyen' | 'gyen' | 'hsec' | 'syen';
-const KM_WHO: KmWho[] = ['gyen', 'syen']; // 1.228.0: eski Futures / Hisse kuralları (kyen, hsec) kalktı; yalnız geçmiş ve yedeklerde okunur
+type KmWho = 'gyen' | 'syen';
+const KM_WHO: KmWho[] = ['gyen', 'syen']; // silinen Futures / Hisse kuralları (kyen, hsec) yalnız geçmiş satırlarında okunur
 const KM_KINDS: [string, string][] = [['tl', 'TL'], ['usdt', 'USDT']]; // Spot yenileyicinin iki parite türü (bot/spot_yen.KINDS)
 /** [ad, simge, renk sınıfı, alt yazı] */
 const KM_DESK: Record<string, [string, string, string, string]> = {
-  kyen: ['Futures kuralı', 'i-layers', 'v', 'haftada bir · 180 günlük test'],
   gyen: ['Global kuralı', 'i-globe', 't', 'haftada bir · 180 günlük test'],
-  hsec: ['Hisse seçimi', 'i-trend', 'p', 'haftada bir · 90 günlük test'],
   syen: ['Spot kuralı', 'i-coins', 'b', 'haftada bir · 180 günlük test · TL ve USDT ayrı']};
 const KM_SHORT: Record<string, string> = {kyen: 'Eski Futures', gyen: 'Global', hsec: 'Eski Hisse', syen: 'Spot', smy: 'Simya'}; // smy: Simya bekçisi (yenileyici değil; yalnız geçmiş + durum kartı)
 const KM_ACT: Record<string, [string, string, string]> = { // [yazı, simge, renk]
@@ -61,25 +59,18 @@ const kmWhy = (w: any): string => String(w).split('\n').filter(Boolean).map(l =>
 /** Şu an yürürlükteki kural (özetten) */
 function kmCur(who: string): any {
   const s: any = S || {};
-  if (who === 'kyen') return {...(typeof levCore === 'function' ? levCore() : {}), ...(s.kyen?.core || {})};
   if (who === 'gyen') return {open: !!s.gyen?.open, cfg: s.gyen?.cfg || null};
-  if (who === 'syen') {const o: any = {}; for (const [k] of KM_KINDS) o[k] = {open: !!s.syen?.[k]?.open, cfg: s.syen?.[k]?.cfg || null}; return o}
-  return {pick: s.hsec?.pick || []};
+  const o: any = {}; for (const [k] of KM_KINDS) o[k] = {open: !!s.syen?.[k]?.open, cfg: s.syen?.[k]?.cfg || null}; return o;
 }
 /** Yenileyici açık mı (ayarlardan) */
 function kmOn(who: string): boolean {
   const st = kmSt();
-  if (who === 'kyen') return st.lev?.auto !== false;
   if (who === 'gyen') return typeof gyMan === 'function' ? gyMan(st.gspot || {}) : true;
-  if (who === 'syen') return typeof syMan === 'function' ? syMan(st) : true;
-  return st.hisse?.auto !== false;
+  return typeof syMan === 'function' ? syMan(st) : true;
 }
 /** Son testin sonucu: [rakamlar | null, ek satır] */
 function kmLast(who: string): [any, string] {
   const s: any = S || {};
-  if (who === 'kyen') {const K = s.kyen; if (!K?.ts) return [null, ''];
-    if (K.changed === K.ts && K.pick) return [K.pick, ''];
-    return [Array.isArray(K.cur) ? {tot: K.cur[0], h1: K.cur[1], h2: K.cur[2], dd: K.cur[3], fee: K.curh} : null, '']}
   if (who === 'gyen') {const Y = s.gyen; if (!Y?.ts) return [null, ''];
     if (Y.open && Array.isArray(Y.res)) return [{tot: Y.res[0], h1: Y.res[1], h2: Y.res[2], dd: Y.res[3], fee: Y.res[4]}, ''];
     const b = Y.best?.res; return [Array.isArray(b) ? {tot: b[0], h1: b[1], h2: b[2], dd: b[3]} : null, Array.isArray(b) ? (Y.trial ? 'en iyi ayar; şartları sağlayan ayar aşağıda deneniyor' : 'en iyi ayar; şartları sağlayan yok') : '']}
@@ -88,16 +79,15 @@ function kmLast(who: string): [any, string] {
     for (const [k] of KM_KINDS) {const d = Y[k] || {}, r = d.open && Array.isArray(d.res) ? d.res : null, b = d.best?.res;
       if (r) o[k] = {tot: r[0], h1: r[1], h2: r[2], dd: r[3], fee: r[4]}; else if (Array.isArray(b)) {o[k] = {tot: b[0], h1: b[1], h2: b[2], dd: b[3]}; none++}}
     return [o.tl || o.usdt ? o : null, none && KM_KINDS.some(([k]) => Y[k]?.trial && !Y[k]?.open) ? 'en iyi ayarlar; şartları sağlayan ayar aşağıda deneniyor' : none ? (none === 2 ? 'en iyi ayarlar; şartları sağlayan yok' : 'kapalı türde en iyi ayar; şartları sağlayan yok') : '']}
-  const H = s.hsec; if (!H?.ts) return [null, ''];
-  return [null, `${(H.pick || []).length} / ${Object.keys(H.r || {}).length} hisse şartları sağladı`];
+  return [null, ''];
 }
 /** 1.211.0: kâğıt üstünde deneme (bot/kagit.py): yeni ayar gerçek parayla açılmadan önce geçen gün, sonuç ve ilerleme çubuğu */
 function kmTrialH(who: string): string {
   const s: any = (S as any)?.[who]; if (!s) return '';
   const L: [string, any][] = who === 'syen' ? KM_KINDS.map(([k, n]) => [n, s[k]?.trial] as [string, any]) : [['', s.trial]];
   return L.filter(x => x[1]?.ts).map(([n, t]) => {const D = +t.days || 30, d = Math.min(D, Math.max(0, Math.floor((Date.now() / 1000 - t.ts) / 86400)));
-    return `<div class="kmd kmdb kmtr"><span>Kâğıt üstünde deneme${n ? ` · ${n}` : ''}</span><b>${who === 'kyen' ? kmRule('kyen', t.cfg) : `<span>${kmCfg(t.cfg)}</span>`}</b>
-      <div class="kmtb"><i style="width:${(d / D * 100).toFixed(0)}%"></i></div><small>${d} / ${D} gün${t.pct == null ? ' · ilk sonuç haftalık testte' : ` · şimdiye dek ${kmPc(+t.pct)}`}${t.n == null ? '' : ` · ${t.n} ${who === 'kyen' ? 'işlem' : 'satış'}`}</small></div>`}).join('');
+    return `<div class="kmd kmdb kmtr"><span>Kâğıt üstünde deneme${n ? ` · ${n}` : ''}</span><b><span>${kmCfg(t.cfg)}</span></b>
+      <div class="kmtb"><i style="width:${(d / D * 100).toFixed(0)}%"></i></div><small>${d} / ${D} gün${t.pct == null ? ' · ilk sonuç haftalık testte' : ` · şimdiye dek ${kmPc(+t.pct)}`}${t.n == null ? '' : ` · ${t.n} satış`}</small></div>`}).join('');
 }
 /** Durum rozeti: [yazı, sınıf] — izliyor / değiştirdi / kapalı tutuyor / test sürüyor / kapalı */
 function kmStatus(who: string): [string, string] {
@@ -107,12 +97,8 @@ function kmStatus(who: string): [string, string] {
   if (!kmOn(who)) return ['KAPALI', 'off'];
   if (!rec?.ts) return ['İLK TEST SÜRÜYOR', 'run'];
   if (who === 'gyen') return rec.open ? (rec.changed === rec.ts ? ['DEĞİŞTİRDİ', 'chg'] : ['İZLİYOR', 'ok']) : ['KAPALI TUTUYOR', 'hold'];
-  if (who === 'kyen') return rec.closed === true || (rec.closed == null && (rec.weak === true || rec.open === false)) ? ['KAPALI TUTUYOR', 'hold'] // 1.183.17: yeni kripto girişi kapalıyken "izliyor" yazmasın
-    : rec.changed === rec.ts ? ['DEĞİŞTİRDİ', 'chg'] : ['İZLİYOR', 'ok'];
-  if (who === 'syen') {const d = rec[typeof syKind === 'function' ? syKind() : ''] || {}; // rozet seçili paritenin türüne göre
-    return d.open ? (d.changed === rec.ts ? ['DEĞİŞTİRDİ', 'chg'] : ['İZLİYOR', 'ok']) : ['KAPALI TUTUYOR', 'hold']}
-  const last = KM_HIST.filter(h => h.d === 'hsec' && h.a === 'change').pop();
-  return last && Math.abs(last.t - rec.ts) < 3600 ? ['DEĞİŞTİRDİ', 'chg'] : ['İZLİYOR', 'ok'];
+  const d = rec[typeof syKind === 'function' ? syKind() : ''] || {}; // rozet seçili paritenin türüne göre
+  return d.open ? (d.changed === rec.ts ? ['DEĞİŞTİRDİ', 'chg'] : ['İZLİYOR', 'ok']) : ['KAPALI TUTUYOR', 'hold'];
 }
 
 function showKural(on: boolean) {
@@ -261,7 +247,7 @@ function kmOldH(list: KmWho[]): string {
         return `<p class="kmn ${nt ? '' : okc ? 'ok' : 'bad'}">${ic(nt ? 'i-minus' : okc ? 'i-check' : 'i-info')}<span>${escH(m.txt)}</span></p>`})() : ''}
       ${p ? kmPendH(who, p) : ''}
       ${q ? `<div class="kmb kmq"><button type="button" class="btn" data-km="test" data-w="${who}" disabled>${ic('i-refresh')}${btn}</button><button type="button" class="btn kstop" data-km="stop" data-w="${who}"${KM_STOP[who] ? ' disabled' : ''}>${ic('i-minus')}${KM_STOP[who] ? 'Durduruluyor…' : q.st ? 'Durdur' : 'Sıradan çıkar'}</button></div>${qn ? `<p class="kmn">${ic('i-clock')}<span>${qn}</span></p>` : ''}`
-        : `<button type="button" class="btn kmgo" data-km="test" data-w="${who}"${sent || (!on && who !== 'hsec') ? ' disabled' : ''}>${ic('i-refresh')}${btn}</button>`}
+        : `<button type="button" class="btn kmgo" data-km="test" data-w="${who}"${sent || !on ? ' disabled' : ''}>${ic('i-refresh')}${btn}</button>`}
       ${who === 'gyen' && on && !q ? `<p class="hint kmhint">Global testi yaklaşık 25 dakika sürer; bot yalnız oturumunun başında başlatabilir.</p>` : ''}
       ${who === 'syen' && on && !q ? `<p class="hint kmhint">Spot testi yaklaşık 10 dakika sürer; bot yalnız oturumunun başında başlatabilir. Kapıyı seçili paritenin türü belirler.</p>` : ''}</div>`;
   }
@@ -431,15 +417,14 @@ function kmStrip(o: any): any {
 /** Yedekteki kurallar bölümü biçimce doğru mu (asıl denetim botta: bot/kurallar.valid_rules) */
 function kmValid(r: any): boolean {
   const n = (v: any) => typeof v === 'number' && isFinite(v);
-  if (!r || typeof r !== 'object' || !r.kyen || !r.gyen || !r.hsec) return false;
-  if (!n(r.kyen.brk_h) || !n(r.kyen.sl_atr) || !n(r.kyen.tp_atr)) return false;
+  if (!r || typeof r !== 'object' || !r.gyen || typeof r.gyen !== 'object') return false; // eski yedekteki kyen / hsec (silinen Futures, Hisse) yok sayılır
   if (typeof r.gyen.open !== 'boolean' || (r.gyen.open && !r.gyen.cfg)) return false;
   if (r.gyen.cfg != null && !['step', 'tp', 'stop', 'coins', 'uni'].every(x => n(r.gyen.cfg?.[x]))) return false;
   if (r.syen != null) { // Spot bölümü eski yedeklerde yok; varsa iki tür de biçimce doğru olmalı
     if (typeof r.syen !== 'object') return false;
     for (const [k] of KM_KINDS) {const d = r.syen[k];
       if (!d || typeof d.open !== 'boolean' || (d.open && !d.cfg) || (d.cfg != null && !['step', 'tp', 'stop', 'coins'].every(x => n(d.cfg?.[x])))) return false}}
-  return Array.isArray(r.hsec.pick) && r.hsec.pick.length <= 40 && r.hsec.pick.every((x: any) => typeof x === 'string' && /^[A-Z0-9]{1,16}$/.test(x));
+  return true;
 }
 /** Yedeği dosya olarak indir: içerik kullanıcının şifresiyle şifreli (depo dışında da açık durmaz) */
 async function kmDownload(b: any) {

@@ -117,16 +117,6 @@ def engel(desk, inst, bar, why):
     print(f"{desk} ENGEL {inst.split('-')[0]}: {why}")
 
 
-def _bar(rows):
-    if not rows:
-        return 0
-    r = rows[-1]
-    try:
-        return int(r[0]) if isinstance(r, (list, tuple)) else 0
-    except (TypeError, ValueError):
-        return 0
-
-
 def _fresh(desk, coin, bar):
     """Bu saatte karar verilmiş mi. Kayıt ancak alım kabul edilince yazılır."""
     if not bar:
@@ -338,7 +328,7 @@ def gspot_acts(G, c, snap, base, can_buy, ts, state, avoid=()):
 
 
 def lev(L, state, snap, px, ts, cfg):
-    """Futures ve Hisse: eski çekirdek sinyal yeni işlem açmaz."""
+    """Kaldırılan eski Futures'tan kalan işlemin Al-kaç çıkışı (zarar / kâr / süre). Yeni işlem açmaz."""
     from . import kaldirac
     r_f = alkac.rule("fut", state)
     r_h = alkac.rule("hisse", state)
@@ -379,62 +369,3 @@ def lev(L, state, snap, px, ts, cfg):
             why = "Al-kaç süre"
         if why:
             kaldirac._close(L, c, x, ts, why, cfg)
-    if cfg.get("hold"):
-        return
-    if L.get("halt") or cfg.get("port_hold"):
-        return
-    coins = list(cfg.get("coins") or [])
-    for c in coins:
-        if c in (L.get("positions") or {}) or config.banned("lev", c):
-            continue
-        if c in (((state.get("denr") or {}).get("pos") or {})):
-            continue
-        try:
-            from . import haber
-            if haber.banned(c)[0]:
-                continue
-        except Exception:
-            continue
-        hisse = c in kaldirac.HISSE
-        if hisse and cfg.get("hisse_hold"):
-            continue
-        r = r_h if hisse else r_f
-        rows = (snap.get("c") or {}).get(c) or []
-        if len(rows) < int(r["brk"]) + 2:
-            continue
-        window = rows[-(int(r["brk"]) + 1):-1]
-        last = rows[-1]
-        hi = max(x[1] for x in window)
-        lo = min(x[2] for x in window)
-        close = last[3]
-        side = 1 if close > hi else -1 if close < lo else 0
-        if not side or not px.get(c):
-            continue
-        if kaldirac.full(L, c, cfg)[0]:
-            continue
-        if not hisse and sum(1 for k2, q in (L.get("positions") or {}).items()
-                             if k2 not in kaldirac.HISSE and q.get("side") == side) >= kaldirac.SIDE_MAX:
-            continue
-        if kaldirac._seans(c, None if not L.get("replay") else ts):
-            continue
-        # ters pozisyon izni burada bakılmaz: Futures'ta Al-kaç açık (alkac.cross)
-        held_tr = {i.split("-")[0] for i in ((state.get("live") or {}).get("positions") or {})}
-        if side < 0 and (f"{c}-USDT" in ((state.get("gspotr") or {}).get("positions") or {}) or c in held_tr):
-            continue
-        other = ((state.get("denr") or {}).get("pos") or {}) if not hisse else {}
-        op = other.get(c) if isinstance(other, dict) else None
-        if isinstance(op, dict) and (op.get("side") or 0) * side < 0:
-            continue
-        bar = _bar(rows)
-        if not _fresh("lev", c, bar):
-            continue
-        k = {"atr": max(px[c] * r["sl"], 1e-9)}
-        # kaldıraç masanın kendi ayarı (real_lev); RULES içindeki lev yalnız ölçüm notudur
-        lev_n = cfg.get("real_lev") or cfg.get("lev") or 3
-        kaldirac._enter(L, c, side, k, px[c], {**cfg, "sl_atr": 1, "tp_atr": r["tp"] / r["sl"]}, lev_n, ts, "Al-kaç kırılım")
-        p = (L.get("positions") or {}).get(c)
-        if p:
-            _remember("lev", c, bar)
-            p["stop"] = p["entry"] * (1 - side * r["sl"])
-            p["tp"] = p["entry"] * (1 + side * r["tp"])
-            p["ak"] = True

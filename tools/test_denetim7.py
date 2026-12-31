@@ -3,7 +3,7 @@ yedekten dönüş, fren bildirimi, deneme cümlesi, eksik İngilizce, dar telefo
 import json, os, re, shutil, subprocess, sys
 R = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, R)
-from bot import hisse_sec, kagit, notify, port, settings
+from bot import kagit, notify, port, settings
 ok, bad = 0, []
 
 
@@ -57,10 +57,6 @@ M = [G, G + " Yeni Futures girişi durdu; açık pozisyonlar kurallarıyla yöne
 for m in M:
     e = notify.to_en(m)
     chk(e != m and not re.search(r"[ığşİĞŞ]", re.sub(r"\([^()]*(\([^()]*\))?\)$", "", e)), f"İngilizcesi yok: {m[-60:]} → {e[-60:]}")
-for d in ("bot/hisse_sec.py", "bot/kural_yen.py"):   # sınanan cümleler kodda aynen duruyor
-    k = open(os.path.join(R, d), encoding="utf-8").read()
-    chk("hisse" not in d or "test yapılamadı ({str(e)[:80] or 'hata'})" in k, "sebepsiz hata boş parantez yazmaz")
-    chk(all(x in k for x in (M[2:5] if "hisse" in d else [" Yeni Futures girişi durdu; açık pozisyonlar kurallarıyla yönetilir."])), f"cümle değişmiş: {d}")
 chk("1 sell is not" in notify.to_en("Kâğıt üstündeki deneme uzadı: 1 satış karar için az. Şimdiye dek +%1,2."), "1 satış tekil")
 
 # 4. dar telefonda masa tutarı: alan (genişlik − 173, 320 / 359'da ölçülen) içinde kalır

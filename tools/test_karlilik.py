@@ -4,7 +4,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from bot import settings, kaldirac, kural_yen, hisse_sec, transfer, meme_gercek, pnl, port, config
+from bot import settings, kaldirac, transfer, meme_gercek, pnl, port, config
 
 ok, bad = 0, []
 
@@ -28,34 +28,6 @@ s = settings._merge(settings.DEFAULTS, {"lev": {"lad_on": False, "cross_ok": Tru
 chk(s["lev"]["lad_on"] is False and s["lev"]["cross_ok"] is True, "kullanıcının seçimi ayarı ezmez")
 s2 = settings._merge(settings.DEFAULTS, {})
 chk(s2["lev"]["lad_on"] is True and s2["lev"]["cross_ok"] is False, "eski kayıtta anahtar yoksa yeni varsayılan")
-
-print("2. Hisse: yalnız iki yarı artı, doldurma yok")
-r = {
-    "AAA": [10.0, 1.0, 20, 5.0, 10, 4.0],
-    "BBB": [8.0, 0.5, 18, 6.0, 10, 2.0],
-    "CCC": [12.0, -1.0, 22, 7.0, 10, 3.0],  # toplam artı, yarı eksi
-    "DDD": [-2.0, -3.0, 15, 8.0, 10, -4.0],
-    "EEE": [3.0, 0.2, 10, 4.0, 5, -0.1],  # 1,5 kat ücret eksi
-}
-pk = hisse_sec.pick(r, 8)
-chk(pk == ["AAA", "BBB"], f"yalnız iki yarı + ücret artı: {pk}")
-chk("CCC" not in pk and len(pk) < 8, "PICK_N'e eksi sembolle doldurulmaz")
-chk(hisse_sec.both_ok([10.35, -2.0, 25, 9.37]) is False, "hisse_test biçimi: yarı eksi elenir")
-chk(hisse_sec.both_ok([5.16, 1.98, 27, 5.01]) is True, "hisse_test biçimi: iki yarı artı geçer")
-
-print("3. Futures yenileyici: sağlam ayar yoksa yeni giriş kapalı")
-st = {"kyen": {"ts": 1, "weak": True, "open": False, "core": {"brk_h": 36, "sl_atr": 7.0, "tp_atr": 12.0}}}
-kural_yen.apply(st)
-chk(kural_yen.allow({"auto": True}) is False, "weak kayıt yeni girişi kapatır")
-chk(kural_yen.allow({"auto": False}) is True, "elle kural: yenileyici kapıyı yönetmez")
-st2 = {"kyen": {"ts": 1, "weak": False, "open": True, "core": {"brk_h": 36, "sl_atr": 7.0, "tp_atr": 12.0}}}
-kural_yen.apply(st2)
-chk(kural_yen.allow({"auto": True}) is True, "sağlam kural açık kalır")
-# _record weak → open False
-st3 = {}
-kural_yen._record(st3, {"pick": None, "why": "zayıf", "weak": True, "cur": [-1, -1, -1, 10, 3], "best": None}, None)
-chk(st3["kyen"]["open"] is False and st3["kyen"]["weak"] is True, "kayıt: weak → open False")
-chk(kural_yen.ST["open"] is False, "apply sonrası kapı kapalı")
 
 print("4. auto_split kapalı ızgara masasına para yazmaz")
 chk(transfer.desk_split(20, False, "split", True) == {"fut": 20.0, "gs": 0.0, "simya": 0.0}, "Global kapalı → hepsi Futures")

@@ -167,7 +167,7 @@ def custom_backtest():
     if not req.get("ts"):
         return False  # istek yok: test dosyası her turda okunmaz
     bt = read_json("docs/data/backtest.json")
-    done = ((bt.get("custom") or {}).get("ts"), (bt.get("lev") or {}).get("ts"))  # Spot isteği / Futures kural testi
+    done = ((bt.get("custom") or {}).get("ts"),)
     if req.get("ts") and req.get("ts") not in done and req.get("ts") != getattr(custom_backtest, "started", None):
         if start_bt("--custom"):
             custom_backtest.started = req["ts"]
@@ -424,7 +424,7 @@ def main():
     try:
         # 1.185.1: kod güncellemesinde süreç yenilenir; eski sürecin yarım kalan yenileyici taraması sahipsiz sürer, sonucunu
         # kimse okumaz ve bota işlemci yükü olur. Yeni süreç henüz tarama başlatmadan önce bunlar kapatılır.
-        subprocess.run(["pkill", "-f", r"bot\.(kural_yen|hisse_sec|global_yen|spot_yen) tarama"], timeout=10,
+        subprocess.run(["pkill", "-f", r"bot\.(global_yen|spot_yen) tarama"], timeout=10,
                        capture_output=True)
     except Exception as e:
         print("Eski taramalar kapatılamadı:", e)

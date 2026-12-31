@@ -221,7 +221,7 @@ with contextlib.redirect_stdout(out):
     chk(not any(alkac.cross(a, b) for a in alkac.DESKS for b in alkac.DESKS), "izin kapalıyken hiçbir çift serbest değil")
     src = open(os.path.join(KOK, "bot", "alkac_trade.py"), encoding="utf-8").read()
     chk("CROSS_OK" not in src, "Al-kaç girişleri izne bakmaz")
-    for f, d in (("kaldirac.py", 'alkac.cross("fut", "global")'), ("deneme.py", 'alkac.cross(AKD, d)')):
+    for f, d in (("deneme.py", 'alkac.cross(AKD, d)'),):
         chk(d in open(os.path.join(KOK, "bot", f), encoding="utf-8").read(), f)
 
     # 4) geciken bildirimler

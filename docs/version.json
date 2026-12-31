@@ -1,10 +1,17 @@
 {
-  "version": "1.228.1",
+  "version": "1.229.0",
   "date": "2026-12-31",
   "notes": [
-    "Ayar yedeği Hisse masasını kendiliğinden açamaz; eski Futures'tan artan para Global Fon hesabına döner; Varsayılan düğmesi otomatik kaldıracı kapatmaz"
+    "Eski Futures ve Hisse sisteminin kullanılmayan kodu silindi; açık kalan işlem aynı kurallarla yönetilir"
   ],
   "history": [
+    {
+      "version": "1.229.0",
+      "date": "2026-12-31",
+      "notes": [
+        "Eski Futures ve Hisse sisteminin kullanılmayan kodu silindi; açık kalan işlem aynı kurallarla yönetilir"
+      ]
+    },
     {
       "version": "1.228.1",
       "date": "2026-12-31",
@@ -106,13 +113,6 @@
         "Spot ve Global'de borsadaki stop kaldırılmadan yerinde taşınır; borsa kabul etmezse eski yol çalışır",
         "Ters pozisyon izni ilgili iki masanın Al-kaç anahtarına bağlı",
         "ntfy sınırı dolunca bildirim silinmez, sonra tek mesajda gelir"
-      ]
-    },
-    {
-      "version": "1.219.0",
-      "date": "2026-12-30",
-      "notes": [
-        "Al-kaç açıkken borsadaki stop her masada Al-kaç yüzdesini izler; Spot anlık fiyatla satar; iki telefondaki ayar birbirini ezmez"
       ]
     }
   ]

@@ -1479,11 +1479,6 @@ def _open(D, R, cfg, ev):
         _protect(D, R, c, R["pos"][c])  # kuyruk emri kısmen doldu: koruma eldeki miktarın tamamına yeniden kurulur
 
 
-def manual_add(sym):
-    """Uygulamadan "Ekle": açık gerçek pozisyona aynı yönde, aynı kaldıraçla en çok bir giriş büyüklüğü kadar ekler."""
-    _Q.put(("add", str(sym)))
-
-
 def _add(D, R, cfg, c):
     """Elle ekleme. Koruma sınırları aynen geçerli: masa durmuşsa (toplam zarar sınırı / acil fren), günlük zarar sınırı
     doluysa ya da gerçek masa kapalıysa eklenmez; kaldıraç pozisyonunkiyle aynı ve izole (5x üstü yalnız uygulamadaki

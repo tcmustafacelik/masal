@@ -90,42 +90,11 @@ chk(any(a[0] == "buy" and a[1] == "BBB-USDT" for a in acts), f"kapılar açıkke
 
 # hisse: otomatik seçim Al-kaç ölçüm listesini kullanır, elle liste korunur
 alkac.MODE["on"] = True
-settings.AUTO_PICK = ["OLD"]
 auto = settings.hisse_list({"hisse": {"auto": True, "list": ["OLD"]}})
 chk("NVDA" in auto and "OLD" not in auto, f"Al-kaç otomatik hisse listesi ({auto})")
 man = settings.hisse_list({"hisse": {"auto": False, "list": ["OLD"]}})
 chk(man == ["OLD"], f"elle hisse listesi korunur ({man})")
-alkac.MODE["on"] = False
-back = settings.hisse_list({"hisse": {"auto": True, "list": ["OLD"]}})
-chk(back == ["OLD"], f"Al-kaç kapalıyken eski seçim ({back})")
 alkac.MODE["on"] = True
-
-# OKX TR Spot eldeyken Futures kısa açılmaz
-from bot import kaldirac
-alkac_trade._SEEN.clear()
-kaldirac.HISSE = set()
-L = kaldirac.new_state({"bank": 100})
-frows = [(1_700_000_000_000 + i * 3_600_000, 10, 9, 10 + i * 0.01, 1) for i in range(30)]
-frows[-1] = (frows[-1][0], 10, 9, 1, 1)
-st2 = {"alkac": {"on": True, "since": 1}, "live": {"positions": {"BBB-USDT": {"lots": [{}]}}}, "gspotr": {"positions": {}}}
-alkac_trade.lev(L, st2, {"c": {"BBB": frows}}, {"BBB": 1}, int(time.time() * 1000),
-                {"coins": ["BBB"], "real_lev": 3, "bank": 100, "max_pos": 3})
-chk("BBB" not in (L.get("positions") or {}), "TR Spot eldeyken Futures kısa açılmaz")
-
-# haber yasağı Futures sinyalini açmaz
-haber.BANS = {"CCC": (now + 3_600_000, "test", "t")}
-L2 = kaldirac.new_state({"bank": 100})
-alkac_trade.lev(L2, {"alkac": {"on": True, "since": 1}}, {"c": {"CCC": frows}}, {"CCC": 80}, int(time.time() * 1000),
-                {"coins": ["CCC"], "real_lev": 3, "bank": 100, "max_pos": 3})
-chk("CCC" not in (L2.get("positions") or {}), "haber yasağı Futures Al-kaç girişini keser")
-haber.BANS = {}
-
-# Atılım coini Futures'ta açılmaz
-L3 = kaldirac.new_state({"bank": 100})
-alkac_trade.lev(L3, {"alkac": {"on": True, "since": 1}, "denr": {"pos": {"DDD": {"side": 1}}}},
-                {"c": {"DDD": frows}}, {"DDD": 80}, int(time.time() * 1000),
-                {"coins": ["DDD"], "real_lev": 3, "bank": 100, "max_pos": 3})
-chk("DDD" not in (L3.get("positions") or {}), "Atılım'ın tuttuğu coin Futures'ta açılmaz")
 
 # Spot kullanım payı
 class Live:

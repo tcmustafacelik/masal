@@ -1,4 +1,4 @@
-const APP_VERSION='1.228.1';
+const APP_VERSION='1.229.0';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -2580,11 +2580,6 @@ let token = localStore('masal_token') || '', orig: Settings = null, draft: Setti
 const SNAMES={grid:'Kademeli',dip:'Düşüşte al',trend:'Trend takibi',kural:'Kendi kuralım'};
 const P=(o,k)=>k.split('.').reduce((a,x)=>a?.[x],o);
 const SETP=(o,k,v)=>{const ks=k.split('.');const last=ks.pop();ks.reduce((a,x)=>a[x],o)[last]=v};
-/** Futures "Otomatik kurallar": botun kullandığı, geçmiş testle seçilmiş çekirdek (bot/kaldirac.py CORE ile aynı olmalı).
- *  En fazla kayıp bütçeyle birlikte büyür (bot/settings.py scale): ayardaki tutar ile bütçe × oran'ın büyüğü. */
-// botun kaldirac.CORE'u (1.149.6: 36 sa / 7 / 12 ATR); kural yenileyici değiştirdiyse onun seçimi (özet: kyen.core) geçerli
-const LEV_CORE_BASE={brk_h:36,trend_h:200,trend_on:true,sl_atr:7,tp_atr:12,risk_pct:3,max_pos:8,daily_loss_pct:10};
-const levCore=()=>({...LEV_CORE_BASE,...(((S as any)?.kyen?.core)||{})});
 /** Botun yayımladığı ayar kopyası ölçeklenmiştir (çekirdek kurallar + büyütülmüş "En fazla kayıp"). Ayar dosyası
  *  okunamayıp bu kopya düzenlenecekse kullanıcının kendi değerleri (bot: settings.scale "raw") geri konur; yoksa
  *  Kaydet, ölçeklenmiş değerleri kalıcı ayar olarak yazardı. */
@@ -2602,12 +2597,11 @@ function akOn(d?: string): boolean{const o: any=orig||S?.settings;return o?.alka
 function gyHold(g?: any): boolean{return !akOn('global') && gyMan(g)&&!((S as any)?.gyen?.open)}
 /** Spot yenileyici (bot/spot_yen.py): Kademeli stratejide, parite TL ya da USDT iken ve "Yenileyici yönetsin" kapatılmamışsa
  *  Spot'un yeni alım kapısını ve dört kuralı haftalık test yönetir (özet: syen = {tl, usdt}; TL ve USDT çiftleri ayrı sınanır).
- *  syKind: seçili paritenin türü · syHold: yenileyici o türü kapalı tutuyor · syCfg: botun gerçekte kullandığı seçim. */
+ *  syKind: seçili paritenin türü · syHold: yenileyici o türü kapalı tutuyor */
 function sySt(st?: any): any{return st||orig||(S?.settings as any)||{}}
 function syKind(st?: any): string{const q=sySt(st).quote??'USDT';return q==='TRY'?'tl':q==='USDT'?'usdt':''}
 function syMan(st?: any): boolean{st=sySt(st);return st.spot?.yen!==false&&(st.strategy??'grid')==='grid'&&!!syKind(st)}
 function syHold(st?: any): boolean{return !akOn('spot') && syMan(st)&&!((S as any)?.syen?.[syKind(st)]?.open)}
-function syCfg(st?: any): any{return syMan(st)?(S as any)?.syen?.[syKind(st)]?.cfg||null:null}
 function gsLive(g: any): any{const e=gsEff(g),c: any=(S as any)?.gyen?.cfg;
   return c&&gyMan(g)?{...e,step_pct:+c.step,lot_tp_pct:+c.tp,stop_pct:+c.stop,max_coins:+c.coins,coins:+c.uni,instant:true,trail:false}:e}
 function gsEff(g: any): any{g=g||{};const b=+g.budget||0,a=splitAdd('gs',g),k=a>0&&b>0?(b+a)/b:1,r=(v: number)=>Math.round(v*100)/100;

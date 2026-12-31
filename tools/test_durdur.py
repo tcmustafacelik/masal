@@ -3,7 +3,7 @@ kademeyle çıkmış öneri geçersiz sayılır; Futures kuralı ve hisse seçim
 Çalıştır: python3 tools/test_durdur.py"""
 import os, sys, threading, time
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from bot import kurallar as KR, kural_yen, hisse_sec, global_yen, spot_yen, kaldirac
+from bot import kurallar as KR, global_yen, spot_yen
 
 ok, bad = 0, []
 
@@ -16,7 +16,7 @@ def chk(c, n):
 
 
 def temiz():
-    for m in (kural_yen, hisse_sec, global_yen, spot_yen):
+    for m in (global_yen, spot_yen):
         m._TH.update(t=None, res=None, man=None, stop=False, proc=None)
 
 
@@ -55,7 +55,7 @@ chk(k["msg"]["gyen"]["tone"] == "info" and "durduruldu" in k["msg"]["gyen"]["txt
 
 # 2) geç gelen sonuç: durdurulan elle testin sonucu otomatik sonuç sanılmaz
 temiz()
-th = kural_yen._TH
+th = spot_yen._TH
 th["man"] = None
 KR.put_res(th, "eski", {"pick": 1})
 chk(th["res"] is None, "elle testin kimliği tutmuyorsa sonuç yazılmaz")
@@ -78,7 +78,7 @@ temiz()
 st = {}
 k = KR._k(st)
 k["stop_v"] = KR.STOP_ONCE
-for w in ("gyen", "hsec", "syen"):
+for w in ("gyen", "syen"):
     k["q"][w] = {"id": "q" + w, "ts": int(time.time()), "n": 0}
 S = {"kural_req": [{"id": "s1", "ts": int(time.time() * 1000), "act": "stop", "who": "all"}]}
 KR.step(st, S)
@@ -98,13 +98,6 @@ k["q"]["gyen"] = {"id": "c", "ts": int(time.time()), "n": 0}
 KR._stop_once(k)
 chk("gyen" in k["q"], "geçiş yeniden başlamada tekrar etmez")
 temiz()
-
-# 6) yeni kademeyle bir kez yeniden sınama
-chk(f"lad={kaldirac.LAD_VER}" in hisse_sec._core_sig(), "hisse seçimi imzası kademe sürümünü içerir")
-eski = {"hsec": {"ts": int(time.time()), "core": ",".join(f"{a}={kaldirac.CORE[a]}" for a in sorted(kaldirac.CORE))}}
-chk(hisse_sec.due(eski), "eski imzalı hisse seçimi yeniden yapılır")
-chk(kural_yen.due({"kyen": {"ts": int(time.time())}}), "eski kademeyle yapılmış Futures taraması yeniden sınanır")
-chk(not kural_yen.due({"kyen": {"ts": int(time.time()), "lad": kaldirac.LAD_VER}}), "yeni kademeyle yapılmışsa hafta dolmadan sınanmaz")
 
 print("EKSİK", bad) if bad else None
 print(f"SONUÇ {ok} / {ok + len(bad)}")

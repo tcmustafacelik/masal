@@ -307,7 +307,6 @@ def main():
     print("yazildi /tmp/alkac_sonuc.json")
 
 
-DESK_TAG = {"spot": "spot-tr", "global": "global", "fut": "futures", "hisse": "hisse", "atilim": "atilim", "ahis": "atilim-hisse"}
 
 
 def measure(desk):

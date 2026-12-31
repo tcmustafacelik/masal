@@ -33,50 +33,6 @@ def _write(out):
     os.replace(tmp, OUT)
 
 
-def lev_test(req, s, days, fetch=None):
-    """Futures: kendi kuralın ile çekirdek (otomatik) kurallar aynı mumlarda, aynı ücret ve kaymayla yan yana.
-    Sonuç backtest.json içinde "lev" alanına yazılır; Spot yarışının sonuçlarına dokunulmaz. fetch: test için veri kaynağı.
-    Test yarıda hata verirse de istek "bitti" diye işaretlenir (sonuçsuz, açıklamalı): yoksa uygulama "Test çalışıyor…"da
-    kalır ve bot aynı isteği her oturumda (saatte bir) yeniden başlatırdı."""
-    try:
-        return _lev_test(req, s, days, fetch)
-    except Exception as e:
-        print("Futures kural testi çalıştırılamadı:", type(e).__name__, e)
-        out = _old()
-        out["lev"] = {"ts": req.get("ts"), "generated": int(time.time() * 1000), "days": days, "symbols": [], "hold_pct": 0,
-                      "results": {}, "err": "Test çalıştırılamadı; ayarları kontrol edip yeniden dene"}
-        _write(out)
-        return out["lev"]
-
-
-def _lev_test(req, s, days, fetch=None):
-    from . import kaldirac
-    lv = dict(s.get("lev") or {})
-    lv.pop("raw", None)
-    settings.apply(s)  # kara liste (apply, "auto" açıksa s["lev"]i çekirdekle ezer; kullanıcının değerleri lv'de)
-    base = {**kaldirac.DEFAULT, **lv}
-    coins = [c for c in (base.get("coins") or []) if isinstance(c, str)]
-    series, bars = {}, days * 24 + 300
-    for c in coins:
-        try:
-            series[c] = (fetch or kaldirac.history)(c, bars)
-        except Exception as e:
-            print("Atlandı:", c, e)
-    res = {"cekirdek": dict(kaldirac.replay(series, {**base, **kaldirac.CORE, "auto": True}, days), name="Otomatik kurallar")}
-    mod, _ = kaldirac.sinyal_modu({**base, "auto": False, "kural_on": True})
-    if mod == "kural":
-        res["kural"] = dict(kaldirac.replay(series, {**base, "auto": False, "kural_on": True}, days), name="Kendi kuralım")
-    hold = [r[-1][3] / r[-days * 24][3] - 1 for r in series.values() if len(r) > days * 24]
-    out = _old()
-    out["lev"] = {"ts": req.get("ts"), "generated": int(time.time() * 1000), "days": days, "symbols": sorted(series),
-                  "hold_pct": round(sum(hold) / len(hold) * 100, 2) if hold else 0, "results": res,
-                  "err": "" if mod == "kural" else "Kural okunamadı: giriş koşulu eksik ya da bozuk"}
-    _write(out)
-    for k, r in res.items():
-        print(f"Futures {r['name']:<18} {r['pnl_pct']:>7}%  işlem {r['trades']:>3}  kazanma %{r['win_rate']}  en büyük düşüş %{r['max_drawdown']}")
-    return out["lev"]
-
-
 # ---------- trend avcısı (bot.trend): iki masa için ayrı benzetim, sonuç "avci" bölümünde ----------
 def _global_data(days, n_coins, get=None, pause=0.12):
     """Global spot masasının izlediği coinler (gspot._fetch ile aynı süzgeç: USDT paritesi, kripto, normal kural, sabit
@@ -184,8 +140,6 @@ def main(days=30, custom=False):
         s = settings._merge(settings.DEFAULTS, req["s"])
         if req.get("days") in DAYS:
             days = req["days"]  # istenen süre (7 / 30 / 90 gün); başka değer gelirse 30
-        if req.get("desk") == "lev":
-            return lev_test(req, s, days)
         settings.apply(s)
     else:
         req = None
@@ -246,9 +200,6 @@ def main(days=30, custom=False):
         "custom": {"ts": req.get("ts"), "strategy": req["s"].get("strategy")} if req else None,
     }
     old = _old()
-    lev = old.get("lev")
-    if lev:
-        out["lev"] = lev  # Futures kural testinin sonucu Spot yarışı yenilenince silinmez
     if isinstance(old.get(trend.BT_KEY), dict):
         out[trend.BT_KEY] = old[trend.BT_KEY]  # trend avcısının son testi (aşağıda yenilenene kadar / özel testte aynen kalır)
     _write(out)
