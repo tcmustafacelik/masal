@@ -96,8 +96,8 @@ function msGates(k) {
     return o;
 }
 function msGateH(k) {
-    const L = msGates(k), no = L.filter(g => !g[1]).length;
-    return `<h2 class="mh">${ic('i-shield')}Alım kapıları<span class="hsum ${no ? '' : 'acc'}">${no ? `${no} kapı kapalı` : 'hepsi açık'}</span></h2><div class="card nbt msg">${L.map(([n, ok, d]) => `<div class="nb"><span class="nbi ${ok ? 'ok' : 'no'}">${ic(ok ? 'i-check' : 'i-lock')}</span><div><b>${n}</b><small>${d}</small></div>${ok ? '' : '<em class="wn">KAPALI</em>'}</div>`).join('')}</div>`;
+    const L = msGates(k), pt = (n) => n === 'Haber', no = L.filter(g => !g[1] && !pt(g[0])).length, hb = ((S?.haber?.bans) || []).length;
+    return `<h2 class="mh">${ic('i-shield')}Alım kapıları<span class="hsum ${no ? '' : 'acc'}">${no ? `${no} kapı kapalı` : 'hepsi açık'}</span></h2><div class="card nbt msg">${L.map(([n, ok, d]) => `<div class="nb"><span class="nbi ${ok ? 'ok' : 'no'}">${ic(ok ? 'i-check' : pt(n) ? 'i-info' : 'i-lock')}</span><div><b>${n}</b><small>${d}</small></div>${ok ? '' : pt(n) ? `<em class="wn">${hb} COIN</em>` : '<em class="wn">KAPALI</em>'}</div>`).join('')}</div>`;
 }
 function msAgents(k) {
     const on = msState(k)[0] === 'ÇALIŞIYOR', tr = msTrades(k), last = tr.find(t => t.side !== 'AL'), fm = (t) => `${escH(t.sy)} <span class="${cls(t.pnl)}">${msSg(k, t.pnl)}</span> · ${ago(t.ts)}`;
@@ -493,7 +493,7 @@ function renderMasa() {
     setH(box, `${f0 ? `<div class="mlast"><span class="mlp"><i></i></span><div><small>Son işlem · ${masaClock(f0.ts)}</small><div class="mlt"><b>${escH(f0.dk)}</b> ${escH(f0.t)}${f0.v ? ' · ' + escH(f0.v) : ''}</div></div></div>` : ''}
     <button type="button" class="more mask" id="masaAsk">${ic('i-spark')}Asistana sor: bot neden aldı, neden almadı</button>
     ${MS_ALL.map(k => {
-        const [n, i, go] = MS[k], [st, c] = msState(k), no = msGates(k).filter(g => !g[1]);
+        const [n, i, go] = MS[k], [st, c] = msState(k), no = msGates(k).filter(g => !g[1] && g[0] !== 'Haber');
         return `<div class="card ozk"><div class="ozr" data-mgo="${go}" role="button"><span class="ozi d-${k}">${ic(i)}</span><div class="ozm"><b>${n}</b><small>${no.length && msOn(k) ? `kapalı kapı: ${no.map(g => g[0]).join(', ')}` : msOn(k) ? 'bütün kapılar açık' : 'masa kapalı'}</small></div><em class="kst s-${c}"><i></i>${st}</em></div>
       ${msAgents(k).map(([ai, a, , s, on]) => `<div class="ozag"><i class="msd${on ? ' on' : ''}"></i>${ic(ai)}<b>${a}</b><span>${s}</span></div>`).join('')}</div>`;
     }).join('')}

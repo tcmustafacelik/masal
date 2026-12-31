@@ -68,8 +68,8 @@ function msGates(k: MsK): [string, boolean, string][] {
   return o;
 }
 function msGateH(k: MsK): string {
-  const L = msGates(k), no = L.filter(g => !g[1]).length;
-  return `<h2 class="mh">${ic('i-shield')}Alım kapıları<span class="hsum ${no ? '' : 'acc'}">${no ? `${no} kapı kapalı` : 'hepsi açık'}</span></h2><div class="card nbt msg">${L.map(([n, ok, d]) => `<div class="nb"><span class="nbi ${ok ? 'ok' : 'no'}">${ic(ok ? 'i-check' : 'i-lock')}</span><div><b>${n}</b><small>${d}</small></div>${ok ? '' : '<em class="wn">KAPALI</em>'}</div>`).join('')}</div>`;
+  const L = msGates(k), pt = (n: string) => n === 'Haber', no = L.filter(g => !g[1] && !pt(g[0])).length, hb = (((S as any)?.haber?.bans) || []).length; // Haber yalnız adı geçen coinleri keser: kapı kapalı sayılmaz
+  return `<h2 class="mh">${ic('i-shield')}Alım kapıları<span class="hsum ${no ? '' : 'acc'}">${no ? `${no} kapı kapalı` : 'hepsi açık'}</span></h2><div class="card nbt msg">${L.map(([n, ok, d]) => `<div class="nb"><span class="nbi ${ok ? 'ok' : 'no'}">${ic(ok ? 'i-check' : pt(n) ? 'i-info' : 'i-lock')}</span><div><b>${n}</b><small>${d}</small></div>${ok ? '' : pt(n) ? `<em class="wn">${hb} COIN</em>` : '<em class="wn">KAPALI</em>'}</div>`).join('')}</div>`;
 }
 
 /** Ajanlar: masanın kendi görevlileri. [simge, ad, görev, şu anki durumu, çalışıyor mu] */
@@ -314,7 +314,7 @@ function renderMasa() {
   notes.sort((a, b) => b[0] - a[0]);
   setH(box, `${f0 ? `<div class="mlast"><span class="mlp"><i></i></span><div><small>Son işlem · ${masaClock(f0.ts)}</small><div class="mlt"><b>${escH(f0.dk)}</b> ${escH(f0.t)}${f0.v ? ' · ' + escH(f0.v) : ''}</div></div></div>` : ''}
     <button type="button" class="more mask" id="masaAsk">${ic('i-spark')}Asistana sor: bot neden aldı, neden almadı</button>
-    ${MS_ALL.map(k => {const [n, i, go] = MS[k], [st, c] = msState(k), no = msGates(k).filter(g => !g[1]); return `<div class="card ozk"><div class="ozr" data-mgo="${go}" role="button"><span class="ozi d-${k}">${ic(i)}</span><div class="ozm"><b>${n}</b><small>${no.length && msOn(k) ? `kapalı kapı: ${no.map(g => g[0]).join(', ')}` : msOn(k) ? 'bütün kapılar açık' : 'masa kapalı'}</small></div><em class="kst s-${c}"><i></i>${st}</em></div>
+    ${MS_ALL.map(k => {const [n, i, go] = MS[k], [st, c] = msState(k), no = msGates(k).filter(g => !g[1] && g[0] !== 'Haber'); return `<div class="card ozk"><div class="ozr" data-mgo="${go}" role="button"><span class="ozi d-${k}">${ic(i)}</span><div class="ozm"><b>${n}</b><small>${no.length && msOn(k) ? `kapalı kapı: ${no.map(g => g[0]).join(', ')}` : msOn(k) ? 'bütün kapılar açık' : 'masa kapalı'}</small></div><em class="kst s-${c}"><i></i>${st}</em></div>
       ${msAgents(k).map(([ai, a, , s, on]) => `<div class="ozag"><i class="msd${on ? ' on' : ''}"></i>${ic(ai)}<b>${a}</b><span>${s}</span></div>`).join('')}</div>`}).join('')}
     ${journalH(msX())}
     <h2 class="mh">${ic('i-info')}Bot notları<span class="hsum">bütün masalar</span></h2><div class="card mfeed">${notes.length ? nBar('msf', notes.length) + feedRows(notes, nOf('msf') || 60) : `<div class="empty">${ic('i-list')}<div>Henüz kayıt yok</div></div>`}</div>`);

@@ -24,6 +24,7 @@ kur(s=>s.strategies.live.blocked_today=true);ok(st('spot')==='BUGÜN DURDU','gü
 kur(s=>s.port={hold:true,why:'x'});for(const k of [...K,'atilim'])ok(kap(k).includes('Ortak sınırlar')&&st(k)!=='ÇALIŞIYOR',k+': portföy freni her masada görünür '+st(k));
 kur(s=>s.settings.stop_all=true);for(const k of [...K,'atilim'])ok(kap(k).includes('Ortak sınırlar'),k+': Hepsini durdur her masada görünür');
 kur(s=>s.haber.bans=[{sym:'DOGE'}]);ok(kap('spot')==='Haber'&&kap('global')==='Haber'&&kap('atilim')==='Haber'&&kap('simya')==='','haber yasağı ilgili masalarda');
+kur(s=>s.haber.bans=[{sym:'DOGE'}]);{const g=h.run("msGateH('spot')");ok(g.includes('hepsi açık')&&g.includes('1 COIN')&&!g.includes('KAPALI'),'haber yalnız coini keser: kapı kapalı sayılmaz')}
 kur(s=>s.gspotr.halt='x');ok(kap('global').includes('Zarar sınırı')&&kap('spot')==='','Global zarar sınırı yalnız kendi masasında');
 kur(s=>s.settings.gspot.on=false);ok(st('global')==='KAPALI'&&kap('spot')==='','kapalı Global öteki masayı etkilemez');
 kur(s=>s.gspotr.drift=true);ok(kap('global')==='Borsa eşleşmesi','eşleşmeyen kayıt');

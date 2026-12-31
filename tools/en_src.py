@@ -3553,6 +3553,13 @@ for _s, _v in (
     ('Hisse masası kapalı', 'Stocks desk is off'),
     ('Atılım ve Hisse', 'Atılım and Stocks'),
     ('Hisse şu an', 'Stocks now'),
+    ('27,00 USDT masada', '27,00 USDT on the desk'),
+    ('Emir önce 8 saniye kuyrukta bekler; dolarsa daha az ücret ödenir, dolmazsa hemen piyasadan alır. Atılım ve Hisse\'de ortak', 'The order first waits 8 seconds in the queue; if it fills, the fee is lower, otherwise it buys at market right away. Shared by Atılım and Stocks'),
+    ('Dikkat isteyenler', 'Needs attention'),
+    ('Genel', 'General'),
+    ('Ekleme', 'Top-ups'),
+    ('Yer', 'Room'),
+    ('1 COIN', '1 COIN'),
 ):
     EN.setdefault(_key(_s), _val(_s, _v))
 EN["PARA YETERSİZ"] = "NOT ENOUGH MONEY"

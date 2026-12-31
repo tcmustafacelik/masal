@@ -1,10 +1,17 @@
 {
-  "version": "1.231.0",
+  "version": "1.231.1",
   "date": "2026-12-31",
   "notes": [
-    "Her masa aynı düzende: kart, açık pozisyonlar, alım kapıları, ajanlar, sinyal radarı, kural ve işlemler. Özet bütün masaları bir arada gösterir, Ayarlar'da her masanın kendi sekmesi var. Eski stratejiler silindi; alım satım kuralları aynı"
+    "Tek bir coinin haber yasağı artık masanın kapısı kapalı gibi görünmez; açık pozisyonlar ve radar bölümü kapatılabilir; küçük hizalama ve çeviri düzeltmeleri"
   ],
   "history": [
+    {
+      "version": "1.231.1",
+      "date": "2026-12-31",
+      "notes": [
+        "Tek bir coinin haber yasağı artık masanın kapısı kapalı gibi görünmez; açık pozisyonlar ve radar bölümü kapatılabilir; küçük hizalama ve çeviri düzeltmeleri"
+      ]
+    },
     {
       "version": "1.231.0",
       "date": "2026-12-31",
@@ -101,13 +108,6 @@
       "date": "2026-12-31",
       "notes": [
         "Kurallar'daki Al-kaç kartları masanın gerçek durumunu yazar: durdu, alım durduruldu, bugün durdu, para yetersiz"
-      ]
-    },
-    {
-      "version": "1.222.0",
-      "date": "2026-12-30",
-      "notes": [
-        "Para yetmeyen ya da testin kapattığı masa her ekranda bunu yazar; pencere kapanınca bir an Spot görünmez; Al-kaç bilgisi uyarı sayılmaz"
       ]
     }
   ]
