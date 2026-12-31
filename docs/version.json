@@ -1,10 +1,17 @@
 {
-  "version": "1.229.1",
+  "version": "1.229.2",
   "date": "2026-12-31",
   "notes": [
-    "Yeni yatırmanın Global spot masasına gittiği her yerde doğru yazılır; bot güncellemesi oturum bitmeden de alınabilir"
+    "Atılım ve Hisse ekranı hizalandı: kapanan satır, kutular ve kart kenarları aynı ölçüde"
   ],
   "history": [
+    {
+      "version": "1.229.2",
+      "date": "2026-12-31",
+      "notes": [
+        "Atılım ve Hisse ekranı hizalandı: kapanan satır, kutular ve kart kenarları aynı ölçüde"
+      ]
+    },
     {
       "version": "1.229.1",
       "date": "2026-12-31",
@@ -102,15 +109,6 @@
       "notes": [
         "Spot'ta bot dışında satılan coinin miktarı herkese açık günlükte gizlenir",
         "Alım tutarı çok küçükse Spot sebebini günlüğe yazar"
-      ]
-    },
-    {
-      "version": "1.221.0",
-      "date": "2026-12-30",
-      "notes": [
-        "Spot ve Global masasının alım, satış ve reddi günlükte izlenir; sinyal gelip alınmadıysa sebebi yazılır (tutarlar gizli)",
-        "Oturum sonunda botun nadiren çökmesine yol açabilecek hata giderildi",
-        "Al-kaç kuralı eskisine döndürülünce borsadaki stop beklemeden taşınır"
       ]
     }
   ]

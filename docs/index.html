@@ -9,13 +9,13 @@
 <script>(function(){var m;try{m=localStorage.getItem('masal-tema')}catch(e){}m=m||'auto';var d=m==='dark'||(m==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';})()</script>
 <title>Masal</title>
 <link rel="preload" href="geist-a.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="hisse.js?v=1.229.1" as="script">
-<link rel="preload" href="meme.js?v=1.229.1" as="script">
-<link rel="preload" href="kurallar.js?v=1.229.1" as="script">
-<link rel="preload" href="deneme.js?v=1.229.1" as="script">
-<link rel="preload" href="ofis.js?v=1.229.1" as="script">
-<link rel="preload" href="hareket.js?v=1.229.1" as="script">
-<link rel="preload" href="app.js?v=1.229.1" as="script">
+<link rel="preload" href="hisse.js?v=1.229.2" as="script">
+<link rel="preload" href="meme.js?v=1.229.2" as="script">
+<link rel="preload" href="kurallar.js?v=1.229.2" as="script">
+<link rel="preload" href="deneme.js?v=1.229.2" as="script">
+<link rel="preload" href="ofis.js?v=1.229.2" as="script">
+<link rel="preload" href="hareket.js?v=1.229.2" as="script">
+<link rel="preload" href="app.js?v=1.229.2" as="script">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.svg?v=5" type="image/svg+xml">
 <link rel="apple-touch-icon" href="logo-192.png?v=2">
@@ -1923,7 +1923,7 @@ h2.ach{white-space:nowrap}h2.ach .hsum{white-space:normal;overflow:visible;line-
 .dnin .dnt{flex:1;min-width:0}.dnin .dnt b{display:block;font-size:14px;font-weight:700}.dnin .dnt small{display:block;font-size:11.5px;color:var(--muted);line-height:1.35}
 .dnin .up,.kmng .up,.dnr .up{color:var(--green)}.dnin .dn,.dnr .dn{color:var(--red)}
 .hdesk+.dnin{margin-top:8px}
-.card.dnte{border-top-color:color-mix(in srgb,var(--amber) 55%,var(--line))}.kmng.dng{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.card.dnte{border-top-color:color-mix(in srgb,var(--amber) 55%,var(--line))}.kmng.dng{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
 .dnf .dnl{margin:16px 0 7px}.dnf .dnl:first-child{margin-top:2px}.dnf .dnl b{display:block;font-size:13.5px;font-weight:700}.dnf .dnl span{display:block;font-size:11.5px;color:var(--muted);line-height:1.4}
 .dna{display:flex;align-items:center;gap:8px}.dna .inp{flex:1;min-width:0;margin:0;font-weight:650;font-variant-numeric:tabular-nums}.dna em{flex:none;font-style:normal;font-size:12.5px;font-weight:650;color:var(--muted)}
 .dnn{margin:7px 1px 0;font-size:11.5px;line-height:1.45;color:var(--muted)}.dnn b{color:var(--text);font-weight:650}
@@ -2255,6 +2255,12 @@ button.acch:active:not(:disabled){transform:none}
 #setForm .acc>.acch:active{background:var(--line2)}
 #setForm>.acc+.acc,#setForm>.acc+.sgrp,#setForm>.sgrp+.acc{margin-top:8px}
 #setForm .acc.open .accb>.card{padding-top:11px}
+/* 1.229.2 · satılıyor / kapanıyor satırı: rozetler sağda alt alta, ortadaki yazı daralmaz */
+.end:has(>.sellst){display:flex;flex-direction:column;align-items:flex-end;gap:4px}.end>.sellst{margin-top:0}
+/* 1.229.2 · masa üst kartı: yazı, çubuk, kutular ve düğme aynı iki kenarda (16px) */
+.mdesk>.dhero{padding-left:15px;padding-right:15px}.mdesk>.dhero .adf{padding-left:0;padding-right:0;background:none}#denv .mdesk .btn.dnoff,#denv .mdesk .btn.dnget{width:calc(100% - 8px);margin-left:4px;margin-right:4px}
+#denv .card:not(.mdesk){padding-left:15px;padding-right:15px} /* bütün kartların yazısı üst kartla aynı hizada başlar */
+.lvt.lv3{grid-template-columns:repeat(3,minmax(0,1fr))}.rngk{position:relative;padding-left:15px}.rngk>svg:first-child{position:absolute;left:0;top:2px}
 </style>
 </head>
 <body>
@@ -2495,12 +2501,12 @@ button.acch:active:not(:disabled){transform:none}
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script defer src="hisse.js?v=1.229.1"></script>
-<script defer src="meme.js?v=1.229.1"></script>
-<script defer src="kurallar.js?v=1.229.1"></script>
-<script defer src="deneme.js?v=1.229.1"></script>
-<script defer src="ofis.js?v=1.229.1"></script>
-<script defer src="hareket.js?v=1.229.1"></script>
-<script defer src="app.js?v=1.229.1"></script>
+<script defer src="hisse.js?v=1.229.2"></script>
+<script defer src="meme.js?v=1.229.2"></script>
+<script defer src="kurallar.js?v=1.229.2"></script>
+<script defer src="deneme.js?v=1.229.2"></script>
+<script defer src="ofis.js?v=1.229.2"></script>
+<script defer src="hareket.js?v=1.229.2"></script>
+<script defer src="app.js?v=1.229.2"></script>
 </body>
 </html>

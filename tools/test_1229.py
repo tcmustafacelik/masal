@@ -87,5 +87,9 @@ for f in os.listdir(os.path.join(KOK, "bot")):  # silinen / olmayan modüle hiç
             if isinstance(d, ast.ImportFrom) and d.level == 1 and d.module is None:
                 for a in d.names:
                     chk(os.path.exists(os.path.join(KOK, "bot", a.name + ".py")), f"{f}: bot.{a.name} yok")
+# 1.229.2 ekran ölçüsü: kapanan satırda rozetler alt alta, test kutuları satırı doldurur, masa kartları aynı iç boşlukta
+css, dn = (open(os.path.join(KOK, *y), encoding="utf-8").read() for y in (("docs", "index.html"), ("src", "deneme.ts")))
+chk(".end:has(>.sellst){display:flex;flex-direction:column" in css and "grid-auto-columns:minmax(0,1fr)" in css, "rozetler ve kutular")
+chk("#denv .card:not(.mdesk){padding-left:15px" in css and "DNX === 'h' ? 3 : 4" in dn and "left, lim || 1" not in dn, "kart kenarı, 3x3 kaldıraç, kapalı masada risk çubuğu yok")
 print(f"{ok} geçti" + (f" · KALDI: {bad}" if bad else ""))
 os._exit(1 if bad else 0)
