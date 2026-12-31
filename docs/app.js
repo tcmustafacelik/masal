@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.226.0';
+const APP_VERSION = '1.227.0';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -1172,7 +1172,7 @@ function deskHero(lbl, val, sub, pnl, base, left, ml, chips, tag = '') {
     const tv = usdTL(val), tp = usdTL(Math.abs(pnl));
     return `<div class="dhero"><div><small>${lbl}</small><strong>${usd(val)}</strong>${tv ? `<em class="dtl">≈ ${tv}</em>` : ''}<span>${sub}</span></div>
     <div class="adf ${cls(pnl)}">${tag ? `<small>${tag}</small>` : ''}${base > 0 ? `${pnl >= 0 ? '▲' : '▼'} %${nf(Math.abs(pc), 1)}<small>${pnl < 0 ? '−' : '+'}${usd(Math.abs(pnl))}</small>` : `${pnl >= 0 ? '▲' : '▼'} ${usd(Math.abs(pnl))}`}${tp ? `<small>${pnl < 0 ? '−' : '+'}${tp}</small>` : ''}${base > 0 || Math.abs(pnl) < 0.005 ? '' : '<small>geçmiş sonuç</small>'}</div></div>
-    <div class="drisk"><div><span>${ic('i-shield')}Kalan risk</span><b>${usd(left)} / ${U(ml, Math.abs(ml - Math.round(ml)) > 0.005 ? 2 : 0)}</b></div><div class="rb"><i class="${r > 60 ? 'ok' : r > 25 ? 'mid' : 'low'}" style="width:${r.toFixed(1)}%"></i></div></div>
+    <div class="drisk"><div><span>${ic('i-shield')}Kalan risk</span><b>${left > ml + 0.005 ? `${usd(left)}<small class="drk">sınır ${nf(ml, 2)} + kâr ${nf(left - ml, 2)}</small>` : `${usd(left)} / ${U(ml, Math.abs(ml - Math.round(ml)) > 0.005 ? 2 : 0)}`}</b></div><div class="rb"><i class="${r > 60 ? 'ok' : r > 25 ? 'mid' : 'low'}" style="width:${r.toFixed(1)}%"></i></div></div>
     <div class="dchips">${chips.map(([k, v]) => `<span>${k}<b>${v}</b></span>`).join('')}</div>`;
 }
 function gsBreak(G) {
@@ -1293,7 +1293,7 @@ function deskTrades(id, trades, kind, empty = '', bars = false) {
             : `<span class="pill ${cls(pnl) || 'z'}"><i>${pnl >= 0 ? '▲' : '▼'}</i>${U(Math.abs(pnl), 2)}</span><span class="est ${cls(pnl)}">${t.pct != null ? spc(+t.pct, 1) + pTL(pnl) : pTL(pnl).replace(/^ · /, '')}</span>`;
         return `<div class="row">${cico(inst, kind === 'lev' ? undefined : (buy ? 'AL' : 'SAT'), !buy && pnl < 0)}<div class="mid"><b>${escH(sym(inst))} ${what}</b><span>${ago(t.ts)}${why ? ' · ' + why : ''}</span>${bars ? `<i class="dnb ${cls(pnl)}"><u style="width:${Math.max(3, Math.abs(pnl) / bmx * 100).toFixed(0)}%"></u></i>` : ''}</div><div class="end">${end}</div></div>`;
     });
-    return `<h2 class="mh">${ic('i-list')}Son işlemler<span class="hsum">${trades.length} işlem</span></h2><div class="card list">${nBar(id, trades.length, true)}${rows.join('') || nNone(id)}</div>`;
+    return `<h2 class="mh">${ic('i-list')}Son işlemler<span class="hsum">${(n => n ? `${trades.length - n} işlem · ${n} kademe` : `${trades.length} işlem`)(trades.filter((t) => t.part).length)}</span></h2><div class="card list">${nBar(id, trades.length, true)}${rows.join('') || nNone(id)}</div>`;
 }
 const GMK = { g: { t: 0, l: [] }, sw: { t: 0, l: [] } };
 const GSTB = new Set(['USDC', 'DAI', 'FDUSD', 'TUSD', 'PYUSD', 'USDG', 'RLUSD', 'USDE', 'EURT', 'EUR', 'XAUT', 'PAXG', 'BUSD', 'USDP', 'USD1', 'USDQ']);
@@ -1420,7 +1420,7 @@ function levRow(p, fx = '') {
     const row = `<div class="row pos swc">${cico(p.sym + '-USDT')}
       <div class="mid"><b><span class="sy">${esc(p.sym)}</span><i class="kd ${up ? 'lu' : 'ls'}">${p.side} ${p.lev || ''}x</i>${p.hand ? '<i class="kd hd">borsadan alındı</i>' : ''}</b><span>Giriş ${pf(p.entry)} → şimdi ${pf(now)}<br><span class="nw1">${ago(p.ts)} açıldı</span> <span class="nw1">teminat ${usd(p.margin)}</span></span>
         <div class="rng">${lad.map((t) => `<i class="tk${got > 0 && +t[1] <= sold + 1e-6 ? ' ok' : ''}" style="left:${k(+t[0]).toFixed(1)}%"></i>`).join('')}<i class="av" style="left:${k(p.entry).toFixed(1)}%"></i><i class="mk ${cls(p.pnl)}" style="left:${k(now).toFixed(1)}%"></i></div>
-        <div class="rngl"><em class="dn">Stop ${pf(p.stop)}</em><em class="up">Hedef ${pf(p.tp)}</em></div>${nx ? `<div class="rngk">${ic('i-target')}Kâr al ${pf(+nx[0])} · %${nf((+nx[1] - prv) * 100, 0)}${got > 0 ? ` <span>· %${nf(got * 100, 0)} alındı</span>` : ''}</div>` : got > 0 ? `<div class="rngk">${ic('i-check')}Kâr alındı · %${nf(got * 100, 0)} <span>· kalan iz süren stopla</span></div>` : ''}</div>
+        <div class="rngl"><em class="dn">Stop ${pf(p.stop)}</em><em class="up">Hedef ${pf(p.tp)}</em></div>${nx ? `<div class="rngk">${ic('i-target')}Kâr al ${pf(+nx[0])} · %${nf((+nx[1] - prv) * 100, 0)}${got > 0 ? ` <span>%${nf(got * 100, 0)} satıldı</span>` : ''}</div>` : got > 0 ? `<div class="rngk">${ic('i-check')}Kâr alındı · %${nf(got * 100, 0)}<span>kalan iz süren stopla</span></div>` : ''}</div>
       <div class="end"><b>${usd((+p.margin || 0) + (+p.pnl || 0))}</b><small class="etl">${usdTL((+p.margin || 0) + (+p.pnl || 0))}</small>${busy ? `<span class="sellst"><i class="spn"></i>Kapanıyor</span>` : `<span class="pill ${cls(p.pnl) || 'z'}"><i>${p.pnl >= 0 ? '▲' : '▼'}</i>${usd(Math.abs(p.pnl))}</span><span class="est ${cls(p.pnl)}">${spc(g, 1)}${pTL(p.pnl)}</span><button type="button" class="ladd" data-add="${esc(p.sym)}">${ic('i-plus')}Ekle</button>`}</div></div>`;
     return `<div class="swr${swOpen === 'f:' + p.sym ? ' open' : ''}${busy ? ' busy' : ''}" data-i="f:${esc(p.sym)}"${fx}><button class="swb" type="button" data-desk="lev" data-sym="${esc(p.sym)}">${ic('i-sell')}${busy ? 'Kapanıyor' : 'Kapat'}</button>${row}</div>`;
 }
@@ -1808,7 +1808,8 @@ document.addEventListener('click', e => {
     openCoin(i, 'g', tg ? [[tg, 'Alım seviyesi', '#3B6FD8']] : [], w ? [['Durum', w.fs ? 'Futures kısa · alınmaz' : w.f ? 'Filtrede · bekliyor' : w.g <= 0 ? 'Alım seviyesinde' : 'Alım seviyesine %' + nf(w.g, 1)]] : undefined, ['Elle al', () => openGBuy(i)]);
 });
 const gReal = (G) => (+G?.phys || 0) + (+G?.fund_res || 0) + (G?.positions || []).reduce((a, p) => a + (+p.val || 0), 0);
-const sgnU = (v) => (v < 0 ? '−' : '+') + U(Math.abs(v), 2);
+const zc = (v) => Math.abs(v) < 0.005 ? 0 : v;
+const sgnU = (v) => (zc(v) ? v < 0 ? '−' : '+' : '') + U(Math.abs(v), 2);
 function renderGspot(part) {
     const gs = gsLive((orig || S?.settings)?.gspot), P = S?.gspot, RR = liveG(S?.gspotr);
     const real = !!RR, G = RR, desk = 'gspotr', hold = gyHold(), GY = S?.gyen;
@@ -2260,11 +2261,11 @@ const deskPill = (k, n) => { const t = deskShort(k); return t ? [t === 'beklemed
 function deskStop(sc) {
     const k = { sp: 'spot', gl: 'global', ft: 'fut', hs: 'hisse' }[sc], o = [];
     if (sc === 'all') {
-        const st = S?.settings || {}, F = S?.levr, L = [['spot', 'Spot', true], ['global', 'Global', st.gspot?.on !== false], ['fut', 'Futures', !!F?.on], ['hisse', 'Hisse', !!F?.on && !!hsSet().on]], m = L.filter(([d, , on]) => on && deskLack(d)).map(([, n]) => `<span>${n}</span>`), g = L.filter(([d, , on]) => on && (d === 'spot' ? syHold() : d === 'global' ? !!S?.gspotr && gyHold() : d === 'fut' ? futHold() : hsHold())).map(([, n]) => `<span>${n}</span>`);
+        const st = S?.settings || {}, F = S?.levr, L = [['spot', 'Spot', true], ['global', 'Global', st.gspot?.on !== false], ['fut', 'Futures', !!F?.on], ['hisse', 'Hisse', !!F?.on && !!hsSet().on]], sm = typeof mmState === 'function' && /^Para (yetersiz|yok)$/.test(mmState()[0]) ? mmState()[0] : '', m = [...L.filter(([d, , on]) => on && deskLack(d)).map(([, n]) => `<span>${n}</span>`), ...(sm ? ['<span>Simya</span>'] : [])], g = L.filter(([d, , on]) => on && (d === 'spot' ? syHold() : d === 'global' ? !!S?.gspotr && gyHold() : d === 'fut' ? futHold() : hsHold())).map(([, n]) => `<span>${n}</span>`);
         if (g.length)
             o.push(['yk', 'i-lock', 'Test kapısı', 'kapı kapalı', `${g.join(' · ')}<span>: test yeni otomatik girişi kapalı tutuyor</span>`]);
         if (m.length)
-            o.push(['pr', 'i-wallet', 'Masadaki para', m.length === L.filter(([d, , on]) => on && deskLack(d)?.[0] === 'para yok').length ? 'para yok' : 'para yetersiz', `${m.join(' · ')}<span>: yeni işleme yetecek para yok</span>`]);
+            o.push(['pr', 'i-wallet', 'Masadaki para', m.length === L.filter(([d, , on]) => on && deskLack(d)?.[0] === 'para yok').length + (sm === 'Para yok' ? 1 : 0) ? 'para yok' : 'para yetersiz', `${m.join(' · ')}<span>: yeni işleme yetecek para yok</span>`]);
     }
     if (!k)
         return o;
@@ -3715,7 +3716,7 @@ function renderHome() {
         (() => {
             const v = typeof mmSet === 'function' ? mmSet() : { on: false }, R2 = typeof mmR === 'function' ? mmR() : null, lk = typeof mmLocked === 'function' && mmLocked(), ok = R2 && !lk, val = ok ? +R2.value || 0 : 0, pp = ok ? deskNet('simya') || 0 : 0;
             return ['meme', 'h7', 'i-bolt', 'Simya', ok && (val >= 0.01 || v.real) ? uh(val) : '—', ok ? pill(pp, usd(Math.abs(pp))) : '',
-                !v.on ? ['', 'kapalı'] : !v.wallet ? ['pp', 'cüzdanı bağla'] : v.real && ok && R2.gate ? ['', `yeni alım kapalı · ${(R2.positions || []).length} token`] : v.real && ok ? ['on', `${(R2.positions || []).length} token · ajanlar avda`] : ['', 'gerçek masa kapalı']];
+                !v.on ? ['', 'kapalı'] : !v.wallet ? ['pp', 'cüzdanı bağla'] : v.real && ok && R2.gate ? ['', `yeni alım kapalı · ${(R2.positions || []).length} token`] : v.real && ok && !mmState()[2] ? ['', mmState()[0].toLocaleLowerCase('tr')] : v.real && ok ? ['on', `${(R2.positions || []).length} token · ajanlar avda`] : ['', 'gerçek masa kapalı']];
         })(),
         ['kasa', 'h4', 'i-vault', 'Kasalar', kAll != null ? uh(kAll) : X?.kasa?.usd != null ? uh(+X.kasa.usd) : '—', '', ['on', kAll != null ? `dört kasa birlikte · KASA ${usd(+X.kasa.usd)}` : X?.kasa?.usd != null ? 'yalnız KASA' : 'aktarım']]
     ];
@@ -7616,14 +7617,24 @@ function tradeEvents() {
     if (F) {
         for (const t of (F.trades || []).slice(0, 10))
             out.push({ ts: t.ts, k: (t.pnl || 0) >= 0 ? 'kar' : 'zar', dk: isStk(t.sym) ? 'Hisse' : 'Futures', t: `Kapandı · ${t.sym} ${t.side === 'UZUN' ? 'uzun' : 'kısa'}`, v: `${sgn(t.pnl || 0)} USDT` });
-        for (const [ts, k, m] of (F.log || []).slice(0, 15))
-            if (k === 'buy' && /^GERÇEK (AÇ|EKLE)/.test(m))
-                out.push({ ts, k: 'al', dk: isStk(String(m).replace(/^GERÇEK (AÇ|EKLE) /, '').split(' ')[0]) ? 'Hisse' : 'Futures', t: `${/EKLE/.test(m) ? 'Eklendi' : 'Açıldı'} · ${String(m).replace(/^GERÇEK (AÇ|EKLE) /, '').split(' · ')[0]}`, v: '' });
+        for (const [ts, , m] of (F.log || []).filter((l) => l[1] === 'buy' && /^GERÇEK (AÇ|EKLE)/.test(l[2])).slice(0, 15))
+            out.push({ ts, k: 'al', dk: isStk(String(m).replace(/^GERÇEK (AÇ|EKLE) /, '').split(' ')[0]) ? 'Hisse' : 'Futures', t: `${/EKLE/.test(m) ? 'Eklendi' : 'Açıldı'} · ${String(m).replace(/^GERÇEK (AÇ|EKLE) /, '').split(' · ')[0]}`, v: '' });
     }
     const G = s.gspotr;
     if (G)
         for (const t of (G.trades || []).slice(0, 10))
             out.push({ ts: t.ts, k: t.side === 'AL' ? 'al' : (t.pnl || 0) >= 0 ? 'kar' : 'zar', dk: 'Global', t: `${t.side === 'AL' ? 'Alındı' : 'Satıldı'} · ${t.sym}`, v: t.side === 'AL' ? U(t.usd || 0, 2) : `${sgn(t.pnl || 0)} USDT` });
+    const R = typeof mmR === 'function' && !(typeof mmLocked === 'function' && mmLocked()) ? mmR() : null;
+    if (R)
+        for (const t of (R.trades || []).slice(0, 10))
+            out.push({ ts: +t.ts, k: t.side === 'AL' ? 'al' : (t.pnl || 0) >= 0 ? 'kar' : 'zar', dk: 'Simya', t: `${t.side === 'AL' ? 'Alındı' : 'Satıldı'} · ${t.sym || '?'}`, v: t.side === 'AL' ? U(+t.usd || 0, 2) : `${sgn(t.pnl || 0)} USDT` });
+    const D = s.denr;
+    if (D) {
+        for (const t of (D.trades || []).slice(0, 20))
+            out.push({ ts: +t.ts, k: (t.pnl || 0) >= 0 ? 'kar' : 'zar', dk: 'Atılım', t: `${t.part ? 'Kademe satıldı' : 'Kapandı'} · ${t.sym} ${t.side === 'UZUN' ? 'uzun' : 'kısa'}`, v: `${sgn(t.pnl || 0)} USDT` });
+        for (const [ts, , m] of (D.log || []).filter((l) => l[1] === 'buy').slice(0, 15))
+            out.push({ ts, k: 'al', dk: 'Atılım', t: `${/^EKLE/.test(m) ? 'Eklendi' : 'Açıldı'} · ${String(m).replace(/^(AÇ|EKLE) /, '').split(' · ')[0]}`, v: '' });
+    }
     return out.filter(e => +e.ts > 0).sort((a, b) => a.ts - b.ts);
 }
 function tradeWatch() {
@@ -7757,8 +7768,8 @@ function deskData(sc) {
         const tr = day(R.trades, (t) => t.side === 'SAT'), d0 = new Date().setHours(0, 0, 0, 0), P = R.positions || [], PM = byPos((R.trades || []).filter((t) => t.side === 'SAT'));
         return { k: 'mm', n: 'Simya', i: 'i-bolt', val: +R.value || 0, cur: 'usd', today: tr.filter(t => t[0] >= d0).reduce((a, t) => a + t[1], 0), total: deskNet('simya') || 0,
             inPos: P.reduce((a, p) => a + (+p.val || +p.value || 0), 0), pos: P.map(mmPl), tr, n7: wk((R.trades || []).filter((t) => t.side === 'SAT'), R.trades), ...cntW('simya', R.npos ?? PM.length, R.npos != null ? R.win_rate : winP(PM), (R.coins || []).reduce((a, c) => a + (+c.realized || 0), 0)),
-            st: !v.on ? 'kapalı' : !v.wallet ? 'cüzdanı bağla' : !v.real ? 'gerçek masa kapalı' : R.dead ? 'durdu' : R.gate ? 'yeni alım kapalı' : 'ajanlar avda',
-            on: !!(v.on && v.wallet && v.real && !R.gate && !R.dead) };
+            st: !v.on ? 'kapalı' : !v.wallet ? 'cüzdanı bağla' : !v.real ? 'gerçek masa kapalı' : R.dead ? 'durdu' : R.gate ? 'yeni alım kapalı' : mmState()[2] ? 'ajanlar avda' : mmState()[0].toLocaleLowerCase('tr'),
+            on: mmState()[2] };
     }
     return null;
 }

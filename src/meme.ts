@@ -111,7 +111,7 @@ function mmState(): [string, string, boolean] {
   const val = mmVal();
   if (val < 1) return [val >= 0.01 ? 'Para yetersiz' : 'Para yok', val >= 0.01 ? `Cüzdanda ${U(val, 2)} var; işlem için en az 1 USDT gönder (Para gönder)` : 'Para gönder ile en az 1 USDT gönder', false];
   const px = +R.solpx || 0, freeUsd = px > 0 ? Math.max(0, (+R.sol || 0) - 0.02) * px : val;
-  if (freeUsd < 1) return ['Giriş küçük', `Cüzdanda ${U(val, 2)} var; boş SOL 1 USDT'nin altında (0,02 SOL ücret payı kalır). Biraz daha gönder`, false];
+  if (freeUsd < 1) return ['Para yetersiz', `Cüzdanda ${U(val, 2)} var; boş SOL 1 USDT'nin altında (0,02 SOL ücret payı kalır). Biraz daha gönder`, false];
   const P: any = (S as any)?.port || {}, held = (R.positions || []).length, mx = +v.max_pos || 10;
   if (P.stop === true || (S?.settings as any)?.stop_all === true) return ['Yeni alım durdu', `${held} token elde · Hepsini durdur açık`, false];
   if (P.hold === true) return ['Yeni alım durdu', `${held} token elde · ${portWhy()}`, false];

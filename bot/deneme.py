@@ -408,7 +408,7 @@ def _closed(D, R, c):
     if (h is None or part) and time.time() - p.setdefault("gone_ts", time.time()) < (600 if herr or part else 30):
         return
     pnl = float(h.get("realizedPnl") or h.get("pnl") or 0) if h else p.get("rpl", 0.0) + p.get("upl", 0.0)
-    why = ("tasfiye" if h and str(h.get("type")) == "3" else p.get("closing") or ("borsadaki zarar durdur / hedef" if h else "borsada kapanmış (sonuç tahmini)"))
+    why = ("tasfiye" if h and str(h.get("type")) == "3" else p.get("closing") or (_exit_why(p, h) if h else "borsada kapanmış (sonuç tahmini)"))
     del R["pos"][c]
     R["realized"] = round(R["realized"] + pnl, 6)
     bk = float(p.get("booked") or 0)  # kademelerde listeye yazılmış kısım: satırda yalnız kalanın sonucu, toplam iki kez sayılmaz
@@ -418,6 +418,21 @@ def _closed(D, R, c):
     R["trades"] = (R["trades"] + [{"ts": int(time.time() * 1000), "sym": c, "side": side, "pnl": round(pnl - bk, 4), "pct": round(pct, 1), "reason": why,
                                    "open": p["ts"], "real": True, "rule": RULE[p["rule"]], "lev": p["lev"], **({"all": round(pnl, 4)} if bk else {})}])[-300:]
     _note(R, "exit", f"KAPAT {c} {side} · {config.usdt(pnl - bk, True)} (teminata göre {config.pct_s(pct)}) · {why}" + (f" · kademelerle toplam {config.usdt(pnl, True)}" if bk else ""))
+
+
+def _exit_why(p, h):
+    """Borsanın kendi kapattığı işlemin sebebi: kapanış fiyatı stopa mı hedefe mi değdi (yalnız yazı, karara girmez)."""
+    try:
+        px, st, tp = float(h.get("closeAvgPx") or 0), float(p.get("stop") or 0), float(p.get("tp") or 0)
+        if p.get("booked"):  # kademe satılmışsa borsanın ortalaması o satışları da içerir: kalanın fiyatı kalanın sonucundan bulunur
+            rest = float(h.get("realizedPnl") or h.get("pnl") or 0) - float(p["booked"])
+            px = float(p["entry"]) * (1 + p["side"] * rest / (float(p["margin"]) * float(p["lev"])))
+        ds, dt = (abs(px / x - 1) if px > 0 and x > 0 else 9 for x in (st, tp))
+        if min(ds, dt) > 0.004:
+            return "borsadaki zarar durdur / hedef"  # ikisine de yakın değil (OKX'te elle, ya da kayma): tahmin yazılmaz
+        return "hedefe ulaştı" if dt < ds else "iz süren stop" if p.get("trailed") else "zarar durdur"
+    except (TypeError, ValueError, AttributeError, KeyError, ZeroDivisionError):
+        return "borsadaki zarar durdur / hedef"
 
 
 def _guard(D, R, c, p, x):

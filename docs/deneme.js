@@ -281,7 +281,7 @@ async function dnVwap() {
         render();
 }
 const dnHiH = (lev) => `<p class="kmn bad">${ic('i-info')}<span>${lev}×: fiyat yaklaşık %${nf((1 / lev - (lev <= 50 ? .0065 : .004)) * 100, 1)} ters giderse borsa pozisyonu siler. Zarar durdur bu yüzden %${dnSlS(lev)} uzağa kurulur; küçük dalgalanmada sık çalışır.</span></p>${lev > 50 ? `<p class="dnn">OKX sınırı daha düşük olan coin kendi sınırıyla açılır: DOGE ve HYPE 50×, ZEC 70×.</p>` : ''}`;
-const dnOlcH = () => `<p class="dnn"><span>2.374 geçmiş sinyalde işlem başına ortalama sonuç, teminata göre:</span> ${['10× +%0,4 ·', '20× %0 ·', '30× −%0,6 ·', 'otomatik −%2 ·', '50× −%4,6 ·', '100× −%9,1.'].map(x => `<span class="nw1">${x}</span>`).join(' ')} <span>Kaldıraç büyüdükçe kayıp büyüyor.</span></p>`;
+const dnOlcH = () => `<p class="dnn"><span>2.374 geçmiş sinyalde işlem başına ortalama sonuç, teminata göre:</span> ${['10× +%0,4 ·', '20× %0 ·', '30× −%0,6 ·', 'otomatik −%2 ·', '50× −%4,6 ·', '100× −%9,1.'].map(x => `<span class="nw1">${x}</span>`).join(' ')} <span>Kaldıraç büyüdükçe kayıp büyüyor.</span>${akOn('atilim') && akSaved('atilim', 'hold') !== 16 ? ` <span>Ölçüm en çok 16 saat tutmaya göre; sendeki süre ${hrs(akSaved('atilim', 'hold'))} saat.</span>` : ''}</p>`;
 const dnAutoB = (on, at) => `<button type="button" ${at} class="dnau${on ? ' on' : ''}"${DN_BUSY ? ' disabled' : ''}><i>${ic('i-spark')}</i><span><b>Otomatik</b><small>Bot her coine uygun kaldıracı seçer: sakin coin yüksek, oynak coin düşük <span class="nw1">(10× – 100×)</span></small></span>${on ? ic('i-check') : ''}</button>`;
 let DN_LARM = -1, DN_LT = 0;
 function dnLevH(s) {
@@ -396,9 +396,9 @@ function dnLadH(p, pf) {
     const L = Array.isArray(p.lad) ? p.lad : [], sold = +p.sold || 0, got = +p.got || 0, i = L.findIndex(t => +t[1] > sold + 1e-6);
     if (!L.length)
         return '';
-    const tr = p.tr ? ' <span>· stop kârda</span>' : '';
-    return i >= 0 ? `<div class="rngk">${ic('i-target')}${i + 1}. kademe ${pf(+L[i][0])} · %${nf((+L[i][1] - (i ? +L[i - 1][1] : 0)) * 100, 0)}${got > 0 ? ` <span>· %${nf(got * 100, 0)} alındı</span>` : ''}${tr}</div>`
-        : `<div class="rngk">${ic('i-check')}${got > 0 ? `Kâr alındı · %${nf(got * 100, 0)} ` : ''}<span>· kalan iz süren stopla</span></div>`;
+    const tr = p.tr ? ' <span>stop kârda</span>' : '';
+    return i >= 0 ? `<div class="rngk">${ic('i-target')}${i + 1}. kademe ${pf(+L[i][0])} · %${nf((+L[i][1] - (i ? +L[i - 1][1] : 0)) * 100, 0)}${got > 0 ? ` <span>%${nf(got * 100, 0)} satıldı</span>` : ''}${tr}</div>`
+        : `<div class="rngk">${ic('i-check')}${got > 0 ? `Kâr alındı · %${nf(got * 100, 0)}` : ''}<span>kalan iz süren stopla</span></div>`;
 }
 function dnPosH(p) {
     const up = p.side === 'UZUN', pf = (v) => nf(v, v >= 100 ? 2 : v >= 1 ? 4 : Math.min(8, 2 - Math.floor(Math.log10(v || 1))));
