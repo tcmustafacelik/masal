@@ -230,6 +230,70 @@ class Ex:
         return d[0] if d else None
 
 
+FEES = {}      # aktarımın canlı ücretleri (fees); okunamayan alan eskisi gibi kalır, hiç okunmadıysa yoktur
+
+
+def kasa_fee(g):
+    """Zincirin KASA adımı için ayrılacak ağ ücreti (USDT): canlı okunur; okunamazsa bu oturumda son bilinen, o da yoksa 1."""
+    try:
+        return float(g.chain()[1])
+    except Exception:
+        return float(FEES.get("k", 1.0))
+
+
+# ---------- aktarımın gerçek ücreti (1.233.0; ekranda gösterilir; tek istisna kasa_fee'nin yedeği) ----------
+FEE_GAP = 300  # sn: ağ ücreti ve makas okuma aralığı
+RATE_GAP = 6 * 3600  # sn: hesabın işlem ücreti oranı
+_FEE_AT = {"net": 0.0, "g": 0.0, "tr": 0.0}
+
+
+def _taker(ex, inst):
+    """Hesabın spot piyasa emri ücreti (oran; 0,001 = %0,10)."""
+    v = -float(ex.req("GET", f"/api/v5/account/trade-fee?instType=SPOT&instId={inst}")[0]["taker"])
+    if not (math.isfinite(v) and 0 <= v < 0.02):
+        raise ValueError("oran")
+    return v
+
+
+def _half(ex, inst):
+    """(orta fiyat, alış satış makasının yarısı): piyasa emrinin ücret dışındaki gideri."""
+    t = ex.req("GET", f"/api/v5/market/ticker?instId={inst}")[0]
+    a, b = float(t["askPx"]), float(t["bidPx"])
+    if not 0 < b <= a:
+        raise ValueError("fiyat")
+    return (a + b) / 2, (a - b) / (a + b)
+
+
+def fees(C, now=None):
+    """Kasalar'daki ücret satırı için canlı değerler: k KASA ağ ücreti (USDT), s SOL çekim ücreti (SOL), smin en az SOL çekimi,
+    px SOL fiyatı, gt / tt Global ve TR'de piyasa emri oranı, gs / ts yarım makas. Yalnız okur."""
+    now = now or time.time()
+    if now - _FEE_AT["net"] >= FEE_GAP:
+        _FEE_AT["net"] = now
+        for k, f in (("k", lambda: {"k": C["g"].chain()[1]}), ("s", lambda: _sol_net(C["g"])),
+                     ("gs", lambda: dict(zip(("px", "gs"), _half(C["g"], "SOL-USDT")))),
+                     ("ts", lambda: {"ts": _half(C["tr"], "USDT-TRY")[1]})):
+            try:
+                FEES.update(f())
+                FEES["at"] = int(now * 1000)
+            except Exception as e:
+                print("Aktarım ücreti okunamadı:", k, type(e).__name__)
+    for k, side, inst in (("gt", "g", "SOL-USDT"), ("tt", "tr", "USDT-TRY")):
+        if now - _FEE_AT[side] >= RATE_GAP and C[side].ok:
+            _FEE_AT[side] = now - RATE_GAP + 900  # olmazsa 15 dk sonra yeniden
+            try:
+                FEES[k], _FEE_AT[side] = _taker(C[side], inst), now
+            except Exception as e:
+                print("İşlem ücreti okunamadı:", k, type(e).__name__)
+    return dict(FEES)
+
+
+def _sol_net(g):
+    from . import meme_aktar
+    _, fee, mn, _, _ = meme_aktar._g_sol_chain(g)
+    return {"s": fee, "smin": mn}
+
+
 USDT_ARB = "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9"  # Arbitrum'daki USDT (USDT0) sözleşmesi
 RPC = "https://arb1.arbitrum.io/rpc"
 
@@ -254,7 +318,15 @@ def kasa_balance():
             px = float(json.load(f)["data"][0]["last"])
     except Exception:
         px = 0.0
-    return {"usdt": round(usdt, 2), "eth": round(eth, 6), "usd": round(usdt + eth * px, 2), "ts": int(time.time() * 1000)}
+    out = {"usdt": round(usdt, 2), "eth": round(eth, 6), "usd": round(usdt + eth * px, 2), "ts": int(time.time() * 1000)}
+    try:  # KASA'dan gönderimin ağ ücreti (USDT karşılığı): ağa yalnız sorulur, işlem gönderilmez; alıcı yerine KASA'nın kendisi yazılır
+        gas = int(_rpc("eth_estimateGas", [{"from": KASA, "to": USDT_ARB, "data": "0xa9059cbb" + KASA[2:].lower().rjust(64, "0") + "1".rjust(64, "0")}]), 16) + 20_000  # alıcıda USDT yoksa ağ ~20 bin birim fazla ister
+        v = gas * int(_rpc("eth_gasPrice", []), 16) / 1e18 * px
+        if 0 < v < 100:
+            out["gas"] = round(v, 5)
+    except Exception:
+        pass
+    return out
 
 
 def _clients():
@@ -843,11 +915,7 @@ def _poll(C, job, X, N):
             job["stage"] = "done"
             if job.get("then") == "k" and not any(j.get("id") == job["id"] + "k" for j in X["jobs"]):
                 # TR → KASA zinciri: Global'e gelen para aynı hatla KASA'ya (ağ ücreti Global fonundan)
-                try:
-                    k_fee = float(C["g"].chain()[1])
-                except Exception:
-                    k_fee = 1.0
-                k_amt = math.floor((got - k_fee) * 100) / 100
+                k_amt = math.floor((got - kasa_fee(C["g"])) * 100) / 100
                 if k_amt >= 1:
                     X["jobs"].append({"id": job["id"] + "k", "dir": "g2k", "amt": k_amt, "src": "bos", "link": True,
                                       "ts": int(time.time() * 1000), "stage": "new", "msg": "OKX TR'den gelen para KASA'ya"})
@@ -2013,6 +2081,11 @@ def _balances(C, o, bot_cash):
                         out["g_tfree"] = math.floor(g_trade_free(C["g"], x.get("availBal") or 0) * 100 + 1e-6) / 100
         except Exception as e:
             print("Global bakiye okunamadı:", e)
+    if not (_BAL.get("ft") and _BAL["ft"].is_alive()):  # ücretler ayrı iş parçacığında: bakiyeyi geciktirmez, sonucu sonraki turda gider
+        _BAL["ft"] = threading.Thread(target=fees, args=(C,), daemon=True)
+        _BAL["ft"].start()
+    if FEES:
+        out["fees"] = dict(FEES)
     # küçük bakiye listesi ve KASA (Arbitrum) daha seyrek: dakikada bir (borsa bakiyeleri 15 sn'de bir)
     slow = time.time() - _BAL.get("slow", 0) >= 55 or _BAL.get("force")
     if slow:
@@ -2041,7 +2114,7 @@ def public(state, S=None):
             "tr_total": X.get("tr_total"), "usdtry": X.get("usdtry"), "g_uid": X.get("g_uid"), "tr_uid": X.get("tr_uid"), "g_base": X.get("g_base", 0),
             "day_sum": X.get("day_sum", 0), "daily_max": cfg["daily_max"], "sweep": {k: cfg[k] for k in ("sweep_on", "sweep_pct", "sweep_days")},
             "sweep_at": int(X.get("sweep_at", 0) * 1000), "dust": X.get("dust"), "split": _split_public(X, state, S or {}, cfg),
-            "mpay": _mpay_public(X, cfg), "fcut": fut_cut(state, S or {}), "g_tfree": X.get("g_tfree"),
+            "mpay": _mpay_public(X, cfg), "fcut": fut_cut(state, S or {}), "g_tfree": X.get("g_tfree"), "fees": X.get("fees"),
             "dep": {"g": G_DEP, "tr": TR_DEP}, "addr_src": ADDR_SRC}  # şifreli kayıtta: KASA'dan gönderim sayfası adresi buradan alır
 
 

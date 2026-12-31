@@ -3599,6 +3599,20 @@ for _s, _v in (
     ('Önce kilidi aç', 'Unlock first'),
     ('Nereye', 'To'),
     ("KASA → Simya: parayı Trust Wallet'ta sen göndereceksin; sayfası için bu yolu yeniden seç", 'KASA → Simya: you will send the money in Trust Wallet; choose this route again for its page'),
+    # 1.233.0 gerçek ücret
+    ('Ulaşacak', 'Will arrive'),
+    ('Hepsi gönderilirse', 'If you send all'),
+    ('henüz okunmadı', 'not read yet'),
+    ('tutarı yazınca görünür', 'shown once you enter an amount'),
+    ('TL → USDT çevirme', 'TL → USDT conversion'),
+    ('USDT → TL çevirme', 'USDT → TL conversion'),
+    ('çevirme', 'conversion'),
+    ('ağ', 'network'),
+    ('ağ, ETH ile', 'network, paid in ETH'),
+    ("SOL olarak; %0,5 alım payı Global'de kalır", 'as SOL; a buying margin of %0,5 stays in Global'),
+    ("çevirme ücreti kalan TL'den; elde USDT varsa daha az", 'conversion fee comes from the remaining TL; less if you hold USDT'),
+    ('Tokenler', 'Tokens'),
+    ('satış ücreti ayrı; yukarıdaki yalnız SOL için', 'selling fee is extra; the above is for SOL only'),
 ):
     EN.setdefault(_key(_s), _val(_s, _v))
 EN["PARA YETERSİZ"] = "NOT ENOUGH MONEY"

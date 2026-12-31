@@ -1,4 +1,4 @@
-const APP_VERSION='1.232.0';
+const APP_VERSION='1.233.0';
 let S: Summary = null,sel = 'live' as StrategyKey;
 
 function localStore(k: string, v?: string): string | null {try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
@@ -918,7 +918,7 @@ function xjSheet(j: any): string {const k=xjIdx(j),bad=j.stage==='failed',sol=/m
   const link=j.txId?`<a class="xtx" href="${sol?'https://solscan.io/tx/':'https://arbiscan.io/tx/'}${encodeURIComponent(j.txId)}" data-ext="1">${ic('i-link')}Zincirde gör · ${escH(String(j.txId).slice(0,10))}…</a>`:'';
   const cap=(x: string)=>x?x.charAt(0).toLocaleUpperCase('tr-TR')+x.slice(1):x;
   const steps=((j.steps||[]) as [number,string,string][]).slice().reverse().map(([t,sg,m],i)=>`<div class="xst${i===0?' cur':''}${sg==='failed'?' bad':sg==='done'?' ok':''}"><time>${xjTime(t)}</time><i></i><div><b>${escH(cap(m)||(XST[sg]||[sg])[0])}</b>${sg!=='req'?`<small>${escH((XST[sg]||[sg])[0])}</small>`:''}</div></div>`).join('');
-  return `<div class="xsh"><div class="xsum"><b>${nf(+j.amt||0,2)} USDT</b><span>${xjTime(j.ts)}${j.chain?' · '+escH(j.chain):''}${j.fee?` · ücret ${nf(+j.fee,2)}`:''}${j.got?` · ulaşan ${nf(+j.got,2)}`:''}${j.src==='split'?'<span> · otomatik bölüştürme</span>':''}</span></div>
+  return `<div class="xsh"><div class="xsum"><b>${nf(+j.amt||0,2)} USDT</b><span>${xjTime(j.ts)}${j.chain?' · '+escH(j.chain):''}${j.fee?` · ücret ${feU(+j.fee)}`:''}${j.got?` · ulaşan ${nf(+j.got,2)}`:''}${j.src==='split'?'<span> · otomatik bölüştürme</span>':''}</span></div>
     <div class="xbig${bad?' bad':''}">${XJ_STEPS.map((n,i)=>`<div class="${i<k||j.stage==='done'?'ok':i===k?(bad?'no':'on'):''}"><i>${i<k||j.stage==='done'?ic('i-check'):i===k&&bad?ic('i-stop'):i+1}</i><span>${n}</span></div>`).join('')}</div>
     ${link}<div class="xsteps">${steps||'<p class="hint">Adım kaydı yok (eski aktarım)</p>'}</div>
     <p class="hint">Borsalar arası aktarımda "Ulaştı", karşı borsanın yatırma kaydında para görülünce; KASA'ya aktarımda Arbitrum zincirinde onaylanınca işaretlenir.</p></div>`}
@@ -996,11 +996,39 @@ function kvRoute(f: string,t: string): [string,string]{
     'm>k':'Simya\'daki boş SOL → OKX Global → USDT olarak KASA.'};
   return ['bot',n[f+'>'+t]||''];
 }
+/** 1.233.0: bir aktarımın gerçek ücreti, botun borsadan okuduğu canlı değerlerle (X.fees). a: kaynaktan çıkan USDT.
+ *  Dönen: Simya'ya gidişte bot alımda %0,5 pay bırakır (BUY_RES), o kısım Global'de kalır. conv çevirme gideri, net ağ ücreti (USDT), got ulaşan USDT (TR'ye TL olarak). null: değer henüz okunmadı. */
+type KFee={conv:number,net:number,got:number};
+function kvFee(f: string,t: string,a: number): KFee|null{
+  const X: any=(S as any)?.xfer||{},F: any=X.fees||{},n=(...k: string[])=>k.every(x=>F[x]!=null&&isFinite(+F[x]));
+  const sol=f==='m'||t==='m',tr=f==='tr'||(t==='tr'&&f!=='k');
+  if(!(a>0)||(sol&&!n('gt','gs','px'))||(t==='m'&&!n('s'))||(tr&&!n('tt','ts'))||(t==='k'&&!n('k'))||(f==='k'&&!(+X.kasa?.gas>0)))return null;
+  const cs=+F.gt+ +F.gs,ct=+F.tt+ +F.ts;let v=a,conv=0,net=0;
+  if(f==='k')net+=+X.kasa.gas;            // KASA'dan çıkış: ETH ile ödenir, tutardan düşmez
+  if(f==='tr')conv+=v*ct;                 // TL → USDT: tutarın üstüne, kalan TL'den
+  if(f==='m'){const c=v*cs;conv+=c;net+=0.000005*+F.px;v-=c}
+  if(t==='m'){v-=Math.max(0.02,v*0.005);const c=v*cs,w=+F.s*+F.px;conv+=c;net+=w;v-=c+w}
+  if(t==='tr'&&f!=='k'){const c=v*ct;conv+=c;v-=c}
+  if(t==='k'){net+=+F.k;if(f!=='g')v-=+F.k} // Global → KASA'da ağ ücreti tutarın üstüne ödenir
+  return {conv,net,got:Math.max(0,v)}}
+/** Ücret tutarı: küçük değer sıfır görünmesin */
+const feU=(v: number)=>v>0&&v<0.0001?'<0,0001\u00a0USDT':U(v,v<0.01?4:v<1?3:2);
+/** Ücret ve ulaşan satırları (iki form ve tek dokunuş aynı sözü kullanır) */
+function kvFeeH(f: string,t: string,a: number,got=true): string{
+  const F=kvFee(f,t,a),r=+((S as any)?.xfer?.usdtry||USDTTRY||0),row=(i: string,k: string,v: string)=>`<div>${ic(i)}<span>${k}</span><b>${v}</b></div>`;
+  if(!F)return a>0?row('i-shield','Ücret','<span>henüz okunmadı</span>'):row('i-shield','Ücret','<span>tutarı yazınca görünür</span>');
+  const sum=F.conv+F.net,pc=sum/a*100,p=[];
+  if(F.conv>0)p.push(`<span>${f==='tr'&&t!=='m'?'TL → USDT çevirme':t==='tr'&&f!=='m'?'USDT → TL çevirme':'çevirme'}</span> ${feU(F.conv)}`);
+  if(F.net>0)p.push(`<span>${f==='k'&&t!=='m'?'ağ, ETH ile':'ağ'}</span> ${feU(F.net)}`);
+  return row('i-shield','Ücret',`≈ ${feU(sum)}<small>%${nf(pc,pc<0.1?3:2)} · ${p.join(' + ')}</small>`)
+    +(!got?'':row('i-flag','Ulaşacak',`≈ ${t==='tr'&&f!=='k'&&r?tl(F.got*r,0):U(F.got,2)}${t==='m'?'<small>SOL olarak; %0,5 alım payı Global\'de kalır</small>':f==='tr'?'<small>çevirme ücreti kalan TL\'den; elde USDT varsa daha az</small>':''}`))}
+/** KASA'ya gönderimde kaynakta bırakılacak ağ ücreti payı (USDT). Ücret okunmadıysa 0,2. */
+const kvKeep=()=>{const k=+(S as any)?.xfer?.fees?.k;return (S as any)?.xfer?.fees?.k!=null&&k>=0?k+0.1:0.2};
 /** Bir dokunuşun tahmini tutarı (bot gönderirken canlı bakiyeden yeniden hesaplar) */
 function kvEst(f: string,t: string,pct: number): number|null{
   const X: any=(S as any)?.xfer||{},d=kvData()[f];if(d.free==null)return null;
   let v=d.free+(f==='g'&&(pct===100||KV_DESK)?gsIdle():0)+(f==='tr'&&KV_DESK?spotIdleUsd():0);v=v*pct/100;
-  if(t==='k'&&f!=='k')v-=0.2; // zincir ücreti payı (bot gerçeğini düşer)
+  if(t==='k'&&f!=='k')v-=kvKeep(); // zincir ücreti payı (bot gerçeğini düşer)
   if(f!=='k')v=Math.min(v,Math.max(0,(+X.daily_max||10000)-(+X.day_sum||0)));
   return Math.max(0,Math.floor(v*100)/100);
 }
@@ -1104,6 +1132,7 @@ function renderXfer(){
   on(to,'[data-kvm]',b=>{if(KV_MODE===b.dataset.kvm)return;KV_MODE=b.dataset.kvm;KV_KEY='';setH(kvForm(),'');renderXfer()});
   const kq=put('kvQ',KV_MODE==='q'?`<div class="kvp">${[25,50,100].map(pBtn).join('')}</div>
       <p class="kvnote ${kind}">${ic(kind==='bot'?'i-shield':kind==='tw'?'i-lock':'i-info')}<span><span>${why}</span>${kvHold(KV_FROM)?' '+kvHold(KV_FROM):''}</span></p>
+      ${kind!=='off'&&(kvEst(KV_FROM,KV_TO,100)||0)>=1?`<div class="xfs kvfee"><div class="xlab">Hepsi gönderilirse</div><div class="xinfo">${kvFeeH(KV_FROM,KV_TO,kvEst(KV_FROM,KV_TO,100))}</div></div>`:''}
       ${KV_FROM==='tr'||KV_FROM==='g'?`<div class="xbot">${swRow('kvDesk',KV_DESK,KV_FROM==='tr'?'Spot botunun boş nakdini de kullan':'Global spot boş nakdini de kullan',KV_DESK?'Açık: boş para yetmezse masanın boş nakdi gider, bütçesi o kadar düşer. Coin ve açık pozisyona dokunulmaz.':'Kapalı: yalnız boştaki para gider; masa parası yerinde kalır')}</div>`:''}`:'');
   on(kq,'[data-kvp]',b=>{kvSend(+b.dataset.kvp)});
   if(kq&&KV_MODE==='q'){const kd=document.getElementById('kvDesk');if(kd)kd.onclick=()=>{KV_DESK=!KV_DESK;renderXfer()}}
@@ -1184,7 +1213,7 @@ function openKasaSend(dir: string,pre?: number){
         <div>${ic(dir==='k2tr'?'i-bank':'i-globe')}<span>Nereye</span><b>${nm}</b></div>
         <div>${ic('i-lock')}<span>Adres</span><b>${sh} <button class="xcp" type="button" data-cp="${addr}">${ic('i-copy')}Kopyala</button></b></div>
         <div>${ic('i-globe')}<span>Ağ</span><b>Arbitrum One · USDT</b></div>
-        <div>${ic('i-shield')}<span>Ücret</span><b>~0,01 USDT ETH${eth<0.00005?' · <span class="dn">ETH yok!</span>':''}</b></div>
+        <div>${ic('i-shield')}<span>Ücret</span><b>${+X.kasa?.gas>0?'≈ '+feU(+X.kasa.gas):'~0,01 USDT'} ETH${eth<0.00005?' · <span class="dn">ETH yok!</span>':''}</b></div>
         <div>${ic('i-info')}<span>Önce</span><b>Trust Wallet'ta üstte KASA seçili olsun</b></div>
       </div>
       <a class="btn primary xgo" href="${link}" target="_blank" rel="noopener">${ic('i-out')}Trust Wallet'ta gönderimi aç</a>
@@ -1218,12 +1247,12 @@ function openXfer(dir: string,keep=false){
   if(XF_BOT==null||XF_BOT_DIR!==dir){XF_BOT=!!(((orig||S?.settings as any)?.xfer)||{}).use_bot;XF_BOT_DIR=dir}
   const useBot=XF_BOT,canBot=f==='tr'||f==='g',GR: any=(S as any)?.gspotr;
   const maxOf=(): number|null=>{let v: number|null=null;
-    if(f==='g'&&X.g_fund!=null)v=Math.max(0,+X.g_fund+Math.max(0,+X.g_tfree||0)+(useBot?Math.max(0,+GR?.fund_res||0):0)-(t==='tr'?0:t==='k'?0.2:0.1));
+    if(f==='g'&&X.g_fund!=null)v=Math.max(0,+X.g_fund+Math.max(0,+X.g_tfree||0)+(useBot?Math.max(0,+GR?.fund_res||0):0)-(t==='tr'?0:t==='k'?kvKeep():0.1));
     else if(f==='tr'&&r&&X.free_tl!=null)v=Math.max(0,(+X.free_tl+(useBot?Math.max(0,+(S?.strategies?.live as any)?.cash||0):0))/r*0.99);
     if(v!=null)v=Math.min(v,Math.max(0,(+X.daily_max||10000)-(+X.day_sum||0)));
     return v==null?null:Math.floor(v*100)/100};
   const mx=maxOf();
-  const fee=t==='k'?'~0,003 USDT ağ ücreti':'Ücretsiz · OKX iç transfer',time_=t==='k'?'Birkaç dakika':'Birkaç saniye – birkaç dakika';
+  const time_=t==='k'?'Birkaç dakika':'Birkaç saniye – birkaç dakika';
   const draw=()=>{const cur=(document.getElementById('xfAmt') as HTMLInputElement)?.value||'';
     if(!setH(tx,`<div class="xfs">
       <div class="xlab">Tutar</div>
@@ -1231,7 +1260,7 @@ function openXfer(dir: string,keep=false){
       <div class="xeq" id="xfEq">&nbsp;</div>
       <div class="xq">${[5,10,25,50].map(v=>`<button data-q="${v}"${mx!=null&&v>mx?' class="off"':''}>${v}</button>`).join('')}<button class="xall" data-q="${mx??''}"${mx?'':' disabled'}>Tümü<small>${mx!=null?U(mx,2):'—'}</small></button></div>
       <div class="xinfo">
-        <div>${ic('i-shield')}<span>Ücret</span><b>${fee}</b></div>
+        <div id="xfFee" class="xfee">${kvFeeH(f,t,0)}</div>
         <div>${ic('i-clock')}<span>Süre</span><b>${time_}</b></div>
         <div>${ic('i-flag')}<span>Günlük sınır</span><b>${nf(X.day_sum||0,0)} / ${U(X.daily_max||10000,0)}</b></div>
         ${dir==='g2tr'?`<div>${ic('i-info')}<span>Varınca</span><b>TL'ye çevrilip Nakit'e konur</b></div>`:''}
@@ -1240,7 +1269,7 @@ function openXfer(dir: string,keep=false){
       ${canBot?`<div class="xbot">${swRow('xfBot',useBot,'Masaların parasını da kullan',useBot?(f==='tr'?'Boş para yetmezse Spot botunun nakdinden; botun bütçesi o kadar düşer':'Boş para yetmezse Global spot\'un parasından; masanın bütçesi o kadar düşer. Açık pozisyon teminatına dokunulmaz'):'Yalnız boştaki para gider; masaların parasına dokunulmaz')}</div>`:''}
       <button class="btn primary xgo" id="xfGo">${ic('i-out')}Gönder</button></div>`))return;
     tx.querySelectorAll<HTMLElement>('[data-q]').forEach(b=>b.onclick=()=>{(document.getElementById('xfAmt') as HTMLInputElement).value=b.dataset.q;upd()});
-    const inp=document.getElementById('xfAmt') as HTMLInputElement,upd=()=>{document.getElementById('xfEq').innerHTML=r&&+inp.value?'≈ '+tl(+inp.value*r,0):'&nbsp;'};
+    const inp=document.getElementById('xfAmt') as HTMLInputElement,upd=()=>{document.getElementById('xfEq').innerHTML=r&&+inp.value?'≈ '+tl(+inp.value*r,0):'&nbsp;';document.getElementById('xfFee').innerHTML=kvFeeH(f,t,+inp.value||0)};
     inp.oninput=upd;if(cur){inp.value=cur;upd()}
     document.getElementById('xfGo').onclick=()=>sendXfer(dir);
     const sw=document.getElementById('xfBot');if(sw)sw.onclick=()=>{XF_BOT=!XF_BOT;openXfer(dir,true)};};
@@ -1286,8 +1315,8 @@ async function sendXfer(dir: string){fastWatch();if(xPending(dir))return;
   const amt=Math.round((+(document.getElementById('xfAmt') as HTMLInputElement)?.value||0)*100)/100;
   if(!(amt>=1)){toast('Tutarı yaz (en az 1 USDT)');return}
   {const X: any=(S as any)?.xfer||{};
-   const gMax=X.g_fund==null?null:+X.g_fund+Math.max(0,+X.g_tfree||0)+(XF_BOT?Math.max(0,+(S as any)?.gspotr?.fund_res||0):0);
-   if(dir.startsWith('g')&&gMax!=null&&amt>gMax+0.005){toast(gMax<1?`OKX Global'de boşta gönderilecek para yok${XF_BOT?'':'. Masaların parasını kullanmak için alttaki düğmeyi aç'}`:`OKX Global'den en fazla ${U(gMax,2)} gönderilebilir${XF_BOT?' (futures teminatı hariç)':' (masaların parası hariç)'}`);return}
+   const gMax=X.g_fund==null?null:+X.g_fund+Math.max(0,+X.g_tfree||0)+(XF_BOT?Math.max(0,+(S as any)?.gspotr?.fund_res||0):0)-(dir==='g2k'?kvKeep()-0.1:0);
+   if(dir.startsWith('g')&&gMax!=null&&amt>gMax+(dir==='g2k'?0:0.005)){toast(gMax<1?`OKX Global'de boşta gönderilecek para yok${XF_BOT?'':'. Masaların parasını kullanmak için alttaki düğmeyi aç'}`:`OKX Global'den en fazla ${U(gMax,2)} gönderilebilir${XF_BOT?' (futures teminatı hariç)':' (masaların parası hariç)'}`);return}
    if(dir.startsWith('tr')&&X.free_tl!=null){const r=+(X.usdtry||USDTTRY||0),tMax=r?(+X.free_tl+(XF_BOT?Math.max(0,+(S?.strategies?.live as any)?.cash||0):0))/r:null;
      if(tMax!=null&&amt>tMax+0.005){toast(tMax<1?`OKX TR'de boşta gönderilecek para yok${XF_BOT?'':'. Botun parasını kullanmak için alttaki düğmeyi aç'}`:`OKX TR'den en fazla ${U(tMax,2)} gönderilebilir`);return}}
    if(dir.startsWith('g')&&X.g_fund==null&&X.g_val!=null&&amt>+X.g_val){toast(`OKX Global'de ~${U(+X.g_val,2)} var; daha fazlası gönderilemez`);return}}

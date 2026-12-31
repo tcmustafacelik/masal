@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.232.0';
+const APP_VERSION = '1.233.0';
 let S = null, sel = 'live';
 function localStore(k, v) { try {
     if (v === undefined)
@@ -1630,7 +1630,7 @@ function xjSheet(j) {
     const link = j.txId ? `<a class="xtx" href="${sol ? 'https://solscan.io/tx/' : 'https://arbiscan.io/tx/'}${encodeURIComponent(j.txId)}" data-ext="1">${ic('i-link')}Zincirde gör · ${escH(String(j.txId).slice(0, 10))}…</a>` : '';
     const cap = (x) => x ? x.charAt(0).toLocaleUpperCase('tr-TR') + x.slice(1) : x;
     const steps = (j.steps || []).slice().reverse().map(([t, sg, m], i) => `<div class="xst${i === 0 ? ' cur' : ''}${sg === 'failed' ? ' bad' : sg === 'done' ? ' ok' : ''}"><time>${xjTime(t)}</time><i></i><div><b>${escH(cap(m) || (XST[sg] || [sg])[0])}</b>${sg !== 'req' ? `<small>${escH((XST[sg] || [sg])[0])}</small>` : ''}</div></div>`).join('');
-    return `<div class="xsh"><div class="xsum"><b>${nf(+j.amt || 0, 2)} USDT</b><span>${xjTime(j.ts)}${j.chain ? ' · ' + escH(j.chain) : ''}${j.fee ? ` · ücret ${nf(+j.fee, 2)}` : ''}${j.got ? ` · ulaşan ${nf(+j.got, 2)}` : ''}${j.src === 'split' ? '<span> · otomatik bölüştürme</span>' : ''}</span></div>
+    return `<div class="xsh"><div class="xsum"><b>${nf(+j.amt || 0, 2)} USDT</b><span>${xjTime(j.ts)}${j.chain ? ' · ' + escH(j.chain) : ''}${j.fee ? ` · ücret ${feU(+j.fee)}` : ''}${j.got ? ` · ulaşan ${nf(+j.got, 2)}` : ''}${j.src === 'split' ? '<span> · otomatik bölüştürme</span>' : ''}</span></div>
     <div class="xbig${bad ? ' bad' : ''}">${XJ_STEPS.map((n, i) => `<div class="${i < k || j.stage === 'done' ? 'ok' : i === k ? (bad ? 'no' : 'on') : ''}"><i>${i < k || j.stage === 'done' ? ic('i-check') : i === k && bad ? ic('i-stop') : i + 1}</i><span>${n}</span></div>`).join('')}</div>
     ${link}<div class="xsteps">${steps || '<p class="hint">Adım kaydı yok (eski aktarım)</p>'}</div>
     <p class="hint">Borsalar arası aktarımda "Ulaştı", karşı borsanın yatırma kaydında para görülünce; KASA'ya aktarımda Arbitrum zincirinde onaylanınca işaretlenir.</p></div>`;
@@ -1728,6 +1728,56 @@ function kvRoute(f, t) {
     };
     return ['bot', n[f + '>' + t] || ''];
 }
+function kvFee(f, t, a) {
+    const X = S?.xfer || {}, F = X.fees || {}, n = (...k) => k.every(x => F[x] != null && isFinite(+F[x]));
+    const sol = f === 'm' || t === 'm', tr = f === 'tr' || (t === 'tr' && f !== 'k');
+    if (!(a > 0) || (sol && !n('gt', 'gs', 'px')) || (t === 'm' && !n('s')) || (tr && !n('tt', 'ts')) || (t === 'k' && !n('k')) || (f === 'k' && !(+X.kasa?.gas > 0)))
+        return null;
+    const cs = +F.gt + +F.gs, ct = +F.tt + +F.ts;
+    let v = a, conv = 0, net = 0;
+    if (f === 'k')
+        net += +X.kasa.gas;
+    if (f === 'tr')
+        conv += v * ct;
+    if (f === 'm') {
+        const c = v * cs;
+        conv += c;
+        net += 0.000005 * +F.px;
+        v -= c;
+    }
+    if (t === 'm') {
+        v -= Math.max(0.02, v * 0.005);
+        const c = v * cs, w = +F.s * +F.px;
+        conv += c;
+        net += w;
+        v -= c + w;
+    }
+    if (t === 'tr' && f !== 'k') {
+        const c = v * ct;
+        conv += c;
+        v -= c;
+    }
+    if (t === 'k') {
+        net += +F.k;
+        if (f !== 'g')
+            v -= +F.k;
+    }
+    return { conv, net, got: Math.max(0, v) };
+}
+const feU = (v) => v > 0 && v < 0.0001 ? '<0,0001\u00a0USDT' : U(v, v < 0.01 ? 4 : v < 1 ? 3 : 2);
+function kvFeeH(f, t, a, got = true) {
+    const F = kvFee(f, t, a), r = +(S?.xfer?.usdtry || USDTTRY || 0), row = (i, k, v) => `<div>${ic(i)}<span>${k}</span><b>${v}</b></div>`;
+    if (!F)
+        return a > 0 ? row('i-shield', 'Ücret', '<span>henüz okunmadı</span>') : row('i-shield', 'Ücret', '<span>tutarı yazınca görünür</span>');
+    const sum = F.conv + F.net, pc = sum / a * 100, p = [];
+    if (F.conv > 0)
+        p.push(`<span>${f === 'tr' && t !== 'm' ? 'TL → USDT çevirme' : t === 'tr' && f !== 'm' ? 'USDT → TL çevirme' : 'çevirme'}</span> ${feU(F.conv)}`);
+    if (F.net > 0)
+        p.push(`<span>${f === 'k' && t !== 'm' ? 'ağ, ETH ile' : 'ağ'}</span> ${feU(F.net)}`);
+    return row('i-shield', 'Ücret', `≈ ${feU(sum)}<small>%${nf(pc, pc < 0.1 ? 3 : 2)} · ${p.join(' + ')}</small>`)
+        + (!got ? '' : row('i-flag', 'Ulaşacak', `≈ ${t === 'tr' && f !== 'k' && r ? tl(F.got * r, 0) : U(F.got, 2)}${t === 'm' ? '<small>SOL olarak; %0,5 alım payı Global\'de kalır</small>' : f === 'tr' ? '<small>çevirme ücreti kalan TL\'den; elde USDT varsa daha az</small>' : ''}`));
+}
+const kvKeep = () => { const k = +S?.xfer?.fees?.k; return S?.xfer?.fees?.k != null && k >= 0 ? k + 0.1 : 0.2; };
 function kvEst(f, t, pct) {
     const X = S?.xfer || {}, d = kvData()[f];
     if (d.free == null)
@@ -1735,7 +1785,7 @@ function kvEst(f, t, pct) {
     let v = d.free + (f === 'g' && (pct === 100 || KV_DESK) ? gsIdle() : 0) + (f === 'tr' && KV_DESK ? spotIdleUsd() : 0);
     v = v * pct / 100;
     if (t === 'k' && f !== 'k')
-        v -= 0.2;
+        v -= kvKeep();
     if (f !== 'k')
         v = Math.min(v, Math.max(0, (+X.daily_max || 10000) - (+X.day_sum || 0)));
     return Math.max(0, Math.floor(v * 100) / 100);
@@ -1936,6 +1986,7 @@ function renderXfer() {
         return; KV_MODE = b.dataset.kvm; KV_KEY = ''; setH(kvForm(), ''); renderXfer(); });
     const kq = put('kvQ', KV_MODE === 'q' ? `<div class="kvp">${[25, 50, 100].map(pBtn).join('')}</div>
       <p class="kvnote ${kind}">${ic(kind === 'bot' ? 'i-shield' : kind === 'tw' ? 'i-lock' : 'i-info')}<span><span>${why}</span>${kvHold(KV_FROM) ? ' ' + kvHold(KV_FROM) : ''}</span></p>
+      ${kind !== 'off' && (kvEst(KV_FROM, KV_TO, 100) || 0) >= 1 ? `<div class="xfs kvfee"><div class="xlab">Hepsi gönderilirse</div><div class="xinfo">${kvFeeH(KV_FROM, KV_TO, kvEst(KV_FROM, KV_TO, 100))}</div></div>` : ''}
       ${KV_FROM === 'tr' || KV_FROM === 'g' ? `<div class="xbot">${swRow('kvDesk', KV_DESK, KV_FROM === 'tr' ? 'Spot botunun boş nakdini de kullan' : 'Global spot boş nakdini de kullan', KV_DESK ? 'Açık: boş para yetmezse masanın boş nakdi gider, bütçesi o kadar düşer. Coin ve açık pozisyona dokunulmaz.' : 'Kapalı: yalnız boştaki para gider; masa parası yerinde kalır')}</div>` : ''}` : '');
     on(kq, '[data-kvp]', b => { kvSend(+b.dataset.kvp); });
     if (kq && KV_MODE === 'q') {
@@ -2097,7 +2148,7 @@ function openKasaSend(dir, pre) {
         <div>${ic(dir === 'k2tr' ? 'i-bank' : 'i-globe')}<span>Nereye</span><b>${nm}</b></div>
         <div>${ic('i-lock')}<span>Adres</span><b>${sh} <button class="xcp" type="button" data-cp="${addr}">${ic('i-copy')}Kopyala</button></b></div>
         <div>${ic('i-globe')}<span>Ağ</span><b>Arbitrum One · USDT</b></div>
-        <div>${ic('i-shield')}<span>Ücret</span><b>~0,01 USDT ETH${eth < 0.00005 ? ' · <span class="dn">ETH yok!</span>' : ''}</b></div>
+        <div>${ic('i-shield')}<span>Ücret</span><b>${+X.kasa?.gas > 0 ? '≈ ' + feU(+X.kasa.gas) : '~0,01 USDT'} ETH${eth < 0.00005 ? ' · <span class="dn">ETH yok!</span>' : ''}</b></div>
         <div>${ic('i-info')}<span>Önce</span><b>Trust Wallet'ta üstte KASA seçili olsun</b></div>
       </div>
       <a class="btn primary xgo" href="${link}" target="_blank" rel="noopener">${ic('i-out')}Trust Wallet'ta gönderimi aç</a>
@@ -2156,7 +2207,7 @@ function openXfer(dir, keep = false) {
     const maxOf = () => {
         let v = null;
         if (f === 'g' && X.g_fund != null)
-            v = Math.max(0, +X.g_fund + Math.max(0, +X.g_tfree || 0) + (useBot ? Math.max(0, +GR?.fund_res || 0) : 0) - (t === 'tr' ? 0 : t === 'k' ? 0.2 : 0.1));
+            v = Math.max(0, +X.g_fund + Math.max(0, +X.g_tfree || 0) + (useBot ? Math.max(0, +GR?.fund_res || 0) : 0) - (t === 'tr' ? 0 : t === 'k' ? kvKeep() : 0.1));
         else if (f === 'tr' && r && X.free_tl != null)
             v = Math.max(0, (+X.free_tl + (useBot ? Math.max(0, +S?.strategies?.live?.cash || 0) : 0)) / r * 0.99);
         if (v != null)
@@ -2164,7 +2215,7 @@ function openXfer(dir, keep = false) {
         return v == null ? null : Math.floor(v * 100) / 100;
     };
     const mx = maxOf();
-    const fee = t === 'k' ? '~0,003 USDT ağ ücreti' : 'Ücretsiz · OKX iç transfer', time_ = t === 'k' ? 'Birkaç dakika' : 'Birkaç saniye – birkaç dakika';
+    const time_ = t === 'k' ? 'Birkaç dakika' : 'Birkaç saniye – birkaç dakika';
     const draw = () => {
         const cur = document.getElementById('xfAmt')?.value || '';
         if (!setH(tx, `<div class="xfs">
@@ -2173,7 +2224,7 @@ function openXfer(dir, keep = false) {
       <div class="xeq" id="xfEq">&nbsp;</div>
       <div class="xq">${[5, 10, 25, 50].map(v => `<button data-q="${v}"${mx != null && v > mx ? ' class="off"' : ''}>${v}</button>`).join('')}<button class="xall" data-q="${mx ?? ''}"${mx ? '' : ' disabled'}>Tümü<small>${mx != null ? U(mx, 2) : '—'}</small></button></div>
       <div class="xinfo">
-        <div>${ic('i-shield')}<span>Ücret</span><b>${fee}</b></div>
+        <div id="xfFee" class="xfee">${kvFeeH(f, t, 0)}</div>
         <div>${ic('i-clock')}<span>Süre</span><b>${time_}</b></div>
         <div>${ic('i-flag')}<span>Günlük sınır</span><b>${nf(X.day_sum || 0, 0)} / ${U(X.daily_max || 10000, 0)}</b></div>
         ${dir === 'g2tr' ? `<div>${ic('i-info')}<span>Varınca</span><b>TL'ye çevrilip Nakit'e konur</b></div>` : ''}
@@ -2183,7 +2234,7 @@ function openXfer(dir, keep = false) {
       <button class="btn primary xgo" id="xfGo">${ic('i-out')}Gönder</button></div>`))
             return;
         tx.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { document.getElementById('xfAmt').value = b.dataset.q; upd(); });
-        const inp = document.getElementById('xfAmt'), upd = () => { document.getElementById('xfEq').innerHTML = r && +inp.value ? '≈ ' + tl(+inp.value * r, 0) : '&nbsp;'; };
+        const inp = document.getElementById('xfAmt'), upd = () => { document.getElementById('xfEq').innerHTML = r && +inp.value ? '≈ ' + tl(+inp.value * r, 0) : '&nbsp;'; document.getElementById('xfFee').innerHTML = kvFeeH(f, t, +inp.value || 0); };
         inp.oninput = upd;
         if (cur) {
             inp.value = cur;
@@ -2283,8 +2334,8 @@ async function sendXfer(dir) {
     }
     {
         const X = S?.xfer || {};
-        const gMax = X.g_fund == null ? null : +X.g_fund + Math.max(0, +X.g_tfree || 0) + (XF_BOT ? Math.max(0, +S?.gspotr?.fund_res || 0) : 0);
-        if (dir.startsWith('g') && gMax != null && amt > gMax + 0.005) {
+        const gMax = X.g_fund == null ? null : +X.g_fund + Math.max(0, +X.g_tfree || 0) + (XF_BOT ? Math.max(0, +S?.gspotr?.fund_res || 0) : 0) - (dir === 'g2k' ? kvKeep() - 0.1 : 0);
+        if (dir.startsWith('g') && gMax != null && amt > gMax + (dir === 'g2k' ? 0 : 0.005)) {
             toast(gMax < 1 ? `OKX Global'de boşta gönderilecek para yok${XF_BOT ? '' : '. Masaların parasını kullanmak için alttaki düğmeyi aç'}` : `OKX Global'den en fazla ${U(gMax, 2)} gönderilebilir${XF_BOT ? ' (futures teminatı hariç)' : ' (masaların parası hariç)'}`);
             return;
         }

@@ -1,10 +1,23 @@
 {
-  "version": "1.232.0",
+  "version": "1.233.0",
   "date": "2026-12-31",
   "notes": [
-    "Kasalar tek pencerede: para gönderme, geri alma, küçük bakiyeler ve aktarım adımları aynı ekranda açılır, alttan pencere çıkmaz. Aktarım kuralları aynı"
+    "Kasalar göndermeden önce gerçek ücreti ve ulaşacak tutarı yazar; ücret OKX'ten canlı okunur",
+    "Simya → KASA aktarımı 1 kuruş farkla beklemede kalmıyor",
+    "KASA'ya gönderirken ayrılan pay 0,2 USDT yerine gerçek ağ ücreti + 0,1",
+    "KASA ve Simya yolları en ucuz ağda; ağlar değişmedi"
   ],
   "history": [
+    {
+      "version": "1.233.0",
+      "date": "2026-12-31",
+      "notes": [
+        "Kasalar göndermeden önce gerçek ücreti ve ulaşacak tutarı yazar; ücret OKX'ten canlı okunur",
+        "Simya → KASA aktarımı 1 kuruş farkla beklemede kalmıyor",
+        "KASA'ya gönderirken ayrılan pay 0,2 USDT yerine gerçek ağ ücreti + 0,1",
+        "KASA ve Simya yolları en ucuz ağda; ağlar değişmedi"
+      ]
+    },
     {
       "version": "1.232.0",
       "date": "2026-12-31",
@@ -101,13 +114,6 @@
       "date": "2026-12-31",
       "notes": [
         "Atılım'da otomatik kaldıraç: bot her coine uygun kaldıracı 10x ile 100x arasında kendisi seçer; kapatırsan seçtiğin kaldıraç kullanılır. Kaldıraç masa çalışırken değişir, açık işlemler kendi kaldıracıyla sürer. 20x üstünde zarar durdur tasfiyeden önce kalacak şekilde yakına kurulur."
-      ]
-    },
-    {
-      "version": "1.223.0",
-      "date": "2026-12-31",
-      "notes": [
-        "Atılım masasında kaldıraç 10x ve üstü işlemler artık kârı üç kademede alır: teminata göre +%25, +%35 ve +%50'de parça parça satar; +%15'te zarar durdur girişin üstüne çekilir, kalan kısım iz süren stopla sürer. Açık işlemler kapanmadan sisteme girer."
       ]
     }
   ]

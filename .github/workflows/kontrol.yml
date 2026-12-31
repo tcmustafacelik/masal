@@ -2,6 +2,12 @@ name: Anahtar kontrolü
 # Elle çalıştırılır; OKX TR ve Global anahtarlarını sadece okuyarak dener (işlem/çekim yok).
 on:
   workflow_dispatch:
+    inputs:
+      ne:
+        description: "kontrol: anahtarlar · ucret: aktarım ücretleri (ikisi de yalnız okur)"
+        type: choice
+        options: [kontrol, ucret]
+        default: kontrol
 permissions:
   contents: read
 jobs:
@@ -18,4 +24,5 @@ jobs:
           OKXG_API_KEY: ${{ secrets.OKXG_API_KEY }}
           OKXG_API_SECRET: ${{ secrets.OKXG_API_SECRET }}
           OKXG_API_PASSPHRASE: ${{ secrets.OKXG_API_PASSPHRASE }}
-        run: python3 tools/kontrol.py
+          NE: ${{ inputs.ne }}
+        run: if [ "$NE" = "ucret" ]; then python3 tools/ucret.py; else python3 tools/kontrol.py; fi

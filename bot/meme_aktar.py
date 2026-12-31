@@ -90,6 +90,17 @@ _move_once = transfer.move_once  # iş başına tek hesap içi aktarım (yanıt 
 MASA_WAIT_MS = 60_000  # "Hepsini Simya'ya": Global spot bütçesi düşünce boş nakdini Fon'a bırakması için beklenir
 
 
+def _cost(job, order, net=0.0):
+    """Aktarımın gerçekleşen ücreti (USDT; borsanın kestiği emir ücreti + ağ ücreti): yalnız ayrıntıda gösterilir, okunamazsa yazılmaz."""
+    try:
+        px = float(order.get("avgPx") or 0)
+        v = abs(float(order.get("fee") or 0)) * (px if order.get("feeCcy") == "SOL" else 1.0) + float(net) * px
+        if px > 0 and math.isfinite(v):
+            job["fee"] = round(v, 4)
+    except Exception:
+        pass
+
+
 def _adj_start(usd, since=None):
     """Masanın başlangıç değeri, masa işçisinin kendi turunda düzeltilir (kilit beklenmez, düzeltme kaybolmaz).
     since: paranın gönderildiği an; başlangıç değeri bu andan SONRA kurulduysa para zaten içindedir, eklenmez."""
@@ -330,6 +341,7 @@ def _g2m(g, job, X, N, note, state=None):
                 return
             _move_once(g, job, "s", "SOL", math.floor(got * 1e6) / 1e6, transfer.TRADING, transfer.FUNDING)
             job["bought"] = round(got, 6)
+            _cost(job, d, fee)
             time.sleep(1)
         sol_f = g.funding("SOL")
         if sol_f <= 0 and time.time() - job.setdefault("sol_ts", time.time()) < 600 and wd_age >= 24 * 3600_000:
@@ -507,6 +519,7 @@ def _m2g(g, job, X, N, note):
                     if not job.get("usd"):
                         od = g.req("GET", f"/api/v5/trade/order?instId=SOL-USDT&ordId={job['sold']}")[0]
                         job["usd"] = float(od.get("accFillSz") or 0) * float(od.get("avgPx") or 0) - abs(float(od.get("fee") or 0))
+                        _cost(job, od)
                     if job["usd"] <= 0:  # satış henüz dolmadı: bir sonraki kontrolde tekrar bakılır
                         job.pop("usd")
                         job["msg"] = "SOL satışı bekleniyor"
@@ -517,11 +530,8 @@ def _m2g(g, job, X, N, note):
                     _move_once(g, job, "u", "USDT", math.floor(usd * 100) / 100, transfer.TRADING, transfer.FUNDING)
                     transfer.PASS["v"] = time.time() + 3  # az önce okunmuş ara bakiye de kullanılmasın
                     job.update(stage="done", msg=f"Global'e ulaştı; {usd:.2f} USDT olarak fon hesabında")
-                    try:
-                        k_fee = float(g.chain()[1])
-                    except Exception:
-                        k_fee = 1.0
-                    k_amt = math.floor((usd - k_fee) * 100) / 100  # zincir ücreti Global fonundan düşer
+                    # 1.233.0: Fon'a kuruşu atılmış tutar geçti; KASA'ya gidecek tutar + ağ ücreti ona sığmalı (yoksa iş "Bekleniyor"da takılıyordu)
+                    k_amt = math.floor((math.floor(usd * 100) / 100 - transfer.kasa_fee(g)) * 100 + 1e-6) / 100
                     if job.get("then") == "k" and k_amt >= 1:  # Global'den KASA'ya devam (kâr süpürme ya da elle Simya → KASA)
                         X["jobs"].append({"id": job["id"] + "k", "dir": "g2k", "amt": k_amt, "src": "kar", "link": True,
                                           "ts": int(time.time() * 1000), "stage": "new", "msg": "Simya kârı KASA'ya" if job.get("src") == "kar" and not job.get("all") else "Simya'dan gelen para KASA'ya"})

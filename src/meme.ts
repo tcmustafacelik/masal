@@ -366,7 +366,7 @@ function mmXfer(dir: string, end: string, keep = false) {
         : [25, 50, 75].map(p => `<button data-mp="${p}"${solFree * p / 100 < 1 ? ' class="off"' : ''}>%${p}</button>`).join('')}${g2m ? `<button class="xall" data-mq="${mx == null ? '' : Math.floor(mx * 100) / 100}"${mx && mx >= 1 ? '' : ' disabled'}>Tümü${mx == null ? '' : `<small>${U(mx, 2)}</small>`}</button>`
         : `<button class="xall${MMX.all === 'sol' ? ' on' : ''}" data-mall="sol"${solFree >= 1 ? '' : ' disabled'}>Yalnız SOL<small>${U(solFree, 2)}</small></button><button class="xall${MMX.all === 'all' ? ' on' : ''}" data-mall="all">Hepsi<small>tokenler dahil</small></button>`}</div>
       <div class="xinfo">
-        <div>${ic('i-shield')}<span>Ücret</span><b>${g2m ? 'SOL alım + Solana çekim ücreti' : '~0,000005 SOL ağ ücreti'}</b></div>
+        <div id="mxFee" class="xfee">${kvFeeH(g2m ? MMX.via : 'm', g2m ? 'm' : MMX.then || 'g', !g2m && MMX.all ? solFree : 0, MMX.all !== 'all')}${MMX.all === 'all' ? `<div>${ic('i-info')}<span>Tokenler</span><b>satış ücreti ayrı; yukarıdaki yalnız SOL için</b></div>` : ''}</div>
         <div>${ic('i-clock')}<span>Süre</span><b>${g2m && MMX.via === 'tr' ? 'TR → Global, sonra birkaç dakika' : g2m && MMX.via === 'k' ? 'Global\'e ulaşınca · en çok 3 sa' : 'Birkaç dakika'}</b></div>
         <div>${ic('i-link')}<span>Simya adresi</span><b>${escH(mmShort(String(R.addr)))}</b></div>
         <div>${ic('i-flag')}<span>Günlük sınır</span><b>${nf(X.day_sum || 0, 0)} / ${U(X.daily_max || 10000, 0)}</b></div>
@@ -374,7 +374,8 @@ function mmXfer(dir: string, end: string, keep = false) {
       ${g2m ? '<p class="hint" style="margin:8px 2px 0">Simya adresi OKX Global adres defterinde doğrulanmış olmalı. En az 1 USDT gider; borsanın SOL çekim alt sınırı daha yüksekse bot SOL almadan durur ve sebebi yazar.</p>'
         : '<p class="hint" style="margin:8px 2px 0">Aktarımlar kâr/zarar sayılmaz. Ücret payı için Simya\'da en az 0,02 SOL kalır.</p>'}
       <button class="btn primary xgo" id="mxGo">${ic(g2m ? 'i-in' : 'i-out')}Gönder</button></div>`)) return;
-    const inp = document.getElementById('mxAmt') as HTMLInputElement, upd = () => {document.getElementById('mxEq').innerHTML = r && +inp.value ? (MMX.tl ? '≈ ' + U(+inp.value / r, 2) : '≈ ' + tl(+inp.value * r, 0)) : '&nbsp;'};
+    const inp = document.getElementById('mxAmt') as HTMLInputElement, upd = () => {document.getElementById('mxEq').innerHTML = r && +inp.value ? (MMX.tl ? '≈ ' + U(+inp.value / r, 2) : '≈ ' + tl(+inp.value * r, 0)) : '&nbsp;';
+      document.getElementById('mxFee').innerHTML = kvFeeH(g2m ? MMX.via : 'm', g2m ? 'm' : MMX.then || 'g', MMX.tl && r ? (+inp.value || 0) / r : +inp.value || 0)};
     if (!MMX.all && cur) {inp.value = cur; upd()}
     m.querySelectorAll<HTMLElement>('[data-mu]').forEach(b => b.onclick = () => {const t = b.dataset.mu === 't'; if (t === !!MMX.tl) return;
       const v = +inp.value; MMX.tl = t; if (v && r) inp.value = String(t ? Math.round(v * r) : Math.floor(v / r * 100) / 100); draw()});
