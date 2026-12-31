@@ -24,7 +24,7 @@ for _ in range(8):
         n += 1
 chk(n == 1, f"aynı mumda tek karar ({n})")
 bars2 = bars + [(bars[-1][0] + 3_600_000, 210)]
-chk(alkac_trade._fresh("spot", "BTC-USDT", alkac_trade._bar(bars2)), "yeni mumda yeniden bakılır")
+chk(alkac_trade._fresh("spot", "BTC-USDT", int(bars2[-1][0])), "yeni mumda yeniden bakılır")
 
 # gspot: satılan coinin maliyeti kullanımdan düşer, aynı mumda yeniden alınmaz
 alkac_trade._SEEN.clear()
