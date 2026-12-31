@@ -19,8 +19,8 @@ def chk(c, n):
 
 t = tempfile.mkdtemp()
 settings.PATH = os.path.join(t, "ayarlar.json")
-OLD = {"trade_pct": 10, "max_positions": 7, "stop_pct": 5, "daily_loss_pct": 50, "kill_pct": 90, "port_day_pct": 50, "port_week_pct": 80}
-GRID = {"stop_pct": 47.5}
+OLD = {"daily_loss_pct": 50, "kill_pct": 90, "port_day_pct": 50, "port_week_pct": 80}
+GRID = {"lot_pct": 7.5}
 no = [0]
 
 
@@ -39,7 +39,7 @@ F = ("port_day_pct", "port_week_pct", "daily_loss_pct")
 v = lambda s: [float(s["risk"][k]) for k in F]
 yaz(OLD); s = settings.load()
 chk(v(s) == [8, 15, 10], f"eski geniş frenler daraldı {v(s)}")
-chk(all(s["risk"][k] == OLD[k] for k in ("trade_pct", "max_positions", "stop_pct", "kill_pct")) and s["grid"]["stop_pct"] == 47.5, "acil fren, stop ve alım tutarı değişmedi")
+chk(all(s["risk"][k] == OLD[k] for k in ("kill_pct",)) and s["grid"]["lot_pct"] == 7.5, "acil fren, stop ve alım tutarı değişmedi")
 base = config.START_CASH
 chk(config.RISK["daily_loss_limit"] == base * .10 and abs(config.RISK["kill_switch"] - base * .10) < 1e-6, "motora giden: günlük %10, acil fren aynı")
 chk(json.load(open(settings.PATH))["risk"] == OLD, "bot ayar dosyasına yazmaz")
@@ -86,7 +86,7 @@ process.stdout.write(JSON.stringify(o.map(x=>{const c={risk:x};const r=f[0](c),r
     chk(O[0][1] == "Frenler daraltıldı: portföy günlük %8 · portföy haftalık %15 · Spot günlük kayıp %10" and "portföy günlük" not in O[1][1], f"bildirilen yalnız değişen: {O[0][1]} / {O[1][1]}")
     y = {**O[0][0], "port_week_pct": 40}; yaz(y); chk(v(settings.load())[1] == 40, "sonradan yazılan %40 geçerli")
 src = open(os.path.join(R, "src/app.ts"), encoding="utf-8").read()
-chk("...rk};riskSafe(orig)}" in src and "memeSafe(x); {const c = riskSafe(x);" in src,
+chk("riskSafe(o)" in src and "memeSafe(x); {const c = riskSafe(x);" in src,
     "ayar ekranı ve bulut kaydı geçişi uygular (yedekten dönüş: test_denetim7)")
 shutil.rmtree(t)
 print(f"{ok} geçti, {len(bad)} kaldı", *bad, sep="\n  ")

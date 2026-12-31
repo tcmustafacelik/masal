@@ -23,7 +23,6 @@ for k in ("spot", "gspot", "simya"):
 chk("['k', 'h']" in src and "add(m.net" in src, "masa: Atılım ve Hisse")
 for k in ("run", "open", "rest", "stop", "off", "none"):
     chk(f"{k}: ['" in src[src.index("const OF_TX"):], f"durum: {k}")
-chk("p.new != null" in src, "öneri yoksa karar beklenmez")
 chk("prefers-reduced-motion:reduce){.ofs *{animation:none" in css and ".ofz .owv" in css and ".ofhid" in css, "hareketi azalt / eski veri / gizli sayfa")
 st = css[css.index("1.207.0 · Canlı Ofis"):css.index("1.209.0 · Gece", css.index("1.207.0 · Canlı Ofis"))]
 chk(not re.search(r"#[0-9a-fA-F]{3,8}\b(?![\w-]*[ .{>])", re.sub(r"#of\w+", "", st)) and not re.search(r"#[0-9A-Fa-f]{6}", src), "sabit renk yok")
@@ -33,10 +32,10 @@ chk("if (ofBack()) return true;" in app and "OF_RET=false;showView" in app, "ger
 chk("s2 = 'off'; [why, note]" in src and "n0 ? 'open' : 'off'" not in src, "kapalı masada açık işlem varken kişi oturmaz")
 chk("'BUGÜN DURDU'" in src and "'ACİL FREN'" in src and "o-day" in css, "günlük / toplam / acil duruş ayrı")
 chk("of:OF_ON?1:OF_RET?2:0" in app and "n.of===1" in app, "yenilenince ofiste kalır")
-chk("(+x.cash||0)<50" in app and "self.s[\"cash\"] >= 50" in rd("bot/engine.py"), "Spot para yetersiz sınırı botla aynı")
-chk(all(x in src for x in ("!L.armed", "s.okx?.ok === false", "spotLow(L) ? az", "gReal(G) < 5", "hsShut()", "can('spot')")), "işlem açamayan masa 'arıyor' görünmez")
+chk("(+x.cash||0)<50" in app and "cash\"] >= 50" in rd("bot/engine.py"), "Spot para yetersiz sınırı botla aynı")
+chk(all(x in src for x in ("!L.armed", "s.okx?.ok === false", "spotLow(L) ? az", "gReal(G) < 5", "hsShut()")), "işlem açamayan masa 'arıyor' görünmez")
 chk(src.index("else if (off)") < src.index("else if (x.dead)"), "kapalı masa durdu görünmez")
-chk("setTimeout(ofBar,0)" in app and "'setv', 'histv', 'masav'" in src and "OF_RET = OF_OV = false; showKural(false)" in rd("src/kurallar.ts") and "ofClear()" in src, "ofis başka ekranla üst üste açılmaz, kapanınca silinir")
+chk("setTimeout(ofBar,0)" in app and "'setv', 'histv', 'masav'" in src and "ofClear()" in src, "ofis başka ekranla üst üste açılmaz, kapanınca silinir")
 chk("cash\"] >= 50" in rd("bot/engine.py") and "MIN_ORDER = 5.0" in rd("bot/gspot.py"), "en küçük alım sınırı botla aynı")
 tok = re.compile(r"[+−-]?%?\d[\d.,:]*%?|\b[A-Z][A-Z0-9]{1,11}\b")
 
@@ -49,6 +48,6 @@ def key(t):
 body = src[src.index("function ofDesks"):src.index("/* ---- izometrik")]
 txt = [t for t in re.findall(r"'([^'\\\n]{6,})'", body) if re.search(r"[a-zçğıöşü]{3}", t) and " " in t and "var(" not in t and not re.search(r"=|\w\(|\?\.|\? \(", t)]
 miss = [t for t in txt if t not in EN and key(t) not in EN]
-chk(len(txt) > 40 and not miss, f"İngilizcesi eksik: {miss[:4]}")
+chk(len(txt) > 25 and not miss, f"İngilizcesi eksik: {miss[:4]}")
 print(f"{ok} geçti" + (f" · KALDI: {bad}" if bad else ""))
 sys.exit(1 if bad else 0)

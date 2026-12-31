@@ -1,8 +1,8 @@
 "use strict";
 let MM_ULK = false, MM_ULK_T = 0;
-const MM_DEF = { gate: true, on: true, real: false, wallet: '', size_pct: 15, max_pos: 10, min_liq: 10000, max_fdv: 20000000, min_age_min: 5, max_age_h: 168,
-    tp_pct: 100, tp_part: 50, trail_from: 30, trail_pct: 18, sl_pct: 15, max_hold_h: 6, max_m5: 20, min_ratio: 1.2, min_buys: 6, max_h1: 0, max_slip: 3, max_loss: 15,
-    ladder_on: true, be_pct: 15, tp1_pct: 25, tp1_part: 25, tp2_pct: 50, tp2_part: 25, tp3_pct: 35, tp3_part: 15, need_lp_lock: true, no_authority: true, max_top10: 30 };
+const MM_DEF = { on: true, real: false, wallet: '', size_pct: 15, max_pos: 10, min_liq: 10000, max_fdv: 20000000, min_age_min: 5, max_age_h: 168,
+    max_m5: 20, min_ratio: 1.2, min_buys: 6, max_h1: 0, max_slip: 3, max_loss: 15, hand_sync: true, dust_auto: true, liq_auto: true,
+    need_lp_lock: true, no_authority: true, max_top10: 30 };
 const mmSet = () => { const m = (orig || S?.settings)?.meme; return { ...MM_DEF, ...(m && typeof m === 'object' && !Array.isArray(m) ? m : {}) }; };
 const mmP = () => { const m = S?.meme; return m && typeof m === 'object' ? m : null; };
 const mmR = () => { const r = S?.memer; return r && typeof r === 'object' ? r : null; };
@@ -18,21 +18,7 @@ const mmNote = (t) => {
     return typeof noteNum === 'function' ? noteNum(x) : x;
 };
 const mmTok = (s) => `<div class="coin mmc${coinTag(s).length > 4 ? ' c5' : ''}">${escH(coinTag(s))}</div>`;
-function mmTargets(v) {
-    const n = (x, d, lo, hi) => { const y = +x; return isFinite(y) && y >= lo && y <= hi ? y : d; };
-    const out = [];
-    let tot = 0;
-    if (v.ladder_on !== false)
-        for (const [g, part] of [[n(v.tp1_pct, 25, 1, 1000), n(v.tp1_part, 25, 1, 100)], [n(v.tp3_pct, 35, 1, 1000), n(v.tp3_part, 15, 1, 100)], [n(v.tp2_pct, 50, 1, 1000), n(v.tp2_part, 25, 1, 100)]].sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
-            tot = Math.min(100, tot + part);
-            out.push([g, tot]);
-        }
-    const tp = +v.tp_pct || 100, part = Math.max(1, Math.min(100, +v.tp_part || 100));
-    const before = out.filter(t => t[0] <= tp).reduce((a, t) => Math.max(a, t[1]), 0);
-    if (part > before + 0.01)
-        out.push([tp, part]);
-    return out.sort((a, b) => a[0] - b[0]);
-}
+const mmTargets = () => [[akSaved('simya', 'tp'), Math.min(100, akSaved('simya', 'part'))]];
 function mmWhyMk(why) {
     const m = /hacim ([\d.,]+)x · alıcı (\d+)\/(\d+) · 5 dk ([+−\-%\d.,]+) · 1 sa ([+−\-%\d.,]+)/.exec(String(why || ''));
     if (!m)
@@ -41,12 +27,12 @@ function mmWhyMk(why) {
     return { v: f(m[1]), b: +m[2], s: +m[3], m5: f(m[4]), h1: f(m[5]) };
 }
 function mmRow(p, real, fx = '') {
-    const v = mmSet(), M = mmP() || {};
+    const M = mmP() || {};
     const pp = real ? (M.positions || []).find((x) => x.mint === p.mint) || {} : p;
     const cost = +p.cost || 0, nowV = real ? +p.val || (p.np ? cost : 0) : +p.value || 0, g = nowV - cost, gp = cost ? g / cost * 100 : 0;
     const sold = Math.max(0, Math.min(100, +(p.sold ?? pp.sold) || 0));
-    const T = mmTargets(v), next = T.find(t => t[1] > sold + 0.01);
-    const sg = typeof pp.sg === 'number' && isFinite(pp.sg) ? +pp.sg : -(+v.sl_pct || 15), sk = String(pp.sk || 'sl');
+    const T = mmTargets(), next = T.find(t => t[1] > sold + 0.01);
+    const sg = typeof pp.sg === 'number' && isFinite(pp.sg) ? +pp.sg : -akSaved('simya', 'sl'), sk = String(pp.sk || 'sl');
     const lo = Math.min(sg, 0), hi = Math.max(10, gp, sg + 5, ...T.map(t => t[0]));
     const k = (x) => Math.max(0, Math.min(100, (x - lo) / ((hi - lo) || 1) * 100)).toFixed(1);
     const mk = pp.mk && typeof pp.mk === 'object' ? pp.mk : mmWhyMk(p.why);
@@ -91,15 +77,13 @@ function mmState() {
     if (!R)
         return ['Cüzdan bekleniyor', 'Simya cüzdanının gizli ayarı bot tarafında okunacak', false];
     if (!v.wallet)
-        return ['Cüzdanı bağla', 'adresi onayla, sonra gerçek masa açılabilir', false];
+        return ['Cüzdanı bağla', 'adresi onayla, sonra masa açılabilir', false];
     if (/tutmadı/.test(String(R.err || '')))
         return ['Adres tutmuyor', 'ayardaki adres cüzdanın adresi değil; işlem yapılmaz', false];
     if (!R.addr)
         return ['Cüzdan bekleniyor', 'bot cüzdanı birkaç saniyede okur', false];
     if (!v.real)
-        return ['Gerçek masa kapalı', 'sinyaller izleniyor, para kullanılmıyor', false];
-    if (typeof R.gate === 'string' && R.gate)
-        return ['Kapı kapattı', `${(R.positions || []).length} token elde · ${String(R.gate)}`, false];
+        return ['Kapalı', 'yeni alım yapılmaz', false];
     const val = mmVal();
     if (val < 1)
         return [val >= 0.01 ? 'Para yetersiz' : 'Para yok', val >= 0.01 ? `Cüzdanda ${U(val, 2)} var; işlem için en az 1 USDT gönder (Para gönder)` : 'Para gönder ile en az 1 USDT gönder', false];
@@ -114,38 +98,6 @@ function mmState() {
     if (held >= mx)
         return [`${held} token elde`, `En fazla ${mx} token sınırı dolu; biri satılınca yeni alım yapılır`, true];
     return [`${held} token elde`, mmWait(), true];
-}
-function mmAgents() {
-    const v = mmSet(), M = mmP() || {}, R = mmR(), ag = M.agents || {}, st0 = M.stats || {};
-    const gate = typeof R?.gate === 'string' && R.gate ? R.gate : '';
-    const on = !!v.on, real = on && !!v.real && !!R && !R.dead && !!v.wallet && v.wallet === R.addr && !gate;
-    const st = (ok, a, b) => `<em class="ast ${ok ? 'on' : 'off'}"><i></i>${ok ? a : b}</em>`;
-    const ln = (k, x) => `<div class="al"><span>${k}</span><b>${x}</b></div>`;
-    const pos = (R && !mmLocked() ? R.positions : M.positions) || [], tr = ((R && !mmLocked() ? R.trades : M.trades) || []);
-    const sells = tr.filter((t) => t.side === 'SAT'), buys = tr.filter((t) => t.side === 'AL');
-    const lastBlock = (M.log || []).find((l) => l[1] === 'risk');
-    const free = R ? Math.max(0, (+R.sol || 0) - 0.02) * (+R.solpx || 0) : 0, gd = mmGuard();
-    return [
-        ['mscan', 'i-eye', 'Gözcü', 'Solana\'da yeni yükselen tokenleri tarar', st(on, 'TARIYOR', 'KAPALI'),
-            ln('Taranan', `${nf(+st0.scanned || 0, 0)} token`) + ln('Son tarama', M.updated ? ago(+M.updated) : '—') + (M.err ? ln('Veri', '<span class="dn">gecikmeli</span>') : '')],
-        ['mguard', 'i-shield', 'Bekçi', 'Halı çekme riski, likidite, yaş ve piyasa değerini süzer', st(on, 'SÜZÜYOR', 'KAPALI'),
-            ln('Engellenen', `${nf(+st0.blocked || 0, 0)}`) + ln('En az likidite', nf((+(M.liq?.val ?? v.min_liq) || 0) / 1000, 0) + 'k USDT' + (M.liq?.auto ? ' · otomatik' : M.liq ? ' · kilitli' : '')) +
-                (M.golge ? ln('Deneme 15k / 10k', `${nf(+M.golge.e15?.n || 0, 0)} / ${nf(+M.golge.e10?.n || 0, 0)} token`) : '') +
-                ln('Son engel', lastBlock ? escH(String(lastBlock[2]).replace(/^(GERÇEK )?ENGEL /, '').split(':')[0]) : (ag.guard?.sym ? mmSym(ag.guard.sym) : '—'))],
-        ['mpump', 'i-bolt', 'Pump avcısı', 'Hacim patlaması ve alıcı baskısında erken biner', st(on && !gate, 'AV BEKLİYOR', gate ? 'KAPI KAPALI' : 'KAPALI'),
-            ln('Hacim', '≥ 2× ortalama') + ln('Alıcı/satıcı', `≥ ${nf(+v.min_ratio || 1.3, 1)}×`) +
-                ln('Son av', buys[0] ? `${mmSym(buys[0].sym, buys[0].mint)} · ${ago(buys[0].ts)}` : (ag.pump?.sym ? `${mmSym(ag.pump.sym)} · ${ago(+ag.pump.last)}` : '—'))],
-        ['msize', 'i-wallet', 'Ölçücü', 'Cüzdandaki boş paranın payıyla girer; kâr masada büyür', st(real, 'GERÇEK PARA', gate ? 'KAPI KAPALI' : on ? 'PARA KULLANMIYOR' : 'KAPALI'),
-            ln('Giriş payı', gd?.on ? `${mmPct(mmSize())} <span class="dn">yarım</span>` : mmPct(+v.size_pct || 0)) + ln('Sıradaki giriş', real && free ? U(free >= 1 ? Math.max(free * mmSize() / 100, 1) : free * mmSize() / 100, 2) : '—') + ln('En fazla', `${+v.max_pos || 0} token`) +
-                ln('Simya bekçisi', !gd ? '—' : gd.on ? `<span class="dn">payı küçülttü</span>` : 'izliyor') +
-                (gd?.on ? `<small class="arole">Son ${+gd.n || 10} satışın toplamı cüzdanın −${mmPct(+gd.loss || 0)} kadarı (eşik −${mmPct(+gd.lim || 0)}). Sonraki ${+gd.ok_n || 5} satış artıya dönünce pay ${mmPct(+v.size_pct || 0)} olur; ayarın değişmedi.</small>` : '')],
-        ['mexit', 'i-pnl', 'Çıkışçı', 'Kâr alır, zirveden dönünce satar, zararı keser', st(pos.length > 0, 'KORUYOR', 'BEKLİYOR'),
-            ln('Elde', `${pos.length} token`) + ln('Kâr al', typeof akOn === 'function' && akOn('simya') ? akEnd('simya') : v.ladder_on !== false ? mmTargets(v).map(t => '%' + nf(t[0], 0)).join(' · ') : `%${nf(+v.tp_pct || 0, 0)} · ${+v.tp_part >= 100 ? 'hepsi' : '%' + nf(+v.tp_part || 0, 0) + '\'i'}`) + ln('Zarar kes', typeof akOn === 'function' && akOn('simya') ? `%${nf(akSaved('simya', 'sl'), 0)}` : `%${nf(+v.sl_pct || 0, 0)}`) +
-                ln('Son satış', sells[0] ? `${mmSym(sells[0].sym, sells[0].mint)} <span class="${cls(+sells[0].pnl || 0)}">${sgn(+sells[0].pnl || 0)}</span>` : '—')],
-    ];
-}
-function mmAgentCards() {
-    return mmAgents().map(([k, i, n, r, s, body]) => `<div class="agent a-${k}${/ast on/.test(s) ? ' alive' : ' aidle'}"><div class="ah2"><span class="aic">${ic(i)}</span><b>${n}</b></div>${s}<small class="arole">${r}</small>${body}</div>`).join('');
 }
 const mmFlow = () => flowCard((mmP() || {}).flow, 'güvenli', 'alınan');
 function mmOuts() {
@@ -162,44 +114,10 @@ function mmOutCard() {
       ${L.map(o => `<small>${U(+o[1] || 0, 2)} · ${ago(+o[0])}</small>`).join('')}<small>Sen yapmadıysan kalan parayı hemen Geri al ile Global'e çek ve cüzdanı değiştir.</small></div>
       <button type="button" class="btn" id="mmOutOk">${ic('i-check')}Ben yaptım</button></div>`;
 }
-function mmNobet() {
-    const v = mmSet(), R = mmR(), M = mmP() || {}, [s, d, ok] = mmState();
-    const lim = +v.max_loss || 0, pnl = R && !mmLocked() ? +R.pnl || 0 : 0, pf = portWhy(), dur = s === 'Yeni alım durdu';
-    return [
-        ...(mmOuts().length ? [['mo', 'i-stop', 'Cüzdandan para çıktı', 'kontrol et', 'Simya sekmesine bak; sen yapmadıysan parayı geri çek']] : []),
-        ['mw', 'i-wallet', 'Simya cüzdanı', ok || (dur && pf) ? 'sakin' : v.on ? (R?.dead ? 'masa durdu' : R?.gate ? 'yeni alım kapalı' : dur ? 'yeni alım durdu' : 'para bekliyor') : 'sakin', ok || (dur && pf) ? `Simya cüzdanı bağlı · ${U(mmVal(), 2)}` : `${s}: ${d}`],
-        ['mf', 'i-power', 'Fren', R?.dead || pf || allWhy() ? 'devrede' : 'sakin', R?.dead ? `Simya masası durdu: ${escH(String(R.dead))}` : stopAll() ? allWhy() : pf ? `Portföy freni: ${escH(pf)}. Bütün masalarda yeni alım durdu, satışlar sürer` : lim > 0 ? `Toplam zarar ${U(lim, 0)} olunca durur · şu an ${sgn(pnl)}` : 'Toplam zarar sınırı kapalı'],
-        ['md', 'i-eye', 'Veri', M.err ? 'uyarı var' : 'sakin', M.err ? 'DexScreener / RugCheck verisi gecikmeli; yeni giriş beklenir' : 'Token verisi güncel'],
-    ];
-}
-function mmCmd(only, raw) {
-    const R = mmR(), M = mmP() || {}, lk = mmLocked(), day0 = new Date().setHours(0, 0, 0, 0);
-    const tr = (R && !lk ? R.trades : M.trades) || [], pos = (R && !lk ? R.positions : M.positions) || [];
-    const dP = tr.filter((t) => t.ts >= day0 && t.side === 'SAT').reduce((a, t) => a + (+t.pnl || 0), 0);
-    const arrow = (x) => `<em class="dl ${x > 0 ? 'up' : x < 0 ? 'dn' : ''}">${x > 0 ? '↗' : x < 0 ? '↘' : '→'} ${sgn(x)} USDT</em>`;
-    const tile = (k, i, n, big, d, dots) => `<div class="ct ct-${k}"><div class="cth"><span class="cti">${ic(i)}</span><span>${n}</span>${d}</div><b>${big}</b>${dots}</div>`;
-    const pn = tr.filter((t) => t.side === 'SAT').slice(0, 14).map((t) => +t.pnl || 0).reverse();
-    const tiles = tile('mm', 'i-bolt', 'Simya', R && !lk ? U(mmVal(), 2) : '—', arrow(dP), dotsH(pn))
-        + tile('ps', 'i-layers', 'Elde token', String(pos.length) + kzd(pos.map(mmPl)), '', dotsH(pos.map(mmPl)));
-    if (raw)
-        return tiles;
-    const bento = typeof deskBento === 'function' ? deskBento('mm') : '';
-    if (only)
-        return bento || tiles;
-    const att = mmNobet().filter(r => r[3] !== 'sakin');
-    const tone = (x) => x === 'devrede' ? 'bad' : 'wn';
-    return `${bento ? `<div class="ctg dbx">${bento}</div>` : ''}<div class="card catt"${att.some(r => ['devrede', 'kontrol et', 'masa durdu'].includes(r[3])) ? ' data-al="1"' : ''}><div class="cah"><b>${att.length ? `${att.length} konu dikkat istiyor` : 'Her şey sakin'}</b><span>riske göre sıralı</span></div>
-    ${att.length ? att.map(([, , n, x, d], j) => `<div class="car"><em class="crk ${tone(x)}">${j + 1}</em><div><b>${n} · ${x}</b><small>${d}</small></div></div>`).join('')
-        : `<div class="car"><em class="crk ok">${ic('i-check')}</em><div><b>Cüzdan, fren ve veri temiz</b><small>Ajanlar kendi kuralıyla çalışıyor</small></div></div>`}</div>
-    ${bento ? '' : `<div class="ctg">${tiles}</div>`}
-    <button type="button" class="btn masaGo" style="width:100%;margin:8px 0">${ic('i-grid')}Ajan masası: tüm masalar, bot ne yapıyor</button>`;
-}
 function renderMeme() {
     const v = mmSet(), R = mmR(), M = mmP() || {}, lk = mmLocked(), [st, sd, live] = mmState();
     const real = R && !lk;
-    const r = +(S?.xfer?.usdtry || USDTTRY || 0);
     const val = mmVal(), pnl = real ? +R.pnl || 0 : 0;
-    const tlx = (u) => r ? ` <small class="mtl">≈ ${tl(u * r, 0)}</small>` : '';
     const mp = typeof mpayP === 'function' ? mpayP() : null, [mpT, mpWhy] = typeof mpayTxt === 'function' ? mpayTxt() : ['', ''];
     const adr = real ? (R.addrs || []).filter((a) => typeof a === 'string' && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a)) : [];
     if (!MM_PICK || !adr.includes(MM_PICK))
@@ -218,17 +136,13 @@ function renderMeme() {
       <button type="button" class="btn${MM_RST ? ' kwarn' : ' primary'}" id="mmRst">${ic('i-refresh')}${MM_RST ? 'Emin misin? Tekrar dokun' : 'Yeniden başlat'}</button>`
         : real && R.start && Math.abs(pnl - trd) >= 2 ? `<p class="mnote">${ic('i-info')}Cüzdan farkı yalnız son sıfırlamadan beri sayılır, giren çıkan parayı da içerebilir. Botun gerçek sonucu Toplam kâr/zarar satırında.</p>
       <button type="button" class="btn${MM_RST ? ' kwarn' : ''}" id="mmRst">${ic('i-refresh')}${MM_RST ? 'Emin misin? Tekrar dokun' : 'Cüzdan farkını bugünden say'}</button>` : '';
-    const steps = `<button type="button" class="hson mmon${v.real ? ' on' : ''}" id="mmReal"><span>${ic('i-power')}</span><div><b>Gerçek masa ${v.real ? 'AÇIK' : 'KAPALI'}</b><small>${v.real ? (real && R.dead ? 'masa durdu; Yeniden başlat ile açılır' : real && R.gate ? 'yeni otomatik alım kapalı; satışlar sürer' : 'sinyal gelince Simya cüzdanından alır') : 'sinyaller izlenir, para kullanılmaz'}</small></div><i class="track"><i></i></i></button>`;
+    const steps = `<button type="button" class="hson mmon${v.real ? ' on' : ''}" id="mmReal"><span>${ic('i-power')}</span><div><b>Masa ${v.real ? 'AÇIK' : 'KAPALI'}</b><small>${v.real ? (real && R.dead ? 'masa durdu; Yeniden başlat ile açılır' : 'sinyal gelince gerçek parayla alır') : 'yeni alım yok; kapatınca eldeki tokenler satılır'}</small></div><i class="track"><i></i></i></button>`;
+    const ml = +v.max_loss || 0, d = deskData('mm'), free = real ? Math.max(0, (+R.sol || 0) - .02) * (+R.solpx || 0) : 0;
+    const hero = deskHero('Masa', val, `<span class="nw1">boş SOL ${U(free, 2)}</span>${mp ? ` · <span class="nw1">Simya payı ${mpT}</span>` : ''}`, trd, real ? +R.start || 0 : 0, Math.max(0, ml + pnl), real && val >= 1 ? ml : 0, [['Token', String(real ? (R.positions || []).length : 0)], ['Satış', String(d?.cnt || 0)], ['Kazanma', d?.win == null ? '—' : '%' + nf(d.win, 0)], ['Bugün', sgnU(d?.today || 0).replace(/\u00a0USDT/, '')]], 'toplam');
     const info = `<div class="xfs"><div class="xinfo mminfo">
-      <div>${ic('i-wallet')}<span>Cüzdan</span><b>${real ? U(val, 2) : lk ? 'kilitli' : '—'}${real ? tlx(val) : ''}</b></div>
-      ${real && R.start ? `<div>${ic('i-chart')}<span>Toplam kâr/zarar</span><b class="${cls(trd)}">${sgn(trd)} USDT</b></div>` : ''}
-      <div>${ic('i-pnl')}<span>Cüzdan farkı${sinc ? ` · ${sinc} sonrası` : ''}</span><b class="${cls(pnl)}">${real && R.start ? sgn(pnl) + ' USDT' : '—'}</b></div>
-      <div>${ic('i-coins')}<span>SOL</span><b>${real ? nf(+R.sol || 0, 4) + ' SOL' : '—'}</b></div>
+      <div>${ic('i-pnl')}<span>Cüzdan farkı${sinc ? ` · ${sinc} sonrası` : ''}</span><b class="${cls(pnl)}">${real && R.start ? sgn(pnl) + ' USDT' : '—'}</b></div>
       <div class="mmadrow" id="mmAdr" role="button">${ic(MM_ULK ? 'i-link' : 'i-lock')}<span>Adres</span><b>${real && R.addr ? mmShort(String(R.addr)) : '—'}</b></div>
-      ${MM_ULK && v.wallet ? `<div class="mmulk"><code class="adr1">${escH(String(v.wallet))}</code><div class="mmub"><button type="button" class="btn" id="mmCp">${ic('i-copy')}Kopyala</button><button type="button" class="btn" id="mmUnbind2">${ic('i-del')}Değiştir</button></div><small>Kilit açık: 60 saniye sonra kendiliğinden kapanır.</small></div>` : ''}
-      <div>${ic('i-target')}<span>Giriş · en fazla</span><b>${mmPct(mmSize())}${mmGuard()?.on ? ' (bekçi)' : ''} · ${+v.max_pos || 0} token</b></div>
-      ${mp ? `<div>${ic('i-in')}<span>Simya payı birikimi</span><b>${mpT}</b></div>` : ''}
-      <div>${ic('i-stop')}<span>Toplam zarar sınırı</span><b>${+v.max_loss > 0 ? U(+v.max_loss, 0) : 'kapalı'}</b></div></div></div>`;
+      ${MM_ULK && v.wallet ? `<div class="mmulk"><code class="adr1">${escH(String(v.wallet))}</code><div class="mmub"><button type="button" class="btn" id="mmCp">${ic('i-copy')}Kopyala</button><button type="button" class="btn" id="mmUnbind2">${ic('i-del')}Değiştir</button></div><small>Kilit açık: 60 saniye sonra kendiliğinden kapanır.</small></div>` : ''}</div></div>`;
     const acts = `<div class="mmacts">
       <button type="button" class="btn" data-kvgo="g>m">${ic('i-in')}Para gönder</button>
       <button type="button" class="btn" data-kvgo="m>g">${ic('i-out')}Geri al</button>
@@ -246,23 +160,20 @@ function renderMeme() {
     }).join('');
     const lg = ((real ? R.log : M.log) || []).slice(0, 40);
     const lrow = feedRows(lg.map(([ts, k, t]) => [+ts, noteKind(k, String(t)), '', feedTxt(mmNote(t))]), nOf('mmlg') || 60);
-    const wr = real ? R.win_rate : M.win_rate;
-    return `${mmCmd()}
-    <h2 class="mh">${ic('i-bolt')}Simya avcısı<span class="hsum">Solana · Simya cüzdanı</span></h2>
-    <div class="card mdesk">
-      <div class="vihd"><b>${escH(st)}</b><em class="${live ? 'on' : ''}">${live ? 'CANLI' : v.real ? 'BEKLİYOR' : 'KAPALI'}</em></div>
-      <p class="mmsd">${escH(sd)}</p>
+    if (lk)
+        return msHead('simya') + lockCard();
+    return `${msHead('simya')}<div class="card mdesk lvh">${hero}${live ? '' : `<p class="mnote"${R?.dead ? ' data-al="1"' : ''}>${ic('i-info')}${escH(st)}: ${escH(sd)}</p>`}
       ${mmOutCard()}${bind}<div class="visteps">${steps}</div>${info}${rst}${acts}
-      ${mp && mpWhy ? `<p class="mnote">${ic('i-info')}Simya payı bekliyor: ${escH(typeof noteNum === 'function' ? noteNum(mpWhy) : mpWhy)}</p>` : ''}
-      <p class="mnote">${ic('i-shield')}Bütçe cüzdandaki gerçek para; kâr masada kalır. ${mp?.on ? `Yatırdığın her paranın ${mmPct(+mp.pct || 0)} kadarı buraya gelir.` : 'Para yalnız senin gönderdiğin kadardır.'}</p></div>
-    ${mmFlow()}
-    <h2 class="mh">${ic('i-coins')}Elde tokenler<span class="hsum">${pos.length} token${real ? '' : lk ? ' · sinyal masası (kilitli)' : ' · sinyal masası'}</span><button class="mset" type="button" id="mmBuyBtn">${ic('i-buy')}Elle al</button></h2>
+      ${mp && mpWhy ? `<p class="mnote">${ic('i-info')}Simya payı bekliyor: ${escH(noteNum(mpWhy))}</p>` : ''}</div>
+    <h2 class="mh">${ic('i-coins')}Açık pozisyonlar<span class="hsum">${pos.length} token</span><button class="mset" type="button" id="mmBuyBtn">${ic('i-buy')}Elle al</button></h2>
     ${jobCard('meme')}${wait.length && !jobOf('meme') ? `<p class="mnote">${ic('i-shield')}Elle alım isteği Bekçi kontrolünde: ${wait.map((x) => `<b>${escH(mmShort(String(x.q || '')))}</b>`).join(', ')}. Geçerse birkaç saniyede alınır; geçmezse sebebi canlı akışta yazar.</p>` : ''}
-    ${prow ? `<div class="card list gpos">${prow}</div><p class="hint" style="margin:6px 2px 0">Elle satmak için satırı sola kaydır. Çubuk: zarar kes ↔ hedef; çizgiler kâr al kademeleri. Halka: RugCheck güven puanı (100 en iyi, 70 altı alınmaz), alım anında.</p>` : `<div class="card"><div class="empty">${ic('i-eye')}<div>${!v.on ? 'Masa kapalı' : real && R.gate ? 'Yeni otomatik alım kapalı; elle alabilirsin' : 'Gözcü pump arıyor; şart oluşunca alır'}</div></div></div>`}
-    ${trA.length ? `<h2 class="mh">${ic('i-list')}İşlemler<span class="hsum">${trA.length} işlem</span></h2><div class="card list">${nBar('mmtr', trA.length, true)}${trow || nNone('mmtr')}</div>` : ''}
-    <h2 class="mh">${ic('i-spark')}Ajanlar<span class="hsum">${wr == null ? 'henüz satış yok' : 'kazanma %' + nf(+wr, 0)}</span></h2>
-    <div class="agrid">${mmAgentCards()}</div>
-    ${lrow ? `<h2 class="mh">${ic('i-info')}Canlı akış<span class="hsum">ajanların kararları</span></h2><div class="card mfeed">${nBar('mmlg', lg.length)}${lrow}</div>` : ''}`;
+    <div class="card list gpos">${prow || `<div class="empty">${ic('i-eye')}<div>${v.on && v.real ? 'Açık işlem yok; Gözcü token arıyor' : 'Açık işlem yok'}</div></div>`}</div>
+    ${prow ? `<p class="hint" style="margin:6px 2px 0">Satmak için satırı sola kaydır. Halka: RugCheck güven puanı (100 en iyi, 70 altı alınmaz), alım anında.</p>` : ''}
+    ${msGateH('simya')}${msAgentH('simya')}${mmFlow()}
+    ${msRuleH('simya', `<div class="kmd"><span>Her giriş</span><b>boş paranın ${mmPct(mmSize())} kadarı</b></div>`)}
+    ${eqCard(real ? R.equity_series || [] : [], real ? +R.start || 0 : 0)}
+    ${trA.length ? `<h2 class="mh">${ic('i-list')}Son işlemler<span class="hsum">${trA.length} işlem</span></h2><div class="card list">${nBar('mmtr', trA.length, true)}${trow || nNone('mmtr')}</div>` : ''}
+    ${lrow ? `<h2 class="mh">${ic('i-info')}Bot notları<span class="hsum">ajanların kararları</span></h2><div class="card mfeed">${nBar('mmlg', lg.length)}${lrow}</div>` : ''}`;
 }
 async function mmPatch(fn, why) {
     if (!token) {
@@ -325,7 +236,7 @@ function mmBind() {
             }
             const ok = await mmPatch(m => { m.real = on; m.on = true; }, on ? 'Simya gerçek masa açıldı' : 'Simya gerçek masa kapatıldı');
             if (ok) {
-                toast(on ? 'Gerçek masa açıldı: sinyal gelince Simya cüzdanından alır' : 'Gerçek masa kapatıldı: eldeki tokenler satılır');
+                toast(on ? 'Simya masası açıldı: sinyal gelince cüzdandan alır' : 'Simya masası kapatıldı: eldeki tokenler satılır');
                 mmDraw();
             }
             else
@@ -439,7 +350,7 @@ function mmBuy(mint0) {
       <div class="xinfo">
         <div>${ic('i-wallet')}<span>Boşta</span><b>${U(free, 2)}${r ? ' · ' + tl(free * r, 0) : ''}</b></div>
         <div>${ic('i-shield')}<span>Bekçi</span><b>havuz kilidi · yetkiler · ilk 10 cüzdan</b></div>
-        <div>${ic('i-pnl')}<span>Sonrası</span><b>${typeof akOn === 'function' && akOn('simya') ? `Al-kaç · ${akEnd('simya')}` : `${v.ladder_on !== false ? 'kademeli kâr al' : 'kâr al'} · zarar kes ${mmPct(+v.sl_pct || 0)}`}</b></div>
+        <div>${ic('i-pnl')}<span>Sonrası</span><b>${akEnd('simya')}</b></div>
       </div>
       ${why ? `<div class="warn">${ic('i-info')}<div>${why}</div></div>` : ''}
       <p class="hint" style="margin:8px 2px 0">Gerçek parayla piyasa fiyatından alınır (USDT karşılığı SOL ile). Bekçi tuzak görürse alım yapılmaz; sebebi canlı akışta yazar.${held ? ' Eklemeden sonra kademeler yeni ortalama maliyete göre baştan kurulur.' : ' Adla aramada aynı adlı tokenlerden en likit olanı seçilir; emin olmak için adresi yapıştır.'}</p>

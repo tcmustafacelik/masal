@@ -27,7 +27,6 @@ r = js(["trNum"], "['Kasa 35.48 USDT','fiyat etkisi %5.6','28.12 16:30','1,234.5
 chk(r == ["Kasa 35,48 USDT", "fiyat etkisi %5,6", "28.12 16:30", "1.234,50 USDT", "%-3,2", "v1.20 sürüm"], "botun noktalı sayıları Türkçe, tarih bozulmaz")
 
 # ekran
-chk("else if(syHold())st=['amb','i-lock','Yeni alım kapalı'" in A, "yenileyici kapalıyken 'Fırsat kolluyor' yazılmaz")
 chk(".now .st>div{flex:1 1 0;min-width:0}" in CSS, "durum cümlesi karttan taşmaz")
 chk("en.json" not in rd("docs/sw.js").split("const SHELL")[1].split("];")[0], "sözlük yalnız İngilizcede iner")
 chk("Math.max(0,450-" in A, "açılış ekranı veri hazırsa bekletmez")

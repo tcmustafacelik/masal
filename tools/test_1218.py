@@ -141,26 +141,5 @@ with contextlib.redirect_stdout(out):
     chk(mt({"x1": {"mint": "T"}}) == ["buy"] and mt() == [] and "T" in M["positions"], "ekleme hemen satılmaz")
     chk(mt(sec=7300) == ["sell"], "süre eklemeden sayılır")
 
-# 9) ekran: her masa kendi anahtarını okur
-def ekran(d, kod, **ek):
-    now = int(__import__("time").time() * 1000)
-    s = {"updated": now, "settings": {"alkac": {"on": True, "lock_pct": 0, "cap_pct": 70, "d": d}, "gspot": {"on": True}, "lev": {"on": True}, "hisse": {"on": True, "auto": False, "list": ["NVDA"]}, "strategy": "grid", "spot": {"hold": True}},
-         "alkac": {"on": True, "d": d, "rules": alkac.RULES}, "piyasa": {"down": True, "px": 90000, "ma": 95000}, "gyen": {"open": False}, "live_public": {"armed": True}, "strategies": {"live": {}},
-         "levr": {"on": True, "funded": 20, "equity": 20, "positions": [], "need": {"k": [35.5, now, "BTC"]}}, **ek}
-    js = "const h=require(process.argv[1])();h.g.__S=JSON.parse(process.argv[2]);h.g.__els=h.els;h.run('S=__S;draft=JSON.parse(JSON.stringify(S.settings));orig=draft');console.log(JSON.stringify(h.run(process.argv[3])));process.exit()"
-    r = subprocess.run(["node", "-e", js, os.path.join(KOK, "tools", "ekran_dene.cjs"), json.dumps(s), kod], capture_output=True, text=True, timeout=60)
-    return json.loads(r.stdout.strip().split("\n")[-1]) if r.returncode == 0 and r.stdout.strip() else r.stderr[-300:]
-
-
-misafir = "renderGuest();Object.fromEntries([...Object.values(__els).map(e=>e.innerHTML).join('').matchAll(/data-gd=\"(\\w+)\".*?<em class=\"gvb (\\w+)/g)].map(m=>[m[1],m[2]]))"
-a, b, c = (ekran(d, misafir) for d in ({"global": False}, {"spot": False}, {"fut": False}))
-chk((a["spot"], a["gspot"]) == ("on", "wait"), f"misafir: Global eski kuralda bekler {a}")
-chk((b["spot"], b["gspot"]) == ("wait", "on"), f"misafir: Spot eski kuralda bekler {b}")
-chk((c["spot"], c["gspot"]) == ("on", "on"), f"misafir: Futures anahtarı Spot ve Global'i etkilemez {c}")
-oz = "STAB='fut';SUMS['Al-kaç']()"
-chk(ekran({"atilim": False, "ahis": False}, oz).startswith("Bu masada kapalı") and ekran({"atilim": False}, oz) == "Atılım kapalı · Hisse açık" and "%0 kadarı" in ekran({}, oz), "Atılım sekmesi özeti")
-chk(ekran({}, "dnExit({side:'UZUN',entry:100,stop:98.6,tp:102.8}).stop") == 98.6, "Atılım kapat / ekle: borsadaki stop")
-chk(ekran({}, "draft.alkac.r={atilim:{tp:2.5,hold:1.5}};S.settings.alkac.r=draft.alkac.r;LANG='en';akEnd('atilim')") == "kâr %2,5 · zarar %2,2 · en\u00a0çok\u00a01,5\u00a0saat", "sayı biçimi (İngilizceye tx çevirir)")
-
 print(f"{ok} geçti" + (f" · KALDI: {bad}" if bad else ""))
 sys.exit(1 if bad else 0)

@@ -4,7 +4,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from bot import alkac, alkac_trade, haber, settings
+from bot import alkac_trade, haber
 
 ok = 0
 
@@ -26,7 +26,7 @@ for h in range(5):
         short.append((hour - (5 - h) * 3_600_000 + q * 900_000, 100.0, 10.0))
 short[-1] = (short[-1][0], 140.0, 10.0)
 hourly = alkac_trade._hour_rows(short, False, 900_000)
-chk(not alkac_trade._fire_h(hourly, 16, "mom"), "5 saatlik kapanış 16 saatlik kırılım sayılmaz")
+chk(not alkac_trade._fire_h(hourly, 16), "5 saatlik kapanış 16 saatlik kırılım sayılmaz")
 
 long = []
 for h in range(18):
@@ -36,9 +36,9 @@ for h in range(18):
 long[-1] = (long[-1][0], 200.0, 20.0, 200.0)
 hourly = alkac_trade._hour_rows(long, False, 900_000)
 chk(len(hourly) >= 17, f"saatlik kapanış sayısı ({len(hourly)})")
-chk(alkac_trade._fire_h(hourly, 16, "mom"), "saatlik yüksek ve hacimle kırılım ateşlenir")
+chk(alkac_trade._fire_h(hourly, 16), "saatlik yüksek ve hacimle kırılım ateşlenir")
 quiet = [row[:2] + (10.0, row[3]) for row in long]
-chk(not alkac_trade._fire_h(alkac_trade._hour_rows(quiet, False, 900_000), 16, "mom"), "hacim 1,3 kat değilse kırılım yok")
+chk(not alkac_trade._fire_h(alkac_trade._hour_rows(quiet, False, 900_000), 16), "hacim 1,3 kat değilse kırılım yok")
 
 # kapanış dilimi yoksa saat alınmaz
 gap = long[:-1]
@@ -47,7 +47,7 @@ chk(len(alkac_trade._hour_rows(gap, False, 900_000)) == len(hourly) - 1, "eksik 
 # Spot kapanış zamanı da aynı saate iner
 spot_rows = [(t + 900_000, c) for t, c, _, _ in long]
 hs = alkac_trade._hour_rows(spot_rows, True, 900_000, [r[3] for r in long], [r[2] for r in long])
-chk(alkac_trade._fire_h(hs, 16, "mom"), "Spot kapanış zamanı saatlik kırılıma iner")
+chk(alkac_trade._fire_h(hs, 16), "Spot kapanış zamanı saatlik kırılıma iner")
 
 # başarısız alım mumu yakmaz
 alkac_trade._SEEN.clear()
@@ -58,7 +58,6 @@ chk(not alkac_trade._fresh("spot", "ZZZ", 5), "kabul edilen alımdan sonra aynı
 
 # haber yasağı Global alımı keser
 alkac_trade._SEEN.clear()
-alkac.MODE["on"] = True
 haber.MODE = "yasak"
 haber.BANS = {"BBB": (now + 3_600_000, "test", "t")}
 snap = {"bid": {"BBB-USDT": 199}, "ask": {"BBB-USDT": 199.2}, "uni": ["BBB-USDT"], "c": {"BBB-USDT": long}}
@@ -96,7 +95,7 @@ class Live:
         self.bought = 0
     def _can_open(self):
         return True
-    def _lot(self, _n):
+    def _lot(self):
         return 100
     def _room(self, amt):
         return False
@@ -116,23 +115,6 @@ spot_bars = [(t + 900_000, c) for t, c, _, _ in long]
 alkac_trade.spot(live, {"EEE-USDT": spot_bars}, {"alkac": {"on": True, "since": 1}})
 chk(live.bought == 0, "kullanım payı doluyken Spot Al-kaç almaz")
 
-# trend çıkışı Al-kaç'ta çalışmaz
-from bot import run
-live.s["ak"] = True
-live.s["positions"] = {"EEE-USDT": {"trend": True, "lots": [{"qty": 1, "cost": 1, "entry": 1}]}}
-run.trend_sells(live)
-chk("EEE-USDT" in live.s["positions"], "Al-kaç açıkken trend satışı pozisyonu yönetmez")
-
-# Simya iz süren stop Al-kaç'ta satmaz
-from bot import meme
-M = {"positions": {"m": {"entry": 1, "peak": 2, "qty": 1, "cost": 1, "liq0": 100000, "ts": now, "now": 1.2}}, "cash": 0, "seen": {}}
-# doğrudan çıkış koşulu: trail kapalıyken süre dolmadan pozisyon kalır
-cfg = {**meme.DEFAULT, "_alkac": True, "trail_from": 1, "trail_pct": 1, "sl_pct": 50, "tp_pct": 90, "max_hold_h": 48, "ladder_on": False}
-# step ağ ister; kural satırını fonksiyon gibi doğrula
-peak_gain, price, peak = 100, 1.2, 2
-trail = (not cfg.get("_alkac") and peak_gain >= cfg["trail_from"] and price <= peak * (1 - 0.01))
-chk(not trail, "Al-kaç Simya iz süren stopu çalıştırmaz")
-
 # port bildirimi
 class N:
     def __init__(self):
@@ -143,6 +125,6 @@ from bot import port
 st = {"port": {"hold": True, "why": "Al-kaç: açık işlem sınırı doldu", "alkac": True, "told": False}}
 n = N()
 port.tell(st, n)
-chk(n.t == ["Al-kaç sınırı"], f"Al-kaç tutması kendi başlığıyla bildirilir ({n.t})")
+chk(n.t == ["Ortak sınır devrede"], f"Al-kaç tutması kendi başlığıyla bildirilir ({n.t})")
 
 print(f"GEÇTİ {ok}")

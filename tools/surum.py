@@ -23,5 +23,5 @@ subprocess.run(["npm", "run", "build", "--silent"], cwd=root, check=True)  # Typ
 sw = root / "docs/sw.js"
 sw.write_text(re.sub(r"const CACHE = 'masal-[^']*'", f"const CACHE = 'masal-{ver}'", sw.read_text()))
 ix = root / "docs/index.html"  # sayfa her zaman kendi sürümünün kodunu yüklesin
-ix.write_text(re.sub(r'(src|href)="(app|hisse|meme|kurallar|deneme|ofis|hareket)\.js(\?v=[^"]*)?"', lambda m: f'{m.group(1)}="{m.group(2)}.js?v={ver}"', ix.read_text()))
+ix.write_text(re.sub(r'(src|href)="(app|hisse|meme|kurallar|deneme|ofis|ayar|masa|hareket)\.js(\?v=[^"]*)?"', lambda m: f'{m.group(1)}="{m.group(2)}.js?v={ver}"', ix.read_text()))
 print("Sürüm", ver)

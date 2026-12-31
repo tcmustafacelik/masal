@@ -19,24 +19,15 @@ def chk(c, n):
         print("  ✗", n)
 
 
-print("1. Futures varsayılanları")
-chk(settings.DEFAULTS["lev"]["lad_on"] is True, "ayar varsayılanı lad_on açık (1.185.0)")
-chk(settings.DEFAULTS["lev"]["cross_ok"] is False, "ayar varsayılanı cross_ok kapalı")
-chk(config.CROSS_OK is False, "config.CROSS_OK varsayılan kapalı")
-s = settings._merge(settings.DEFAULTS, {"lev": {"lad_on": False, "cross_ok": True}})
-chk(s["lev"]["lad_on"] is False and s["lev"]["cross_ok"] is True, "kullanıcının seçimi ayarı ezmez")
-s2 = settings._merge(settings.DEFAULTS, {})
-chk(s2["lev"]["lad_on"] is True and s2["lev"]["cross_ok"] is False, "eski kayıtta anahtar yoksa yeni varsayılan")
+
 
 print("4. auto_split kapalı ızgara masasına para yazmaz")
 chk(transfer.desk_split(20, False, "split", True) == {"fut": 20.0, "gs": 0.0, "simya": 0.0}, "Global kapalı → hepsi Futures")
 chk(transfer.desk_split(20, True, "split", False) == {"fut": 0.0, "gs": 20.0, "simya": 0.0}, "Futures kapalı → hepsi Global")
 chk(transfer.desk_split(20, False, "split", False) == {"fut": 0.0, "gs": 0.0, "simya": 0.0}, "ikisi kapalı → masaya yazılmaz")
-chk(transfer._desk_live({"gspot": {"on": True, "real": False}}, "gs") is False, "Global real kapalı = canlı değil")
 chk(transfer._desk_live({"gspot": {"on": True, "real": True}}, "gs") is True, "Global real açık = canlı")
 chk(transfer._desk_live({"lev": {"on": True, "hold": True}}, "fut") is False, "Futures hold = canlı değil")
 chk(transfer._desk_live({"lev": {"on": True, "hold": False}}, "fut") is True, "Futures hold yok = canlı")
-chk(transfer._desk_live({"spot": {"hold": True}}, "spot") is False, "Spot yenileyici kapalı")
 # eski çağrı (fut_live varsayılan True) geriye uyumlu
 chk(transfer.desk_split(20, True, "split")["gs"] == 10.0, "eski desk_split çağrısı çalışır")
 
@@ -109,16 +100,6 @@ P0 = port.tick(state0, S0, now=1_700_000_000)
 chk(P0["hold"] is False, "sınır 0 iken fren kapalı")
 chk(settings.DEFAULTS["risk"]["port_day_pct"] == 8 and settings.DEFAULTS["risk"]["port_week_pct"] == 15,
     "portföy freni varsayılanları")
-
-print("8. Ekran: Simya elde tokenler sırası ve masa kartları")
-meme_js = open(os.path.join(os.path.dirname(__file__), "..", "src", "meme.ts"), encoding="utf-8").read()
-i_pos = meme_js.find("Elde tokenler")
-i_tr = meme_js.find("İşlemler")
-i_ag = meme_js.find("Ajanlar<span")
-chk(0 < i_pos < i_tr < i_ag, "Simya: Elde tokenler, İşlemler, Ajanlar sırası duruyor")
-app = open(os.path.join(os.path.dirname(__file__), "..", "src", "app.ts"), encoding="utf-8").read()
-chk("function deskUnits" in app and "Nöbet / Korumalar" in app, "Ajan masası masa birimlerine indi")
-chk("['scan', 'i-eye', 'Gözcü'" not in app, "eski Gözcü boru hattı kartı ajan masasında yok")
 
 print()
 print(f"{ok} geçti, {len(bad)} kaldı")

@@ -152,28 +152,28 @@ with contextlib.redirect_stdout(out):
                 return [{"algoId": f"s{s.n}"}]
             return [{}]
 
-    def spot(trail=True):
+    def spot(tp=None):
         L = LV.LivePortfolio.__new__(LV.LivePortfolio)
-        L.s = {"key": "grid", "cash": 0.0, "positions": {I: {"lots": [{"qty": 1.0, "entry": 4000.0, "entry_q": 100.0, "cost": 4000.0, "ts": 1, "algo": None}]}}, "ak": False, "trades": [], "last_prices": {}, "day": {}}
-        L.armed, L.api, L.log, L.notifier, L.cfg, L.risk = True, P(), [], None, {"stop": .07, "lot_tp": .018, "pos_tp": 0, "trail": trail}, {"stop_loss": .05}
+        L.s = {"key": "grid", "cash": 0.0, "positions": {I: {"lots": [{"qty": 1.0, "entry": 4000.0, "entry_q": 100.0, "cost": 4000.0, "ts": 1, "algo": None}]}}, "trades": [], "last_prices": {}, "day": {}}
+        L.armed, L.api, L.log, L.notifier, L.cfg, L.risk = True, P(), [], None, {"stop": .07, "lot_tp": .018, "pos_tp": 0}, {"stop_loss": .05}
         L._note = lambda ts, m: L.log.append(m)
+        b = okx.BID[I]
+        okx.BID[I] = 90 * 40.0  # önce yedek yere kurulur
         L.reconcile()
+        okx.BID[I] = b
         L.api.log.clear()
-        L.s["ak"] = True
+        L.s["positions"][I]["lots"][0]["tp"] = tp
         return L, L.s["positions"][I]["lots"][0]
     okx.BID[I] = 99.5 * 40
     L, l = spot()
     L.reconcile()
     L.reconcile()
     chk(L.api.log == ["amend-algos"] and L.api.al == {"s1": "98.00"} and l["algo"] == "s1" and yakin(l["sl"], 98.0064 * 40), f"Spot: yerinde taşınır {L.api.log} {L.api.al}")
-    L.s["ak"] = False
-    L.reconcile()
-    chk(L.api.log == ["amend-algos"] * 2 and L.api.al == {"s1": "93.00"} and "ak_sl" not in l and yakin(l["sl"], 3720), "Spot: Al-kaç kapanınca yerinde geri döner")
     ret[0] = RuntimeError("OKX 1/51280: tetik")
-    L.s["ak"] = True
+    L, l = spot()
     L.reconcile()
     L.reconcile()
-    chk(L.api.log == ["amend-algos"] * 3 and L.api.al == {"s1": "93.00"} and yakin(l["sl"], 3720) and l["ak_next"] > time.time() + 200, "Spot: fiyat reddi, eski stop durur, her turda denenmez")
+    chk(L.api.log == ["amend-algos"] and L.api.al == {"s1": "92.00"} and yakin(l["sl"], 3680) and l["ak_next"] > time.time() + 200, "Spot: fiyat reddi, eski stop durur, her turda denenmez")
     ret[0] = "kayıp"
     L, l = spot()
     L.reconcile()
@@ -188,39 +188,20 @@ with contextlib.redirect_stdout(out):
     L.reconcile()
     L.reconcile()
     chk(L.api.log == ["amend-algos"] and l["ak_sl"] == -1, "Spot: yeri okunamadıysa 30 sn beklenir, yeri bilinmiyor yazılır")
-    ret[0], kor[0], l["ak_next"], L.s["ak"] = None, False, 0, False
+    ret[0], kor[0], l["ak_next"] = None, False, 0
     L.reconcile()
-    chk(L.api.al == {"s1": "93.00"} and "ak_sl" not in l, "Spot: o arada Al-kaç kapandıysa stop yine eski yerine döner")
+    chk(L.api.al == {"s1": "98.00"} and l["ak_sl"] > 0, "Spot: 30 sn sonra yeri yeniden doğrulanır")
     ret[0] = RuntimeError("OKX 1/51000: ret")
     L, l = spot()
     L.reconcile()
     chk(L.api.log == ["amend-algos", "cancel-algos", "order-algo"] and L.api.al == {"s2": "98.00"}, "Spot: yerinde olmuyorsa kaldır-koy")
     ret[0] = None
-    L, l = spot(trail=False)
+    L, l = spot(tp=4100.0)
     L.reconcile()
     chk("amend-algos" not in L.api.log and L.api.al == {"s2": "98.00"} and l["tp"] is None, "Spot: kâr al emri de varsa kaldır-koy")
 
-    # 3) ters pozisyon izni masa başına
-    def ayar(izin, **d):
-        config.CROSS_OK = izin
-        alkac.fix({"alkac": {"on": True, "fix": 1, "desk_fix": 1, "d": {**{k: False for k in alkac.DESKS}, **d}}})
-    st = {"denr": {"pos": {"BBB": {"side": -1}, "UZ": {"side": 1}}}}
-    fs = lambda: gspot._fut_short(st)
-    ayar(True)
-    chk(fs() == set(), "izin açık, Al-kaç kapalı: serbest")
-    ayar(True, spot=True, simya=True)
-    chk(fs() == set(), "ilgisiz masanın Al-kaç'ı izni kapatmaz")
-    ayar(True, atilim=True)
-    chk(fs() == {"BBB-USDT"}, "Atılım Al-kaç'ta: yalnız onun kısası engel")
-    ayar(True, **{"global": True})
-    chk(fs() == {"BBB-USDT"}, "Global Al-kaç'ta: hepsi engel")
-    ayar(False)
-    chk(fs() == {"BBB-USDT"}, "izin kapalı: engel")
-    chk(not any(alkac.cross(a, b) for a in alkac.DESKS for b in alkac.DESKS), "izin kapalıyken hiçbir çift serbest değil")
-    src = open(os.path.join(KOK, "bot", "alkac_trade.py"), encoding="utf-8").read()
-    chk("CROSS_OK" not in src, "Al-kaç girişleri izne bakmaz")
-    for f, d in (("deneme.py", 'alkac.cross(AKD, d)'),):
-        chk(d in open(os.path.join(KOK, "bot", f), encoding="utf-8").read(), f)
+    # 3) ters pozisyon: Atılım ve Hisse masasının kısası Global'de alınmaz
+    chk(gspot._fut_short({"denr": {"pos": {"BBB": {"side": -1}, "UZ": {"side": 1}}}, "denh": {"pos": {"CCC": {"side": -1}}}}) == {"BBB-USDT", "CCC-USDT"}, "kısalar engel")
 
     # 4) geciken bildirimler
     giden, dur = [], [None]
@@ -287,11 +268,11 @@ with contextlib.redirect_stdout(out):
 js = open(os.path.join(KOK, "docs", "deneme.js"), encoding="utf-8").read()
 i = js.index("function dnRadNo(")
 fn = js[i:js.index("\n}", i) + 2]
-kod = js[js.index("const DN_HI = "):js.index("const dnSlS")].split("/** Radar")[0].split("const dnCoinLev")[0] + "const DN_LADLEV=10,DN_LV=[1,2,3];let AK=[],CR=true,S;const DN_SP={A:{ct:1,lot:1,min:1,lev:0}},dnSet=()=>({lev:1}),dnR=()=>({equity:1e6,positions:[]}),kmSt=()=>({lev:{cross_ok:CR}}),banAll=()=>[],banKey=x=>x,akOn=d=>AK.includes(d),DNX='k',DN_M={k:{ak:'atilim'}},dnAk=()=>AK.includes('atilim'),hsShut=()=>false;" + fn + """
+kod = js[js.index("const DN_HI = "):js.index("const dnSlS")].split("/** Radar")[0].split("const dnCoinLev")[0] + "const DN_LADLEV=10,DN_LV=[1,2,3];let AK=[],CR=true,S;const DN_SP={A:{ct:1,lot:1,min:1,lev:0}},dnSet=()=>({lev:1}),dnR=()=>({equity:1e6,positions:[]}),kmSt=()=>({}),banAll=()=>[],banKey=x=>x,DNX='k',DN_M={k:{ak:'atilim'}},hsShut=()=>false;" + fn + """
 const x={px:1,atr:.001},f=(ak,cr,s)=>{AK=ak;CR=cr;S=s;return !!dnRadNo('A',-1,x)};const G={gspotr:{positions:[{sym:'A'}]}},T={strategies:{live:{positions:[{sym:'A'}]}}};
 console.log(JSON.stringify([f([],true,G),f(['global'],true,G),f(['spot'],true,G),f(['spot'],true,T),f(['atilim'],true,T),f([],false,T),f(['fut','simya'],true,G)]))"""
 r = subprocess.run(["node", "-e", kod], capture_output=True, text=True)
-chk(r.stdout.strip() == "[false,true,false,true,true,true,false]", f"Atılım ekranı botla aynı kural {r.stdout} {r.stderr[-300:]}")
+chk(r.stdout.strip() == "[true,true,true,true,true,true,true]", f"Atılım ekranı botla aynı kural {r.stdout} {r.stderr[-300:]}")
 
 print(f"{ok} geçti" + (f" · KALDI: {bad}" if bad else ""))
 sys.exit(1 if bad else 0)

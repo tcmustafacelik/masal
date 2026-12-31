@@ -15,7 +15,7 @@ Alım-satım Jupiter Ultra üzerinden (SOL ↔ token). Kurallar:
     kötü yol birkaç kez beklenir, sonra bölünerek veya sınırlı denemeden sonra satılır: pozisyon sonsuza kilitlenmez
   - Toplam zarar freni: max_loss $ > 0 ise o kadar zararda masa durur (açık tokenler satılır); 0 kapalı. Varsayılan 15
   - Deneme masası bir tokeni satınca gerçek masa da satar; satılamayan token her turda yeniden denenir
-  - Kademeli kâr alma (meme.ladder_of): kısmi satış olayları elde kalanın oranıyla gelir; her biri bir kez uygulanır,
+  - Kârda bir kısmı satılır (meme.want_sold): kısmi satış olayları elde kalanın oranıyla gelir; her biri bir kez uygulanır,
     yarım kalan (tp_due) birleştirilip yeniden denenir. "sold" = ilk tutarın satılan yüzdesi (yedek kâr al çift satmasın)
   - Elle alım / ekleme: olaydaki tutar (USDT karşılığı SOL; en çok boş SOL − 0,02), aynı fiyat etkisi sınırı; istek
     kimliği bir kez işlenir (R["mdone"]). Bekçi kontrolleri olay üretilmeden önce meme._manual_apply'da yapılır
@@ -995,53 +995,7 @@ def _sold(p):
     return max(0.0, min(100.0, v))
 
 
-EDGE_V9 = 1797886859  # 1.183.9 yayın zamanı (bts = p["ts"] bundan sonra tutarlı)
-EDGE_FROM = 1798038386  # 1.192.0: Mustafa'nın kararı — bundan önce açılan pozisyonlar kapıda sayılmaz; kapı yeni işlemlerle yine çalışır
-EDGE_DAYS, EDGE_MIN, EDGE_WIN = 14, 10, 0.40  # 1.183.5: son 14 günde en az 10 otomatik satış, kazanma %40 altı ve toplam eksi
-
-
-def _edge_bad(R, now=None):
-    """Simya kazanç kapısı: botun kendi (otomatik) işlemleri son EDGE_DAYS günde toplamda eksi ve kazanma oranı düşükse
-    yeni OTOMATİK giriş durur (elle alım, eldeki tokenlerin kuralları ve satışlar sürer). Eski işlemler pencereden çıktıkça
-    kapı kendiliğinden açılır (deneme sayısı EDGE_MIN'in altına iner). Dönüş: engel metni ya da None."""
-    now = now or time.time()
-    lim = max(now - EDGE_DAYS * 86400, EDGE_FROM) * 1000
-    TR = R.get("trades") or []
-    # 1.183.7: own bayrağı olmayan eski satırlar için: son 45 günde elle katılmış (hand AL) tokenler sayılmaz
-    handm = {t.get("mint") for t in TR if t.get("side") == "AL" and (t.get("hand") or t.get("man"))
-             and (t.get("ts") or 0) >= lim - 31 * 86400 * 1000}
-    # geçiş: pencerede bts'siz (eski) satırı olan token tek pozisyon sayılır (eski kısmi satış + yeni son satış bölünmesin)
-    def skip(t):
-        if t.get("side") != "SAT" or (t.get("ts") or 0) < lim or t.get("hand") or t.get("man") or t.get("own"):
-            return True
-        if t.get("bts") and t["bts"] > 1e12 and t["bts"] < EDGE_FROM * 1000:
-            return True  # EDGE_FROM'dan önce alınmış, sonra satılmış
-        r = str(t.get("reason") or "")
-        return r.startswith(("elle", "toz", "sweep")) or any(w in r for w in ("çekim", "masa kapatıldı"))  # kullanıcının kararı
-    # 1.183.9: bts = pozisyonun açılış zamanı (p["ts"]) yalnız EDGE_V9'dan sonraki satırlarda güvenilir; öncesi (bts yok/None/
-    # buy_ts) "eski" sayılır ve o tokenin pencere içindeki bütün sayılan satışları tek pozisyon olur. 14 gün sonra iz kalmaz.
-    oldm = {t.get("mint") or t.get("sym") for t in TR if not skip(t) and (t.get("ts") or 0) < EDGE_V9 * 1000}
-    pos = {}
-    for t in TR:
-        if skip(t):
-            continue
-        if "own" not in t and (t.get("ts") or 0) < EDGE_V9 * 1000 and t.get("mint") in handm:
-            continue
-        mk = t.get("mint") or t.get("sym")
-        k = (mk, None if mk in oldm else t.get("bts"))  # aynı tokenin ayrı alımları ayrı, kısmi satışlar tek pozisyon
-        pos[k] = pos.get(k, 0.0) + float(t.get("pnl") or 0)
-    n = len(pos)
-    if n < EDGE_MIN:
-        return None
-    tot = sum(pos.values())
-    win = sum(1 for v in pos.values() if v > 0) / n
-    if tot < 0 and win < EDGE_WIN:
-        return (f"son {EDGE_DAYS} günde {n} otomatik işlem toplamda eksi ({config.usdt(tot, True)}, kazanma %{win * 100:.0f}); "
-                "yeni otomatik alım durdu, eski işlemler pencereden çıkınca kendiliğinden açılır")
-    return None
-
-
-FLOW = (("masa durdu", "masa durdu"), ("zaten var", "zaten var"), ("boş SOL", "boş SOL yok"), ("son ", "kazanç kapısı"), ("en fazla", "yer dolu"),
+FLOW = (("masa durdu", "masa durdu"), ("zaten var", "zaten var"), ("boş SOL", "boş SOL yok"), ("en fazla", "yer dolu"),
         ("fiyat etkisi", "fiyat etkisi"), ("alınamadı", "alım olmadı"))  # akış çubuğundaki kısa sebepler (akis.real)
 
 
@@ -1080,20 +1034,11 @@ def _buy(key, R, ev, cfg):
         amt = entry_sol(max(0.0, free), R.get("solpx") or 0, size_pct(R, cfg))  # bekçi küçülttüyse yarım pay
     if not bad and (amt <= 0 or amt * (R.get("solpx") or 0) < MIN_TRADE - 1e-6):
         bad = f"boş SOL 1 USDT'nin altında ({max(0, free):.4f} SOL, ücret payı {RESERVE:g} SOL kalır)"
-    if not bad and not man:
-        eb = None if cfg.get("_alkac") else (_edge_bad(R) or cfg.get("_paper"))
-        if eb:
-            bad = eb
     if not bad and not add and len(R["pos"]) >= cfg["max_pos"]:
         bad = f"en fazla {cfg['max_pos']} token"
     if bad:
         if not man:
             akis.real(R, m, True, bad, FLOW)  # yalnız sayım (bot/akis.py)
-        if bad.startswith("son ") and not man:  # kazanç kapısı ya da deneme kapısı
-            now = time.time()
-            if now - float(R.get("edgew_ts") or 0) < 6 * 3600:
-                return  # kazanç kapısı her sinyalde yazılmaz: 6 saatte bir
-            R["edgew_ts"] = now
         if bad.startswith("boş SOL") and not man:
             # cüzdan boşken her sinyalde aynı engel yazılmasın: 6 saatte bir hatırlatılır (özetteki "para bekliyor" uyarısı zaten durur)
             now = time.time()
@@ -1425,45 +1370,32 @@ def _sync(R, cfg, prices, held_paper, key):
     _hand_adopt(R, cfg, prices, h, sol_prev)
     for m, p in list(R["pos"].items()):  # deneme masası çalışmasa bile en uzun tutma süresi aşılırsa satılır
         try:
-            ak_since = alkac.since(cfg.get("_state"), "simya") * 1000 if cfg.get("_alkac") else 0
+            ak_since = alkac.since(cfg.get("_state"), "simya") * 1000
         except Exception:
             ak_since = 0
-        held_from = max(int(p.get("ts") or 0), int(p.get("hold_ts") or 0), ak_since if cfg.get("_alkac") else 0)
+        held_from = max(int(p.get("ts") or 0), int(p.get("hold_ts") or 0), ak_since)
         if (time.time() * 1000 - held_from > cfg.get("max_hold_h", 4) * 3600_000 + 600_000 and not p.get("hand")
-                and not p.get("part") and (cfg.get("_alkac") or (
-                not (p.get("val") and p.get("cost") and p["val"] > p["cost"] * (1 + cfg.get("trail_from", 30) / 100))))):
-            # yedek süre sınırı yalnız yükselmeyen tokende (ay torbası ve kârdaki token süresiz tutulur)
+                and not p.get("part")):
             p["closing"] = "süre doldu (yedek)"
             held_paper = set(held_paper) - {m}
     miss = [m for m in R["pos"] if not prices.get(m)]
     if miss:
         prices = {**prices, **_jup_prices(miss)}
     v = _value(R, prices)
-    if cfg.get("_alkac"):
-        _ak_rest(R, cfg, prices)
-        held_paper = set(held_paper) - {m for m, p in R["pos"].items() if p.get("closing")}
+    _ak_rest(R, cfg, prices)
+    held_paper = set(held_paper) - {m for m, p in R["pos"].items() if p.get("closing")}
     # yedek çıkış: deneme masası ya da DexScreener çalışmasa da zarar kes / kâr al kendi fiyatıyla uygulanır
     for m, p in list(R["pos"].items()):
         if p.get("ui") and p.get("val") and p.get("cost") and time.time() * 1000 - p["ts"] > 60000:
             g = (p["val"] / p["cost"] - 1) * 100
-            try:
-                from . import meme
-                lad = meme.ladder_of(cfg)
-                tp_part = meme.tp_part_of(cfg)
-            except Exception:
-                lad, tp_part = {"on": False, "be": 15.0}, 50.0
+            tp_part = max(1.0, min(100.0, float(cfg.get("tp_part") or 100)))
             # elle alınan token (hand) deneme masasında yok: bot kuralları doğrudan uygulanır (pay yok); diğerlerinde yedek
             # kurallar sinyal masasının eşiklerinden biraz geç çalışır
-            o5, o20, tag = (0, 0, "") if p.get("hand") else (5, 20, "yedek, ")
-            if lad["on"] and g >= lad["be"] + o5:
-                p["be"] = True  # başa baş stopu (yedekte sinyal masasının eşiğinden 5 puan geç kurulur, 5 puan aşağıda çalışır)
+            o5, tag = (0, "") if p.get("hand") else (5, "yedek, ")
             if g <= -(cfg.get("sl_pct", 15) + o5):
                 p["closing"] = f"zarar kes ({tag}%{g:+.0f})"
                 held_paper = set(held_paper) - {m}
-            elif lad["on"] and p.get("be") and g <= -max(1, o5):
-                p["closing"] = f"başa baş stopu ({tag}%{g:+.0f})"
-                held_paper = set(held_paper) - {m}
-            elif g >= cfg.get("tp_pct", 100) + (min(o5, o20) if cfg.get("_alkac") else o20) and _sold(p) < tp_part - 0.01 and not p.get("tp_due"):
+            elif g >= cfg.get("tp_pct", 100) + o5 and _sold(p) < tp_part - 0.01 and not p.get("tp_due"):
                 # yedek kâr al da kademeli: satılan toplam tp_part'a tamamlanır (kademelerle satılmışsa ikinci kez satılmaz),
                 # kalan ay torbası tutulur (tavan yok)
                 p["tp_due"] = max(0.01, min(1.0, (tp_part - _sold(p)) / (100 - _sold(p))))
@@ -1692,20 +1624,6 @@ def step(state, S, paper_cfg, N=None):
     _W["xfer"] = state.get("xfer")  # elle para çıkışı aranırken Masal'ın kendi aktarımları atlanır
     _base_once(state, R)
     cfg["_held"] = list(M.get("positions") or {})
-    cfg["_paper"] = None
-    try:
-        from . import meme
-        if not cfg.get("_alkac") and meme.paper_gate(M, {**paper_cfg, "min_liq": meme.liq_now(M, paper_cfg, time.time() * 1000)}, time.time() * 1000) and N:
-            why = meme.paper_text(M)
-            N.add("rules", "Simya yeni alımı durdu" if why else "Simya yeni alımı açıldı",
-                  (why + "." if why else ("Test kapısını sen kapattın." if paper_cfg.get("gate") is False else "Denemelerin ortalaması artıya döndü.")) + " Eldeki tokenler kurallarıyla yönetilir.", 4 if why else 3, ["shield"])
-        M.pop("pgerr", None)
-        cfg["_paper"] = None if cfg.get("_alkac") else meme.paper_text(M)
-    except Exception as e:
-        print("Simya deneme kapısı hatası:", e)
-        if paper_cfg.get("gate") is not False and not cfg.get("_alkac"):
-            M["pgerr"] = 1
-            cfg["_paper"] = "son denemeler okunamadı; yeni otomatik alım durdu"  # ölçüm okunamazsa kapalı (Hisse kapısı gibi)
     _W["cfg"] = cfg
     if _W["t"] is None or not _W["t"].is_alive():
         _W["t"] = threading.Thread(target=_loop, daemon=True)
@@ -1887,7 +1805,7 @@ def public(state):
         return None
     sells = [t for t in R["trades"] if t["side"] == "SAT"]
     ppl = config.by_position([{**t, "open": t.get("bts"), "sym": t.get("mint") or t.get("sym")} for t in sells])  # kademeler tek işlem
-    return {"on": R.get("on"), "gate": gate_text(state), "addr": R.get("addr"), "addrs": R.get("addrs") or [], "sol": round(R["sol"], 4), "solpx": R["solpx"], "value": R["value"],
+    return {"on": R.get("on"), "addr": R.get("addr"), "addrs": R.get("addrs") or [], "sol": round(R["sol"], 4), "solpx": R["solpx"], "value": R["value"],
             "start": R["start"], "start_ts": R.get("start_ts") or 0, "pnl": round(R["value"] - R["start"], 2) if R["start"] else 0, "dead": R["dead"], "err": R["err"],
             "sync": R.get("sync"), "positions": [{"mint": m, "sym": p["sym"], "ts": p["ts"], "cost": round(p["cost"], 2),
                                                   "val": p.get("val", 0), "np": not p.get("px"), "why": p["why"], "part": bool(p.get("part")),
@@ -1898,14 +1816,6 @@ def public(state):
             "outs": (R.get("outs") or [])[-3:], "guard": guard_public(state), "base_usd": R.get("base_usd") or 0,
             "dust": sorted(({"ccy": m, "sym": d.get("sym"), "amt": d.get("amt"), "usd": round(float(d.get("usd") or 0), 2)}
                             for m, d in (R.get("dust") or {}).items()), key=lambda x: -x["usd"])[:30]}
-
-
-def gate_text(state):
-    """Yeni otomatik alımı kapatan kapı (gerçek işlemler ya da denemeler); açıksa None."""
-    from . import meme
-    if alkac.live(state, "simya"):
-        return None  # Al-kaç: deneme ve kazanç kapısı yeni alımı kapatmaz; likidite ve tuzak kontrolleri durur
-    return _edge_bad(state.get("memer") or {}) or meme.paper_text(state.get("meme"))
 
 
 def guard_public(state):

@@ -25,18 +25,16 @@ def yakin(a, b, t=1e-6):
 
 
 AK = {"alkac": {"on": True, "d": {}}}
-KAPALI = {"alkac": {"on": True, "d": {"global": False, "spot": False}}}
 alkac.fix({"alkac": {"on": True, "fix": 1, "desk_fix": 1}})
 out = io.StringIO()
 with contextlib.redirect_stdout(out):
     # 1) Global: yer
-    c = {"stop": 0.10, "_state": AK}
+    c = {}
     pos = {"lots": [{"qty": 1.0, "cost": 100.0}, {"qty": 1.0, "cost": 90.0}]}  # ortalama 95
     ak = 95 * (1 - .016) * (1 - .004)
-    eski = 95 * .9 * .99
+    eski = 95 * .92 * .99
     chk(yakin(gspot._guard_want(c, pos, 95.0)[1], ak), "Global: stop Al-kaç yüzdesinin hemen altında, ortalamadan")
     chk(ak < 95 * (1 - .016), "bot kendi yüzdesinde önce satar")
-    chk(yakin(gspot._guard_want({**c, "_state": KAPALI}, pos, 95.0)[1], eski) and yakin(gspot._guard_want({**c, "_state": None}, pos)[1], eski), "Al-kaç kapalı: eski yer")
     chk(len(gspot._guard_want(c, pos, 93.0)) == 3 and len(gspot._guard_want(c, pos, None)) == 3, "fiyat yeni yeri geçmişse / bilinmiyorsa taşınmaz")
     alkac.fix({"alkac": {"on": True, "fix": 1, "desk_fix": 1, "r": {"global": {"sl": 12}, "spot": {"sl": 12}}}})
     chk(yakin(gspot._guard_want(c, pos, 95.0)[1], 95 * .88 * .99), "ekrandaki yüzde geçerli (eski stoptan geniş olsa da), pay en çok %1")
@@ -62,7 +60,6 @@ with contextlib.redirect_stdout(out):
     alkac.fix({"alkac": {"on": True, "fix": 1, "desk_fix": 1, "r": {"global": {"sl": 1.7}}}})
     chk(esit(c, {I: 95.0}) is not None, "0,1 puanlık kural değişikliği de borsaya geçer")
     alkac.fix({"alkac": {"on": True, "fix": 1, "desk_fix": 1}})
-    chk(yakin(esit({**c, "_state": KAPALI}, {I: 95.0})["want"][1], eski), "Al-kaç kapanınca eski yerine döner")
     R["guard"] = {}
     chk(yakin(esit(c, {I: 93.0})["want"][1], eski), "stop yokken fiyat geçmişse eski yer denenir (stopsuz kalmaz)")
 
@@ -162,16 +159,17 @@ with contextlib.redirect_stdout(out):
         L.s, L.armed, L.api, L.log, L.notifier, L.cfg, L.risk = st, True, Api(), [], None, {"stop": .07, "lot_tp": .018, "pos_tp": 0, "trail": False, **(cfg or {})}, {"stop_loss": .05}
         L._note = lambda ts, m: L.log.append(m)
         return L
-    eskiler = lambda L: [tuple(round(x, 6) for x in v) for v in sorted(L.api.a.values())] == [(1.0, 101.8, 93.0), (2.0, round(91 * 1.018, 6), round(91 * .93, 6))]
+    eskiler = lambda L: [(q, tp, round(x, 6)) for q, tp, x in sorted(L.api.a.values())] == [(1.0, None, 92.0), (2.0, None, round(91 * .92, 6))]
     okx.BID[I] = 94 * 40.0
     okx.BID_T["v"] = time.monotonic() + 999
     LV.time = type("Z", (), {"time": time.time, "monotonic": time.monotonic, "sleep": lambda s: None})
     ort = (100 + 182) / 3
     ys = ort * (1 - .016) * (1 - .004)
-    L = spot(False)
+    okx.BID[I] = 80 * 40.0
+    L = spot(True)
     L.reconcile()
-    chk(eskiler(L), "Al-kaç kapalı: kademe başına eski koruma")
-    L.s["ak"] = True
+    chk(eskiler(L), "fiyat Al-kaç yerini geçmişse yedek stop kurulur")
+    okx.BID[I] = 94 * 40.0
     L.reconcile()
     v = list(L.api.a.values())
     chk(len(v) == 2 and all(x[1] is None and yakin(x[2], ys) for x in v), f"Spot: bütün kademelerin stopu ortalamadan Al-kaç yerinde, kademe kâr emri yok {v}")
@@ -181,10 +179,7 @@ with contextlib.redirect_stdout(out):
     L.reconcile()
     chk(L.api.n == n, "yerindeyken ve fiyat inince emir oynamaz")
     okx.BID[I] = 94 * 40.0
-    L.s["ak"] = False
-    L.reconcile()
-    chk(eskiler(L), "Al-kaç kapanınca eski koruma geri gelir")
-    L.s["ak"], okx.BID[I] = True, 92.0 * 40
+    okx.BID[I] = 92.0 * 40
     n = L.api.n
     L.reconcile()
     chk(L.api.n == n and len(L.api.a) == 2, "fiyat yeni yeri geçmişse duran emirler kalır")
@@ -192,9 +187,10 @@ with contextlib.redirect_stdout(out):
     L.reconcile()
     chk(L.api.n == n, "fiyat bilinmiyorsa taşınmaz")
     okx.BID[I] = 94 * 40.0
+    L = spot(True)
     L.api.ret = lambda sl: yakin(sl, ys)
     L.reconcile()
-    chk(len(L.api.a) == 2 and all(l["algo"] for l in L.s["positions"][I]["lots"]), "borsa yeni yeri reddederse eski yer kurulur, kademe stopsuz kalmaz")
+    chk(eskiler(L) and all(l["algo"] for l in L.s["positions"][I]["lots"]), "borsa yeni yeri reddederse yedek yer kurulur, coin stopsuz kalmaz")
     n = L.api.n
     L.reconcile()
     chk(L.api.n == n, "red sonrası her turda yeniden denenmez")
@@ -264,12 +260,6 @@ with contextlib.redirect_stdout(out):
     fiyat[0] = 0
     spot_tur()
     chk(I not in okx.BID, "fiyat okunamazsa eskisi kullanılmaz")
-    L = spot(False)
-    say.clear()
-    run._ak_prices(L)
-    chk(not say, "Al-kaç kapalıyken ek okuma yok")
-    src = open(os.path.join(KOK, "bot", "run.py"), encoding="utf-8").read()
-    chk("_ak_prices(live)\n        if live.s[\"ak\"]:" in src, "turda çağrılır")
     okx.prices_tl = asil
 
     okx.BID["YOK-EUR"], tk, ks = 5.0, okx.tickers, okx.rate
@@ -396,7 +386,7 @@ def ekran(kod):
 
 
 ORTAK = """token='t';let D=%s,put=0;cloudGet=async()=>[J(D),'s'];cloudPut=async o=>{put++;if(put===%d){%s;return{status:409,ok:false}}D=J(o);return{ok:true,status:200}};renderForm=()=>{};render=()=>{};toast=t=>{globalThis.TT=t};
-const ac=()=>{origRaw=J(D);orig=J(D);orig.grid={use_pct:40,...orig.grid};orig.alkac={on:true,fix:1,desk_fix:1,...orig.alkac};draft=J(orig)};const AKS=o=>AK_DESKS.filter(x=>akIn(o,x)).join();"""
+const ac=()=>{origRaw=J(D);orig=J(D);orig.grid={use_pct:40,...orig.grid};orig.alkac={on:true,fix:1,desk_fix:1,...orig.alkac};draft=J(orig)};"""
 ILK = "{alkac:{on:true,fix:1,desk_fix:1},grid:{step_pct:3},risk:{a:1,b:2},l:[1,2],notify:{topic:{enc:1,salt:'a',ct:'b'}}}"
 
 
@@ -404,16 +394,12 @@ def cih(kod, ilk=ILK, cak=0, ara=""):
     return ekran(ORTAK % (ilk, cak, ara) + kod)
 
 
-r = cih("ac();D.alkac.d={spot:false,global:true,fut:true,atilim:true,simya:true};D.risk.b=5;D.l=[9];D.notify.topic={enc:1,salt:'c',ct:'d'};D.yeni=7;akToggle('atilim');draft.risk.a=3;await save_();return [AKS(D),D.risk,D.l,D.notify.topic.ct,D.yeni,D.grid,JSON.stringify(orig)===JSON.stringify(clean(draft))]")
-chk(r == ["global,ahis,simya", {"a": 3, "b": 5}, [9], "d", 7, {"use_pct": 40, "step_pct": 3}, True], f"iki cihazın değişikliği de kalır {r}")
-r = cih("ac();D.alkac.d={spot:false,global:true,fut:true,atilim:true,simya:true};akToggle('spot');akToggle('spot');akToggle('global');await save_();return AKS(D)")
-chk(r == "atilim,ahis,simya", f"dokunulup geri alınan anahtar değişmiş sayılmaz {r}")
-r = cih("ac();for(const x of AK_DESKS)if(x!=='simya')akToggle(x==='global'?'global':x);D.alkac.d={spot:true,global:true,fut:true,atilim:true,simya:false};await save_();return [AKS(D),D.alkac.on]")
-chk(r == ["", False], f"birlikte hepsi kapandıysa mod kapanır {r}")
+r = cih("ac();D.risk.b=5;D.l=[9];D.notify.topic={enc:1,salt:'c',ct:'d'};D.yeni=7;draft.risk.a=3;await save_();return [D.risk,D.l,D.notify.topic.ct,D.yeni,D.grid,JSON.stringify(orig)===JSON.stringify(clean(draft))]")
+chk(r == [{"a": 3, "b": 5}, [9], "d", 7, {"use_pct": 40, "step_pct": 3}, True], f"iki cihazın değişikliği de kalır {r}")
 r = cih("ac();D.risk.a=8;draft.risk.a=3;await save_();return D.risk.a")
 chk(r == 3, "aynı alan iki yerde değiştiyse son kaydeden geçerli")
-r = cih("ac();draft.risk.a=3;await save_();return [D.risk,D.l,AKS(D),put]", cak=1, ara="D.risk.b=6;D.alkac.d={spot:false}")
-chk(r == [{"a": 3, "b": 6}, [1, 2], "global,atilim,ahis,simya", 2], f"çakışmada güncel dosyayla birleşir {r}")
+r = cih("ac();draft.risk.a=3;await save_();return [D.risk,D.l,put]", cak=1, ara="D.risk.b=6")
+chk(r == [{"a": 3, "b": 6}, [1, 2], 2], f"çakışmada güncel dosyayla birleşir {r}")
 r = cih("ac();D.risk.b=5;draft.risk.a=9;const k=J(orig);k.paused=true;await save(k,'x',true);const a=J(D);await save_();return [a.risk,a.paused,D.risk,D.paused]")
 chk(r == [{"a": 1, "b": 5}, True, {"a": 9, "b": 5}, True], f"tek düğme kaydı taslağı da öteki cihazı da bozmaz {r}")
 r = cih("ac();D.alkac.r={fut:{sl:3}};(draft.alkac.r={fut:{tp:5}});await save_();return D.alkac.r")

@@ -495,11 +495,11 @@ def ak_moves(D, R, rule_of, move):
             p.pop(f, None)
         if res is False:
             p["stop"], p["tp"] = old
-            _note(R, "risk", f"{c}: borsadaki zarar durdur / kâr al botun kaydıyla uyuşmuyor; emirlerine dokunulmadı, Al-kaç yüzdesinde satışı bot yapar")
+            _note(R, "risk", f"{c}: borsadaki zarar durdur / kâr al botun kaydıyla uyuşmuyor; emirlerine dokunulmadı, kuralın yüzdesinde satışı bot yapar")
             continue
         if not keep:
             p.pop("trailed", None)  # stop artık kuralın yeri: kullanıcı sonra genişletirse izler
-        _note(R, "info", f"{c}: Al-kaç kuralı uygulandı; borsadaki zarar durdur {st:.6g}, kâr al {tp:.6g} yapıldı")
+        _note(R, "info", f"{c}: yeni kural uygulandı; borsadaki zarar durdur {st:.6g}, kâr al {tp:.6g} yapıldı")
 
 
 def ak_later(p):

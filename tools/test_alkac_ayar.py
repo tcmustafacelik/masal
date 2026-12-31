@@ -15,31 +15,31 @@ def chk(c, n):
 
 
 # 1) kural ayarı
-S = {"alkac": {"on": True, "fix": 1, "r": {"spot": {"tp": 1.5, "look": 8, "sl": None}, "fut": {"look": 6, "hold": 0.5}, "simya": {"tp": 20, "part": 100},
-                                           "hisse": {"tp": "x", "sl": -1, "hold": 999, "look": True}}}}
+S = {"alkac": {"on": True, "fix": 1, "r": {"spot": {"tp": 1.5, "look": 8, "sl": None}, "atilim": {"tp": 5, "hold": 0.5}, "simya": {"tp": 20, "part": 100},
+                                           "global": {"tp": "x", "sl": -1, "hold": 999, "look": True}}}}
 alkac.fix(S)
 r = alkac.rule("spot")
 chk(r["tp"] == 0.015 and r["look"] == 8 and r["sl"] == alkac.RULES["spot"]["sl"], "Spot ayarı uygulanır, boş alan kodda kalır")
-r = alkac.rule("fut")
-chk(r["brk"] == 6 and r["hold_h"] == 0.5, "Futures kırılım ve yarım saat")
+r = alkac.rule("ahis")
+chk(r["tp"] == 0.05 and r["hold_h"] == 0.5, "Hisse, Atılım'da yazılanı izler")
 chk(alkac.rule("simya")["tp_pct"] == 20 and alkac.rule("simya")["tp_part"] == 100, "Simya ayarı")
-chk(alkac.rule("hisse") == alkac.RULES["hisse"], "bozuk / sınır dışı değer kullanılmaz")
+chk(alkac.rule("global") == alkac.RULES["global"], "bozuk / sınır dışı değer kullanılmaz")
 st = {"alkac": {"rules": {"spot": {"tp": 9}}, "since": 1, "base": 0}}
 alkac.tick(st, S)
 chk(st["alkac"]["rules"]["spot"]["tp"] == 0.015, "kayıttaki eski kural değil, geçerli kural yazılır")
-chk(alkac.public(st)["rules"]["fut"]["brk"] == 6, "özet geçerli kuralı yazar")
+chk(alkac.public(st)["rules"]["atilim"]["tp"] == 0.05, "özet geçerli kuralı yazar")
 m = settings._merge(settings.DEFAULTS, {"alkac": S["alkac"]})
-chk(m["alkac"]["r"]["spot"]["tp"] == 1.5 and m["alkac"]["r"]["global"]["tp"] is None, "ayar dosyasından geçer")
-src = open(os.path.join(os.path.dirname(__file__), "..", "src", "app.ts"), encoding="utf-8").read()
+chk(m["alkac"]["r"]["spot"]["tp"] == 1.5 and m["alkac"]["r"]["ahis"]["tp"] is None, "ayar dosyasından geçer")
+src = open(os.path.join(os.path.dirname(__file__), "..", "src", "ayar.ts"), encoding="utf-8").read()
 js = src[src.index("const AK_DEF"):]
 js = js[js.index("= {") + 2:js.index("};") + 1]
-chk(json.loads(re.sub(r"(\w+):", r'"\1":', js)) == {k: v for k, v in alkac.defaults().items() if k not in ("fut", "hisse")}, "ekrandaki varsayılan bottakiyle aynı")
+chk(json.loads(re.sub(r"(\w+):", r'"\1":', js)) == alkac.defaults(), "ekrandaki varsayılan bottakiyle aynı")
 alkac.fix({"alkac": {"on": True, "fix": 1}})
 chk(alkac.rules() == alkac.RULES, "ayar silinince kodun kuralı")
-chk(alkac.maker({"alkac": {"on": True}}) and not alkac.maker({"alkac": {"on": True, "maker": False}}) and not alkac.maker({"alkac": {"on": False}}), "ucuz giriş anahtarı")
+chk(alkac.maker({"alkac": {"on": True}}) and not alkac.maker({"alkac": {"on": True, "maker": False}}), "ucuz giriş anahtarı")
 
 # 2) Simya: yarısı satılır, kalan zirveden döner
-c = {**meme.DEFAULT, "_alkac": True, "tp_pct": 12, "sl_pct": 8, "tp_part": 50, "ladder_on": False}
+c = meme.cfg_of({})
 chk(meme.want_sold(c, 13) == 50, "kârda yarısı")
 chk(meme.stop_of(c, {"entry": 1, "peak": 1.5})[1] == "sl", "satış öncesi iz yok")
 chk(meme.stop_of(c, {"entry": 1, "peak": 1.5, "part": True}) == (38.0, "trail"), "kalan zirveden %8 dönünce")
@@ -153,29 +153,11 @@ chk("iz süren" in P["pos"]["B"].get("closing", ""), "sanal masa görmese de −
 P = {"pos": {"Z": {"ui": 1, "px": 1.0, "part": True, "px_ts": time.time() - 7 * 3600}}}
 MG._ak_rest(P, cfg, {})
 chk(P["pos"]["Z"].get("closing"), "fiyatı kesilen kalan süresiz tutulmaz")
-S = {"alkac": {"on": True, "fix": 1, "r": {"spot": {"tp": 0.5}, "fut": {"tp": 0.5}}}}
+S = {"alkac": {"on": True, "fix": 1, "r": {"spot": {"tp": 0.5}, "atilim": {"tp": 0.5}}}}
 alkac.fix(S)
-chk(alkac.rule("spot")["tp"] == alkac.RULES["spot"]["tp"] and alkac.rule("fut")["tp"] == 0.005, "Spot'ta ücreti karşılamayan hedef kullanılmaz")
+chk(alkac.rule("spot")["tp"] == alkac.RULES["spot"]["tp"] and alkac.rule("atilim")["tp"] == 0.005, "Spot'ta ücreti karşılamayan hedef kullanılmaz")
 lv = deneme._levels({"alkac": {"on": True}}, {"entry": 100, "side": 1, "stop": 99, "tp": 110, "rule": "A"})
-chk(lv["stop"] == 99 and abs(lv["tp"] - 103.5) < 1e-9, "ekranda önce çalışacak stop ve hedef")
-
-# 5) masa başına anahtar (1.218.0)
-S = {"alkac": {"on": True, "fix": 1, "desk_fix": 1, "d": {"spot": False}}}
-alkac.fix(S)
-chk(alkac.on(S) and not alkac.on(S, "spot") and alkac.on(S, "fut") and not alkac.on(desk="spot") and alkac.on(desk="global"), "yalnız kapatılan masa kapanır")
-st = {}
-alkac.tick(st, S)
-chk(not alkac.live(st, "spot") and alkac.live(st, "simya") and alkac.public(st)["d"]["spot"] is False, "tur kaydı masayı yazar")
-st["alkac"]["since"] = 5
-S["alkac"]["d"] = {}
-alkac.tick(st, S)
-chk(alkac.live(st, "spot") and alkac.since(st, "spot") > time.time() - 5 and alkac.since(st, "fut") == 5, "yeniden açılan masada süre o andan sayılır")
-S["alkac"]["d"] = {k: False for k in alkac.DESKS}
-alkac.fix(S)
-chk(not alkac.on(S) and not alkac.on(), "hepsi kapalıysa mod kapalı")
-chk(alkac.on({"alkac": {"on": True, "d": {"fut": "x"}}}, "fut"), "bozuk alan masayı kapatmaz")
-m = settings._merge(settings.DEFAULTS, {"alkac": {"on": True, "d": {"spot": False}}})
-chk(m["alkac"]["d"] == {"spot": False, "global": True, "fut": True, "atilim": True, "ahis": True, "simya": True}, "ayar dosyasından geçer (anahtar)")
+chk(lv["stop"] == 99 and abs(lv["tp"] - 100.5) < 1e-9, "ekranda önce çalışacak stop ve hedef")
 
 # 6) kural değişince borsadaki koruma yenilenir
 sent = []

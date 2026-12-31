@@ -115,12 +115,8 @@ def _is_trend(t):
 def _hisse_syms(state):
     h = state.get("hsec") if isinstance(state.get("hsec"), dict) else {}
     out = set(h.get("all") or [])
-    try:
-        from . import alkac_olc
-        out |= {x.split("-")[0] for x in alkac_olc.HISSE}
-    except Exception:
-        pass
-    return out
+    from . import deneme_h
+    return out | set(deneme_h.COINS)
 
 
 def ingest(state):

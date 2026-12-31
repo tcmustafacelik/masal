@@ -63,9 +63,7 @@ chk(yol(.95, .84, .1).get("sn") == -16.0, f"zarar kes gördüğü fiyattan satar
 chk(yol(.3).get("sn") == -70.0, "ani çöküşte stop fiyatı değil gerçek fiyat")
 chk(yol(1.02, liq=30000).get("sn") == 2.0, "havuz %40'tan çok azalınca satar")
 chk("sn" not in yol(1.02, 1.05) and yol(1.02, 1.05, bit=True)["sn"] == 5.0, "yükselmeyen token süresi dolunca kapanır")
-L = meme.ladder_of(D)
-tepe = 1 + L["be"] / 100 + .001
-chk(abs(yol(tepe, .99, ladder_on=True).get("sn", 99)) < 25 and "s" not in yol(tepe, .99, ladder_on=True), "başa baş stopu çalışır")
+chk(yol(1.2, 1.01).get("sn", 0) > 10 and "sn" not in yol(1.2, 1.15), "yarısı satılınca kalan zirveden dönünce satılır")
 k = yol(1.6, 1.0)
 chk(k.get("sn") is not None and k["sn"] > 0, f"kademeli satışın kârı sayılır {k}")
 ucret = yol(1.0, bit=True, slip_pct=1, fee_pct=.5)["sn"]
@@ -104,7 +102,7 @@ chk(x.get("sn") == -100.0 and x["p6"] == -100.0 and x["l6"] == 0, f"30 dk hiç �
 # uzun tutma: kademe satan token 6. saatte kapanmaz, 48. saatte kapanır
 G2 = yeni(7 * 3600_000)
 x = G2["golge"]["rows"]["x"]
-x["s"].update(part=True, sold=25, qty=.75, got=.35, be=True, peak=1.3)
+x["s"].update(part=True, sold=50, qty=.5, got=.6, peak=1.3)
 meme._golge_mark(G2, pr(1.25), ts, D)
 chk("p6" in x and "s" in x and meme._golge_due(G2, ts) == ["x"], "kademe satan token 6 saatten sonra da izlenir")
 meme._golge_mark(G2, pr(1.25), ts + 42 * 3600_000, D)

@@ -19,7 +19,7 @@ import urllib.request
 from datetime import datetime, timezone
 
 from . import config, okx
-from .engine import Portfolio, avci_mark, book_pnl
+from .engine import Portfolio, book_pnl
 
 
 def quote_of(inst):
@@ -363,6 +363,9 @@ def min_order_try(inst, price):
     return _MIN[inst] * price * 1.03
 
 
+OLD_STOP = 0.08  # yedek stop: ortalama alıştan uzaklık (gspot.OLD_STOP ile aynı)
+
+
 class LivePortfolio(Portfolio):
     """Strateji kararları sanal motorla aynı; alım-satım gerçek emirle yapılır."""
 
@@ -484,7 +487,6 @@ class LivePortfolio(Portfolio):
         pos = self.s["positions"].setdefault(inst, {"lots": [], "peak": avg, "bars": 0})
         lot = {"qty": qty, "entry": avg, "entry_q": avg_q, "cost": spent, "ts": ts, "ordId": o["ordId"]}
         pos["lots"].append(lot)
-        avci_mark(pos, reason, avg)  # trend avcısının açtığı pozisyon işaretlenir (emir akışı değişmez)
         self.s["last_prices"].setdefault(inst, avg)  # mumu henüz gelmemiş coin (elle alım) değeri 0 sayılmasın
         fee_tl = abs(fee) * (avg if o.get("feeCcy") == base else k)  # borsanın kestiği gerçek ücret (TL)
         self.s["trades"].append({"ts": ts, "inst": inst, "side": "AL", "price": avg, "qty": qty,
@@ -618,23 +620,13 @@ class LivePortfolio(Portfolio):
                        "Fonlama hesabından transfer gerekebilir.", 4, ["warning"])
         return False
 
-    def _targets(self, entry):
-        k, c, r = self.s["key"], self.cfg, self.risk
-        if k == "grid":
-            # Toplu kâr al açıkken borsaya kademe başına kâr al emri konmaz (yalnız zarar durdur); kâr, ortalamaya göre bot satar
-            # Toplu kâr al ya da kârı izleyen stop (16) açıkken borsaya kâr al emri konmaz; kâr tarafını bot yönetir,
-            # borsada yalnız zarar durdur durur
-            own = (c.get("pos_tp") or 0) > 0 or c.get("trail", True)
-            return (None if own else entry * (1 + c["lot_tp"])), entry * (1 - c["stop"])
-        if k == "dip":
-            return entry * (1 + c["take_profit"]), entry * (1 - r["stop_loss"])
-        return None, entry * (1 - r["stop_loss"])
+    @staticmethod
+    def _yedek(entry):
+        """Borsa Al-kaç'ın stop yerini kabul etmezse (fiyat çok yakın) konan yedek zarar durdur."""
+        return entry * (1 - OLD_STOP)
 
     def _ak_stop(self, inst):
-        """1.219.0: Al-kaç açıkken borsadaki zarar durdurun yeri: (paritenin kendi fiyatıyla, TL karşılığı). Al-kaç kapalıysa ya da
-        kur bilinmiyorsa None. Bot bütün kademeleri birlikte, TL maliyetinin ortalamasından satar; borsadaki yer de oradan hesaplanır."""
-        if not self.s.get("ak"):
-            return None
+        """1.219.0: borsadaki zarar durdurun yeri: (paritenin kendi fiyatıyla, TL karşılığı). Kur bilinmiyorsa None. Bot bütün kademeleri birlikte, TL maliyetinin ortalamasından satar; borsadaki yer de oradan hesaplanır."""
         lots = (self.s["positions"].get(inst) or {}).get("lots") or []
         q, cost, k = sum(l["qty"] for l in lots), sum(l["cost"] for l in lots), self._kur(inst)
         if q <= 0 or cost <= 0 or not k:
@@ -658,28 +650,22 @@ class LivePortfolio(Portfolio):
         return b / k if b and k else None
 
     def _ak_move(self, inst, lot):
-        """Borsada duran koruma başka yere taşınmalı mı: Al-kaç açıldı, kapandı ya da zarar yüzdesi değişti (kur kayması %0,3'ü
-        geçerse de). Fiyat bilinmiyor ya da yeni yeri geçmişse taşınmaz (eski emir durur, satışı bot yapar)."""
-        if not self.s.get("ak") and not lot.get("ak_sl") or time.time() < (lot.get("ak_next") or 0):
+        """Borsada duran koruma başka yere taşınmalı mı: zarar yüzdesi değişti ya da stop eski yerinde (kur kayması %0,3'ü geçerse de).
+        Fiyat bilinmiyor ya da yeni yeri geçmişse taşınmaz (eski emir durur, satışı bot yapar)."""
+        if time.time() < (lot.get("ak_next") or 0):
             return False
-        px = self._bid_q(inst)
-        if not px:
-            return False
-        if self.s.get("ak"):
-            ak = self._ak_stop(inst)
-            return bool(ak and px > ak[0] * 1.0005 and (not lot.get("ak_sl") or abs(lot["ak_sl"] / ak[0] - 1) > 0.003
-                                                        or abs((lot.get("ak_tl") or 0) / ak[1] - 1) > 0.0005))
-        sl = self._targets(lot.get("entry_q") or lot["entry"])[1]
-        return not sl or px > sl * 1.0005
+        px, ak = self._bid_q(inst), self._ak_stop(inst)
+        return bool(px and ak and px > ak[0] * 1.0005 and (not lot.get("ak_sl") or abs(lot["ak_sl"] / ak[0] - 1) > 0.003
+                                                            or abs((lot.get("ak_tl") or 0) / ak[1] - 1) > 0.0005))
 
     def _yerinde(self, ts, inst, lot):
         """1.220.0: kâr al emri yoksa zarar durdur kaldırılmadan yeni yerine taşınır; coin hiçbir an stopsuz kalmaz.
         True: iş bitti (taşındı ya da eski emir duruyor, sonra yeniden) · False: kaldırıp yeniden kurma yolu denenir."""
         eq_ = lot.get("entry_q") or lot["entry"]
         ak = self._ak_stop(inst)
-        tp, sl = (None, ak[0]) if ak else self._targets(eq_)
-        if tp or lot.get("tp") or not sl or (self.s.get("ak") and not ak):
+        if lot.get("tp") or not ak:
             return False
+        sl = ak[0]
         try:
             if not self.api.amend(inst, lot["algo"], sl):
                 return False
@@ -694,11 +680,7 @@ class LivePortfolio(Portfolio):
             return True
         lot["sl"] = sl * (lot["entry"] / eq_ if eq_ else 1)
         lot.pop("ak_next", None)
-        if ak:
-            lot["ak_sl"], lot["ak_tl"] = ak
-        else:
-            lot.pop("ak_sl", None)
-            lot.pop("ak_tl", None)
+        lot["ak_sl"], lot["ak_tl"] = ak
         print("Spot: borsa stopu yerinde taşındı")
         self._note(ts, f"Borsa stopu taşındı: {inst.split('-')[0]} · zarar durdur {fiyat(lot['sl'])} TL")
         return True
@@ -720,33 +702,32 @@ class LivePortfolio(Portfolio):
             return  # son deneme reddedildi: 10 sn dolmadan yeniden istenmez (her yarım saniyede borsaya gidilmesin)
         try:
             eq_ = lot.get("entry_q") or lot["entry"]  # borsa emri paritenin kendi fiyatıyla kurulur
-            tp, sl = self._targets(eq_)
+            sl = self._yedek(eq_)
             ak = self._ak_stop(inst)
             px = self._bid_q(inst) if ak else None
             if ak and (px is None or px > ak[0] * 1.0005) and time.time() >= (lot.get("ak_next") or 0):
-                # Al-kaç açık: zarar durdur Al-kaç'ın yüzdesinde, kâr satışı botta (kademe kârı emri erken satardı)
+                # zarar durdur Al-kaç'ın yüzdesinde; kâr satışını bot yapar
                 try:
-                    lot["algo"], tp, sl = self._koy(inst, lot, None, ak[0]), None, ak[0]
+                    lot["algo"], sl = self._koy(inst, lot, None, ak[0]), ak[0]
                 except RuntimeError as e:
                     if str(e).startswith("OKX 50") or "51008" in str(e):
                         raise  # sonuç belirsiz (emir konmuş olabilir) ya da coin serbest değil: 10 sn sonra yeniden
                     ak, lot["ak_next"] = None, time.time() + 300  # reddedildi: coin stopsuz kalmasın, eski yer denenir
-                    lot["algo"] = self._koy(inst, lot, tp, sl)
+                    lot["algo"] = self._koy(inst, lot, None, sl)
             else:
                 ak = None
-                lot["algo"] = self._koy(inst, lot, tp, sl)
+                lot["algo"] = self._koy(inst, lot, None, sl)
             if ak:
                 lot["ak_sl"], lot["ak_tl"] = ak
             else:
                 lot.pop("ak_sl", None)
                 lot.pop("ak_tl", None)
             k = lot["entry"] / eq_ if eq_ else 1  # gösterim için TL karşılığı
-            lot["tp"], lot["sl"] = (tp * k if tp else None), (sl * k if sl else None)
+            lot["tp"], lot["sl"] = None, sl * k
             lot.pop("prot_next", None)
             lot.pop("prot_err", None)
             if lot["algo"]:
-                self._note(ts, f"Borsa koruması kuruldu: {inst.split('-')[0]} · "
-                               + (f"kâr al {fiyat(lot['tp'])} TL · " if tp else "") + f"zarar durdur {fiyat(lot['sl'])} TL")
+                self._note(ts, f"Borsa koruması kuruldu: {inst.split('-')[0]} · zarar durdur {fiyat(lot['sl'])} TL")
         except Exception as e:
             lot["algo"] = None
             lot["prot_next"] = time.time() + 10
@@ -1009,9 +990,6 @@ class LivePortfolio(Portfolio):
             if inst not in self.s["positions"] or self._is_unsure(inst):
                 continue  # sonucu doğrulanmamış emri olan coin: önce emir kayda geçer, koruma sonra kurulur
             pos = self.s["positions"][inst]
-            # borsada kâr al emri olmalı mı: toplu kâr al ya da kârı izleyen stop açıkken kâr tarafını bot yönetir
-            # (_targets ile aynı kural; ayrışırsa koruma her kontrolde silinip yeniden kurulur)
-            want_tp = self.s.get("key") != "grid" or not ((self.cfg.get("pos_tp") or 0) > 0 or self.cfg.get("trail", True))
             for lot in list(pos["lots"]):
                 if not lot.get("algo"):
                     self._protect(now, inst, lot)
@@ -1019,15 +997,8 @@ class LivePortfolio(Portfolio):
                 tasi = pending is not None and lot["algo"] in pending and self._ak_move(inst, lot)
                 if tasi and self._yerinde(now, inst, lot):
                     continue
-                hedef = self._targets(lot.get("entry_q") or lot["entry"])[0] if want_tp else None
-                if hedef and lot.get("tp") and lot.get("entry_q"):
-                    hedef *= lot["entry"] / lot["entry_q"]  # lot["tp"] TL karşılığı tutulur
-                if (pending is not None and lot["algo"] in pending
-                        and (tasi
-                             or (self.s.get("key") == "grid" and not self.s.get("ak") and not lot.get("ak_sl")
-                                 and ((lot.get("tp") is not None) != want_tp
-                                      or (want_tp and hedef and lot.get("tp") and abs(lot["tp"] / hedef - 1) > 0.002))))):
-                    # Toplu kâr al açıldı/kapandı, kademe kârı ya da Al-kaç değişti: koruma yeni hedefe göre yeniden kurulur
+                if tasi or (pending is not None and lot["algo"] in pending and lot.get("tp") is not None):
+                    # stop yerinde taşınamadı ya da eskiden kalma kâr al emri var: koruma kaldırılıp yeniden kurulur
                     try:
                         self.cancel_items([(lot["algo"], inst)])
                     except Exception as e:

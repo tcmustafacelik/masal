@@ -1,13 +1,13 @@
 "use strict";
 const OF_STALE = 180000, OF_SYNC = 900000;
-let OF_ON = false, OF_RET = false, OF_OV = false, OF_T = 0, OF_W = 0, OF_Y = 0;
+let OF_ON = false, OF_RET = false, OF_T = 0, OF_W = 0, OF_Y = 0;
 const ofLocked = () => { const L = S?.strategies?.live; return isGuest() || !pw || !L || !!L.locked; };
 const ofSum = (d) => d.bars.reduce((a, v) => a + v, 0);
 const ofAmt = (d) => { const v = ofSum(d); return OV_HIDE ? '••••' : d.tl ? `${v < 0 ? '−' : '+'}${tl(Math.abs(v), 0)}` : sgnU(v); };
 function ofDesks() {
     const s = S, st = kmSt(), L = s.strategies.live, G = liveG(s.gspotr), M = mmR();
-    const P = s.port || {}, PY = s.piyasa, pend = kmK().pend || {}, pn = (a) => (a || []).map((p) => +p.pnl || 0);
-    const all = stopAll() ? ['Hepsini durdur açık', 'Hepsini durdur açık: yeni işlem açılmaz, eldekiler korunur'] : P.hold === true ? (P.alkac ? ['Al-kaç sınırı', `<span>Al-kaç:</span> <span>${escH(portWhy() || 'yeni alım yok')}</span>`] : ['Portföy freni devrede', `<span>Portföy freni:</span> <span>${escH(portWhy() || 'devrede')}</span>`]) : null;
+    const P = s.port || {}, pn = (a) => (a || []).map((p) => +p.pnl || 0);
+    const all = stopAll() ? ['Hepsini durdur açık', 'Hepsini durdur açık: yeni işlem açılmaz, eldekiler korunur'] : P.hold === true ? (P.alkac ? ['Açık işlem sınırı', `<span>${escH(allWhy())}</span>`] : ['Portföy freni devrede', `<span>Portföy freni:</span> <span>${escH(portWhy() || 'devrede')}</span>`]) : null;
     const old = (R) => +R?.sync > 0 && +s.updated - +R.sync > OF_SYNC;
     const o = [];
     const add = (k, n, i, c, v, w, x) => {
@@ -41,20 +41,17 @@ function ofDesks() {
             note += `<br>${x.dead[1]}`;
         if (x.err && !x.dead && s2 !== 'none' && s2 !== 'off')
             note += `<br><span>Uyarı:</span> <span>${escH(trErr(String(x.err)).slice(0, 110))}</span>`;
-        const p = w && pend[w];
-        o.push({ k, n, i, c, v, w, s: s2, ask: !!(p && p.new != null), why, note, bars: s2 === 'none' ? [] : x.pos, tl: !!x.tl, away: s2 === 'rest', tag });
+        o.push({ k, n, i, c, v, w, s: s2, why, note, bars: s2 === 'none' ? [] : x.pos, tl: !!x.tl, away: s2 === 'rest', tag });
     };
-    const mkt = PY?.stale ? ['BTC verisi bekleniyor', 'BTC verisi gelene kadar yeni kademe alınmaz'] : PY?.down ? ['BTC ortalamanın altında', 'BTC 5 günlük ortalamasının altında: yeni kademe alınmaz'] : null;
-    const yen = ['Yenileyici kapalı tutuyor', 'Yenileyicinin testi artıda değil: yeni alım yok, eldekiler kurallarıyla satılır'];
     const az = ['Para yetersiz', 'Masadaki para en küçük alıma yetmiyor'];
     const day = ['Günlük zarar sınırı', 'Günlük zarar sınırı doldu; bugün yeni işlem yok', 'BUGÜN DURDU'];
     add('spot', 'Spot', 'i-coins', 'var(--blue)', 'spot', 'syen', { has: true, tl: true, pos: pn(L.positions), idle: 'OKX TR · alım fırsatı aranıyor',
         dead: L.halted ? ['Acil fren', `<span>Acil fren:</span> <span>${escH(L.halt_reason || 'zarar sınırı')}</span>`, 'ACİL FREN'] : L.blocked_today ? day : null,
-        rest: all || (!L.armed ? ['OKX TR bağlı değil', 'Botta OKX TR anahtarı yok: gerçek alım yapılmaz'] : s.okx?.ok === false ? ['OKX TR bağlantısı yok', 'OKX TR bağlantısı kurulamıyor: yeni alım yok'] : L.paused ? ['Beklemede', 'Masa beklemede: yeni alım yok'] : L.key_wait ? ['Strateji bekliyor', 'Strateji değişikliği bekliyor: yeni alım yok'] : syHold() ? yen : spotEmpty(L) ? ['Masada para yok', 'Masada para yok; hata ya da zarar değil'] : spotLow(L) ? az : (typeof akOn === 'function' && akOn('spot') ? null : mkt)) });
+        rest: all || (!L.armed ? ['OKX TR bağlı değil', 'Botta OKX TR anahtarı yok: gerçek alım yapılmaz'] : s.okx?.ok === false ? ['OKX TR bağlantısı yok', 'OKX TR bağlantısı kurulamıyor: yeni alım yok'] : L.paused ? ['Beklemede', 'Masa beklemede: yeni alım yok'] : (spotEmpty(L) ? ['Masada para yok', 'Masada para yok; hata ya da zarar değil'] : spotLow(L) ? az : null)) });
     const gs = st.gspot || {}, g0 = !!G && !(G.positions || []).length;
     add('gspot', 'Global', 'i-globe', 'var(--teal)', 'gspot', 'gyen', { has: !!G, off: gs.on === false, pos: pn(G?.positions), idle: 'OKX Global spot · alım fırsatı aranıyor', err: G?.err,
         dead: G?.halt ? ['Zarar sınırında durdu', `<span>Yeni alım durdu:</span> <span>${escH(G.halt)}</span>`] : null,
-        rest: all || (st.paused ? ['Beklemede', 'Masa beklemede: yeni alım yok'] : gyHold() ? yen : g0 && gReal(G) < 0.5 ? ['Masada para yok', 'Masada para yok; hata ya da zarar değil'] : g0 && gReal(G) < 5 ? az : (typeof akOn === 'function' && akOn('global') ? null : mkt)) });
+        rest: all || (st.paused ? ['Beklemede', 'Masa beklemede: yeni alım yok'] : (g0 && gReal(G) < 0.5 ? ['Masada para yok', 'Masada para yok; hata ya da zarar değil'] : g0 && gReal(G) < 5 ? az : null)) });
     for (const q of ['k', 'h']) {
         const m = DN_M[q], D = dnR(q), [dt0] = dnSt(q), dd = dnSet(q);
         add(m.net, m.nm, q === 'h' ? 'i-trend' : 'i-flag', q === 'h' ? 'var(--plum)' : 'var(--gold)', m.v, '', { has: !!D || !dd.on, off: dt0 === 'KAPALI' || dt0 === 'KAPANIYOR', offWhy: dt0 === 'KAPANIYOR' ? ['Kapanıyor', 'İşlemler kapanıyor, kalan para Global Fon hesabına dönüyor'] : undefined, old: !!dd.on && old(D), pos: pn(D?.positions), idle: 'Ayrı bütçe · sinyal aranıyor', err: D?.err,
@@ -64,7 +61,7 @@ function ofDesks() {
     const mv = mmSet(), ms = mmState(), mr = !!M && !!mv.on && !!mv.real;
     add('simya', 'Simya', 'i-bolt', 'var(--coral)', 'meme', 'smy', { has: !!M, off: !mv.on || !mv.real, old: mr && old(M), pos: (M?.positions || []).map((p) => p.pnl != null ? +p.pnl || 0 : mmPl(p)), idle: 'Solana · yeni token aranıyor', err: M?.err,
         dead: M?.dead && mv.on ? ['Zarar sınırında durdu', `<span>Durdu:</span> <span>${escH(M.dead)}</span>`] : null,
-        rest: all || (ms[2] ? null : typeof M?.gate === 'string' && M.gate ? ['Test kapısı kapalı', OV_HIDE && /USDT/.test(String(ms[1])) ? 'Test kapısı kapalı: yeni otomatik alım yok' : escH(String(ms[1]))] : [escH(ms[0]), OV_HIDE && /\d USDT/.test(String(ms[1]).replace(/\u00a0/g, ' ')) ? 'Cüzdandaki para işlem için yetmiyor' : escH(String(ms[1]))]) });
+        rest: all || (ms[2] ? null : [escH(ms[0]), OV_HIDE && /\d USDT/.test(String(ms[1]).replace(/\u00a0/g, ' ')) ? 'Cüzdandaki para işlem için yetmiyor' : escH(String(ms[1]))]) });
     return o;
 }
 const ofP = (x, y, z = 0) => [x - y, (x + y) / 2 - z];
@@ -98,7 +95,7 @@ const ofSit = (c) => `<g class="ofp" style="--c:${c}"><path class="oto" d="M-81 
 function ofDesk(d) {
     const lit = d.s === 'run' || d.s === 'open' || d.s === 'rest', wood = 'color-mix(in srgb,var(--gold) 26%,var(--surface))', met = 'color-mix(in srgb,var(--zero) 80%,var(--surface))';
     const pc = d.s === 'off' || d.s === 'none' ? 'color-mix(in srgb,var(--zero) 60%,var(--surface))' : `color-mix(in srgb,${d.c} 42%,var(--surface))`;
-    const [mx, my] = ofP(-34, -8, 114), man = d.ask ? 'ask' : d.away || d.s === 'off' || d.s === 'none' ? '' : 'sit';
+    const [mx, my] = ofP(-34, -8, 114), man = d.away || d.s === 'off' || d.s === 'none' ? '' : 'sit';
     const [sx, sy] = ofP(-22, 77, 72);
     return `<g class="ofd o-${d.s}${d.tag === 'BUGÜN DURDU' ? ' o-day' : ''}${lit ? ' lit' : ''}">${ofBox(-80, -48, 0, 158, 5, 74, pc)}${ofBox(-85, -48, 0, 5, 92, 74, pc)}
     ${ofBox(-68, -32, 0, 6, 64, 42, wood)}${ofBox(28, -30, 0, 40, 60, 42, met)}<path class="odr" d="M${ofP(31, 30, 28).join(' ')}L${ofP(65, 30, 28).join(' ')}M${ofP(31, 30, 14).join(' ')}L${ofP(65, 30, 14).join(' ')}"/>
@@ -109,7 +106,7 @@ function ofDesk(d) {
     <g transform="translate(${ofP(62, -22, 47).join(',')})"><ellipse class="olb" cx="0" cy="0" rx="9" ry="4.5"/><path class="ols" d="M0 0L6 -30L-10 -46"/><path class="olh" d="M-20 -42L-6 -53L0 -44L-14 -33Z"/></g>
     <g class="ofc"><ellipse class="osh" cx="-64" cy="33" rx="27" ry="12"/><path class="ols" d="M-64 30V8"/>${ofBox(-20, 43, 24, 32, 32, 6, 'var(--ofm)')}</g>
     ${man === 'sit' ? ofSit(d.c) : ''}<g class="ofc" transform="matrix(1,.5,0,1,${sx},${sy})"><rect class="och" width="32" height="38" rx="7"/></g>
-    ${man === 'ask' ? `<g transform="translate(-112,30)">${ofStand(d.c, true)}<g class="oqm"><rect x="-13" y="-146" width="26" height="26" rx="8"/><text x="0" y="-127" text-anchor="middle">?</text></g></g>` : ''}${d.s === 'stop' ? '<g class="oal"><path class="osw" d="M-30 -140L-13 -110H-47Z"/><path class="osx" d="M-30 -130V-122M-30 -116.5V-116"/></g>' : ''}</g>`;
+    ${false ? `<g transform="translate(-112,30)">${ofStand(d.c, true)}<g class="oqm"><rect x="-13" y="-146" width="26" height="26" rx="8"/><text x="0" y="-127" text-anchor="middle">?</text></g></g>` : ''}${d.s === 'stop' ? '<g class="oal"><path class="osw" d="M-30 -140L-13 -110H-47Z"/><path class="osx" d="M-30 -130V-122M-30 -116.5V-116"/></g>' : ''}</g>`;
 }
 const ofClock = () => { const t = new Date(), m = t.getMinutes(), h = (t.getHours() % 12) * 30 + m / 2; return `<circle class="ock" r="17"/><path class="och2" d="M0 0V-9" transform="rotate(${h})"/><path class="och2" d="M0 0V-13" transform="rotate(${m * 6})"/>`; };
 function ofScene(D, wide, stale, alarm) {
@@ -126,11 +123,11 @@ function ofScene(D, wide, stale, alarm) {
     const bar = ofBox(-60, -20, 0, 120, 40, 56, 'color-mix(in srgb,var(--gold) 26%,var(--surface))') + ofBox(-40, -12, 56, 34, 24, 34, 'var(--ofm)') + ofBox(14, -8, 56, 10, 10, 12, 'var(--surface)') + ofBox(32, -4, 56, 10, 10, 12, 'var(--surface)');
     const lounge = wide ? `${bx(1002, 540, ofPlate(-98, -98, 196, 196, 'oru'))}${bx(1104, 238, bar)}${bx(906, 238, sofa)}${ofPlant(1008, 262)}${ofPlant(1164, 372)}`
         : `<path class="oru" d="M360 ${deskH + 6}L712 ${deskH + 134}L360 ${deskH + 258}L8 ${deskH + 134}Z"/>${bx(206, deskH + 104, sofa)}${bx(520, deskH + 116, bar)}${ofPlant(360, deskH + 78)}`;
-    const out = D.filter(d => d.away && !d.ask).map(d => { const [x, y] = spot(D.indexOf(d)); return [d, x, y]; });
+    const out = D.filter(d => d.away).map(d => { const [x, y] = spot(D.indexOf(d)); return [d, x, y]; });
     const art = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs><pattern id="ofFl" width="88" height="44" patternUnits="userSpaceOnUse"><path class="oft" d="M0 22L44 0L88 22L44 44Z"/></pattern></defs><rect class="off0" width="${W}" height="${H}"/><rect width="${W}" height="${H}" fill="url(#ofFl)"/>${wall}
     ${D.map((d, i) => `<g transform="translate(${at(i).join(',')})">${ofDesk(d)}</g>`).join('')}${wide ? '' : ofPlant(360, 420) + ofPlant(360, 746)}${lounge}
     ${out.slice().sort((a, b) => a[2] - b[2]).map(([d, x, y]) => `<g transform="translate(${x},${y})">${ofStand(d.c, false)}</g>`).join('')}</svg>`;
-    const lab = (d) => `<span class="ofn"><i style="background:${d.s === 'off' || d.s === 'none' ? 'var(--zero)' : d.c}"></i><b>${d.n}</b></span>${d.bars.length ? `<span class="ofx"><span>${d.bars.length} işlem</span> <b class="${cls(d.tl ? ofSum(d) : zc(ofSum(d)))}">${ofAmt(d)}</b></span>` : d.s === 'run' ? '<span class="ofx">Sinyal arıyor</span>' : ''}${d.ask ? '<span class="ofx am">Kararını bekliyor</span>' : ''}${d.why && !(d.ask && d.bars.length) ? `<span class="ofx${d.s === 'stop' ? ' dn' : ''}">${d.why}</span>` : ''}`;
+    const lab = (d) => `<span class="ofn"><i style="background:${d.s === 'off' || d.s === 'none' ? 'var(--zero)' : d.c}"></i><b>${d.n}</b></span>${d.bars.length ? `<span class="ofx"><span>${d.bars.length} işlem</span> <b class="${cls(d.tl ? ofSum(d) : zc(ofSum(d)))}">${ofAmt(d)}</b></span>` : d.s === 'run' ? '<span class="ofx">Sinyal arıyor</span>' : ''}${d.why ? `<span class="ofx${d.s === 'stop' ? ' dn' : ''}">${d.why}</span>` : ''}`;
     const btn = D.map((d, i) => { const [x, y] = at(i); return `<button type="button" class="ofb" data-of="${d.k}" style="left:${pc(x - cw / 2, W)};top:${pc(y - 150, H)};width:${pc(cw, W)};height:${pc(rh, H)}" aria-label="${d.n} masasını aç"><span class="ofw">${lab(d)}</span></button>`; }).join('');
     const tag = out.map(([d, x, y]) => `<button type="button" class="ofg" data-of="${d.k}" style="left:${pc(x - 58, W)};top:${pc(y - 112, H)};width:${pc(116, W)};height:${pc(wide ? 164 : 160, H)}"><span>${d.n}</span></button>`).join('');
     return `<div class="ofs${wide ? ' ofwd' : ''}${stale ? ' ofz' : ''}${alarm ? ' ofal' : ''}">${art}${btn}${tag}</div>`;
@@ -138,16 +135,15 @@ function ofScene(D, wide, stale, alarm) {
 const OF_TX = { run: ['ÇALIŞIYOR', 'ok'], open: ['İŞLEMDE', 'ok'], rest: ['MOLADA', 'wn'], stop: ['DURDU', 'bad'], off: ['KAPALI', 'mu'], none: ['VERİ YOK', 'mu'] };
 function ofList(D, stale) {
     return `<div class="card ofl${stale ? ' old' : ''}">${D.map(d => {
-        const [t, c] = d.why === 'Veri eski' ? ['VERİ ESKİ', 'mu'] : d.ask && d.s !== 'stop' ? ['KARAR BEKLİYOR', 'wn'] : d.tag ? [d.tag, d.tag === 'BUGÜN DURDU' ? 'wn' : 'bad'] : OF_TX[d.s];
-        return `<div class="ofr1"><button type="button" class="ofq" data-of="${d.k}"><span class="ofi" style="--dc:${d.c}">${ic(d.i)}</span><span class="oft1"><b>${d.n}</b><small>${d.note}</small>${d.bars.length ? `<small class="ofm"><span>${d.bars.length} açık işlem</span> · <b class="${cls(d.tl ? ofSum(d) : zc(ofSum(d)))}">${ofAmt(d)}</b></small>` : ''}</span><em class="${c}">${t}</em></button>${d.ask ? `<button type="button" class="btn ofk" data-of="kural">${ic('i-rules')}Kurallar'da öneriyi gör</button>` : ''}</div>`;
+        const [t, c] = d.why === 'Veri eski' ? ['VERİ ESKİ', 'mu'] : d.tag ? [d.tag, d.tag === 'BUGÜN DURDU' ? 'wn' : 'bad'] : OF_TX[d.s];
+        return `<div class="ofr1"><button type="button" class="ofq" data-of="${d.k}"><span class="ofi" style="--dc:${d.c}">${ic(d.i)}</span><span class="oft1"><b>${d.n}</b><small>${d.note}</small>${d.bars.length ? `<small class="ofm"><span>${d.bars.length} açık işlem</span> · <b class="${cls(d.tl ? ofSum(d) : zc(ofSum(d)))}">${ofAmt(d)}</b></small>` : ''}</span><em class="${c}">${t}</em></button></div>`;
     }).join('')}</div>`;
 }
-function ofExtra(D) {
-    const H = S.haber, L = S.strategies.live, G = S.gspotr, b = H?.bans || [], can = (k) => D.some(d => d.k === k && (d.s === 'run' || d.s === 'open')), t0 = !!L?.trend?.on || !!G?.trend?.on, ts = !!L?.trend?.on && can('spot') && !akOn('spot'), tg = !!G?.trend?.on && can('gspot') && !akOn('global');
+function ofExtra() {
+    const H = S.haber, b = H?.bans || [];
     const nh = !H ? 'Veri yok' : H.err ? 'Duyurular okunamadı; eldeki yasaklar sürer' : b.length ? `<span>${b.slice(0, 6).map(x => escH(x?.sym)).join(', ')}</span><span>${H.mode === 'uyari' ? ': yalnız uyarı' : ': 24 saat yeni alım yok'}</span>${b.length > 6 ? ` <span>ve ${b.length - 6} coin daha</span>` : ''}` : 'Kötü haberli coin yok';
-    const nt = akOn('spot') && akOn('global') ? 'Al-kaç açık: trend avcısı yeni alım açmaz' : t0 && !ts && !tg ? 'Testi artıda ama masalar yeni alıma kapalı' : !t0 ? 'Geçmiş testi artıda değil ya da kapalı: alım yapmıyor' : ts && tg ? 'Spot ve Global masalarında açık' : ts ? 'Yalnız Spot masasında açık' : 'Yalnız Global masasında açık';
     const row = (i, n, t, e, c) => `<div class="ofr1"><div class="ofq"><span class="ofi" style="--dc:var(--muted)">${ic(i)}</span><span class="oft1"><b>${n}</b><small>${t}</small></span><em class="${c}">${e}</em></div></div>`;
-    return `<h2 class="mh">${ic('i-shield')}Ortak bekçiler</h2><div class="card ofl">${row('i-info', 'Haber yasağı', nh, !H ? 'VERİ YOK' : b.length ? 'VAR' : H.err ? 'OKUNAMADI' : 'SAKİN', !H ? 'mu' : b.length || H.err ? 'wn' : 'ok')}${row('i-trend', 'Trend avcısı', nt, ts || tg ? 'AÇIK' : t0 ? 'BEKLİYOR' : 'KAPALI', ts || tg ? 'ok' : t0 ? 'wn' : 'mu')}</div>`;
+    return `<h2 class="mh">${ic('i-shield')}Ortak bekçiler</h2><div class="card ofl">${row('i-info', 'Haber yasağı', nh, !H ? 'VERİ YOK' : b.length ? 'VAR' : H.err ? 'OKUNAMADI' : 'SAKİN', !H ? 'mu' : b.length || H.err ? 'wn' : 'ok')}</div>`;
 }
 function ofDraw() {
     const box = document.getElementById('ofisBody');
@@ -164,13 +160,13 @@ function ofDraw() {
     const wide = (OF_W = box.clientWidth || OF_W) >= 620, stale = !(+S.updated > 0) || Date.now() - +S.updated > OF_STALE, P = S.port || {}, stop = stopAll(), hold = !stop && P.hold === true, D = ofDesks();
     const say = (c, i, b, t) => `<div class="alert ${c}">${ic(i)}<div><b>${b}</b> <span>${t}</span></div></div>`;
     morph(box, `${stale ? say('amb', 'i-clock', 'Veri eski.', +S.updated > 0 ? `Bot sessiz, son kayıt ${ago(S.updated)}. Ofis son bilinen durumu gösteriyor.` : 'Bot henüz çalışmadı.') : ''}${stop ? say('red', 'i-stop', 'Hepsini durdur açık.', 'Hiçbir masa yeni işlem açmaz; eldekiler korunur.') : hold ? say('red', 'i-shield', 'Portföy freni devrede.', escH(portWhy() || 'Yeni işlem açılmaz; eldekiler korunur.')) : ''}
-    ${ofScene(D, wide, stale, stop || hold)}<h2 class="mh">${ic('i-list')}Masaların durumu<span class="hsum">${stale ? 'son bilinen' : 'dokun, aç'}</span></h2>${ofList(D, stale)}${ofExtra(D)}`);
+    ${ofScene(D, wide, stale, stop || hold)}<h2 class="mh">${ic('i-list')}Masaların durumu<span class="hsum">${stale ? 'son bilinen' : 'dokun, aç'}</span></h2>${ofList(D, stale)}${ofExtra()}`);
 }
 const ofEntry = () => ofLocked() ? '' : `<button type="button" class="card dnin ofin" data-of="open"><span class="kmi" style="--kc:var(--acc)">${ic('i-desktop')}</span><span class="dnt"><b>Canlı Ofis</b><small>Masaların şu an ne yaptığını izle</small></span>${ic('i-chev')}</button>`;
 function ofClear() { const b = document.getElementById('ofisBody'); b.innerHTML = ''; b._m = null; }
 function showOfis(on) {
     OF_ON = on;
-    OF_RET = OF_OV = false;
+    OF_RET = false;
     overlayView(on);
     mainShow(on);
     document.getElementById('ofisv').hidden = !on;
@@ -204,16 +200,13 @@ function ofGo(k) {
     clearInterval(OF_T);
     document.getElementById('ofisv').hidden = true;
     ofClear();
-    if (k === 'kural')
-        showKural(true);
-    else {
+    {
         VIEW = { spot: 'spot', gspot: 'gspot', atilim: 'fut', ahis: 'viop', simya: 'meme' }[k] || 'home';
         document.querySelector('header').hidden = false;
         overlayView(false);
         mainShow(false);
     }
     OF_RET = true;
-    OF_OV = k === 'kural';
     ofBar();
     navSave();
 }

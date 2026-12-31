@@ -34,7 +34,7 @@ ok(o[0] == [-65, -9, 2, 0.25, -39, 0.5, -1.75], f"defterli toplamlar: {o[0]}")
 ok(o[1] == [0, -9, 0.5, -1.25, 1, 0.5, -1.75], f"defter yokken masanın listesi: {o[1]}")
 ok(all(v is None for v in o[2]), f"veri yoksa boş: {o[2]}")
 ok(not re.search(r"R2\.pnl|MR\.pnl|\+GS\.pnl|fpS\[0\]=|liveEquity\(sp\)-spotBase\(sp\)", app), "ekran kendi toplamını hesaplıyor (deskNet kullan)")
-ok(app.count("deskNet(") >= 12 and "deskNet('simya')" in mm, "ekranlar deskNet kullanmıyor")
+ok(app.count("deskNet(") >= 6 and "deskNet('spot')" in rd('src/masa.ts') and "deskNet('simya')" in mm, "ekranlar deskNet kullanmıyor")
 ok("tarihinden beri" not in app and "since: R.start" not in app, "Simya toplamı sıfırlama tarihinden sayılıyor")
 ok("Masada 16 TL" not in rd("tools/en_src.py"), "çeviri örneğinde gerçek bakiye")
 # 1.210.1: defter (bot) — kurgu rakamlar

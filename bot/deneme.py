@@ -55,7 +55,8 @@ TITLE = "Atılım"
 # Aynı kod ikinci masayı da çalıştırır (bot/deneme_h.py: Atılım · Hisse). Masaya özel adlar yalnız bunlardır:
 KEY = "denr"           # durum kaydı
 SET = "deneme"         # ayar kutusu ve elle komutların masa adı
-AKD = "atilim"         # Al-kaç kuralı ve anahtarı
+AKD = "atilim"         # Al-kaç kuralı
+AK = True              # çıkış her zaman Al-kaç kuralıyla; False yalnız testlerde (4 ATR'lik ilk tanımın sınanması)
 MVP = "dn"             # para aktarımının kimlik öneki
 STOCK = False          # hisse: ABD borsası kapalıyken (hafta sonu / tatil) ve bölünme çevresinde yeni işlem açılmaz
 CA_PRE, CA_OUT, CA_POST = 24 * 3600, 2 * 3600, 30 * 3600  # sn: bölünmeden önce giriş yok · açık işlem kapanır · sonra eski düzeydeki mumlar çıkana kadar giriş yok
@@ -1097,7 +1098,7 @@ def _add_pending(D, R, c):
         p.pop("add_from", None)
         try:
             from . import alkac
-            if alkac.on(desk=AKD) and c in R["pos"]:
+            if c in R["pos"]:
                 q = R["pos"][c]
                 rr = alkac.rule(AKD)
                 q["stop"] = q["entry"] * (1 - q["side"] * lad_sl(q.get("lev"), rr["sl"]))
@@ -1105,7 +1106,7 @@ def _add_pending(D, R, c):
                 q.pop("trailed", None)
                 D.protect(c, q["side"], q["stop"], q["tp"])
         except Exception as e:
-            R["err"] = f"{c} ekleme sonrası Al-kaç koruması kurulamadı: {e}"[:200]
+            R["err"] = f"{c} ekleme sonrası koruma kurulamadı: {e}"[:200]
 
 
 def _cmds(D, R, cfg, live):
@@ -1319,22 +1320,13 @@ def step(state, S, N=None):
     from . import port
     G = state.get("gspotr") if isinstance(state.get("gspotr"), dict) else {}
     cfg["hold"] = port.why(state) or "portföy düşüş freni" if port.hold(state) or port.stopped(state) or (S or {}).get("stop_all") is True else "bütçe bu kaldıraç için az" if cfg.get("low") else ""
-    try:
-        from . import alkac
-        if alkac.on(S, AKD):
-            rr = alkac.rule(AKD, state)
-            cfg["ak"], cfg["ak_tp"], cfg["ak_sl"], cfg["ak_hold"] = True, rr["tp"], rr["sl"], rr["hold_h"]
-            cfg["maker"] = alkac.maker(S, AKD)
-            cfg["ak_since"] = alkac.since(state, AKD)
-    except Exception as e:
-        print(f"Al-kaç {TITLE}:", e)
-        if isinstance(S, dict) and isinstance(S.get("alkac"), dict) and S["alkac"].get("on") is True and alkac.flags(S)[AKD]:
-            rr = {"tp": 0.035, "sl": 0.022, "hold_h": 16}
-            cfg["ak"], cfg["ak_tp"], cfg["ak_sl"], cfg["ak_hold"] = True, rr["tp"], rr["sl"], rr["hold_h"]
-            cfg["hold"] = cfg.get("hold") or "Al-kaç ayarı okunamadı"
     from . import alkac
+    rr = alkac.rule(AKD)
+    cfg["ak"], cfg["ak_tp"], cfg["ak_sl"], cfg["ak_hold"] = AK, rr["tp"], rr["sl"], rr["hold_h"]
+    cfg["maker"] = alkac.maker(S)
+    cfg["ak_since"] = alkac.since(state, AKD)
     tr = ((state.get("live") or {}).get("positions") or {}) if isinstance(state.get("live"), dict) else {}
-    cfg["spot"] = tuple({i.split("-")[0] for q, d in ((G.get("positions") or {}, "global"), (tr, "spot")) if not alkac.cross(AKD, d) for i in q})
+    cfg["spot"] = tuple({i.split("-")[0] for q in (G.get("positions") or {}, tr) for i in q})
     _W["cfg"] = cfg
     if STOCK:
         from . import bolunme
@@ -1403,10 +1395,10 @@ def resume():
 
 
 def _levels(state, p):
-    """Ekrandaki zarar durdur ve hedef. Al-kaç açıkken kuralın yeri ile borsada kurulu olanın fiyata yakın olanı: kural sonradan
+    """Ekrandaki zarar durdur ve hedef: kuralın yeri ile borsada kurulu olanın fiyata yakın olanı: kural sonradan
     değişse de açık işlemde önce çalışacak olan yazılır."""
     from . import alkac
-    if not alkac.live(state, AKD) or not p.get("entry"):
+    if not p.get("entry"):
         return {"stop": p["stop"], "tp": p["tp"] if p["rule"] != "A" else None}
     r, sd, e = alkac.rule(AKD), p["side"], p["entry"]
     sl = lad_sl(p.get("lev"), r["sl"])

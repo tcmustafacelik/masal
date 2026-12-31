@@ -197,6 +197,7 @@ class _Th:
     def is_alive(s): return True
 
 
+T.AK = False  # ilk tanım: 4 ATR stop, 8 ATR hedef
 T.threading = type("t", (), {"Thread": _Th})
 
 
@@ -207,7 +208,7 @@ def fresh(fund=100.0, trade=0.0, on=True, **kw):
     T.FREE["v"] = 0.0
     G._LEV_SET.clear(), G._W.clear()
     st = {}
-    S = {"deneme": {**settings.DEFAULTS["deneme"], "on": on, "budget": 50.0, "start": 1, "lev_auto": False, **kw}}
+    S = {"alkac": {"maker": False}, "deneme": {**settings.DEFAULTS["deneme"], "on": on, "budget": 50.0, "start": 1, "lev_auto": False, **kw}}
     return st, S, G._Desk()
 
 

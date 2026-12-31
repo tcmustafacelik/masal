@@ -84,13 +84,13 @@ chk(A[0] in M["positions"] and A[1] in M["positions"], "gerçek masanın tuttuğ
 chk([e[0] for e in M["ev"][ev0:]] == ["buy"], "yer açmak satış emri üretmez")
 # gerçek masa okunamıyorsa hiçbir şey bırakılmaz
 st2 = {"memer": None}
-tur(st2, T0, A[:2]); tur(st2, T0 + 1000, [], A[:2]); M = tur(st2, T0 + 3 * 3600_000, [], A[:2])
+tur(st2, T0, A[:2]); tur(st2, T0 + 1000, [], A[:2]); M = tur(st2, T0 + 3600_000, [], A[:2])
 chk(len(M["positions"]) == 2, "gerçek masa kapalıyken fiyatı gelen token kalır")
-tur(st2, T0 + 3 * 3600_000 + 1000, [], [A[0]], A[:2]); M = tur(st2, T0 + 3 * 3600_000 + 32 * 60000, [], [A[0]], A[:2])
+tur(st2, T0 + 3600_000 + 1000, [], [A[0]], A[:2]); M = tur(st2, T0 + 3600_000 + 32 * 60000, [], [A[0]], A[:2])
 chk(list(M["positions"]) == [A[0]], "borsadan kalkan token 30 dakika sonra düşer")
 # sanal kasa
 M["cash"] = 5.5
-M = tur(st2, T0 + 4 * 3600_000, [A[4]], [A[0], A[4]])
+M = tur(st2, T0 + 2 * 3600_000 - 60000, [A[4]], [A[0], A[4]])
 chk(A[4] in M["positions"] and M["cash"] > 50, "sanal kasa elde token varken de yenilenir, sinyal kesilmez")
 chk(M["golge"]["rows"][A[4]]["src"] == 1 and set(meme.src_public(M, {"meme": CFG})) == {"0", "1"}, "deneme sayacı kaynağı yazar")
 

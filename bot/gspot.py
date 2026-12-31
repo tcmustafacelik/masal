@@ -4,13 +4,8 @@
   gspot   yalnız tarama: alım adaylarını çıkarır (sanal işlem yok, herkese açık özette)
   gspotr  GERÇEK masa: kararlar OKX Global işlem hesabında gerçek emirle (kayıt şifreli saklanır)
 
-Kurallar OKX TR spot botunun kademeli stratejisiyle aynıdır, ayarları ayrıdır (tutarlar $):
-  1. kademe  fiyat son N saatin ortalamasının %step altına inince
-  sonraki   son kademenin %step (3. kademeden sonra %step3) altına inince; tutarı 1. kademenin lot2/lot3 yüzdesi
-  satış     her kademe kendi alışının %lot_tp üstünde satılır; ortalamanın %stop altında hepsi satılır
-  süzgeç    48 saatlik ortalama hızla düşüyorsa yeni coin alınmaz; son mumun hacmi 24 saatlik ortalamanın
-            k katını aşıyorsa (panik satışı) alım ertelenir
-Çıkışlar bot tarafından izlenir (2-3 sn'de bir, alış/satış tahtası fiyatıyla); borsaya ayrıca emir konmaz.
+Giriş ve çıkış Al-kaç kuralıyla (bot/alkac.py, bot/alkac_trade.gspot_acts): saatlik kırılımda alınır, kârda, zararda ya da
+süre dolunca satılır. Borsada her coinin altında yedek zarar durdur durur (_guard_want).
 Gerçek emirler arka plandaki tek bir iş parçacığında verilir (tur beklemez); her emir kendi kimliğiyle (clOrdId)
 verilir, yanıt kaybolursa bu kimlikle borsada aranır, iki kez verilmez. Yalnız nakit (tdMode=cash) işlem yapılır.
 Gerçek masa kapatılınca yeni alım yapmaz, eldeki kademeleri kurallarıyla satmaya devam eder.
@@ -22,8 +17,7 @@ import re
 import threading
 import time
 
-from . import alkac, config, gates, httpcache, okx, port, trend
-from .engine import sma
+from . import alkac, alkac_trade, config, gates, httpcache, okx, port
 
 BASE = "https://www.okx.com"
 DEFAULT = {
@@ -31,27 +25,14 @@ DEFAULT = {
     "real": False,
     "budget": 50.0,         # gerçek masanın kullanacağı en fazla para ($, Global işlem hesabındaki USDT'den)
     "max_loss": 15.0,       # gerçek masada toplam zarar buna ulaşınca yeni alım durur ($)
-    "lot_pct": 10.0,        # 1. kademe: kasanın yüzdesi
-    "lot2_pct": 45.0,       # 2. kademe: 1. kademenin yüzdesi
-    "lot3_pct": 77.0,       # 3. ve sonraki kademeler: 1. kademenin yüzdesi
-    "step_pct": 3.3,
-    "step3_pct": 6.6,
-    "lot_tp_pct": 3.5,
-    "stop_pct": 10.0,       # geçmiş testte %50 düşen coini çok uzun tutuyordu; %10 iki dönemde de en iyisi
-    "max_lots": 5,
-    "max_coins": 5,
     "use_pct": 85.0,        # coinlere yatırılan toplam para kasanın bu yüzdesini aşmaz
-    "sma_hours": 72,
-    "trend_filter_pct": 5.0,
-    "vol_filter": 4.0,
     "coins": 30,            # en yüksek hacimli kaç coin izlenir
-    "instant": True,        # anlık alım: fiyat alım seviyesine değdiği an alır; kapalıysa 15 dk mum kapanışı beklenir
 }
+OLD_STOP = 0.08             # borsa, Al-kaç'ın stop yerini kabul etmezse konan yedek stop: ortalama alıştan uzaklık
+MAX_ADD = 5                 # elle eklemeyle bir coinde en çok bu kadar alım
 FEE = 0.001                 # OKX Global spot alıcı (taker) ücreti
-SLIP = 0.0005
 MIN_ORDER = 5.0             # $: bundan küçük kademe alınmaz
-BPH = 4                     # saatte 4 mum (15 dk)
-WARM = 60 * BPH             # 60 saatlik veri birikmeden alım yapılmaz
+WARM = 240                  # 15 dk mum: 60 saatlik veri hazır sayılır (ekrandaki sayaç)
 EVERY = 0.8                 # fiyat okuma aralığı (sn): her turda (1 sn) taze fiyat; tek herkese açık istek
 # SOL: Simya aktarımı (Global ↔ Simya) Global'de SOL alıp satar; Global spot SOL tutmaz (aynı coine iki iş dokunmasın)
 STABLE = {"SOL", "USDT", "USDC", "DAI", "FDUSD", "TUSD", "PYUSD", "USDG", "RLUSD", "USDE", "EURT", "EUR", "XAUT", "PAXG",
@@ -172,29 +153,14 @@ def _int(v):
 
 def cfg_of(S):
     g = {**DEFAULT, **(S.get("gspot") or {})}
-    # Global yenileyici (bot.global_yen) yönetiyorsa ve bir seçimi varsa dört kural + izlenen coin sayısı ondan gelir
-    # (sınanan model: anlık alım, izleyen stop kapalı). Bütçe, en fazla kayıp, kademe tutarları kullanıcının ayarıdır.
-    # Kapı ("real") burada değil settings.apply'da kurulur; kayıtlı ayar (S) değişmez.
-    from . import global_yen
-    y = global_yen.over(g)
-    if y:
-        g.update(y)
 
     def f(k, lo, hi):
         try:
             return max(lo, min(hi, float(g.get(k))))
         except (TypeError, ValueError):
             return DEFAULT[k]
-    return {"on": bool(g.get("on", True)), "real": bool(g.get("real")),
-            "budget": f("budget", 0, 1e6), "max_loss": f("max_loss", 1, 1e6),
-            "lot": f("lot_pct", 1, 100) / 100, "lot2": f("lot2_pct", 10, 100) / 100, "lot3": f("lot3_pct", 10, 100) / 100,
-            "step": f("step_pct", .5, 30) / 100, "step3": max(f("step_pct", .5, 30), f("step3_pct", .5, 40)) / 100,
-            "tp": f("lot_tp_pct", .3, 50) / 100, "stop": f("stop_pct", 1, 90) / 100,
-            "max_lots": int(f("max_lots", 1, 10)), "max_coins": int(f("max_coins", 1, 20)), "use": f("use_pct", 5, 100) / 100,
-            "sma_n": int(f("sma_hours", 4, 72)) * BPH, "cf": f("trend_filter_pct", 0, 50) / 100,
-            "vol_k": f("vol_filter", 0, 50) or None, "coins": int(f("coins", 5, 60)),
-            "instant": bool(g.get("instant", DEFAULT["instant"])), "trail": bool(g.get("trail", False)),
-            "reset": _int(g.get("reset")), "yen": bool(y)}
+    return {"on": bool(g.get("on", True)), "real": bool(g.get("real")), "budget": f("budget", 0, 1e6), "max_loss": f("max_loss", 1, 1e6),
+            "use": f("use_pct", 5, 100) / 100, "coins": int(f("coins", 5, 60)), "reset": _int(g.get("reset"))}
 
 
 def new_state(cash):
@@ -213,68 +179,8 @@ def _note(G, kind, text, ts=None):
         G.setdefault("out", []).append([kind, text])  # telefona alım/satım bildirimi (step'te gönderilir)
 
 
-def lot_size(c, base, n, k=1.0):
-    """Sıradaki kademe tutarı: 2. ve 3. kademe 1.'den büyük olmaz (15); k: günlük ücret sayımının lot çarpanı (17)."""
-    a = base * c["lot"] * k
-    amt = a if n <= 0 else a * min(1.0, c["lot2"] if n == 1 else c["lot3"])
-    # küçük bütçede sonraki kademe (ya da yarım lot günü) en küçük emrin altına düşüp hiç alınmamasın: 1. kademe
-    # tam haliyle en küçük emri karşılıyorsa tutar en küçük emre yükseltilir (yine de 1. kademeden büyük olmaz)
-    if amt < MIN_ORDER <= base * c["lot"]:
-        amt = MIN_ORDER
-    # Ölçek (küçük kasa): 1. kademe bile en küçük emrin altındaysa (ör. bütçe 50 USDT'nin altında) masa hiç alım
-    # yapamıyordu. Kullanılabilir bütçe (bütçe × kullanım oranı) en küçük emri karşılıyorsa kademe en küçük emir kadar
-    # alınır; kaç coin/kademe alınacağını zaten "kullanılabilir bütçe" ve nakit sınırı belirler (küçük kasada az,
-    # kasa büyüdükçe kendiliğinden çok). Yarım lot günlerinde (k < 1) yükseltilmez: ücret koruması geçerli kalır.
-    if amt < MIN_ORDER and k >= 1 and base * c["lot"] < MIN_ORDER <= base * c.get("use", 0):
-        amt = MIN_ORDER
-    return amt
-
-
-def gate_why(G, c, snap, inst, rows):
-    """Yeni kademe kapıları (1, 2, 8, 10, 11, 13, 14): kapalıysa (anahtar, sebep), açıksa None."""
-    from . import haber
-    if G.get("short_ts"):
-        return "esitleme", "borsadaki adet/para kayıttan az, eşitleme bekleniyor"
-    hb, why = haber.banned(inst)
-    if hb:
-        return "haber", why
-    # hacim kapısı yalnız son VOL_N+1 mumun hacmine bakar; kapanış listesi kapılarda kullanılmaz
-    return gates.check(None, [x[2] for x in rows[-gates.VOL_N - 1:]],
-                       is_btc=inst == "BTC-USDT", tp=c["tp"], fee=FEE, slip=SLIP,
-                       market=True)  # 1.151.3: BTC 5 günlük ortalamanın altındayken yeni kademe yok (Spot'la tek rejim).
     # 90 günlük testte (BTC −%38) kapısız −%24 / −%56, kapılı −%21 / −%17; 20 rastgele coin kümesinin 15'inde iki yarıda
     # da iyi. Yalnız yeni kademeyi durdurur: eldeki kademelerin kâr al / stop / borsa stopu aynen çalışır.
-
-
-def _entry_ok(c, rows, add, spike=True):
-    """Hacim patlaması (her alımda) ve düşen bıçak süzgeci (yalnız yeni coinde).
-    spike=False: hacim patlaması atlanır (trend avcısı: yukarı kırılımda yüksek hacim aranan şeydir)."""
-    if spike and c["vol_k"] and len(rows) >= 25:
-        v = [x[2] for x in rows]  # mum hacmi (USDT)
-        prev = v[-97:-1]
-        avg = sum(prev) / len(prev) if prev else 0
-        if avg > 0 and v[-1] / avg > c["vol_k"]:
-            return False
-    if not add and c["cf"]:
-        closes = [x[1] for x in rows]
-        n, lag = 48 * BPH, 24 * BPH
-        now, prev = sma(closes, n), sma(closes[:-lag], n)
-        if now and prev and now < prev * (1 - c["cf"]):
-            return False
-    return True
-
-
-def _target(c, rows, pos):
-    """Bu coinde bir sonraki alımın fiyatı; alım yapılamazsa None."""
-    if pos and pos.get("trend"):
-        return None  # trend avcısının coini: ek kademe alınmaz (otomatik, anlık ve elle alım bu fiyata bakar)
-    if pos:
-        n = len(pos["lots"])
-        if n >= c["max_lots"]:
-            return None
-        return pos["lots"][-1]["entry"] * (1 - (c["step3"] if n >= 2 else c["step"]))
-    m = sma([x[1] for x in rows], c["sma_n"])
-    return m * (1 - c["step"]) if m else None
 
 
 def _used(G):
@@ -290,187 +196,28 @@ def _fut_short(state):
     """Atılım masalarının KISA olduğu coinler: Global spot bu coinlerde
     alım yapmaz; biri yükselişe biri düşüşe oynayıp kâr ve zararı birbirini götürmesin, ücret iki kez ödenmesin."""
     den, denh = (((state or {}).get(k) or {}).get("pos") or {} for k in ("denr", "denh"))
-    return {f"{c}-USDT" for q, d in ((den, "atilim"), (denh, "ahis")) if not alkac.cross("global", d)
-            for c, p in q.items() if (p.get("side") or 0) < 0}
+    return {f"{c}-USDT" for q in (den, denh) for c, p in q.items() if (p.get("side") or 0) < 0}
 
 
-def decide(G, c, snap, base, can_buy, ts, avoid=()):
-    """Bir masanın bu turdaki kararları: [("sell", inst, lots, sebep, fiyat), ("buy", inst, $, sebep, fiyat)].
-    Satışlar alış tahtası (bid), alımlar satış tahtası (ask) fiyatıyla kontrol edilir."""
-    acts = []
+
+
+def _acts(R, c, snap, can, ts, state):
+    """Bu turun kararları. Beklenmeyen bir hatada yeni alım durur, çıkışlar yine denenir."""
+    av = _fut_short(state)
     try:
-        from . import alkac, alkac_trade
-        st = c.get("_state") or {}
-        if alkac.live(st, "global"):
-            return alkac_trade.gspot_acts(G, c, snap, base, can_buy, ts, st, avoid)
+        return alkac_trade.gspot_acts(R, c, snap, R["start"], can, ts, state, av)
     except Exception as e:
         print("Al-kaç Global:", e)
-        st = c.get("_state") or {}
-        if alkac.live(st, "global"):
-            try:
-                return alkac_trade.gspot_acts(G, {**c, "port_hold": True}, snap, base, False, ts, st, avoid)
-            except Exception as e2:
-                print("Al-kaç Global çıkış:", e2)
-                return []
-    bid, ask = snap["bid"], snap["ask"]
-    cool = G.get("cool") or {}
-    for k in [k for k, v in cool.items() if v <= ts]:
-        del cool[k]
-    for inst, pos in G["positions"].items():
-        if inst in G["pending"] or inst in cool or not pos["lots"]:
-            continue
-        b = bid.get(inst)
-        if not b:
-            continue
-        if pos.get("trend"):
-            # trend avcısının coini: kademe kârı yerine iz süren stop; zarar sınırı masanın kendi sınırı (borsadaki
-            # stop da aynı seviyeye göre durur). Alım kapalıyken / masa durmuşken de çalışır.
-            w = trend.exit_why(pos["lots"][0]["entry"], trend.track(pos, b), b, c.get("avci_trail") or trend.TRAIL, c["stop"])
-            if w:
-                acts.append(("sell", inst, list(pos["lots"]), w, b))
-            continue
-        if c.get("trail", True):  # 16: hedefin yarısında stop başa başa, hedefte hemen satılmaz (zirveden geri gelince)
-            done, why = [], ""
-            for l in pos["lots"]:
-                w = gates.trail_exit(l, b, c["tp"], FEE)
-                if w:
-                    done.append(l)
-                    why = w
-        else:
-            done, why = [l for l in pos["lots"] if b >= l["entry"] * (1 + c["tp"])], "Kademe kârı"
-        qty = sum(l["qty"] for l in pos["lots"])
-        avg = sum(l["cost"] for l in pos["lots"]) / qty if qty else 0
-        if avg and b <= avg * (1 - c["stop"]):
-            acts.append(("sell", inst, list(pos["lots"]), "Zarar sınırı", b))
-        elif done:
-            acts.append(("sell", inst, done, why, b))
-    if not can_buy:
-        return acts
-    room = c["use"] * base - _used(G)
-    cash = G["cash"] - sum(a[2] for a in acts if a[0] == "buy")
-    n_coins = len(G["positions"])
-    cands = []
-    for inst in list(dict.fromkeys(list(snap["uni"]) + list(G["positions"]))):
-        if inst in G["pending"] or inst in cool or inst in avoid or config.banned("gspot", inst):
-            continue
-        rows = snap["c"].get(inst) or []
-        a = ask.get(inst)
-        if len(rows) < WARM or not a:
-            continue
-        pos = G["positions"].get(inst)
-        if not pos and inst not in snap["uni"]:
-            continue
-        t = _target(c, rows, pos)
-        if not t or a > t * (1 if c["instant"] else 1.005):
-            continue
-        if not c["instant"]:
-            # mum kapanışı beklenir: son kapanan 15 dk mum alım seviyesinde/altında kapanmış olmalı ve karar o mum
-            # kapandıktan sonraki 3 dakika içinde verilir (eski bir kapanışa bakıp geç alım yapılmaz)
-            if rows[-1][1] > t or ts - (rows[-1][0] + 900_000) > 180_000:
-                continue
-        cands.append((a / t, inst, pos, rows, a))
-    for _, inst, pos, rows, a in sorted(cands):
-        if any(x[1] == inst for x in acts):
-            continue
-        n = len(pos["lots"]) if pos else 0
-        amt = lot_size(c, base, n, float(G.get("lot_k") or 1.0))
-        if not pos and n_coins >= c["max_coins"]:
-            continue
-        if amt < MIN_ORDER and float(G.get("lot_k") or 1.0) < 1:
-            gates.note_block(G, inst, "ucret", "yarım lot en küçük emrin altında", ts)
-            continue
-        if amt < MIN_ORDER or amt > room + 0.01 or amt > cash:
-            continue
-        if not _entry_ok(c, rows, bool(pos)):
-            gates.note_block(G, inst, "bicak", "düşen bıçak / hacim patlaması", ts)
-            continue
-        g = gate_why(G, c, snap, inst, rows)
-        if g:
-            gates.note_block(G, inst, g[0], g[1], ts)
-            continue
-        acts.append(("buy", inst, round(amt, 2), f"{n + 1}. kademe", a))
-        room -= amt
-        cash -= amt
-        n_coins += 0 if pos else 1
-    if c.get("avci_on"):  # trend avcısı: kademe alımlarından SONRA, kalan yer ve parayla
-        acts += _avci_buys(G, c, snap, base, ts, avoid, room, cash, n_coins, {x[1] for x in acts})
-    return acts
-
-
-_AVSEEN = {}  # coin -> trend için değerlendirilmiş son mum (aynı mumda ikinci kez alım denenmez)
-
-
-def _avci_buys(G, c, snap, base, ts, avoid, room, cash, n_coins, busy):
-    """Trend avcısı (bot.trend): yeni kapanan 15 dk mumda hacimli yükseliş kırılımı olan coini küçük lotla alır.
-    decide'ın alım bölümünden çağrılır (masa kapalı / durmuş / beklemedeyse oraya hiç gelinmez) ve kademe alımının
-    bütün sınırlarından geçer: coin sayısı, kullanım payı (room), nakit, en küçük emir, kara liste, futures kısa
-    çakışması, bekleyen emir / bekleme süresi, düşen bıçak, haber yasağı, eşitleme, hacim, ücret; ayrıca piyasa
-    anahtarı (BTC 5 günlük ortalamanın altındayken trend alımı yok). Elde olan coin yeniden alınmaz."""
-    out, cands = [], []
-    bid, ask = snap["bid"], snap["ask"]
-    cool = G.get("cool") or {}
-    for inst in snap["uni"]:
-        rows = snap["c"].get(inst) or []
-        if not rows or _AVSEEN.get(inst) == rows[-1][0]:
-            continue
-        t_bar = rows[-1][0]  # mumun başlangıcı; kapanışı 15 dk sonra
-        if ts - (t_bar + 900_000) > trend.FRESH_MS:
-            _AVSEEN[inst] = t_bar  # eski kırılım kovalanmaz
-            continue
-        if inst in G["pending"] or inst in busy:
-            continue  # bu coinde iş sürüyor: bir sonraki turda
-        if (inst in G["positions"] or inst in cool or inst in avoid or config.banned("gspot", inst) or len(rows) < WARM):
-            _AVSEEN[inst] = t_bar
-            continue
-        sig = trend.signal([x[1] for x in rows[-300:]], [x[2] for x in rows[-300:]])
-        if not sig:
-            _AVSEEN[inst] = t_bar
-            continue
-        cands.append((-sig["vr"], inst, t_bar, rows, sig))
-    for k in [k for k in _AVSEEN if k not in snap["c"]]:
-        del _AVSEEN[k]
-    lot_k = float(G.get("lot_k") or 1.0)
-    for _, inst, t_bar, rows, sig in sorted(cands):  # hacmi en güçlü kırılım önce
-        _AVSEEN[inst] = t_bar
-        a, b = ask.get(inst), bid.get(inst)
-        if not a or a < sig["level"] or a > rows[-1][1] * (1 + trend.CHASE):
-            gates.note_block(G, inst, "avci", "trend: fiyat kırılım aralığının dışında", ts)
-            continue
-        if b and (a - b) / a > 0.003:
-            gates.note_block(G, inst, "avci", "trend: alış-satış farkı yüksek", ts)
-            continue
-        if n_coins >= c["max_coins"]:
-            gates.note_block(G, inst, "avci", "trend: coin sayısı dolu", ts)
-            continue
-        if trend.cooling(G["trades"], inst, ts):
-            continue
-        # yarım lot; en küçük emre yetmiyorsa en küçük emir kadar (1. kademeyi aşmaz). Yarım lot günlerinde yükseltilmez.
-        amt = trend.lot(lot_size(c, base, 0, lot_k), MIN_ORDER if lot_k >= 1 else 0.0)
-        if amt < MIN_ORDER or amt > room + 0.01 or amt > cash:
-            gates.note_block(G, inst, "avci", "trend: bütçede yer yok ya da lot en küçük emrin altında", ts)
-            continue
-        if not _entry_ok(c, rows, False, spike=False):
-            gates.note_block(G, inst, "bicak", "düşen bıçak", ts)
-            continue
-        g = gate_why(G, c, snap, inst, rows)
-        if not g and inst != "BTC-USDT":
-            md, why = gates.market_state()
-            g = ("piyasa", why) if md else None
-        if g:
-            gates.note_block(G, inst, g[0], g[1], ts)
-            continue
-        out.append(("buy", inst, round(amt, 2), trend.buy_why(sig["vr"]), a))
-        room -= amt
-        cash -= amt
-        n_coins += 1
-    return out
+    try:
+        return alkac_trade.gspot_acts(R, c, snap, R["start"], False, ts, state, av)
+    except Exception as e:
+        print("Al-kaç Global çıkış:", e)
+        return []
 
 
 def _book_buy(G, inst, qty, cost, px, reason, ts, fee=None):
     pos = G["positions"].setdefault(inst, {"lots": [], "ts": ts})
     pos["lots"].append({"qty": qty, "entry": cost / qty, "cost": cost, "ts": ts})
-    if trend.is_trend(reason) and len(pos["lots"]) == 1:
-        pos["trend"], pos["tpk"] = True, cost / qty  # trend avcısının açtığı pozisyon: iz süren stopla yönetilir
     G["cash"] = round(G["cash"] - cost, 6)
     G["stats"]["buys"] += 1
     G["trades"].append({"ts": ts, "inst": inst, "sym": inst.split("-")[0], "side": "AL", "price": px, "qty": qty,
@@ -1273,23 +1020,20 @@ _BOOT = int(time.time() * 1000)  # bu oturumun başlangıcı: önceki oturumdan 
 
 def _guard_want(c, pos, bid=None):
     """13: borsada durması gereken stop (miktar, tetik fiyatı): bütün kademeler, botun zarar sınırının %1 altı.
-    1.219.0: masada Al-kaç açıksa sınır Al-kaç'ın zarar yüzdesidir (alkac.stop_px: hemen altı). Anlık fiyat bilinmiyor
+    1.219.0: sınır Al-kaç'ın zarar yüzdesidir (alkac.stop_px: hemen altı). Anlık fiyat bilinmiyor
     ya da o yeri geçmişse masanın kendi sınırı döner, üçüncü değer True olur: duran stop yerinde kalır, satışı bot yapar."""
     q = sum(l["qty"] for l in (pos or {}).get("lots", []))
     if q <= 0:
         return None
     avg = sum(l["cost"] for l in pos["lots"]) / q
-    old = avg * (1 - c["stop"]) * (1 - GUARD_GAP)  # ücret yuvarlaması: borsadaki miktarı aşmasın
-    if not alkac.live(c.get("_state"), "global"):
-        return (q * 0.999, old)
+    old = avg * (1 - OLD_STOP) * (1 - GUARD_GAP)  # ücret yuvarlaması: borsadaki miktarı aşmasın
     ak = alkac.stop_px("global", avg)
     return (q * 0.999, ak) if bid and bid > ak * 1.0005 else (q * 0.999, old, True)
 
 
 def _guard_sync(R, c, ts, bid=None):
     """Elde coin varken borsada da stop dursun (bot kapalıyken de çalışır); miktar/fiyat değişince güncellenir.
-    bid: anlık alış fiyatları. Al-kaç açılınca / kapanınca ya da zarar yüzdesi değişince stop yeni yerine taşınır."""
-    ak = alkac.live(c.get("_state"), "global")
+    bid: anlık alış fiyatları. Zarar yüzdesi değişince stop yeni yerine taşınır."""
     G, P, cool = R.setdefault("guard", {}), R.setdefault("gpend", {}), R.setdefault("gcool", {})
     for inst in [i for i, p in P.items() if p["ts"] < _BOOT]:
         # önceki oturumda yarım kalan iş: konmuş olabilecek stop kimliğiyle tanınır, sonraki adımda kaldırılır/yenilenir
@@ -1312,7 +1056,7 @@ def _guard_sync(R, c, ts, bid=None):
         if not g and not want:
             continue
         if (g and want and abs(g["qty"] - want[0]) <= max(lot_sz, want[0] * 0.005)
-                and ((keep and g["px"] > 0) or abs(g["px"] - want[1]) <= want[1] * (0.0005 if ak else 0.003))):
+                and ((keep and g["px"] > 0) or abs(g["px"] - want[1]) <= want[1] * 0.0005)):
             continue
         gcl = GUARD_CL + os.urandom(12).hex()
         P[inst] = {"ts": ts, "gcl": gcl, **({"old": g.get("id") or g["was"]} if g and (g.get("id") or g.get("was")) else {})}
@@ -1524,9 +1268,7 @@ def manual_buy(state, S, inst, amt=None):
     def no(why):
         _note(G, "risk", f"{sym}: elle alım yapılmadı · {why}", ts)
     if not (c["real"] and c["on"]):
-        from . import global_yen
-        return no("Global yenileyici masayı yeni alıma kapalı tutuyor" if c["on"] and global_yen.managing(S.get("gspot") or {})
-                  else "gerçek masa kapalı")
+        return no("masa kapalı")
     if G.get("halt"):
         return no(G["halt"])
     if S.get("paused"):
@@ -1545,17 +1287,13 @@ def manual_buy(state, S, inst, amt=None):
         return no("fiyat alınamadı")
     pos = G["positions"].get(inst)
     n = len(pos["lots"]) if pos else 0
-    if n >= c["max_lots"]:
-        return no(f"en çok {c['max_lots']} kademe")
-    with _LOCK:
-        rows = list(_SNAP["c"].get(inst) or [])
-    t = _target(c, rows, pos) if len(rows) >= WARM else None
-    if not t or a > t:  # 3: fiyat bot hedefinin üstündeyse elle alım da yapılmaz ("yine de al" yok)
-        return no("fiyat bot hedefinin üstünde" + (f" ({a:.6g} > {t:.6g})" if t else " (hedef yok)"))
-    if not pos and len(G["positions"]) >= c["max_coins"]:
-        return no(f"en çok {c['max_coins']} coin")
+    if n >= MAX_ADD:
+        return no(f"bir coinde en çok {MAX_ADD} alım")
+    top = int(alkac.rule("global")["coins"])
+    if not pos and len(G["positions"]) >= top:
+        return no(f"en çok {top} coin")
     try:
-        amt = float(amt) if amt else lot_size(c, G["start"], n, float(G.get("lot_k") or 1.0))
+        amt = float(amt) if amt else max(MIN_ORDER, round(G["start"] * 0.12, 2))
     except (TypeError, ValueError):
         return no("tutar okunamadı")
     if amt < MIN_ORDER:
@@ -1564,7 +1302,7 @@ def manual_buy(state, S, inst, amt=None):
     amt = round(min(amt, G["cash"], room), 2)
     if amt < MIN_ORDER:
         return no(f"kullanılabilir para {MIN_ORDER} USDT'nin altında")
-    _send(G, [("buy", inst, amt, f"elle · {n + 1}. kademe", a)])
+    _send(G, [("buy", inst, amt, "elle alım", a)])
 
 
 def _with_add(c, S, add):
@@ -1614,7 +1352,10 @@ def step(state, S, N=None):
     ts = int(time.time() * 1000)
     # Alım adayları gerçek masanın elindekilere göre (eldeki coinin bir sonraki kademesi)
     if c["on"]:
-        P["watch"] = watch(R or P, c, snap, _fut_short(state))
+        av, D = _fut_short(state), R or P
+        P["watch"] = alkac_trade.adaylar("global", [i for i in snap["uni"] if not config.banned("gspot", i)], lambda i: (snap["c"].get(i), None, None), False, 900_000,
+                                         snap["ask"].get, {i: len(p["lots"]) for i, p in D["positions"].items()},
+                                         lambda i: "ters pozisyon var" if i in av else alkac_trade._why_gspot(D, i, alkac.rule("global")))
         P["err"] = snap["err"]
     # Gerçek masa
     if c["real"] and not R and _ex().ok:
@@ -1658,24 +1399,10 @@ def step(state, S, N=None):
             _note(R, "risk", "DUR: " + R["halt"], ts)
             if N:
                 N.add("alerts", "Global spot: yeni alım durdu", R["halt"].capitalize() + ". Eldeki coinler kurallarıyla satılır; Ayarlar › Global spot › Yeniden başlat ile açılır.", 4, ["warning"])
-        # Trend avcısı: canlı alım yalnız bu masanın geçmiş testi artıdaysa açık (bot.trend.gate); karar kayıtta durur
-        try:
-            on, why, bt, trail = trend.gate(trend.mode_of(S), trend.bt_read(), "gspot")
-        except Exception as e:
-            on, why, bt, trail = False, "Trend avcısı denetimi yapılamadı", None, trend.TRAIL
-            print("Trend avcısı (Global) denetimi yapılamadı:", e)
-        A = R.get("avci") or {}
-        if A.get("on") != on or A.get("why") != why:
-            _note(R, "info", f"Trend avcısı {'açık' if on else 'kapalı'}: {why}", ts)
-        if A != {"on": on, "why": why, "bt": bt, "trail": trail}:
-            R["avci"] = {"on": on, "why": why, "bt": bt, "trail": trail}
-        c["avci_on"], c["avci_trail"] = on, trail
         c["_state"] = state
         can = c["real"] and not R["halt"] and not S.get("paused") and not (isinstance(state.get("port"), dict) and state["port"].get("hold"))
-        if alkac.live(state, "global"):
-            from . import alkac_trade
-            alkac_trade.durum("Global", "" if can else "masa kapalı" if not c["real"] else "zarar sınırı durdurdu" if R["halt"] else "duraklatıldı ya da portföy freni")
-        acts = decide(R, c, snap, R["start"], can, ts, _fut_short(state))
+        alkac_trade.durum("Global", "" if can else "masa kapalı" if not c["real"] else "zarar sınırı durdurdu" if R["halt"] else "duraklatıldı ya da portföy freni")
+        acts = _acts(R, c, snap, can, ts, state)
         if acts:
             _send(R, acts)
         _guard_sync(R, c, ts, snap["bid"])
@@ -1778,27 +1505,6 @@ def _budget(R, c, ts):
         _note(R, "info", f"Bütçe {config.usdt(budget)} oldu", ts)
 
 
-def watch(G, c, snap, avoid=()):
-    """Uygulama için: alım şartına en yakın coinler (fiyatın alım fiyatına uzaklığı, %)."""
-    out = []
-    for inst in snap["uni"]:
-        if config.banned("gspot", inst):
-            continue
-        rows = snap["c"].get(inst) or []
-        a = snap["ask"].get(inst)
-        if len(rows) < WARM or not a:
-            continue
-        pos = G["positions"].get(inst)
-        t = _target(c, rows, pos)
-        if not t:
-            continue
-        gw = gate_why(G, c, snap, inst, rows)
-        out.append({"i": inst, "p": a, "t": t, "g": round((a / t - 1) * 100, 2), "h": len(pos["lots"]) if pos else 0,
-                    "f": not _entry_ok(c, rows, bool(pos)), "fs": inst in avoid, "k": gw[0] if gw else "", "kw": gw[1] if gw else ""})
-    out.sort(key=lambda x: x["g"])
-    return out[:12]
-
-
 def public(G):
     if not G:
         return None
@@ -1813,7 +1519,7 @@ def public(G):
         b = bid.get(inst) or p["lots"][-1]["entry"]
         pos.append({"inst": inst, "sym": inst.split("-")[0], "lots": len(p["lots"]), "qty": qty, "cost": round(cost, 2),
                     "val": round(qty * b, 2), "pnl": round(qty * b - cost, 2), "avg": cost / qty if qty else 0, "px": b,
-                    "pending": inst in G["pending"], "ts": p.get("ts"), "trend": bool(p.get("trend")), "hand": any(l.get("hand") for l in p["lots"]),
+                    "pending": inst in G["pending"], "ts": p.get("ts"), "hand": any(l.get("hand") for l in p["lots"]),
                     "est": any(l.get("hand") and l.get("est") for l in p["lots"]),
                     "gs": gd["px"] if (gd := (G.get("guard") or {}).get(inst) or {}).get("id") and gd["px"] > 0 else None})
     sells = [t for t in G["trades"] if t["side"] == "SAT"]
@@ -1839,6 +1545,4 @@ def public(G):
             "phys": round(max(0.0, G.get("phys", 0.0)), 2), "fund_res": round(max(0.0, G["cash"] - G.get("phys", 0.0)), 2), "nousd": bool(G.get("cool") and G.get("nousd_ts")),
             "coins": list(agg.values()), "recon": G.get("recon"),
             "blk": (G.get("blk") or [])[-60:][::-1], "dlog": G.get("dlog") or [], "lot_k": G.get("lot_k", 1.0),
-            "drift": bool(G.get("short_ts")),
-            # Trend avcısı ajan kartı (yalnız gerçek masada dolu): {on, why, bt: {n, win, pnl}|null, pos, trail}
-            "trend": trend.public(G.get("avci"), G["positions"]) if not G.get("scan") else None}
+            "drift": bool(G.get("short_ts"))}

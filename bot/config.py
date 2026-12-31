@@ -30,50 +30,12 @@ BPH = 60 // BAR_MIN  # saatteki mum sayısı; göstergeler saat cinsinden aynı 
 
 # Risk kuralları (dengeli profil)
 RISK = {
-    "trade_size": 1_000.0,      # işlem başına en fazla TL
-    "max_positions": 5,         # aynı anda en fazla açık pozisyon
-    "stop_loss": 0.05,          # işlem başına zarar sınırı %5
     "daily_loss_limit": 300.0,  # gün içi toplam kayıp bu tutarı geçerse o gün yeni işlem yok
     "kill_switch": 8_500.0,     # toplam bakiye bunun altına inerse her şey kapanır, bot durur
 }
 
-STRATEGIES = {
-    "dip": {
-        "name": "Düşüşte al",
-        "sma": 20 * BPH, "rsi": 14, "dip_pct": 0.03, "rsi_max": 35,
-        "take_profit": 0.04, "max_hold_bars": 48 * BPH,
-    },
-    "trend": {
-        "name": "Trend takibi",
-        "fast": 12 * BPH, "slow": 26 * BPH, "base": 50 * BPH, "trailing": 0.04,
-    },
-    "grid": {
-        "name": "Kademeli",
-        "step": 0.02, "lot": 400.0, "max_lots": 3, "lot_tp": 0.025, "max_coins": 3, "max_use": 0.4,
-        "stop": 0.07,  # ortalama maliyetin %7 altında tüm kademeler satılır
-    },
-    # Kendi kuralım (görsel kural yapıcı): giriş/çıkış koşullarını kullanıcı kurar. Şema:
-    #   rules = {"long_in": [koşul, ...], "long_out": [koşul, ...]}; aynı listedeki koşullar VE ile bağlanır.
-    #   koşul = {"a": {"ind": "ema", "n": 9}, "op": "cross_up", "b": {"ind": "ema", "n": 21}}
-    #   ind: ema | sma | rsi | price (price'ta n yok) · op: cross_up | cross_down | gt | lt
-    #   b bir gösterge ({"ind", "n"}) ya da sabit sayı ({"num": 50}) olabilir. n MUM sayısıdır (BPH ile çarpılmaz).
-    # Zarar sınırı ortak risk ayarından (RISK["stop_loss"]) gelir. Denetim: engine.kural_temiz.
-    "kural": {
-        "name": "Kendi kuralım",
-        "rules": {
-            "long_in": [
-                {"a": {"ind": "ema", "n": 9}, "op": "cross_up", "b": {"ind": "ema", "n": 21}},
-                {"a": {"ind": "rsi", "n": 14}, "op": "gt", "b": {"num": 50}},
-            ],
-            "long_out": [
-                {"a": {"ind": "ema", "n": 9}, "op": "cross_down", "b": {"ind": "ema", "n": 21}},
-            ],
-        },
-    },
-}
-
-import copy as _copy
-KURAL_VARSAYILAN = _copy.deepcopy(STRATEGIES["kural"]["rules"])  # ayar boş / bozuk gelirse dönülen örnek (settings.kural_rules)
+# Spot masasının alım tutarı ve kullanım payı (settings.apply ayardan günceller). Anahtar adı eski kayıtlarla uyum için "grid" kalır.
+STRATEGIES = {"grid": {"name": "Al-kaç", "lot": 400.0, "max_use": 0.4}}
 
 TZ_OFFSET_HOURS = 3  # Türkiye saati
 
@@ -90,9 +52,6 @@ def ban_key(x):
         return x
     x = x.replace("İ", "I").replace("ı", "I").replace("i", "I")  # Türkçe klavye: "İRYS" / "ırys" → "IRYS"
     return x.upper().split("-")[0].split("/")[0]
-
-
-CROSS_OK = False  # aynı coinde Global spot uzun + futures kısa serbest mi (settings.apply günceller; 1.183.0 varsayılan kapalı)
 
 
 def banned(desk, *names):

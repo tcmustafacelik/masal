@@ -2,7 +2,7 @@
 bütün masaların özeti. Al-sat yapmaz, emir vermez; yalnız kayıtlı durumu okur. Bildirim türü "daily" (Ayarlar ›
 Bildirimler › Günün özeti) kapalıysa gönderilmez.
 
-Özet: masa değerleri (Spot TL, Global / Futures / Simya USDT), son 12 saatte kapanan işlemlerin sonucu, açık
+Özet: masa değerleri (Spot TL, Global / Atılım / Hisse / Simya USDT), son 12 saatte kapanan işlemlerin sonucu, açık
 pozisyon sayısı ve dikkat isteyenler (durmuş masa, günlük zarar sınırı, hata)."""
 from datetime import datetime, timedelta, timezone
 
@@ -46,9 +46,6 @@ def build(state, spot_eq_tl=None, spot_pos=0, now_ms=None, S=None):
         n_pos += len(G.get("positions") or {})
         if G.get("halt"):
             warn.append("Global durdu")
-        gs = (S or {}).get("gspot") if isinstance(S, dict) else None
-        if isinstance(gs, dict) and gs.get("on", True) is not False and not gs.get("real") and not G.get("halt"):
-            lines[-1] += " · yeni alım kapalı"  # yenileyici kapalı tutuyor (settings.apply etkin real'i kapattı)
     for dk, ad in (("denr", "Atılım"), ("denh", "Atılım · Hisse")):
         E = state.get(dk) or {}
         if E and (E.get("funded") or E.get("pos")):
@@ -61,12 +58,7 @@ def build(state, spot_eq_tl=None, spot_pos=0, now_ms=None, S=None):
     M = state.get("memer") or {}
     if M and float(M.get("value") or 0) >= 0.01:
         n, s = _closed(M.get("trades"), since, pnl_key="pnl", side_ok=lambda t: t.get("side") == "SAT")
-        try:
-            from . import meme_gercek
-            mg = " · yeni alım kapalı" if not M.get("dead") and meme_gercek.gate_text(state) else ""
-        except Exception:
-            mg = ""
-        lines.append(f"Simya {_u(float(M.get('value') or 0))} USDT" + (f" · {n} satış {_sg(s)}" if n else "") + mg)
+        lines.append(f"Simya {_u(float(M.get('value') or 0))} USDT" + (f" · {n} satış {_sg(s)}" if n else ""))
         n_tr += n
         n_pos += len(M.get("pos") or {})
         if M.get("dead"):

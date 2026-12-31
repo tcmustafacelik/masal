@@ -56,21 +56,17 @@ for _ in range(4000):
     lev, sl = rnd.choice(T.LEVS), rnd.choice((0, 50, 125, 5, 3))
     sp = {"ct": rnd.choice((.01, .1, 1, 10)), "lot": rnd.choice((.01, .1, 1)), "lev": sl}; sp["min"] = sp["lot"]
     px = rnd.choice((.05, 1, 60, 800, 1500, 48000)); at = px * rnd.uniform(.001, .03); P = [{"sym": f"X{i}", "margin": rnd.uniform(1, 5), "pnl": rnd.uniform(-1, 1)} for i in range(rnd.randrange(5))]
-    eq = rnd.uniform(5, 60); auto = rnd.random() < .5; L = T.lev_for({'lev': lev, 'lev_auto': auto}, at / px, sl); free = max(0.0, eq - sum(p["margin"] + p["pnl"] for p in P))
-    want = "stop" if T.lad_sl(L, T.S_ATR * at / px) >= 0.8 / L else "pay" if T.math.floor(T._share(eq, free, L) * L / px / sp["ct"] / sp["lot"] + 1e-9) * sp["lot"] < sp["min"] else ""
+    eq = rnd.uniform(5, 60); auto = rnd.random() < .5; L = T.lev_for({'lev': lev, 'lev_auto': auto, 'ak': True, 'ak_sl': .022}, at / px, sl); free = max(0.0, eq - sum(p["margin"] + p["pnl"] for p in P))
+    want = "stop" if T.lad_sl(L, .022) >= 0.8 / L else "pay" if T.math.floor(T._share(eq, free, L) * L / px / sp["ct"] / sp["lot"] + 1e-9) * sp["lot"] < sp["min"] else ""
     H2.append([{'lev': lev, 'lev_auto': auto}, sp, {"px": px, "atr": at}, P, eq, want])
-k2 = "const DN_HI=20,dnSl=(l,b)=>l<=20?b:Math.min(b,.7*(1/l-(l<=50?.0065:.004)-.001));let SET,R,S={};const DN_SP={},dnSet=()=>SET,dnR=()=>R,DN_LADLEV=10,DN_LV=[1,2,3,5,10,20,30,40,50,60,70,80,90,100],kmSt=()=>({lev:{cross_ok:S.cr}}),banAll=()=>[],banKey=x=>x,DNX='k',hsShut=()=>false,dnAk=()=>false;" + js[js.index("const DN_LEVK"):js.index("const dnCoinLev")] + fn("dnRadNo") + """
+k2 = "const DN_HI=20,dnSl=(l,b)=>l<=20?b:Math.min(b,.7*(1/l-(l<=50?.0065:.004)-.001));let SET,R,S={};const DN_SP={},dnSet=()=>SET,dnR=()=>R,DN_LADLEV=10,DN_LV=[1,2,3,5,10,20,30,40,50,60,70,80,90,100],kmSt=()=>({}),banAll=()=>[],banKey=x=>x,DNX='k',DN_M={k:{ak:'atilim'}},hsShut=()=>false;" + js[js.index("const DN_LEVK"):js.index("const dnCoinLev")] + fn("dnRadNo") + """
 const H=JSON.parse(require('fs').readFileSync(0,'utf8'));const o=H.map(([lev,sp,x,P,eq])=>{SET=lev;DN_SP.A=sp;R={equity:eq,positions:P};return dnRadNo('A',1,x)});
 SET={lev:1};R={equity:1e6,positions:[]};S.gspotr={positions:[{sym:'A'}]};const x={px:1,atr:.001};DN_SP.A={ct:1,lot:1,min:1,lev:0};
-const g=[dnRadNo('A',-1,x),dnRadNo('A',1,x)];S.cr=true;g.push(dnRadNo('A',-1,x));console.log(JSON.stringify([o,g]))"""
+const g=[dnRadNo('A',-1,x),dnRadNo('A',1,x)];console.log(JSON.stringify([o,g]))"""
 o2, g2 = json.loads(subprocess.run(["node", "-e", k2], input=json.dumps(H2), capture_output=True, text=True, check=True).stdout)
 chk(all((a[:4] == "stop") == (h[5] == "stop") and (a[:5] == "tutar") == (h[5] == "pay") for a, h in zip(o2, H2)), "en küçük işlem / stop engeli bottan farklı")
-chk(min(sum(h[5] == w for h in H2) for w in ("", "pay", "stop")) > 200, "engel örnekleri yetersiz")
-chk(g2[0].startswith("Spot") and g2[1] == "" and g2[2] == "", f"Global spot kısa engeli {g2}")
-s = rd("src/deneme.ts"); s = s[s.index("DN_TEST: "):s.index("const dnTest =")]
-chk(all(len(json.loads("[" + m[1] + "]")) == 6 for m in re.finditer(r"\b[bvf]+: \[((?:\[\d+, \d+, -?\d+, \d+, \d+, \d+\](?:, )?)+)\]", s)) and len(re.findall(r"\b[bvf]+: \[\[", s)) == 7, "test tablosu 7 birleşim × 6 kaldıraç")
-j3 = subprocess.run(["node", "-e", js[js.index("const DN_LV"):js.index("const DN_RULE")] + "console.log(JSON.stringify([dnTest({brk:true},7),dnTest({brk:true},5),dnTest({brk:true,vwap:true},3),dnTest({},3),dnTest({fund:true},20)]))"], capture_output=True, text=True, check=True).stdout
-chk([x and x[:5] for x in json.loads(j3)] == [[63, 41, -23, 26, 71], [63, 41, -23, 26, 71], [80, 46, -56, 20, 70], None, [100, 100, -96, 81, 99]], "test tablosu seçimi " + j3)
+chk(min(sum(h[5] == w for h in H2) for w in ("", "pay")) > 200, "engel örnekleri yetersiz")
+chk(g2[0].startswith("Spot") and g2[1] == "", f"Global spot kısa engeli {g2}")
 v = fn("dnVwap")
 chk(v.count("cloudPatch") == 1 and "if (on && !DN_VARM)" in v and re.search(r"if \(y\)\s*d\.vwap = on;", v) and len(re.findall(r"\bd\.\w+ = ", v)) == 1, "VWAP düğmesi yalnız vwap yazmalı; açmak iki dokunuş")
 kod = "const DNX='k',DN_M={k:{set:'deneme',nm:'Atılım'}};let DN_VARM=1,DN_BUSY=false,DN_ON=false,S=null,SET,MSG;const dnSet=()=>SET,dnDraw=()=>{},toast=x=>{MSG=x},patchWhy=()=>'';let BUL,DENE;const cloudPatch=async f=>{for(let i=0;i<=DENE;i++)f({deneme:BUL[i]},true);return true};async " + v + """

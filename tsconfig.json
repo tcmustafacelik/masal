@@ -14,5 +14,5 @@
     "skipLibCheck": true,
     "noUnusedLocals": true
   },
-  "files": ["src/types.d.ts", "src/hisse.ts", "src/meme.ts", "src/kurallar.ts", "src/deneme.ts", "src/ofis.ts", "src/hareket.ts", "src/app.ts"]
+  "files": ["src/types.d.ts", "src/hisse.ts", "src/meme.ts", "src/kurallar.ts", "src/deneme.ts", "src/ofis.ts", "src/ayar.ts", "src/masa.ts", "src/hareket.ts", "src/app.ts"]
 }

@@ -9,13 +9,15 @@
 <script>(function(){var m;try{m=localStorage.getItem('masal-tema')}catch(e){}m=m||'auto';var d=m==='dark'||(m==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';})()</script>
 <title>Masal</title>
 <link rel="preload" href="geist-a.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="hisse.js?v=1.230.0" as="script">
-<link rel="preload" href="meme.js?v=1.230.0" as="script">
-<link rel="preload" href="kurallar.js?v=1.230.0" as="script">
-<link rel="preload" href="deneme.js?v=1.230.0" as="script">
-<link rel="preload" href="ofis.js?v=1.230.0" as="script">
-<link rel="preload" href="hareket.js?v=1.230.0" as="script">
-<link rel="preload" href="app.js?v=1.230.0" as="script">
+<link rel="preload" href="hisse.js?v=1.231.0" as="script">
+<link rel="preload" href="meme.js?v=1.231.0" as="script">
+<link rel="preload" href="kurallar.js?v=1.231.0" as="script">
+<link rel="preload" href="deneme.js?v=1.231.0" as="script">
+<link rel="preload" href="ofis.js?v=1.231.0" as="script">
+<link rel="preload" href="ayar.js?v=1.231.0" as="script">
+<link rel="preload" href="masa.js?v=1.231.0" as="script">
+<link rel="preload" href="hareket.js?v=1.231.0" as="script">
+<link rel="preload" href="app.js?v=1.231.0" as="script">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.svg?v=5" type="image/svg+xml">
 <link rel="apple-touch-icon" href="logo-192.png?v=2">
@@ -1561,7 +1563,7 @@ code.adr1{display:block;white-space:nowrap;word-break:normal;overflow-wrap:norma
 .mmtr .mid b{display:flex;align-items:center;gap:6px}.mmtr .mid b .sy{display:inline;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mmtr .mid b .kd{flex:none;margin-left:0}
 .mid .fcs{margin-top:5px;white-space:normal}.mmtr .mid .fcs{grid-template-columns:repeat(2,minmax(0,1fr))!important}.mmtr .mid b .sy{font-weight:700;color:var(--text)}
 /* ---------- misafir görünümü (bağlantı ve şifre yok): salt okunur özet, işlem düğmesi yok ---------- */
-html[data-guest] #mode,html[data-guest] #asstBtn,html[data-guest] #kuralBtn,html[data-guest] #bellBtn,html[data-guest] #openSet{display:none!important}
+html[data-guest] #mode,html[data-guest] #asstBtn,html[data-guest] #bellBtn,html[data-guest] #openSet{display:none!important}
 html[data-guest] main:not(#guestv),html[data-guest] #ovw{display:none!important}
 html[data-guest] #guestv{display:block!important;padding-bottom:28px}
 html[data-guest] .deck button{cursor:default}
@@ -2261,6 +2263,27 @@ button.acch:active:not(:disabled){transform:none}
 .mdesk>.dhero{padding-left:15px;padding-right:15px}.mdesk>.dhero .adf{padding-left:0;padding-right:0;background:none}#denv .mdesk .btn.dnoff,#denv .mdesk .btn.dnget{width:calc(100% - 8px);margin-left:4px;margin-right:4px}
 #denv .card:not(.mdesk){padding-left:15px;padding-right:15px} /* bütün kartların yazısı üst kartla aynı hizada başlar */
 .lvt.lv3{grid-template-columns:repeat(3,minmax(0,1fr))}.rngk{position:relative;padding-left:15px}.rngk>svg:first-child{position:absolute;left:0;top:2px}
+/* 1.231.0 · Masa ekranlarının ortak kalıbı: kapılar, ajanlar, Özet koordinasyonu */
+.lock.card{padding:16px}.lock.card b{display:flex;align-items:center;gap:7px;font-size:15px}.lock.card p{font-size:12.5px;line-height:1.5;color:var(--muted);margin:8px 0 12px}.lock.card .btn{margin-top:10px}
+.mdesk .atg{margin-top:12px}.atg .tl{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}.atg .tl svg{width:14px;height:14px}.atg .tl b{margin-left:auto;color:var(--text)}
+.atg .tb{height:7px;border-radius:4px;background:var(--line2);margin-top:6px;overflow:hidden}.atg .tb i{display:block;height:100%;border-radius:4px;background:var(--acc)}.atg .th{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px}
+.mdesk>.hson{margin-top:12px;width:100%}.hson.on{border-color:color-mix(in srgb,var(--acc) 35%,transparent);background:var(--acc-bg)}.hson.on>span{background:var(--surface);color:var(--acc)}.hson.on b{color:var(--acc)}.hson.on .track{background:var(--acc)}
+.hson.kwarn{border-color:var(--amber-line);background:var(--amber-bg)}.hson.kwarn b{color:var(--amber-ink)}
+.msg .nb,.msa .nb{align-items:flex-start;padding:9px 0}.nbt .nbi.ok{background:var(--acc-bg);color:var(--acc)}.nbt .nbi.no{background:var(--amber-bg);color:var(--amber-ink)}.msa .nbi:not(.ok){background:var(--line2);color:var(--muted)}
+.nbt .nb small.mss{color:var(--text);font-size:11.5px;margin-top:2px}.msd{flex:none;width:8px;height:8px;border-radius:50%;background:var(--zero);margin-top:10px}.msd.on{background:var(--acc)}
+.mdesk>.dhero{background:none;border-bottom:0}.mdesk>.dhero small{color:var(--muted)}.mdesk>.dhero strong{color:var(--text)}
+.msr .dnrr{grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center}.msr .ladd{margin:0;min-height:30px;padding:4px 10px}.msr .dnrb{grid-column:1/-1}
+.hsum.acc{color:var(--acc)}.dnrr b[data-gr]{cursor:pointer}.catt .car[data-goto]{cursor:pointer}
+.ozd{padding:12px 14px 8px}.ozr{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:11px 0;border-top:1px solid var(--line2);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ozi{--dc:var(--acc);width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--dc) 13%,var(--surface));color:var(--dc)}.ozi svg{width:18px;height:18px}.ozi.sm{width:28px;height:28px;border-radius:8px;flex:none}.ozi.sm svg{width:15px;height:15px}
+.d-spot{--dc:var(--blue)}.d-global{--dc:var(--teal)}.d-atilim{--dc:var(--gold)}.d-ahis{--dc:var(--plum)}.d-simya{--dc:var(--coral)}.d-x{--dc:var(--muted)}
+.ozm{min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px}.ozm b{font-size:14.5px;font-weight:700}.ozm small{flex-basis:100%;font-size:11.5px;color:var(--muted)}.ozr .kst{margin:0}
+.oze{text-align:right;font-variant-numeric:tabular-nums}.oze b{display:block;font-size:14.5px;font-weight:700;white-space:nowrap}.oze small{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.ozb{grid-column:2/4;height:4px;border-radius:3px;background:var(--line2);overflow:hidden}.ozb u{display:block;height:100%;border-radius:3px;background:var(--green)}.ozb.dn u{background:var(--red)}
+.ozs{grid-column:2/4;font-size:11.5px;color:var(--muted)}
+.ozg{display:grid;grid-template-columns:1fr auto;gap:5px 10px;padding:7px 0;font-size:13px}.ozg b{font-variant-numeric:tabular-nums}.ozg .dnrb{grid-column:1/3}.ozg .dnrb u.hi{background:var(--amber)}.ozg~.stpall{margin-top:10px}
+.ozl{display:grid;gap:8px;margin-top:14px}.ozl .btn{width:100%}
+.ozk{margin-bottom:10px;padding:4px 14px 10px}.ozk .ozr{border-top:0}.ozag{display:grid;grid-template-columns:8px 16px minmax(72px,auto) 1fr;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line2);font-size:12px}.ozag svg{width:15px;height:15px;color:var(--muted)}.ozag b{font-weight:650}.ozag span{color:var(--muted);text-align:right}.ozag .msd{margin:0}
 </style>
 </head>
 <body>
@@ -2320,7 +2343,6 @@ button.acch:active:not(:disabled){transform:none}
       <div class="ttl"><b>Masal</b><span>Senin için çalışır</span></div>
       <button class="mode real" id="mode" aria-label="Çalışma modu"><span class="mi"><svg class="i"><use href="#i-power"/></svg></span><span><b>Canlı</b><small>…</small></span></button>
       <button class="ibtn asst" id="asstBtn" aria-label="Asistan"><svg class="i"><use href="#i-spark"/></svg><span class="asl">Sor</span></button>
-      <button class="ibtn bell" id="kuralBtn" aria-label="Kurallar"><svg class="i"><use href="#i-rules"/></svg><em id="kuralN" class="kdot" hidden></em></button>
       <button class="ibtn bell" id="bellBtn" aria-label="Bildirimler" hidden><svg class="i"><use href="#i-bell"/></svg><em id="bellN" hidden></em></button>
       <button class="ibtn cloud cok" id="reload" aria-label="Bulut: eşitlendi"><svg class="i"><use href="#i-cloud"/></svg></button>
       <button class="ibtn" id="openSet" aria-label="Ayarlar"><svg class="i"><use href="#i-gear"/></svg></button>
@@ -2352,78 +2374,12 @@ button.acch:active:not(:disabled){transform:none}
 </section>
 <section class="wrap ovw" id="ovw" hidden></section>
 <main class="wrap" id="guestv" hidden><div id="guestBody"></div></main>
-<main class="wrap" id="homev"><div id="cmdAll"></div><div id="homeBody"></div></main>
+<div class="wrap"><div class="err" id="err"></div></div>
+<main class="wrap" id="homev"><div id="homeBody"></div></main>
 <main class="wrap" id="gspotv" hidden><div id="gspotBody"></div></main>
 <main class="wrap" id="memev" hidden><div id="memeBody"></div></main>
 <main class="wrap" id="kasav" hidden><div id="xfer" hidden></div></main>
-<main class="wrap" id="mainv" hidden>
-  <div id="homeChk"></div>
-  <div class="err" id="err"></div>
-  <div id="cmdHome"></div>
-  <div class="cols">
-  <div class="colA">
-  <section id="heroSec"><div class="hero" id="hero"></div><div id="alerts"></div></section>
-
-  <section id="nowSec">
-    <h2><svg class="i"><use href="#i-target"/></svg>Bot şimdi ne yapıyor<button class="qm" data-q="nasil" aria-label="Açıklama">?</button></h2>
-    <div class="card now" id="now"></div>
-    <button class="btn" id="masaBtn" style="width:100%;margin-top:8px"><svg class="i"><use href="#i-grid"/></svg>Ajan masası: bot ne yapıyor, neden yapıyor</button>
-  </section>
-
-  <section>
-    <h2><svg class="i"><use href="#i-box"/></svg>Elimdeki coinler<button class="qm" data-q="pozisyon" aria-label="Açıklama">?</button><span class="hsum" id="posSum"></span></h2>
-    <div class="card list" id="positions"></div>
-  </section>
-
-  <section>
-    <h2><svg class="i"><use href="#i-list"/></svg>Son işlemler</h2>
-    <div class="card list" id="trades"></div>
-    <button class="btn" id="histBtn" style="width:100%;margin-top:8px"><svg class="i"><use href="#i-list"/></svg>Tüm işlem geçmişi</button>
-  </section>
-
-  <section>
-    <h2><svg class="i"><use href="#i-coins"/></svg>Coin bazında kâr/zarar<button class="qm" data-q="coinkz" aria-label="Açıklama">?</button><span class="hsum" id="coinSum"></span></h2>
-    <div class="card list" id="coins"></div>
-  </section>
-  </div>
-
-  <div class="colB">
-  <section id="chartSec">
-    <h2><svg class="i"><use href="#i-chart"/></svg>Bakiye seyri</h2>
-    <div class="card">
-      <div class="chead">
-        <div class="seg" id="seg">
-          <button data-v="live" class="on"><svg class="i"><use href="#i-clock"/></svg>Canlı</button>
-          <button data-v="bt"><svg class="i"><use href="#i-calx"/></svg>Geçmiş test</button>
-        </div>
-        <span style="font-size:12px;color:var(--muted)" id="chartNote"></span>
-      </div>
-      <div id="chartBox"></div>
-      <div class="legend" id="legend"></div>
-    </div>
-  </section>
-
-  <section>
-    <h2><svg class="i"><use href="#i-pnl"/></svg>Piyasa<span class="live" id="liveTag"><i></i>Bağlanıyor…</span></h2>
-    <div class="card list" id="market"></div>
-  </section>
-
-  <section id="sumSec"><div id="kasa"></div></section>
-
-  <section class="adv">
-    <h2><svg class="i"><use href="#i-layers"/></svg>Ayrıntılar</h2>
-    <div class="acc c-green" data-adv="rules"><button class="acch" type="button"><span class="aic"><svg class="i"><use href="#i-shield"/></svg></span><span class="att"><b>Koruma kuralları</b><small id="rulesSum">Botun uyduğu sınırlar</small></span><svg class="i chev"><use href="#i-back"/></svg></button>
-      <div class="accb"><div class="card"><div class="rules" id="rules"></div></div></div></div>
-    <div class="acc c-gray" data-adv="log" id="logSec"><button class="acch" type="button"><span class="aic"><svg class="i"><use href="#i-info"/></svg></span><span class="att"><b>Bot kayıtları</b><small id="logSum">Botun yaptığı her şeyin kısa notu</small></span><svg class="i chev"><use href="#i-back"/></svg></button>
-      <div class="accb"><div class="card list" id="log"></div></div></div>
-    <div class="acc c-violet" data-adv="bt"><button class="acch" type="button"><span class="aic"><svg class="i"><use href="#i-flag"/></svg></span><span class="att"><b>Strateji yarışı</b><small id="btSum">Geçmiş fiyatlarla hangi strateji ne kazandırırdı</small></span><svg class="i chev"><use href="#i-back"/></svg></button>
-      <div class="accb"><div class="card list bt" id="backtest"></div></div></div>
-  </section>
-  </div>
-  </div>
-
-  <footer id="foot"></footer>
-</main>
+<main class="wrap" id="mainv" hidden><div id="spotBody"></div></main>
 
 <main class="wrap" id="masav" hidden>
   <div class="sethead">
@@ -2442,7 +2398,7 @@ button.acch:active:not(:disabled){transform:none}
 <main class="wrap" id="kuralv" hidden>
   <div class="sethead">
     <button class="ibtn" id="closeKural" aria-label="Geri"><svg class="i"><use href="#i-back"/></svg></button>
-    <b>Kurallar</b>
+    <b>Kural geçmişi ve yedekler</b>
   </div>
   <div id="kuralTabs"></div>
   <div id="kuralForm" hidden></div>
@@ -2501,12 +2457,14 @@ button.acch:active:not(:disabled){transform:none}
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script defer src="hisse.js?v=1.230.0"></script>
-<script defer src="meme.js?v=1.230.0"></script>
-<script defer src="kurallar.js?v=1.230.0"></script>
-<script defer src="deneme.js?v=1.230.0"></script>
-<script defer src="ofis.js?v=1.230.0"></script>
-<script defer src="hareket.js?v=1.230.0"></script>
-<script defer src="app.js?v=1.230.0"></script>
+<script defer src="hisse.js?v=1.231.0"></script>
+<script defer src="meme.js?v=1.231.0"></script>
+<script defer src="kurallar.js?v=1.231.0"></script>
+<script defer src="deneme.js?v=1.231.0"></script>
+<script defer src="ofis.js?v=1.231.0"></script>
+<script defer src="ayar.js?v=1.231.0"></script>
+<script defer src="masa.js?v=1.231.0"></script>
+<script defer src="hareket.js?v=1.231.0"></script>
+<script defer src="app.js?v=1.231.0"></script>
 </body>
 </html>

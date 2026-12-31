@@ -182,6 +182,7 @@ class Notifier:
 
     def add(self, cat, title, message, priority=3, tags=None):
         if self.on and self.topic and self.cats.get(cat, True):
+            title, message = title.replace("Al-kaç ", ""), message.replace("Al-kaç: ", "").replace("Al-kaç ", "")
             if self.en:
                 title, message = to_en(title), to_en(message)
             # Öncelik en az 4: telefon uykudayken (Doze) normal öncelikli bildirimler uygulama açılana kadar

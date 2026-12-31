@@ -26,7 +26,7 @@ def ac(lev=20, sd=1, ak=True, coin="SOL", **kw):
     st, S, D = H.fresh(fund=60.0, lev=lev, stop_pct=100, **kw)
     if ak:
         S["alkac"] = {"on": True, "maker": False}
-    alkac.MODE.update(on=ak)
+    T.AK = ak
     H.run(st, S, D, sec=40)
     H.nextbar()
     H.run(st, S, D, sec=10, bar=H.bar(**{coin: (sd, 8)}))
@@ -250,7 +250,7 @@ chk(R["pos"]["DOGE"]["lev"] == 50, "DOGE 100x seçilse de 50x açılır")
 st, S, D, X, R = ac(lev=100, ak=False)
 chk(R["pos"].get("SOL") and abs(1 - R["pos"]["SOL"]["stop"] / R["pos"]["SOL"]["entry"]) <= T.lad_sl(100, .022) + 1e-6, "Al-kaç kapalı 100x: stop yine dar")
 # giriş sinyal fiyatından kötü dolarsa stop girişten sayılır (sinyalden sayılsa tasfiyenin gerisinde kalırdı)
-st, S, D = H.fresh(fund=60.0, lev=100, stop_pct=100); S["alkac"] = {"on": True, "maker": False}; alkac.MODE.update(on=True)
+st, S, D = H.fresh(fund=60.0, lev=100, stop_pct=100); S["alkac"] = {"on": True, "maker": False}; T.AK = True
 H.run(st, S, D, sec=40); H.nextbar()
 b = H.bar(SOL=(1, 8)); H.B["x"].tick("SOL", H.B["x"].px["SOL"] * 1.003)
 H.run(st, S, D, sec=6, bar=b)
@@ -280,7 +280,7 @@ chk(T.lev_for(A, .0002, 100) == 100 and T.lev_for(A, .02, 100) <= 20, "uçlar")
 chk(T.lev_for(A, .0002, 50) == 50 and T.lev_for(A, .0002, 75) == 70 and T.lev_for(A, 0, 100) == 10 and T.lev_for(A, .0002, 5) == 5, "coin sınırı, oynaklık yoksa 10x")
 chk(T.lev_for({**A, "lev_auto": False, "lev": 40}, .0002, 100) == 40, "kapalıyken seçilen kaldıraç")
 chk(T.cfg_of({"deneme": {"on": True, "budget": 50, "brk": True}})["lev_auto"] is True and T.cfg_of({"deneme": {"lev_auto": False}})["lev_auto"] is False, "varsayılan otomatik, kapatılabilir")
-st, S, D = H.fresh(fund=60.0, lev=20, stop_pct=100); S["alkac"] = {"on": True, "maker": False}; alkac.MODE.update(on=True); S["deneme"]["lev_auto"] = False
+st, S, D = H.fresh(fund=60.0, lev=20, stop_pct=100); S["alkac"] = {"on": True, "maker": False}; T.AK = True; S["deneme"]["lev_auto"] = False
 H.run(st, S, D, sec=40); H.nextbar(); H.run(st, S, D, sec=10, bar=H.bar(XRP=(1, 8)))
 S["deneme"]["lev_auto"] = True
 H.nextbar(); b = H.bar(SOL=(1, 9), BTC=(1, 8), DOGE=(1, 7))
@@ -348,7 +348,7 @@ chk("DN_LV = " + str(list(T.LEVS)) in ts and "lev <= DN_HI ? base : Math.min(bas
 # rastgele yol: para kaydı borsayla aynı kalır, hiçbir pozisyon stopsuz kalmaz
 random.seed(11)
 st, S, D = H.fresh(fund=80.0, lev=20, stop_pct=100, budget=80.0)
-S["alkac"] = {"on": True, "maker": False}; alkac.MODE.update(on=True)
+S["alkac"] = {"on": True, "maker": False}; T.AK = True
 X, stops = H.B["x"], 0
 H.run(st, S, D, sec=40)
 for i in range(700):

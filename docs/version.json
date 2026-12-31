@@ -1,10 +1,17 @@
 {
-  "version": "1.230.0",
+  "version": "1.231.0",
   "date": "2026-12-31",
   "notes": [
-    "Eski Futures sisteminin kalan kodu silindi; geçmiş sonucu toplamlarda durur. Hisse masasında OKX onayı gerekirse not Türkçe yazar"
+    "Her masa aynı düzende: kart, açık pozisyonlar, alım kapıları, ajanlar, sinyal radarı, kural ve işlemler. Özet bütün masaları bir arada gösterir, Ayarlar'da her masanın kendi sekmesi var. Eski stratejiler silindi; alım satım kuralları aynı"
   ],
   "history": [
+    {
+      "version": "1.231.0",
+      "date": "2026-12-31",
+      "notes": [
+        "Her masa aynı düzende: kart, açık pozisyonlar, alım kapıları, ajanlar, sinyal radarı, kural ve işlemler. Özet bütün masaları bir arada gösterir, Ayarlar'da her masanın kendi sekmesi var. Eski stratejiler silindi; alım satım kuralları aynı"
+      ]
+    },
     {
       "version": "1.230.0",
       "date": "2026-12-31",
@@ -101,13 +108,6 @@
       "date": "2026-12-30",
       "notes": [
         "Para yetmeyen ya da testin kapattığı masa her ekranda bunu yazar; pencere kapanınca bir an Spot görünmez; Al-kaç bilgisi uyarı sayılmaz"
-      ]
-    },
-    {
-      "version": "1.221.2",
-      "date": "2026-12-30",
-      "notes": [
-        "Oturum sonunda GitHub hata verirse botun son kaydı kaybolmasın diye 2 dakikaya kadar yeniden gönderilir"
       ]
     }
   ]

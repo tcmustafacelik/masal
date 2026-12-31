@@ -1286,27 +1286,16 @@ def desk_split(rest, gs_live, mode, fut_live=True):
 
 
 def _desk_live(S, desk):
-    """Otomatik bölüştürme için masa yeni alıma açık mı. Elle yönetim (yen kapalı) açık sayılır."""
+    """Otomatik bölüştürme için masa açık mı."""
     S = S or {}
     if desk == "gs":
         g = S.get("gspot") or {}
-        if g.get("on", True) is False:
-            return False
-        try:
-            from . import alkac
-            if alkac.on(S, "global"):
-                return True  # Al-kaç: yenileyici kapısı yeni alımı kapatmaz; bölüştürme de masayı kapalı saymaz
-        except Exception:
-            pass
-        return bool(g.get("real"))
+        return g.get("on", True) is not False
     if desk == "fut":
         lv = S.get("lev") or {}
         if lv.get("on", True) is False:
             return False
         return lv.get("hold") is not True
-    if desk == "spot":
-        sp = S.get("spot") if isinstance(S.get("spot"), dict) else {}
-        return sp.get("hold") is not True
     return True
 
 
@@ -1389,7 +1378,7 @@ def _split_step(X, state, cfg, C, N, now, busy, S=None):
     # 2) sıradaki yatırma(lar) için yeni iş
     if not on or sp.get("job") or not sp["pend"] or not C["g"].ok:
         return
-    # 1.183.0: Global ve Futures yeni alıma kapalıysa para OKX TR'de kalır (Spot yenileyici açıksa orada kullanılır)
+    # 1.183.0: Global kapalıysa para OKX TR'de kalır (Spot kullanır)
     if cfg.get("auto_split") != "simya" and S is not None and not _desk_live(S, "gs") and not _desk_live(S, "fut"):
         return
     r = float(X.get("usdtry") or 0)

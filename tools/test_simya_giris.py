@@ -50,7 +50,7 @@ M = tick(st, T0, pair(T0 - 3600_000), max_loss=15.0)
 chk(len(buys(M)) == 1, f"sanal -40 USDT zarar yeni alımı kesmez {M['log'][-1:]}")
 # gerçek fren yerinde
 src = open(meme_gercek.__file__, encoding="utf8").read()
-chk('lim = -abs(cfg["max_loss"])' in src and 'v - R["start"] <= lim and _brake_ok(' in src and '_edge_bad(R)' in src and 'cfg.get("_alkac")' in src, "gerçek paranın zarar freni ve kazanç kapısı duruyor")
+chk('lim = -abs(cfg["max_loss"])' in src and 'v - R["start"] <= lim and _brake_ok(' in src, "gerçek paranın zarar freni duruyor")
 
 # 2. çok yeni token
 st = {}

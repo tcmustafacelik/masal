@@ -3,7 +3,7 @@ yedekten dönüş, fren bildirimi, deneme cümlesi, eksik İngilizce, dar telefo
 import json, os, re, shutil, subprocess, sys
 R = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, R)
-from bot import kagit, notify, port, settings
+from bot import notify, port, settings
 ok, bad = 0, []
 
 
@@ -45,19 +45,11 @@ h = {"levr": {"eq": 100, "funded": 100, "reset": 0}}; port.tick(h, S, now=T0)
 h["port"].update(day_eq=80, week_eq=100); h["levr"]["eq"] = 79; port.tick(h, S, now=T0 + 5)
 chk("haftalık" in h["port"]["why"] and "%21,0" in h["port"]["why"], f"haftalık yüzde virgüllü: {h['port']['why']}")
 
-# 2. deneme cümlesinin sebepleri
-t = {"cfg": {}, "ts": T0 - 40 * 86400, "pct": 1.2, "n": 12}
-chk("ölçülemedi" in kagit.text(t, T0) and "kaçırdı" in kagit.text({**t, "miss": 5}, T0) and "3 satış" in kagit.text({**t, "n": 3, "miss": 5}, T0), "uzama sebebi")
-
 # 3. İngilizcesi olmayan bildirim kalmasın
-G = "Şimdiki Futures kuralı son 180 günde zayıf (yarılar +%10,9 / −%7,2) ve şartları sağlayan daha iyi bir ayar bulunamadı; kural değiştirilmedi. Yeni giriş kapalı, açık pozisyonlar yönetilir."
-M = [G, G + " Yeni Futures girişi durdu; açık pozisyonlar kurallarıyla yönetilir.", "İleriye dönük test sonucu yok.",
-     "Kural değişti ya da son ölçüm eskidi; bot yeniden ölçene kadar yeni hisse alınmaz.", "Test kapısını sen kapattın; bot test sonucuna bakmadan alır.",
-     "ileriye dönük test yapılamadı (yeterli hafta yok (5))", "ileriye dönük test yapılamadı (hata)", "Hepsini durdur açık: yeni alım yok", "Portföy freni: yeni alım yok"]
+M = ["Hepsini durdur açık: yeni alım yok", "Portföy freni: yeni alım yok"]
 for m in M:
     e = notify.to_en(m)
     chk(e != m and not re.search(r"[ığşİĞŞ]", re.sub(r"\([^()]*(\([^()]*\))?\)$", "", e)), f"İngilizcesi yok: {m[-60:]} → {e[-60:]}")
-chk("1 sell is not" in notify.to_en("Kâğıt üstündeki deneme uzadı: 1 satış karar için az. Şimdiye dek +%1,2."), "1 satış tekil")
 
 # 4. dar telefonda masa tutarı: alan (genişlik − 173, 320 / 359'da ölçülen) içinde kalır
 css = open(os.path.join(R, "docs/index.html"), encoding="utf-8").read()
@@ -72,19 +64,7 @@ if shutil.which("node"):
     JS = r"""
 const fs=require('fs'),R=process.argv[1],js=fs.readFileSync(R+'/docs/app.js','utf8'),k=fs.readFileSync(R+'/docs/kurallar.js','utf8'),out={};
 const cut=(s,a,b)=>{const i=s.indexOf(a);return s.slice(i,s.indexOf(b,i))};
-// nöbetçi kartları
-const nob=(P,sc)=>{const S={port:P,levr:{}};const f=new Function('S','orig','nf','escH','sym','hsSet','hsIsStock',cut(js,'const stopAll','\n')+'\nconst akOn=()=>false,DN_=k=>S.dn&&S.dn[k],dnR=k=>DN_(k)||null,dnSet=()=>({on:false});'+'\n'+cut(js,'function pfHold()','function nobetH(x)')+';return nobetRows')
-  (S,null,String,x=>x,x=>x,()=>({on:false}),()=>true);return f(null,sc).filter(r=>r[0]==='fr')[0].slice(3).map(x=>x.replace(/<\/?span>/g,''))};
-const D={hold:true,stop:true,why:'bütün masalar durduruldu (elle)',day_dd:-12,day_lim:8},P={hold:true,stop:false,why:'günlük'},O={hold:false,stop:false};
-out.nob=['all','gl','sp'].map(s=>[nob(D,s),nob(P,s),nob(O,s)]);
-// Simya kartı ve birden çok neden (İngilizcesi parça parça çevrilir)
-const mm=fs.readFileSync(R+'/docs/meme.js','utf8');
-const smy=(P,R0)=>new Function('S','orig','mmSet','mmR','mmP','mmState','mmLocked','mmOuts','mmVal','U','sgn','escH',cut(js,'const stopAll','\n')+'\nconst akOn=()=>false,DN_=k=>S.dn&&S.dn[k],dnR=k=>DN_(k)||null,dnSet=()=>({on:false});'+'\n'+cut(js,'function pfHold()','function nobetRows')+cut(mm,'function portWhy()','\n}')+'\n}\n'+cut(mm,'function mmNobet()','\n}')+'\n};return mmNobet().filter(r=>r[0]==="mf")[0].slice(3)')
-  ({port:P},null,()=>({on:true,max_loss:10}),()=>R0,()=>({}),()=>['Kapı kapattı','',false],()=>false,()=>[],()=>1,String,String,x=>x);
-out.smy=[smy(D,{pnl:0,gate:'x'}),smy(P,{pnl:0}),smy(O,{pnl:0}),smy(D,{dead:'z'})];
 const tx=new Function('EN','LANG',cut(js,'const I18N_TOK','const I18N_DONE')+';return tx')(JSON.parse(fs.readFileSync(R+'/docs/en.json','utf8')),'en');
-{const S={port:D,dn:{k:{dead:'x'},h:{dead:'x'}},gspotr:{halt:'x'}};const f=new Function('S','orig','nf','escH','sym','hsSet',cut(js,'const stopAll','\n')+'\nconst akOn=()=>false,DN_=k=>S.dn&&S.dn[k],dnR=k=>DN_(k)||null,dnSet=()=>({on:false});'+'\n'+cut(js,'function pfHold()','function usDst(')+';return nobetRows')(S,null,String,x=>x,x=>x,()=>({on:false}));
- out.cok=f({halted:1,blocked_today:1},'all').filter(r=>r[0]==='fr')[0][4].replace(/<[^>]*>/g,'\n').split('\n').map(x=>x.trim()).filter(x=>x&&x!=='·').map(x=>[x,tx(x)])}
 // fren geçişi balonu: lossFix + cloudPatch_ gerçek kod, bulut taklit
 const src=cut(js,'let patchQ = Promise.resolve()','let SEAL_UP')+cut(js,'function cloudPatch(fn, msg)','const ghHead')+cut(js,'async function cloudPatch_(','function save(obj, msg');
 const J=x=>JSON.parse(JSON.stringify(x)),W={port_day_pct:50,port_week_pct:80,daily_loss_pct:50};
@@ -106,11 +86,6 @@ out.rule=(t=>t.map(x=>new Function(cut(js,'const nRule','\n')+';return nRule')()
     chk(r.returncode == 0, "node: " + r.stderr[-400:])
     if r.returncode == 0:
         o = json.loads(r.stdout)
-        for ad, (d, p, y) in zip(("Özet", "Global", "Spot"), o["nob"]):
-            chk(d == ["devrede", "Hepsini durdur açık: yeni alım yok"], f"{ad}: Hepsini durdur açık → {d}")
-            chk(p == ["devrede", "Portföy freni: yeni alım yok"] and y[0] == "sakin", f"{ad}: düşüş freni → {p} / {y}")
-        chk(o["smy"][0] == ["devrede", "Hepsini durdur açık: yeni alım yok"] and o["smy"][1][0] == "devrede" and o["smy"][2][0] == "sakin" and "Simya masası durdu" in o["smy"][3][1], f"Simya: {o['smy']}")
-        chk(len(o["cok"]) == 6 and all(a != b for a, b in o["cok"]), f"birden çok neden İngilizcede çevrilir: {o['cok']}")
         F = "Frenler daraltıldı: portföy günlük %8 · portföy haftalık %15"
         L = o["lf"]
         chk(L[0][1] == [F + " · Spot günlük kayıp %10"] and L[1][1] == L[0][1], f"balon yeni botta da çıkar: {L[1][1]}")

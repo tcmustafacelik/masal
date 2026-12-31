@@ -3,7 +3,7 @@ import json
 import os
 import time
 
-from . import config, trend, vault
+from . import config, vault
 from .engine import Portfolio
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "summary.json")
@@ -11,7 +11,7 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "summary.jso
 
 # Herkese açık özette gösterilmeyen ayarlar (para tutarları, cüzdan, kara liste, istekler): uygulama kilidi açınca
 # şifreli kutudaki tam ayarları kullanır
-BOT_VER = "1.230.0"
+BOT_VER = "1.231.0"
 _PRIVATE = {"deneme", "denemeh", "budget", "kasa", "real_total", "target", "xfer", "ban", "fav", "notify", "sell", "buy", "convert", "liquidate",
             "xfer_req", "xfer_cancel", "dust", "desk_cmd", "kural_req", "test_req", "clear", "clear_all", "topup"}
 _PRIVATE_SUB = {"lev": ("real_budget", "max_loss", "real", "real_reset", "cross_ok", "ret", "add_fold"),
@@ -131,24 +131,6 @@ def _hsec(state):
     return {"r": {x: 1 for x in h.get("all") or []}} if isinstance(h, dict) and h.get("all") else None
 
 
-def _gyen(state):
-    """Global yenileyici (yalnız piyasa testi; para bilgisi yok): uygulama Ajan masasında ve Global sekmesinde gösterir."""
-    try:
-        from . import global_yen
-        return global_yen.public(state)
-    except Exception:
-        return None
-
-
-def _syen(state):
-    """Spot yenileyici (yalnız piyasa testi; para bilgisi yok): uygulama Ajan masasında ve Spot sekmesinde gösterir."""
-    try:
-        from . import spot_yen
-        return spot_yen.public(state)
-    except Exception:
-        return None
-
-
 def _krl(state):
     """Kurallar menüsü (bekleyen öneri, sıra, sonraki test; para bilgisi yok). Geçmiş ve yedekler ayrı dosyada: kurallar.json"""
     try:
@@ -163,17 +145,6 @@ def _bkt(state):
     return {x: b.get(x) for x in ("am", "pm")} if isinstance(b, dict) else None
 
 
-def _simya_kapi(state):
-    """Simya yeni otomatik alım kapısı: yalnız açık / kapalı (tutar yok; herkese açık özet)."""
-    try:
-        from . import alkac, meme_gercek
-        if alkac.live(state, "simya") and not meme_gercek.gate_text(state):
-            return "açık"
-        return "kapalı" if meme_gercek.gate_text(state) else "açık"
-    except Exception:
-        return "?"
-
-
 def _simya_st():
     try:
         from . import meme_gercek
@@ -184,22 +155,8 @@ def _simya_st():
 
 def _etkin(state, S):
     """Ayarlar ekranı için: botun şu an kayıtlı ayardan FARKLI kullandığı değerler {yol: [değer, kaynak]}.
-    Kaynaklar: Spot / Global yenileyici seçimi, Simya
-    otomatik likidite. Şifreli kutuya girer; uygulama bu alanları kilitli ve gerçek değeriyle gösterir."""
+    Kaynak: Simya otomatik likidite. Şifreli kutuya girer; uygulama bu alanları kilitli ve gerçek değeriyle gösterir."""
     E = {}
-    try:
-        from . import spot_yen
-        for k, v in (spot_yen.over(S) or {}).items():
-            E["grid." + k] = [v, "Spot yenileyici"]
-    except Exception:
-        pass
-    try:
-        from . import global_yen
-        for k, v in (global_yen.over(S.get("gspot") or {}) or {}).items():
-            if k in ("step_pct", "lot_tp_pct", "stop_pct", "max_coins", "coins"):
-                E["gspot." + k] = [v, "Global yenileyici"]
-    except Exception:
-        pass
     mm = S.get("meme") or {}
     L = (state.get("meme") or {}).get("liq")
     if mm.get("liq_auto") is not False and isinstance(L, dict) and isinstance(L.get("val"), (int, float)):
@@ -219,14 +176,6 @@ def _memer(state):
     try:
         from . import meme_gercek
         return meme_gercek.public(state)
-    except Exception:
-        return None
-
-
-def _egl(state):
-    try:
-        from . import egilim
-        return egilim.public(state)
     except Exception:
         return None
 
@@ -339,12 +288,11 @@ def build(state, S=None):
                               "open_qty": op["qty"] if op else 0, "open_cost": op["cost"] if op else 0,
                               "open_pnl": op["pnl"] if op else 0, "price": op["price"] if op else None})
         coin_list.sort(key=lambda x: -(x["realized"] + x["open_pnl"]))
-        cfg = config.STRATEGIES[s["key"]]
         start = s.get("start_cash", config.START_CASH)
         live = True
         strategies[key] = {
             "name": "Gerçek hesap",
-            "desc": (f"{cfg['name']} stratejisi gerçek OKX TR hesabında, {tr(start)} TL bütçeyle. "
+            "desc": (f"Al-kaç kuralı gerçek OKX TR hesabında, {tr(start)} TL bütçeyle. "
                      + ("Emirler gerçek." if s.get("armed") else "OKX anahtarı tanımlı değil: emir gönderilmiyor.")),
             "live": live, "armed": bool(s.get("armed")), "start_cash": start, "log": s.get("log", [])[-20:][::-1],
             "paused": bool(s.get("paused")), "target_done": s.get("target_done"), "kasa": s.get("kasa"), "real_total": s.get("real_total"), "cash_gap": s.get("cash_gap"), "base": s.get("base"), "topups": s.get("topups", 0),
@@ -361,14 +309,12 @@ def build(state, S=None):
             "recent": s["trades"][-40:][::-1],
             "equity_series": equity_series(s),
             "halted": s["halted"], "halt_reason": s["halt_reason"], "blocked_today": s["blocked_today"],
-            "yen_hold": bool(s.get("yen_hold")),  # Spot yenileyici yeni alımı kapalı tutuyor (Ajan masası da bunu okur)
             "watch": s.get("watch") if live else None,
             # emir günlüğü (9) ve Ajan nöbeti (7): engellenen alımlar, günlük sayım, lot çarpanı, bekleyen kilitler
             "blk": (s.get("blk") or [])[-60:][::-1] if live else None,
-            "dlog": s.get("dlog") or [], "lot_k": s.get("lot_k", 1.0), "key_wait": s.get("key_wait"),
+            "dlog": s.get("dlog") or [], "lot_k": s.get("lot_k", 1.0),
             "drift": sorted((s.get("missing") or {}).keys()),
             "design": _design(state) if live else None,
-            "trend": trend.public(s.get("avci"), s["positions"]),  # Trend avcısı ajan kartı: {on, why, bt: {n, win, pnl}|null, pos}
             "notifs": s.get("notifs", [])[-150:] if live else None,
             "cfg": {k: p.cfg.get(k) for k in ("step", "lot", "lot_tp", "max_lots", "max_coins", "stop", "max_use", "coin_filter", "instant", "step3", "lot2", "lot3", "sma_h")}
             if s["key"] == "grid" else None,
@@ -377,7 +323,7 @@ def build(state, S=None):
         "updated": state.get("updated"), "created": state.get("created"),
         "start_cash": config.START_CASH,
         "risk": config.RISK, "fee": config.FEE_RATE, "slippage": config.SLIPPAGE,
-        "universe": state.get("universe", []), "strategies": strategies, "settings": _no_viop_secret(S), "okx": state.get("okx"), "perf": state.get("perf"), "bot_ver": BOT_VER, "hsec": _hsec(state), "gyen": _gyen(state), "syen": _syen(state), "krl": _krl(state), "egl": _egl(state), "bkt": _bkt(state), "xfer": _xfer(state, S), "levr": _levr(state), "meme": _meme(state, S), "memer": _memer(state),
+        "universe": state.get("universe", []), "strategies": strategies, "settings": _no_viop_secret(S), "okx": state.get("okx"), "perf": state.get("perf"), "bot_ver": BOT_VER, "hsec": _hsec(state), "krl": _krl(state), "bkt": _bkt(state), "xfer": _xfer(state, S), "levr": _levr(state), "meme": _meme(state, S), "memer": _memer(state),
         "gspot": _gs(state, "gspot"), "gspotr": _gs(state, "gspotr"), "haber": _haber(), "piyasa": _piyasa(),
         "pnl": _pnl(state), "port": _port(state), "alkac": __import__("bot.alkac", fromlist=["public"]).public(state),
     }
@@ -402,7 +348,7 @@ def build(state, S=None):
         out["settings"] = public_settings(S)  # tam ayarlar şifreli kutuda; açıkta yalnız gizli olmayan alanlar
         # Eski biçimdeki yedek kutu (live_enc) artık yazılmıyor: uygulama 1.82'den beri sıkıştırılmış kutuyu okuyor; özet ~%30 küçüldü
         from .transfer import ADDR_SRC  # adres değil, yalnız nereden okunduğu ("gizli" / "kod")
-        out["live_public"] = {"armed": lv["armed"], "paused": lv["paused"], "addr": ADDR_SRC, "simya": _simya_st(), "simya_kapi": _simya_kapi(state)}
+        out["live_public"] = {"armed": lv["armed"], "paused": lv["paused"], "addr": ADDR_SRC, "simya": _simya_st()}
         out["okx"] = None
     with open(OUT, "w", encoding="utf-8") as f:
         f.write(json.dumps(out, ensure_ascii=False, separators=(",", ":")))  # dumps: C kodlayıcı (json.dump ~3 kat yavaş)

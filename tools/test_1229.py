@@ -19,15 +19,28 @@ chk(not any(hasattr(G, f) for f in ("_sync", "_open", "_loop", "step", "_add")),
 chk(all(hasattr(G, f) for f in ("_Desk", "_LOCK", "_LEV_SET", "stock_closed", "ak_moves")), "Atılım ve Hisse'nin ortak parçası duruyor")
 now = int(time.time() * 1000)
 
-# Kurallar: yeni yedek iki bölümlü; eski yedekteki silinen bölümler yok sayılır
-g = {"open": False, "cfg": None, "ts": 0}
-chk(KR.valid_rules({"gyen": g}) == {"gyen": {"open": False, "cfg": None, "ts": 0}, "syen": None}, "yalnız Global bölümlü yedek geçerli")
-chk(KR.valid_rules({"gyen": g, "kyen": {"brk_h": 36}, "hsec": {"pick": ["NVDA"]}}) == KR.valid_rules({"gyen": g}), "eski yedek okunur")
-chk(KR.valid_rules({"kyen": {}}) is None and KR.WHO == ("gyen", "syen"), "bozuk yedek reddedilir")
-st = {"krl": {"hist": [{"t": 1, "d": "kyen", "a": "change"}], "pend": {"kyen": {"id": "a", "t": time.time()}}, "q": {"hsec": {"id": "b", "ts": time.time()}}}}
-KR.step(st, {"gspot": {}, "kural_req": [{"id": "z", "ts": now, "act": "test", "who": "kyen"}, {"id": "y", "ts": now, "act": "apply", "who": "hsec", "pid": "a"}]})
-chk(not st["krl"]["pend"] and not st["krl"]["q"] and len(st["krl"]["hist"]) == 1, f"eski öneri ve sıra düşer, geçmiş kalır {st['krl']['q']}")
-chk(set(KR.public(st)["next"]) <= {"gyen", "syen"}, "özet yalnız iki yenileyici")
+# Kurallar: kural değişikliği geçmişe yazılır, yedek yalnız ayar kutusuyla alınır, silinen yenileyicilerin kaydı düşer
+from bot import alkac
+chk(not any(os.path.exists(os.path.join(KOK, "bot", f)) for f in ("spot_yen.py", "global_yen.py", "kagit.py", "trend.py", "backtest.py", "alkac_test.py")), "eski stratejiler ve yenileyiciler silindi")
+st = {"krl": {"hist": [{"t": 1, "d": "kyen", "a": "change"}], "pend": {"x": 1}, "q": {"y": 1}, "bak": [{"id": "o", "auto": True, "rules": {}}]}}
+alkac.fix({})
+KR.step(st, {})
+k = st["krl"]
+chk(len(k["hist"]) == 1 and "pend" not in k and "q" not in k and k["bak"] == [] and set(k["now"]) == set(alkac.DESKS), "eski geçmiş kalır, öneri ve sıra düşer, ilk turda yanlış değişiklik yazılmaz")
+alkac.fix({"alkac": {"r": {"atilim": {"hold": 4}, "simya": {"tp": 20}}}})
+KR.step(st, {})
+KR.step(st, {})
+h = {x["d"]: x for x in k["hist"][1:]}
+chk(set(h) == {"atilim", "ahis", "simya"} and h["atilim"]["old"] == {"hold": 16} and h["atilim"]["new"] == {"hold": 4} and h["simya"]["new"] == {"tp": 20}, f"değişiklik bir kez yazılır; Hisse Atılım'ı izler {h}")
+alkac.fix({})
+box = {"enc": 1, "iter": 150000, "salt": "a", "iv": "b", "ct": "c"}
+KR.vault.is_sealed = lambda b: isinstance(b, dict) and "ct" in b
+rq = [{"id": "z", "ts": now, "act": "test", "who": "gyen"}, {"id": "y", "ts": now, "act": "backup", "name": "ilk"}, {"id": "x", "ts": now, "act": "backup", "name": "ayar <b>", "set": box}, {"id": "w", "ts": now - 9e6, "act": "backup", "set": box}]
+KR.step(st, {"kural_req": rq})
+KR.step(st, {"kural_req": rq})
+chk([b["name"] for b in k["bak"]] == ["ayar b"] and KR.public(st)["nb"] == 1, f"yedek bir kez, yalnız ayar kutusuyla {k['bak']}")
+KR.step(st, {"kural_req": [{"id": "v", "ts": now, "act": "del", "bid": "ex"}]})
+chk(k["bak"] == [] and KR.public(st)["msg"]["yedek"]["ok"], "yedek silinir")
 
 # kayıt geçişi: hisse / kripto ayrımı kaybolmaz
 st = {"kyen": {"ts": 1}, "hsec": {"ts": 1, "all": ["NVDA", "NFLX"], "r": {"NVDA": [1]}, "fwd": {}}, "levr": {"pos": {"NFLX": {}}}}

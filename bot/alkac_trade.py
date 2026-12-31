@@ -1,4 +1,4 @@
-"""Al-kaç işlemleri: eski strateji yeni alım açmaz; giriş kırılım, çıkış kâr / zarar / süre.
+"""Spot ve Global masalarının Al-kaç kararları: giriş saatlik kırılım, çıkış kâr / zarar / süre.
 
 Emir, masanın kendi alım ve satış yolundan gider. Çift emir koruması o yollarda kalır.
 """
@@ -42,8 +42,8 @@ def _hour_rows(rows, close_ts, bar_ms, highs=None, vols=None):
     return out
 
 
-def _fire_h(hours, look, mode):
-    """Ölçülen kural: kapanış önceki saatlerin en yükseğini aşar ve saatlik hacim ortalamanın 1,3 katıdır (dipte 0,8)."""
+def _fire_h(hours, look):
+    """Ölçülen kural: kapanış önceki saatlerin en yükseğini aşar ve saatlik hacim ortalamanın 1,3 katıdır."""
     if len(hours) < look + 1:
         return False
     window = hours[-(look + 1):-1]
@@ -51,9 +51,6 @@ def _fire_h(hours, look, mode):
     avg = sum(x[2] for x in window) / look
     if avg <= 0:
         return False
-    if mode == "dip":
-        sma = sum(x[1] for x in window) / look
-        return last[1] < sma * 0.988 and last[2] > 0.8 * avg
     return last[1] > max(x[3] for x in window) and last[2] > 1.3 * avg
 
 
@@ -132,11 +129,8 @@ def _age_h(ts_ms, since):
 
 
 def spot(live, series, state):
-    """Spot: kademe alımı yok. Eldeki coin kâr, zarar ya da sürede satılır; boş yerde kırılım alınır."""
-    if not alkac.on(desk="spot"):
-        return
-    live.s["ak"] = True
-    r = alkac.rule("spot", state)
+    """Spot: eldeki coin kâr, zarar ya da sürede satılır; boş yerde kırılım alınır."""
+    r = alkac.rule("spot")
     since = alkac.since(state, "spot")
     ts = int(time.time() * 1000)
     prices = {}
@@ -169,7 +163,7 @@ def spot(live, series, state):
             n0 = len(lots)
             live._sell_lots(ts, inst, px, list(lots), why)
             if getattr(live, "armed", False) and len(((live.s.get("positions") or {}).get(inst) or {}).get("lots") or []) == n0:
-                # olmayan satış her turda yeniden denenmez: her deneme borsadaki stopu kaldırır (run.instant_sells ile aynı kural)
+                # olmayan satış her turda yeniden denenmez: her deneme borsadaki stopu kaldırır 
                 _WAIT[inst] = time.monotonic() + 15
     durum("Spot", _spot_kapali(live, r))
     if live.s.get("halted") or live.s.get("paused") or live.s.get("port_hold") or live.s.get("blocked_today"):
@@ -188,7 +182,7 @@ def spot(live, series, state):
             hourly = _hour_rows(bars, True, bar_ms, okx.HI.get(inst), okx.VOL.get(inst))
         except Exception:
             hourly = _hour_rows(bars, True, bar_ms)
-        if not _fire_h(hourly, int(r["look"]), r["mode"]):
+        if not _fire_h(hourly, int(r["look"])):
             continue
         bar = hourly[-1][0] if hourly else 0
         if not _fresh("spot", inst, bar):
@@ -202,7 +196,7 @@ def spot(live, series, state):
             px = okx.ASK.get(inst) or hourly[-1][1]
         except Exception:
             px = hourly[-1][1]
-        amt = live._lot(0) if live.s.get("key") == "grid" else float((live.risk or {}).get("trade_size") or 0)
+        amt = live._lot()
         if round(amt, 2) < 10:  # live._buy bu tutarı sessizce geçer
             engel("Spot", inst, bar, "alım tutarı 10 TL'nin altında (masadaki para ya da alım yüzdesi küçük)")
             continue
@@ -223,7 +217,7 @@ def _spot_kapali(live, r):
     """Spot neden yeni alım yapamaz (boş: yapabilir). Kararı vermez, live._can_open ile aynı şartları yazıya döker."""
     s = live.s
     for k, t in (("halted", "zarar sınırı durdurdu"), ("paused", "masa duraklatıldı"), ("port_hold", "portföy freni"),
-                 ("blocked_today", "günlük zarar sınırı"), ("key_wait", "OKX anahtarı bekleniyor"), ("yen_hold", "yenileyici kapalı tutuyor")):
+                 ("blocked_today", "günlük zarar sınırı")):
         if s.get(k):
             return t
     if len(s.get("positions") or {}) >= r["coins"]:
@@ -234,8 +228,6 @@ def _spot_kapali(live, r):
 def _why_spot(live, inst, rule):
     """Al-kaç Spot: haber, eşitleme, fark ve ücret (boş: engel yok). 15 dk hacim kapısı ölçülen saatlik hacmin yerini tutmaz."""
     from . import gates, haber, okx
-    if live.s.get("key_wait"):
-        return "OKX anahtarı bekleniyor"
     if any(k in (live.s.get("positions") or {}) for k in (live.s.get("missing") or {})):
         return "kayıt borsayla eşitleniyor"
     if haber.banned(inst)[0]:
@@ -255,7 +247,7 @@ def _why_gspot(G, inst, rule):
 
 
 def _opp_short(state, coin):
-    """Atılım bu coinde kısa mı? Al-kaç açıkken kayıtlı cross_ok bakılmaz."""
+    """Atılım bu coinde kısa mı? (ters pozisyon açılmaz)"""
     for key in ("denr",):
         pos = ((state or {}).get(key) or {}).get("pos") or ((state or {}).get(key) or {}).get("positions") or {}
         p = pos.get(coin) if isinstance(pos, dict) else None
@@ -265,8 +257,8 @@ def _opp_short(state, coin):
 
 
 def gspot_acts(G, c, snap, base, can_buy, ts, state, avoid=()):
-    """Global spot kararları. Kademe ve trend alımı yok."""
-    r = alkac.rule("global", state)
+    """Global spot kararları."""
+    r = alkac.rule("global")
     since = alkac.since(state, "global")
     acts = []
     bid, ask = snap.get("bid") or {}, snap.get("ask") or {}
@@ -307,7 +299,7 @@ def gspot_acts(G, c, snap, base, can_buy, ts, state, avoid=()):
         hourly = _hour_rows(rows, False, 900_000)
         a = ask.get(inst)
         b = (snap.get("bid") or {}).get(inst) or 0
-        if not a or not _fire_h(hourly, int(r["look"]), r["mode"]):
+        if not a or not _fire_h(hourly, int(r["look"])):
             continue
         bar = hourly[-1][0] if hourly else 0
         if not _fresh("gspot", inst, bar):
@@ -326,3 +318,28 @@ def gspot_acts(G, c, snap, base, can_buy, ts, state, avoid=()):
         held += 1
     return acts
 
+
+_ADAY = {}  # (masa, coin) -> (son mum, kırılım yeri, son saatin hacim katı)
+
+
+def adaylar(desk, uni, rows_of, close_ts, bar_ms, px_of, held, why_of, n=12):
+    """Ekrandaki sinyal radarı: kırılıma en yakın coinler. Yalnız gösterir, karar vermez.
+    t: kırılım yeri (son `look` saatin en yükseği) · g: fiyatın ona uzaklığı (%, 0 ve üstü: aştı) · vr: son saatin hacmi / ortalama."""
+    look, out = int(alkac.rule(desk)["look"]), []
+    for inst in uni:
+        a = rows_of(inst)
+        rows, px = a[0], px_of(inst)
+        if not rows or not px:
+            continue
+        k, last = (desk, inst), (rows[-1][0], look, int(time.time()) // 3600)
+        if (_ADAY.get(k) or (0,))[0] != last:
+            h = _hour_rows(rows, close_ts, bar_ms, a[1], a[2])
+            w = h[-look:]
+            avg = sum(x[2] for x in h[-look - 1:-1]) / look if len(h) > look else 0
+            _ADAY[k] = (last, max(x[3] for x in w) if len(w) == look else 0, round(h[-1][2] / avg, 1) if avg > 0 else None)
+        t, vr = _ADAY[k][1:]
+        if not t:
+            continue
+        out.append({"i": inst, "p": px, "t": t, "g": round((px / t - 1) * 100, 2), "vr": vr, "h": held.get(inst, 0), "kw": why_of(inst)})
+    out.sort(key=lambda x: -x["g"])
+    return out[:n]

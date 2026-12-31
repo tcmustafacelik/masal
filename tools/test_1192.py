@@ -10,18 +10,6 @@ def chk(c, n):
     ok += 1 if c else 0
     if not c: bad.append(n)
 
-F = M.EDGE_FROM
-def tr(i, p, ts, bts): return {"side": "SAT", "ts": ts * 1000, "bts": bts * 1000, "mint": f"m{i}", "pnl": p}
-now = F + 2 * 86400
-old = [tr(i, -1, F - 3600, F - 7200) for i in range(20)]
-chk(M._edge_bad({"trades": old}, now) is None, "eski işlemler sayılmaz: kapı açık")
-late = [tr(i, -1, F + 600, F - 600) for i in range(12)]
-chk(M._edge_bad({"trades": late}, now) is None, "önce alınıp sonra satılan sayılmaz")
-new = [tr(i, -1, F + 7200, F + 3600) for i in range(9)]
-chk(M._edge_bad({"trades": old + new}, now) is None, "9 yeni işlem: karar yok")
-new += [tr(10, -1, F + 7200, F + 3600)]
-chk(M._edge_bad({"trades": old + new}, now), "10 yeni zararlı işlem: kapı yine kapanır")
-
 class G: ok = True
 def sweep(h):
     X = {"sweep_at": 0, "lev_reset": 0, "swept": 0, "log": [], "jobs": []}
@@ -44,12 +32,10 @@ chk(b1([{"dir": "g2m", "stage": "done"}, {"dir": "m2g", "stage": "failed"}])[0] 
 chk(b1(dead="toplam zarar")[0] is False, "durmuş masaya dokunmaz")
 chk(M._LOCK.acquire(False), "kilit bırakılır"); M._LOCK.release()
 # 1.192.2 Simya korumaları ve kademe sayımı
-m = {"meme": {"sl_pct": 55, "max_loss": 0}}; S.scale(m)
-chk(m["meme"]["sl_pct"] == 25 and m["meme"]["max_loss"] == 10, "zarar kes %25, fren 10")
-m = {"meme": {"sl_pct": 15, "max_loss": 5}}; S.scale(m)
-chk(m["meme"]["sl_pct"] == 15 and m["meme"]["max_loss"] == 5, "daha sıkı değerler korunur")
-m = {"meme": {"sl_pct": 40, "max_loss": 0, "safe_fix": 2}}; S.scale(m)
-chk(m["meme"]["sl_pct"] == 40 and m["meme"]["max_loss"] == 0, "sonradan yazılan değer kullanıcının")
+m = {"meme": {"max_loss": 0}}; S.scale(m)
+chk(m["meme"]["max_loss"] == 10, "kapalı fren 10")
+m = {"meme": {"max_loss": 0, "safe_fix": 2}}; S.scale(m)
+chk(m["meme"]["max_loss"] == 0, "sonradan yazılan değer kullanıcının")
 D3 = [{"sym": "NVDA", "side": "KISA", "open": 1, "pnl": .2}, {"sym": "NVDA", "side": "KISA", "open": 1, "pnl": .1}, {"sym": "NVDA", "side": "KISA", "open": 2, "pnl": -.4}]
 c3 = K._coins(D3)[0]
 chk((c3["sells"], c3["w"], c3["realized"]) == (2, 1, -.1), "kademe satışları tek işlem")

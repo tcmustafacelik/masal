@@ -68,10 +68,9 @@ for s, gizli in (("current order size: 120 contracts, position 40 contracts", ("
     chk(not any(g in _Mask.mask(s) for g in gizli), f"borsa yazısı {_Mask.mask(s)}")
 
 # 3) sinyal gelip alınmayınca sebep saatte bir kez, durum yalnız değişince
-config.CROSS_OK = False
 alkac.fix({"alkac": {"on": True, "fix": 1, "desk_fix": 1}})
 haber.banned = lambda i: (False, "")
-AT._fire_h = lambda h, l, m: bool(h)
+AT._fire_h = lambda h, l: bool(h)
 now = int(time.time() * 1000)
 sa = now // 3_600_000 * 3_600_000 - 3_600_000
 glob = [[sa + k * 900_000, 10.0, 5.0, 10.0] for k in range(4)]
@@ -102,14 +101,17 @@ chk(y.count("\n") == 3 and "kapalı · zarar" in y, f"durum yalnız değişince 
 
 
 class L:
-    armed, cfg, risk = False, {}, {"trade_size": 60}
+    armed, cfg, lot = False, {}, 60
+
+    def _lot(s):
+        return s.lot
 
     def __init__(s, oda=True, al=True, **k):
         s.s = {"key": "x", "positions": {}, "cash": 100.0, **k}
         s.oda, s.al, s.n = oda, al, 0
 
     def _can_open(s):
-        return not any(s.s.get(k) for k in ("halted", "paused", "port_hold", "blocked_today", "key_wait", "yen_hold")) and s.s["cash"] >= 50 and len(s.s["positions"]) < 3
+        return not any(s.s.get(k) for k in ("halted", "paused", "port_hold", "blocked_today")) and s.s["cash"] >= 50 and len(s.s["positions"]) < 3
 
     def _room(s, a):
         return s.oda
@@ -135,16 +137,15 @@ y = spo(l)
 chk(l.n == 1 and "Spot: Al-kaç yeni alıma açık" in y and "ENGEL" not in y, f"Spot alır {y!r}")
 for l, st, w in ((L(oda=False), None, "Spot ENGEL ZZZ: masanın kullanım payı dolu"), (L(al=False), None, "Spot ENGEL ZZZ: alım kabul edilmedi"),
                  (L(), {"denr": {"pos": {"ZZZ": {"side": -1}}}}, "Spot ENGEL ZZZ: ters pozisyon var"),
-                 (L(cash=10.0), None, "kapalı · masada yeterli nakit yok"), (L(paused=True), None, "kapalı · masa duraklatıldı"),
-                 (L(yen_hold=True), None, "kapalı · yenileyici kapalı tutuyor")):
+                 (L(cash=10.0), None, "kapalı · masada yeterli nakit yok"), (L(paused=True), None, "kapalı · masa duraklatıldı")):
     y = spo(l, st)
     chk(y.count(w) == 1 and not l.s["positions"] and "10.0" not in y, f"Spot {w}: {y!r}")
 l = L()
-l.risk = {"trade_size": 6}
+l.lot = 6
 y = spo(l)
 chk(l.n == 0 and "alım tutarı 10 TL'nin altında" in y, f"Spot küçük tutar {y!r}")
 l = L()
-l.risk = {"trade_size": 9.996}
+l.lot = 9.996
 spo(l)
 chk(l.n == 1, "9,996 TL yuvarlanınca 10: eskisi gibi alınır")
 chk(_Mask.mask("ETH-USDT 3400,5 · HTTP 429 · OKX 1/51008: x · 18:05") == "ETH-USDT 3400,5 · HTTP 429 · OKX 1/51008: x · 18:05", "fiyat ve kodlar açık")

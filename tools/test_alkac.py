@@ -46,54 +46,11 @@ st3 = {"pnl": {"d": {}}, "gspotr": {"eq": 40, "positions": {"SOL-USDT": {"lots":
        "xfer": {"usdtry": 40}, "port": {}}
 chk(abs(alkac._exposure(st3) - 8) < 1e-6, "global lot maliyeti")
 
-S2 = {"alkac": {"on": False, "fix": 1, "desk_fix": 1, "lock_pct": 40, "cap_pct": 70}}
-st["port"] = {"hold": False}
-A = alkac.tick(st, S2)
-chk(not A["on"] and not st["port"].get("hold"), "kapalıyken sınır işlemez")
-
-S3 = {"alkac": {"fix": 0}, "gspot": {"on": False}, "lev": {"on": True}, "hisse": {"on": False}, "meme": {"on": True, "real": False, "wallet": "x"}, "deneme": {"on": False, "budget": 0}}
-st3 = {}
-chk(alkac.fix(S3) and S3["alkac"]["on"] is True and S3["gspot"]["on"] is False, "ilk açılış masayı kendiliğinden açmaz")
-chk(alkac.desk_once(S3, st3) and S3["gspot"]["on"] is True and S3["hisse"]["on"] is True and S3["deneme"]["on"] is True and S3["meme"]["real"] is True, "bir kez masalar açılır")
-S3["alkac"]["on"] = False
-S3["gspot"]["on"] = False
-chk(not alkac.fix(S3) and not alkac.desk_once(S3, st3) and S3["alkac"]["on"] is False and S3["gspot"]["on"] is False, "sonra kullanıcının kapalı anahtarı kalır")
-S3["alkac"]["on"] = True
-S3["gspot"]["on"] = False
-chk(not alkac.desk_once(S3, st3) and S3["gspot"]["on"] is False, "kapatılan masa yeniden açılmaz")
-
-# canlı tur: ayar dosyası desk_fix taşımaz (bot dosyayı yazmaz); kayıt taşır
-import copy
-saved = {"alkac": {"on": True, "fix": 1, "lock_pct": 40, "cap_pct": 70},
-         "gspot": {"on": False}, "lev": {"on": True}, "hisse": {"on": False},
-         "meme": {"on": True, "real": False, "wallet": "x"}, "deneme": {"on": False, "budget": 0}}
-live = {}
-Sfile = copy.deepcopy(saved)
-alkac.fix(Sfile)
-chk(alkac.desk_once(Sfile, live) and Sfile["gspot"]["on"] is True, "ilk tur masayı açar")
-Sfile["gspot"]["on"] = False  # sahip kapattı; dosyaya desk_fix yazılmamış gibi yeniden yükle
-alkac.tick(live, Sfile)
-chk(live.get("alkac", {}).get("desk_fix") == 1, f"tick desk_fix'i silmez ({live.get('alkac')})")
-Sreload = copy.deepcopy(saved)  # dosyadan yeniden okundu: masa kapalı, desk_fix yok
-Sreload["alkac"]["on"] = True
-Sreload["alkac"]["fix"] = 1
-alkac.desk_once(Sreload, live)
-chk(Sreload["gspot"]["on"] is False and Sreload["hisse"]["on"] is False, "yeniden yüklemede kapatılan masa açılmaz")
-
-# anahtar kapalı: yeniden başlatınca da kapalı kalır
-off = {"alkac": {"on": False, "fix": 1, "desk_fix": 1, "lock_pct": 40, "cap_pct": 70}}
-alkac.fix(off)
-st_off = {"pnl": {"d": {}}, "port": {}}
-alkac.tick(st_off, off)
-off2 = copy.deepcopy(off)
-alkac.fix(off2)
-chk(off2["alkac"]["on"] is False and st_off["alkac"]["on"] is False, "Al-kaç kapalı yeniden başlatınca da kapalı")
-
-chk(settings.DEFAULTS["alkac"]["fix"] == 0 and "alkac" in settings.DEFAULTS, "varsayılan ayarda tanımlı")
+c = alkac.cfg({"alkac": {"lock_pct": 900, "cap_pct": "x"}})
+chk(c == {"lock_pct": 40.0, "cap_pct": 70.0} and alkac.cfg({})["cap_pct"] == 70 and alkac.cfg({"alkac": {"lock_pct": 900}})["lock_pct"] == 80, f"bozuk sınır varsayılana döner ({c})")
+A = alkac.tick({"pnl": {"d": {}}, "port": {}, "alkac": {"since": 5, "base": 0, "ds": {"spot": 9}, "seen": {"spot|A": 1}, "meas": {"x": 1}}}, {"alkac": {"on": False, "d": {"spot": False}}})
+chk(A["on"] is True and A["since"] == 5 and alkac.since({"alkac": A}, "spot") == 9 and A["seen"] and "meas" not in A, "eski kapalı anahtar tek kuralı kapatmaz; süre ve mum kaydı kalır, ölçüm kaydı düşer")
 chk(port.stopped({"port": {"stop": True}}), "hepsini durdur ayrı durur")
-
-src = open(os.path.join(os.path.dirname(__file__), "..", "bot", "settings.py"), encoding="utf-8").read()
-chk("Al-kaç açıkken eski yenileyici kapısı" in src, "alkac açıkken global kapısı yenileyiciye bırakılmaz")
 
 if bad:
     print("KALDI", len(bad))

@@ -1,7 +1,7 @@
 """1.213.0 denetim düzeltmeleri. python3 tools/test_alkac_denetim.py"""
 import os, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from bot import alkac, alkac_trade, deneme, meme_gercek
+from bot import alkac, alkac_trade, deneme
 
 ok, bad = 0, []
 
@@ -9,14 +9,12 @@ def chk(c, n):
     global ok
     ok, _ = (ok + 1, 0) if c else (ok, bad.append(n))
 
-src = open(os.path.join(os.path.dirname(__file__), "..", "src", "app.ts"), encoding="utf-8").read()
-chk("'Al-kaç':()" in src and "'Al-kaç':'gold'" in src and "akTopH" in src and "STAB==='spot'||STAB==='gspot'||STAB==='fut'||STAB==='meme'" in src, "Ayarlar Al-kaç işlem sekmelerinin başında, özet ve renk tanımlı")
 
 # aynı mumda yeniden giriş yok
 alkac_trade._SEEN.clear()
 bars = [(1_700_000_000_000 + i * 3_600_000, 100 + i) for i in range(20)]
 bars[-1] = (bars[-1][0], 200)
-chk(alkac_trade._fire_h([(t, c, 2.0 if c == 200 else 1.0, c) for t, c in bars], 16, "mom"), "kırılım ateşlenir")
+chk(alkac_trade._fire_h([(t, c, 2.0 if c == 200 else 1.0, c) for t, c in bars], 16), "kırılım ateşlenir")
 n = 0
 for _ in range(8):
     if alkac_trade._fresh("spot", "BTC-USDT", int(bars[-1][0])):
@@ -48,7 +46,6 @@ cfg = {"coins": ["BTC", "NVDA"], "max_pos": 3, "slip_pct": 0.05, "fee_pct": 0.05
 # simya kuralı: yarısı satılır (1.217.0), kâr maliyetin üstünde
 r = alkac.RULES["simya"]
 chk(r["tp_part"] == 50 and r["tp_pct"] > 2 * (1.0 + 0.5), "Simya kârı gidiş-dönüş maliyetinin üstünde ve yarısı satılır")
-chk(meme_gercek.gate_text({"alkac": {"on": True}, "memer": {"trades": []}}) is None, "Al-kaç açıkken Simya kazanç kapısı yeni alımı kesmez")
 
 # Atılım: zarar stopu ve bütçe kapısı
 chk(deneme.cfg_of({"deneme": {"on": True, "budget": 10, "lev": 3, "brk": True}})["on"] is False, "bütçe yetmezse Atılım açılmaz")
@@ -62,10 +59,6 @@ dn = open(os.path.join(os.path.dirname(__file__), "..", "src", "deneme.ts"), enc
 chk("funded * 0.95" in dn, "Atılım kalan zarar botun %95 sınırını kullanır")
 app = open(os.path.join(os.path.dirname(__file__), "..", "src", "app.ts"), encoding="utf-8").read()
 chk("same&&!offlineData" in app, "çevrimdışıyken aynı kayıt çizimi atlamaz")
-
-# ofis: alkac yoksa açık sayılmaz
-of = open(os.path.join(os.path.dirname(__file__), "..", "src", "ofis.ts"), encoding="utf-8").read()
-chk("a.d?.[k]!==false" in app and "o?.alkac?akIn(o,d):(S as any)?.alkac?.on===true" in app, "Ofis eksik Al-kaç ayarını açık saymaz")
 
 if bad:
     print("KALDI", len(bad))

@@ -10,10 +10,8 @@ Ajanlar:
                        Tuzak kontrolleri (ayrı ayrı kapatılabilir): havuz kilitli/yakılmış mı (need_lp_lock), mint ya da
                        dondurma yetkisi duruyor mu (no_authority), ilk 10 cüzdanın payı (max_top10; havuz adresleri hariç)
   Ölçücü       (size)  cüzdandaki boş paranın belli yüzdesiyle girer, aynı anda en fazla N token
-  Çıkışçı      (exit)  kademeli kâr al (ladder_on): +%be_pct'te stop alış fiyatına çekilir, +%tp1_pct'te pozisyonun
-                       %tp1_part'ı, +%tp3_pct'te (ara) %tp3_part'ı, +%tp2_pct'te %tp2_part'ı satılır; kalan iz süren stopla pump'ı sürer (tavan yok).
-                       %tp_pct kuralı kademelerle birleşiktir: o ana kadar satılan toplam %tp_part'a tamamlanır (çift satış yok).
-                       Ayrıca zarar kes, süre dolumu, likidite çekilmesi (halı)
+  Çıkışçı      (exit)  Al-kaç kuralı (bot/alkac.py): kârda bir kısmı satılır, kalanı zirveden zarar kes kadar dönünce ya da süresi
+                       dolunca; ayrıca zarar kes, en uzun süre, likidite çekilmesi (halı)
 Elle alım / ekleme (uygulamadan): manual_buy isteği sıraya alır, veri arka planda gelir, aynı Bekçi kontrollerinden geçer.
 Veri çekme arka planda yapılır; OKX turunu bekletmez.
 """
@@ -39,30 +37,14 @@ DEFAULT = {
     "max_fdv": 20_000_000,
     "min_age_min": 5,    # en az bu kadar dakikalık havuz (ilk dakikaların tuzaklarından kaçın)
     "max_age_h": 168,
-    # Kazanç tavanı YOK (kullanıcı kararı: "10 dolar 100 milyon olabilsin"): %100'de yarısı satılır (ana para
-    # geri alınır), kalan "ay torbası" süre sınırı olmadan iz süren stopla tutulur; kâr büyüdükçe stop gevşer
-    # (3x'te %25, 10x'te %35, 50x'te %45 geri çekilmeye izin), böylece dev pump'larda erken satılmaz.
-    "tp_pct": 100,       # kâr al: %100'de (2x) ilk satış
-    "tp_part": 50,       # kâr alda satılan oran (%); kalanı iz süren stopla pump'ı sürer. 100 = hepsi satılır
-    "trail_from": 30,    # bu kârdan sonra iz süren stop devreye girer
-    "trail_pct": 18,     # zirveden bu kadar geri çekilirse sat (büyük kârda kendiliğinden genişler)
-    "sl_pct": 15,        # zarar kes
-    "max_hold_h": 6,     # en uzun tutma süresi: yalnız hiç yükselmeyen tokende (yükselen ve ay torbası süresiz tutulur)
+    # çıkış: cfg_of masanın Al-kaç kuralını üstüne yazar
+    "tp_pct": 12, "tp_part": 50, "sl_pct": 8, "max_hold_h": 2, "rest_h": 24,
     "slip_pct": 1.0,     # varsayılan kayma (her yön)
     "fee_pct": 0.5,      # DEX + işlem ücreti (her yön)
     "max_m5": 20,        # son 5 dk'da bundan fazla yükselmişse girilmez (tepeden alınmaz)
     "min_ratio": 1.2,    # son 5 dk'da alıcı sayısı satıcının en az bu katı olmalı (alıcı baskısı)
     "min_buys": 6,       # son 5 dk'da en az bu kadar alıcı (ölü havuzda tek tük alım sinyal sayılmaz)
     "max_h1": 0,         # son 1 saatte bundan fazla yükselmişse girilmez (patlamanın tepesi); 0 kapalı
-    # Kademeli kâr alma (kullanıcı kararı, rug sonrası): kâr erken korunur, kalan yarı tavansız sürer
-    "ladder_on": True,
-    "be_pct": 15,        # bu kârdan sonra stop alış fiyatına çekilir (başa baş; halı çekme hariç zarar yok)
-    "tp1_pct": 25,       # 1. kademe: bu kârda
-    "tp1_part": 25,      #   pozisyonun (ilk tutarın) bu yüzdesi satılır
-    "tp2_pct": 50,       # son kademe (ekranda "3. kademe")
-    "tp2_part": 25,
-    "tp3_pct": 35,       # ara kademe (ekranda "2. kademe"; kullanıcı kararı: 25'te satıp 50'ye varamadan dönen pump'ta arada kâr alınsın)
-    "tp3_part": 15,
     # Bekçi tuzak kontrolleri (RugCheck tam raporu); her biri ayrı kapatılabilir
     "need_lp_lock": True,   # likidite havuzu kilitli / yakılmış değilse girme
     "no_authority": True,   # mint ya da dondurma (freeze) yetkisi duruyorsa girme
@@ -380,37 +362,13 @@ def _risk(m, p, rug, cfg, now_ms, manual=False):
     return None
 
 
-def ladder_of(cfg):
-    """Kademeli kâr alma ayarı, temizlenmiş: {on, be, steps: [(kâr %, ilk tutarın satılacak toplam %'si), …]}.
-    Bozuk / aralık dışı değer varsayılana döner; kademeler kâra göre sıralanır, toplam satış %100'ü geçmez."""
-    def n(k, lo, hi):
-        v = _num(cfg.get(k))
-        return float(DEFAULT[k]) if v is None or isinstance(cfg.get(k), bool) or v < lo or v > hi else v
-    on = _flag(cfg, "ladder_on")
-    raw = sorted([(n("tp1_pct", 1, 1000), n("tp1_part", 1, 100)), (n("tp3_pct", 1, 1000), n("tp3_part", 1, 100)),
-                  (n("tp2_pct", 1, 1000), n("tp2_part", 1, 100))])
-    steps, tot = [], 0.0
-    for g, part in raw:
-        tot = min(100.0, tot + part)
-        steps.append((g, tot))
-    return {"on": on, "be": n("be_pct", 1, 1000), "steps": steps if on else []}
-
-
 def tp_part_of(cfg):
     return max(1.0, min(100.0, _num(cfg.get("tp_part")) or 100.0))
 
 
 def want_sold(cfg, gain):
-    """Bu kârda pozisyonun (ilk tutarın) toplam yüzde kaçı satılmış olmalı: kademeler + %tp_pct kuralı tek hesap.
-    Böylece kademelerle yarısı satılmış pozisyonda %tp_pct'te ikinci kez yarı satılmaz; fiyat bir turda birkaç
-    kademeyi birden aşarsa tek satışta toplamı satılır."""
-    w = 0.0
-    for g, tot in ladder_of(cfg)["steps"]:
-        if gain >= g:
-            w = max(w, tot)
-    if gain >= cfg["tp_pct"]:
-        w = max(w, tp_part_of(cfg))
-    return min(100.0, w)
+    """Bu kârda pozisyonun (ilk tutarın) toplam yüzde kaçı satılmış olmalı."""
+    return tp_part_of(cfg) if gain >= cfg["tp_pct"] else 0.0
 
 
 def sold_of(cfg, pos):
@@ -420,27 +378,12 @@ def sold_of(cfg, pos):
 
 
 def stop_of(cfg, pos):
-    """Pozisyonun geçerli stopu: (kâr % olarak yeri, türü "sl" | "be" | "trail"). Uygulamadaki çubuk bunu çizer."""
+    """Pozisyonun geçerli stopu: (kâr % olarak yeri, türü "sl" | "trail"). Uygulamadaki çubuk bunu çizer."""
     e = pos.get("entry") or 0
     pk = (pos["peak"] / e - 1) * 100 if e else 0
     g, kind = -float(cfg["sl_pct"]), "sl"
-    if ladder_of(cfg)["on"] and pos.get("be"):
-        g, kind = 0.0, "be"
-    if cfg.get("_alkac"):
-        t = ((1 + pk / 100) * (1 - float(cfg["sl_pct"]) / 100) - 1) * 100
-        return (round(t, 1), "trail") if pos.get("part") and t > g else (round(g, 1), kind)
-    if pk >= cfg["trail_from"]:
-        t = ((1 + pk / 100) * (1 - trail_of(cfg, pos) / 100) - 1) * 100
-        if t > g:
-            g, kind = t, "trail"
-    return round(g, 1), kind
-
-
-def trail_of(cfg, pos):
-    """İz süren stopun geri çekilme payı (%): kâr büyüdükçe genişler (dev pump'ta olağan sarsıntıda satılmasın)."""
-    x = pos["peak"] / pos["entry"] if pos.get("entry") else 1
-    base = float(cfg.get("trail_pct") or 18)
-    return max(base, 45 if x >= 50 else 35 if x >= 10 else 25 if x >= 3 else base)
+    t = ((1 + pk / 100) * (1 - float(cfg["sl_pct"]) / 100) - 1) * 100
+    return (round(t, 1), "trail") if pos.get("part") and t > g else (round(g, 1), kind)
 
 
 def _signal(p, max_m5=15, min_ratio=1.2, min_buys=5, max_h1=0):
@@ -546,27 +489,23 @@ GOLGE_GONE = 30 * 60_000   # veri yanıt verdiği hâlde token bu kadar süre hi
 
 def _exit_sig(cfg):
     """Çıkış kurallarının kısa imzası: ayar değişince eski kuralla ölçülen denemeler ortalamaya karışmaz."""
-    k = [cfg.get(x) for x in ("sl_pct", "trail_from", "trail_pct", "tp_pct", "tp_part", "max_hold_h", "slip_pct", "fee_pct")]
-    return zlib.crc32(repr([None if v is None else float(v) for v in k] + [ladder_of(cfg)]).encode())
+    k = [cfg.get(x) for x in ("sl_pct", "tp_pct", "tp_part", "max_hold_h", "slip_pct", "fee_pct")]
+    return zlib.crc32(repr([None if v is None else float(v) for v in k]).encode())
 
 
 def _golge_live(r, px, liq, cfg, age, gone=False):
     """Deneme kaydını Çıkışçı'nın kurallarıyla canlı fiyatta yürütür (step'teki sırayla aynı; para yok): likidite çekilmesi,
-    zarar kes, başa baş, iz süren stop, kademeler. Bitince r["sn"] = kayma ve ücret dahil net %. age: denemenin yaşı (ms);
+    zarar kes, kâr al, kalanın iz süren stopu. Bitince r["sn"] = kayma ve ücret dahil net %. age: denemenin yaşı (ms);
     yükselmeyen token süresi dolunca, ötekiler en geç GOLGE_MAXH'te o anki fiyatla kapanır. gone: token yok oldu, kalan sıfır."""
     s = r.get("s")
     if not isinstance(s, dict):
         return  # 1.188.0'dan önce başlayan ya da bitmiş kayıt
     slip, fee = cfg["slip_pct"] / 100, cfg["fee_pct"] / 100
     s["peak"] = max(s["peak"], px)
-    gain, pg = (px / s["entry"] - 1) * 100, (s["peak"] / s["entry"] - 1) * 100
-    L = ladder_of(cfg)
-    if L["on"] and pg >= L["be"]:
-        s["be"] = True
+    gain = (px / s["entry"] - 1) * 100
     sold, want = sold_of(cfg, s), want_sold(cfg, gain)
-    out = (gone or age >= GOLGE_MAXH or (age > cfg["max_hold_h"] * 3600_000 and not s.get("part") and pg < cfg["trail_from"])
-           or liq < r["liq"] * 0.6 or gain <= -cfg["sl_pct"] or (L["on"] and s.get("be") and gain <= 0)
-           or (pg >= cfg["trail_from"] and px <= s["peak"] * (1 - trail_of(cfg, s) / 100)))
+    out = (gone or age >= GOLGE_MAXH or (age > cfg["max_hold_h"] * 3600_000 and not s.get("part")) or liq < r["liq"] * 0.6 or gain <= -cfg["sl_pct"]
+           or (s.get("part") and px <= s["peak"] * (1 - cfg["sl_pct"] / 100)))
     frac = 1.0 if out else (want - sold) / (100 - sold) if want > sold + 0.01 and sold < 100 else 0.0
     if frac <= 0:
         return
@@ -609,45 +548,6 @@ def _golge_mark(M, pairs, ts, cfg=None, asked=()):
             _golge_live(r, px, liq, cfg, ts - r["ts"], gone)
         except Exception as e:
             print("Deneme kaydı yürütülemedi:", e)
-
-
-PAPER_N, PAPER_BACK, PAPER_UP = 30, 7 * 86400_000, 2.0
-
-
-def paper_gate(M, cfg, ts):
-    """Deneme kapısı (1.196.0): son 7 günde likidite sınırının üstündeki deneme kayıtlarının, ŞİMDİKİ çıkış kurallarıyla işlem
-    başına net ortalaması eksiyse yeni otomatik alım durur; +%2'yi (PAPER_UP) geçince açılır. Kapalıyken de deneme kaydı sürer (para yok).
-    PAPER_N kayıttan azsa (ör. çıkış ayarı yeni değişti) son karar geçerli kalır. Kayıt M["pgate"]. Dönen: karar değişti mi."""
-    if cfg.get("gate", True) is False:  # kullanıcı kapıyı ayarlardan kapattı
-        was = (M.get("pgate") or {}).get("on") is True
-        if was:
-            M["pgate"] = {**M["pgate"], "on": False, "ts": ts}
-        return was
-    sig, G = _exit_sig(cfg), M.get("pgate") if isinstance(M.get("pgate"), dict) else {}
-    v = [r["sn"] for r in ((M.get("golge") or {}).get("rows") or {}).values()
-         if isinstance(r, dict) and r.get("sg") == sig and isinstance(r.get("sn"), (int, float))
-         and ts - (r.get("ts") or 0) <= PAPER_BACK and (r.get("liq") or 0) >= (cfg.get("min_liq") or 0)
-         and (r.get("age") is None or r["age"] >= (cfg.get("min_age_min") or 0))]  # yalnız botun ayarıyla alınabilecekler
-    was = G.get("on") is True
-    avg = round(sum(v) / len(v), 1) if v else None
-    if len(v) >= PAPER_N:
-        on = avg <= (PAPER_UP if was else 0)  # açılmak için küçük bir pay: sıfır çevresinde aç / kapa ve bildirim yağmasın
-        M["pgate"] = {"on": on, "avg": avg, "n": len(v), "ts": G.get("ts") if G and was == on else ts}
-    elif G:
-        G["wait"] = len(v)
-    return (M.get("pgate") or {}).get("on", False) is not was
-
-
-def paper_text(M):
-    """Kapı kapalıysa sebebi, açıksa None."""
-    if (M or {}).get("pgerr"):
-        return "son denemeler okunamadı; yeni otomatik alım durdu"
-    G = (M or {}).get("pgate")
-    if not isinstance(G, dict) or G.get("on") is not True:
-        return None
-    w = f"; yeni ayar ölçülüyor ({G['wait']}/{PAPER_N})" if isinstance(G.get("wait"), int) else ""
-    return (f"son 7 günde {G.get('n')} denemenin ortalaması {config.pct_s(G.get('avg') or 0, 1)}{w}; "
-            "yeni otomatik alım durdu, ortalama %2'yi geçince kendiliğinden açılır")
 
 
 def golge_public(M):
@@ -955,14 +855,19 @@ def _ghosts(state, M, snap, ts):
         M["seen"][m] = ts
 
 
+def cfg_of(S):
+    """Ayar + masanın Al-kaç kuralı (kâr, zarar, süre, kârda satılan pay)."""
+    from . import alkac
+    r = alkac.rule("simya")
+    return {**DEFAULT, **((S or {}).get("meme") or {}), "tp_pct": r["tp_pct"], "sl_pct": r["sl_pct"], "max_hold_h": r["hold_h"],
+            "tp_part": r.get("tp_part") or 100, "rest_h": r["rest_h"]}
+
+
 def step(state, S):
     """Her OKX turunda çağrılır; ağ işi arka planda, burada sadece karar verilir."""
     step._state = state
-    cfg = {**DEFAULT, **(S.get("meme") or {})}
     from . import alkac
-    if alkac.live(state, "simya"):
-        cfg["_alkac"] = True
-        cfg["_ak_since"] = alkac.since(state, "simya")
+    cfg = {**cfg_of(S), "_ak_since": alkac.since(state, "simya")}
     if not cfg.get("on"):
         return
     M = state.get("meme")
@@ -1000,10 +905,6 @@ def step(state, S):
         pos["peak"] = max(pos["peak"], price)
         pos["mk"] = _metrics(p)  # uygulamadaki satır: hacim, alıcı/satıcı, 5 dk ve 1 sa değişimi (herkese açık piyasa verisi)
         gain = (price / pos["entry"] - 1) * 100
-        peak_gain = (pos["peak"] / pos["entry"] - 1) * 100
-        L = ladder_of(cfg)
-        if L["on"] and peak_gain >= L["be"]:
-            pos["be"] = True  # stop alış fiyatına çekildi (geri alınmaz)
         sold = sold_of(cfg, pos)
         want = want_sold(cfg, gain)
         reason = None
@@ -1011,18 +912,14 @@ def step(state, S):
             reason = f"likidite çekildi ({pos['liq0']:,.0f} USDT → {liq:,.0f} USDT)"
         elif gain <= -cfg["sl_pct"]:
             reason = f"zarar kes %{gain:.0f}"
-        elif L["on"] and pos.get("be") and gain <= 0:
-            reason = f"başa baş stopu (zirve {config.pct_s(peak_gain)}, fiyat alışa döndü)"
-        elif cfg.get("_alkac") and pos.get("part") and price <= pos["peak"] * (1 - cfg["sl_pct"] / 100):
-            # Al-kaç: kârda satılmayan kısım koşar; zirveden zarar kes kadar dönünce ya da rest_h dolunca satılır
+        elif pos.get("part") and price <= pos["peak"] * (1 - cfg["sl_pct"] / 100):
+            # kârda satılmayan kısım koşar; zirveden zarar kes kadar dönünce ya da rest_h dolunca satılır
             reason = f"iz süren stop (zirveden %{(1 - price / pos['peak']) * 100:.0f} geri)"
-        elif cfg.get("_alkac") and pos.get("part") and ts - max(pos.setdefault("part_ts", ts), int(cfg.get("_ak_since") or 0) * 1000) > float(cfg.get("rest_h") or 24) * 3600_000:
+        elif pos.get("part") and ts - max(pos.setdefault("part_ts", ts), int(cfg.get("_ak_since") or 0) * 1000) > float(cfg.get("rest_h") or 24) * 3600_000:
             reason = f"kalan kısmın süresi doldu ({cfg.get('rest_h') or 24} sa)"
-        elif not cfg.get("_alkac") and peak_gain >= cfg["trail_from"] and price <= pos["peak"] * (1 - trail_of(cfg, pos) / 100):
-            reason = f"iz süren stop (zirveden %{(1 - price / pos['peak']) * 100:.0f} geri)"
         elif want > sold + 0.01:
             reason = f"kâr al %{gain:.0f}"
-        elif ts - max(pos["ts"], pos.get("add_ts") or 0, int(cfg.get("_ak_since") or 0) * 1000) > cfg["max_hold_h"] * 3600_000 and not pos.get("part") and (cfg.get("_alkac") or peak_gain < cfg["trail_from"]):
+        elif ts - max(pos["ts"], pos.get("add_ts") or 0, int(cfg.get("_ak_since") or 0) * 1000) > cfg["max_hold_h"] * 3600_000 and not pos.get("part"):
             reason = f"süre doldu ({cfg['max_hold_h']} sa)"
         frac = (want - sold) / (100 - sold) if want > sold and sold < 100 else 1.0
         if reason and reason.startswith("kâr al") and frac < 0.999:
@@ -1036,10 +933,7 @@ def step(state, S):
             pos["cost"] -= c
             pos["part"], pos["part_ts"] = True, ts
             pos["sold"] = round(want, 2)
-            n = sum(1 for g, _ in L["steps"] if gain >= g)
-            last = gain >= cfg["tp_pct"] or n >= len(L["steps"])
-            reason = (f"{reason} · " + (f"{n}. kademe · " if n and gain < cfg["tp_pct"] else "") + f"%{want - sold:.0f}'i satıldı, "
-                      + ("kalanı iz süren stopla tutuluyor" if last else "kalanı sonraki kademeyi bekliyor"))
+            reason = f"{reason} · %{want - sold:.0f}'i satıldı, kalanı iz süren stopla tutuluyor"
             M["trades"].append({"ts": ts, "sym": pos["sym"], "mint": m, "side": "SAT", "usd": round(got, 2),
                                 "pnl": round(pnl, 2), "pct": round(pnl / c * 100, 1) if c else 0, "reason": reason})
             _note(M, ts, "exit", f"SAT {pos['sym']} {got:.2f} USDT · {'+' if pnl >= 0 else ''}{pnl:.2f} USDT · {reason}")
@@ -1122,7 +1016,7 @@ def step(state, S):
                 pass
         # 1.188.2: toplam zarar freni burada YOK. Bu kayıt 100 USDT'lik sanal kasadır; kullanıcının gerçek para sınırıyla
         # (max_loss) karşılaştırılınca sanal zarar 15 USDT'yi geçtiğinde sinyal kalıcı kesiliyordu (alım olmayınca satış da
-        # olmaz, toplam hiç düzelmez). Gerçek frenler gerçek masada: meme_gercek max_loss (dead), _edge_bad, _guard.
+        # olmaz, toplam hiç düzelmez). Gerçek frenler gerçek masada: meme_gercek max_loss (dead), _guard.
         akis.note(M, m, ts, bad, FLOW)
         if bad:
             M["stats"]["blocked"] += 1

@@ -156,25 +156,6 @@ def read_json(path):
         return {}
 
 
-def custom_backtest():
-    """Uygulamadan istenen "bu ayarlarla test et" isteği varsa çalıştırır."""
-    # İstek, ayarlarla birlikte şifreli kutuda durur: dosyanın düz hâlinde görünmez (eskiden düz dosyaya bakıldığı için
-    # uygulamadaki "Bu ayarlarla test et" hiç başlamıyor, ekranda "Test çalışıyor…" kalıyordu). Tur zaten ayarları
-    # açıp okuduğu için (settings.load) onun açtığı kopya kullanılır; dosya yeniden okunup çözülmez.
-    from . import settings
-    req = (settings._GOOD.get("d") or {}).get("test_req")
-    req = req if isinstance(req, dict) else {}
-    if not req.get("ts"):
-        return False  # istek yok: test dosyası her turda okunmaz
-    bt = read_json("docs/data/backtest.json")
-    done = ((bt.get("custom") or {}).get("ts"),)
-    if req.get("ts") and req.get("ts") not in done and req.get("ts") != getattr(custom_backtest, "started", None):
-        if start_bt("--custom"):
-            custom_backtest.started = req["ts"]
-            print("İstenen geçmiş test arka planda başladı")
-    return False
-
-
 def notifier():
     from . import settings
     from .notify import Notifier
@@ -291,36 +272,6 @@ def push_data(wait=False, sure=0):
     return True
 
 
-BT = None  # arka planda çalışan geçmiş test (bot turlarını bekletmesin)
-
-
-def start_bt(*args):
-    global BT
-    if BT is None or BT.poll() is not None:
-        BT = subprocess.Popen(["python", "-m", "bot.backtest", "30", *args])
-        return True
-    return False
-
-
-def bt_finished():
-    """Arka plandaki test bittiyse True döner (sonuç hemen kaydedilsin diye)."""
-    global BT
-    if BT is not None and BT.poll() is not None:
-        BT = None
-        return True
-    return False
-
-
-def weekly_backtest():
-    try:
-        d = json.load(open("docs/data/backtest.json", encoding="utf-8"))
-        # trend avcısının testi hiç yapılmadıysa (yeni sürüm) haftayı beklemeden bir kez çalıştırılır
-        g = d.get("generated", 0) if isinstance(d.get("avci"), dict) else 0
-    except Exception:
-        g = 0
-    if time.time() * 1000 - g > 7 * 86400 * 1000:
-        print("Haftalık geçmiş test arka planda başladı")
-        start_bt()
 
 
 def flush_desks():
@@ -420,13 +371,6 @@ def main():
     start, last_sig, last_push, n, errors, last_hb = float(os.environ.get("MASAL_T0") or time.time()), None, 0, 0, 0, 0
     start_rev = os.environ.get("MASAL_REV") or code_rev("HEAD")
     try:
-        # 1.185.1: kod güncellemesinde süreç yenilenir; eski sürecin yarım kalan yenileyici taraması sahipsiz sürer, sonucunu
-        # kimse okumaz ve bota işlemci yükü olur. Yeni süreç henüz tarama başlatmadan önce bunlar kapatılır.
-        subprocess.run(["pkill", "-f", r"bot\.(global_yen|spot_yen) tarama"], timeout=10,
-                       capture_output=True)
-    except Exception as e:
-        print("Eski taramalar kapatılamadı:", e)
-    try:
         from . import notify
         notify.late_load(run.load_state().get("ntfy"))
     except Exception as e:
@@ -440,7 +384,6 @@ def main():
     except Exception as e:
         print("Deneme bildirimi hazırlanamadı:", e)
     ayar_ilk()
-    weekly_backtest()
     asked = False
     wf_new = False
     _mark_next(False)
@@ -464,7 +407,7 @@ def main():
                 ok = sh("git", "checkout", sha, "--", "bot").returncode == 0
                 sh("git", "reset", "-q", "bot")
                 # yeni kod açılabiliyor mu? açılamıyorsa eski kodla devam (bozuk gönderim botu kilitlemesin)
-                if ok and sh(sys.executable, "-c", "import bot.loop, bot.run, bot.transfer, bot.dust, bot.money, bot.kaldirac_gercek, bot.deneme, bot.deneme_h, bot.atilim, bot.gspot, bot.meme, bot.meme_gercek, bot.meme_aktar, bot.baskatip, bot.global_yen, bot.spot_yen, bot.kurallar, bot.hata, bot.nabiz", timeout=120).returncode == 0:
+                if ok and sh(sys.executable, "-c", "import bot.loop, bot.run, bot.transfer, bot.dust, bot.money, bot.kaldirac_gercek, bot.deneme, bot.deneme_h, bot.atilim, bot.gspot, bot.meme, bot.meme_gercek, bot.meme_aktar, bot.baskatip, bot.alkac_trade, bot.live, bot.kurallar, bot.hata, bot.nabiz", timeout=120).returncode == 0:
                     try:
                         flush_desks()
                         push_data(wait=True)
@@ -518,9 +461,6 @@ def main():
                 _HB["busy"] = True
                 threading.Thread(target=_hb, daemon=True).start()  # ntfy yavaşsa tur beklemesin
                 last_hb = time.time()
-            custom_backtest()
-            if bt_finished():
-                last_sig = None  # test sonucunu hemen kaydet
             sig = run.main()
             errors = 0
             if not _PUSH["ok"]:  # arka plandaki son gönderim başarısızsa yeniden gönder

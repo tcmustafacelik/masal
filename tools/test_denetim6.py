@@ -252,10 +252,5 @@ for _ in range(3):
     t2.pop("sym0", None)  # kayıt başka kopyadan sym0'sız gelse de
 d = st["pnl"]["d"]["simya"]
 chk(d["n"] == 1 and d["pnl"] == -7.0 and d["gl"] == -7.0 and d["win"] == 0, f"çift kayıt bir kez geri alınır {d}")
-# 6) ekran: Futures kapanış başlığı
-s = open(os.path.join(R0, "src/app.ts"), encoding="utf-8").read()
-rx = re.search(r"hm=(/\^\(AÇ\|KAPAT.*?/)\.exec", s)[1]
-o = json.loads(subprocess.run(["node", "-e", f"console.log(JSON.stringify(['KAPAT BTC','AÇ NVDA UZUN 3x','KADEME SOL','EKLE ETH: ekleme'].map(x=>({rx}).exec(x)).map(m=>[m[1],m[2],m[3]||''])))"], capture_output=True, text=True).stdout or "null")
-chk(o == [["KAPAT", "BTC", ""], ["AÇ", "NVDA", "UZUN"], ["KADEME", "SOL", ""], ["EKLE", "ETH", ""]], f"başlık {o}")
 print(f"{ok} geçti" + (f" · KALDI: {bad}" if bad else ""))
 sys.exit(1 if bad else 0)

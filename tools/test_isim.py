@@ -61,10 +61,9 @@ G._NTH["t"].join()
 chk(R["trades"][3]["sym"] == "Same…", "ağ yoksa kayıt bozulmaz")
 # ekran: binlik ayırıcı
 s = open(os.path.join(R0, "src/app.ts"), encoding="utf-8").read()
-f = re.search(r"const notePnl = \(t: string\): number => (\{.*?\}); //", s, re.S)[1]
 g = re.search(r"function coinTag\(s: string\): string (\{.*?\})\n", s)[1]
-js = f"const p=(t)=>{f};const c=(s)=>{g};console.log(JSON.stringify([p('X · −1.240,55 USDT · zarar'),p('X · +2,10 USDT'),p('X +$1.52'.replace('$','')+' $'),p('yok'),c('PENGU'),c('ANTHROPIC'),c('')]))"
+js = f"const c=(s)=>{g};console.log(JSON.stringify([c('PENGU'),c('ANTHROPIC'),c('')]))"
 o = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True).stdout or "null")
-chk(o == [-1240.55, 2.1, 1.52, 0, "PENGU", "A", "?"], f"notePnl / coinTag {o}")
+chk(o == ["PENGU", "A", "?"], f"coinTag {o}")
 print(f"{ok} geçti" + (f" · KALDI: {bad}" if bad else ""))
 sys.exit(1 if bad else 0)

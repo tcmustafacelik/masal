@@ -62,12 +62,10 @@ def run(job, ex, state):
 
 
 # Al-kaç bölüştürme kapısı
-alkac.MODE["on"] = True
 chk(T._desk_live({"alkac": {"on": True}, "gspot": {"on": True, "real": False, "yen": True}, "lev": {"on": True}}, "gs") is True,
     "Al-kaç açıkken Global spot bölüştürmede açık sayılır")
 chk(T._desk_live({"alkac": {"on": True}, "gspot": {"on": False}, "lev": {"on": True}}, "gs") is False,
     "sahibi kapattıysa bölüştürme Global spot'a gitmez")
-alkac.MODE["on"] = False
 
 T._rate = lambda: 40.0
 gspot.PHYS.update(v=0.0, busy=False)

@@ -8,10 +8,10 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from . import config, gates, haber, okx, report, settings, trend, vault
-from .live import tr_err, spot_snapshot, fiyat
+from . import config, gates, haber, okx, report, settings, vault
+from .live import tr_err, spot_snapshot
 from .notify import Notifier
-from .engine import new_state, run_bars, watch, step_for
+from .engine import new_state, run_bars
 from .report import tr
 
 STATE_FILE = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "state.json")
@@ -161,7 +161,7 @@ def thin_equity(L):
 
 def setup_live(state, S):
     """Gerçek hesap portföyünü ayarlara göre hazırlar."""
-    armed, key, budget = bool(S["live"]), S["strategy"], float(S["budget"])
+    armed, key, budget = bool(S["live"]), "grid", float(S["budget"])
     L0 = state.get("live") or {}
     if L0.get("budget_set") is not None and budget != L0["budget_set"]:
         L0["wd_off"] = 0.0  # bütçe elle / Eşleştir ile yeniden girildi: aktarımla düşülen kısım artık içinde
@@ -172,16 +172,10 @@ def setup_live(state, S):
         armed = False  # anahtar yoksa gerçek mod açılmaz, bot deneme olarak devam eder
         print("Gerçek mod istendi ama OKX anahtarları tanımlı değil; deneme modunda çalışılıyor.")
     L = state.get("live")
-    if L and L.get("key") != key and L.get("armed") and L["positions"]:
-        # 4: Canlıda strateji değişince eski coinler kendiliğinden SATILMAZ. Bot yeni alımı durdurur, eski strateji
-        # eldeki coinleri kendi kâr al / zarar durdur kurallarıyla yönetmeye devam eder; pozisyonları sen kapatınca
-        # (ya da kendiliğinden kapanınca) yeni strateji başlar.
-        if not L.get("key_wait"):
-            note(L, f"Strateji değişikliği bekliyor: önce eldeki {len(L['positions'])} coini kapat. O zamana kadar yeni alım yok")
-        L["key_wait"] = key
-        key = L["key"]
-    elif L:
-        L.pop("key_wait", None)
+    if L:
+        L["key"] = key  # eski stratejilerle açılmış kayıt da aynı kayıtla sürer
+        for k in ("key_wait", "yen_hold", "ak", "avci"):
+            L.pop(k, None)
     # Acil fren ayarlardan yeniden başlatıldı: fren kalkar, kayıt girilen bütçeyle temiz başlar (eldeki coin yoksa)
     rs = int(S.get("live_reset") or 0)
     if L and rs and rs != int(L.get("reset") or 0):
@@ -201,8 +195,7 @@ def setup_live(state, S):
         L = new_state(key, cash=budget)
         L.update(base=budget, topups=0, last_topup=None, checkpoint=budget, log=old_log, reset=L0.get("reset", 0),
                  wd_off=float(L0.get("wd_off") or 0.0), wd_ids=list(L0.get("wd_ids") or []))
-        note(L, f"Gerçek hesap {'GERÇEK' if armed else 'deneme'} modunda {tr(budget)} TL ile başladı "
-                f"({config.STRATEGIES[key]['name']})")
+        note(L, f"Gerçek hesap {'GERÇEK' if armed else 'deneme'} modunda {tr(budget)} TL ile başladı ")
         state["live"] = L
     elif budget != L.get("base", budget):  # bütçe değiştirildiyse aktif paraya yansıt
         gap = L.pop("cash_gap", 0.0)
@@ -228,19 +221,6 @@ def setup_live(state, S):
     if L.get("paused", False) != want_pause:
         note(L, "Bot durduruldu: yeni alım yapılmayacak" if want_pause else "Bot yeniden başlatıldı")
     L["paused"] = want_pause
-    # Spot yenileyici (bot.spot_yen; kapı settings.apply → S["spot"]["hold"]): kapalı tutuyorsa yalnız YENİ alım durur
-    hold = bool((S.get("spot") or {}).get("hold")) if isinstance(S.get("spot"), dict) else False
-    if bool(L.get("yen_hold", False)) != hold:
-        note(L, "Spot yenileyici: yeni alım kapalı (eldeki coinler kurallarıyla satılır)" if hold else "Spot yenileyici: yeni alım açık")
-    L["yen_hold"] = hold
-    try:
-        from . import alkac
-        L["ak"] = alkac.on(S, "spot")
-        if L["ak"]:
-            L["yen_hold"] = False
-    except Exception as e:
-        print("Al-kaç Spot anahtarı:", e)
-        L["ak"] = isinstance(S.get("alkac"), dict) and S["alkac"].get("on") is True and (S["alkac"].get("d") or {}).get("spot") is not False
     try:
         from . import port
         port.tick(state, S)
@@ -402,13 +382,9 @@ def clear_old(state, S):
                     from . import deneme
                     deneme._cut(state[k], [t for t in rows if t not in kept])
                 state[k]["trades"] = kept
-        try:  # Kurallar menüsü: kalıcı kural geçmişi silinir (kurallar, açık öneriler ve yedekler korunur: geri dönüş için)
+        try:  # Kurallar menüsü: kalıcı kural geçmişi silinir, yedekler ancak tam silmede
             from . import kurallar
-            k = kurallar._k(state)
-            k["hist"] = []
-            if wipe:
-                k["bak"] = []  # şimdiki kurallar gyen/syen kayıtlarında durur; yalnız geri dönüş noktaları gider
-            kurallar._bump(k)
+            kurallar.clear(state, wipe)
         except Exception as e:
             print("Kural geçmişi temizlenemedi:", e)
     try:
@@ -423,7 +399,8 @@ def clear_old(state, S):
 
 def hisse_state(state):
     """Hisse sembolleri: eski sonuçların hisse / kripto ayrımı bu listeden yapılır."""
-    state.pop("kyen", None)  # 1.229.0: silinen Futures yenileyicisinin kaydı
+    for k in ("kyen", "gyen", "syen", "perf_bt"):
+        state.pop(k, None)  # silinen yenileyicilerin kaydı
     h = state.get("hsec")
     if isinstance(h, dict) and set(h) - {"all"}:
         state["hsec"] = h = {"all": [x for x in h.get("all") or h.get("r") or [] if isinstance(x, str)]}  # eski sonuçların hisse / kripto ayrımı buradan
@@ -526,7 +503,7 @@ def sell_selected(p, S):
 
 def buy_selected(p, S):
     """Uygulamadan elle alım: {"buy": [{id, ts, inst, amt}]} — her istek bir kez, 10 dakikadan eskisi işlenmez.
-    Alınan coin botun kendi kademesi gibi yönetilir (kademe kârı, zarar durdur, sonraki kademeler)."""
+    Alınan coin masanın Al-kaç kuralıyla satılır (kâr, zarar, süre)."""
     reqs = [r for r in (S.get("buy") or []) if isinstance(r, dict)]
     L = p.s
     done = L.setdefault("buy_done", [])
@@ -562,16 +539,11 @@ def buy_selected(p, S):
             p._note(int(now), f"Elle alım yapılmadı: {inst.split('-')[0]} · bütün masalar durduruldu")
             continue
         n = len((L["positions"].get(inst) or {}).get("lots") or [])
-        if L.get("key_wait"):
-            p._note(int(now), f"Elle alım yapılmadı: {inst.split('-')[0]} · strateji değişikliği bekliyor")
-            continue
-        tgt = next((it["t"] for it in ((L.get("watch") or {}).get("items") or []) if it.get("i") == inst), None)
-        if not tgt or price > tgt:
-            p._note(int(now), f"Elle alım yapılmadı: {inst.split('-')[0]} fiyatı bot hedefinin üstünde"
-                    + (f" ({fiyat(price)} > {fiyat(tgt)})" if tgt else " (hedef yok)"))
+        if n >= 5:
+            p._note(int(now), f"Elle alım yapılmadı: {inst.split('-')[0]} · bir coinde en çok 5 alım")
             continue
         notes = len(p.log)
-        if not p._buy(int(now), inst, price, amt, f"{n + 1}. kademe · elle alım") and len(p.log) == notes:
+        if not p._buy(int(now), inst, price, amt, "elle alım") and len(p.log) == notes:
             # alım olmadı ve sebebi kayda geçmedi (boş nakit 10 TL'nin altında ya da coin bu hesapta işleme kapalı)
             p._note(int(now), f"Elle alım yapılamadı: {inst.split('-')[0]} · botta yeterli boş nakit yok ya da coin işleme kapalı")
     L["buy_done"] = done[-50:]
@@ -796,12 +768,8 @@ def _prices(reuse=0.0):
 
 
 def _ak_prices(live):
-    """1.219.0: Al-kaç açıkken anlık satış / alım kontrolleri (instant_sells, instant_buys, trend_*) çalışmaz; fiyat listesini
-    yalnız onlar okuduğu için okx.BID donuyor, Al-kaç kârı ve zararı ancak 15 dk mumuyla görüyordu. Al-kaç açıkken ve borsada
-    Al-kaç'tan kalma stop dururken liste burada okunur. Okunamazsa eski fiyat silinir: bayat fiyatla satış ve taşıma olmaz."""
+    """Kâr ve zarar kararı için anlık fiyat listesi, her turda. Okunamazsa eski fiyat silinir: bayat fiyatla satış ve taşıma olmaz."""
     s = live.s
-    if not s.get("ak") and not any(l.get("ak_sl") for p in s["positions"].values() for l in p.get("lots") or []):
-        return
     try:
         prices = _prices(reuse=0.5)
     except Exception:
@@ -877,227 +845,8 @@ def _spot_sync(live, state):
     _SPOT["t"].start()
 
 
-_ISELL = {}  # coin -> anlık satışın yeniden denenebileceği an (ms); başarısız denemeden sonra 15 sn
 
 
-def instant_sells(live):
-    """Toplu kâr al açıkken: coinin bütün kademelerinin alış ortalamasının %X üstüne (satış/alış tahtası fiyatıyla) çıkıldığı an
-    hepsi birden satılır; mum kapanışı beklenmez (borsada kademe başına kâr al emri olmadığı için bu kontrol bota düşer)."""
-    c, s = live.cfg, live.s
-    ptp = c.get("pos_tp") or 0
-    trail = ptp <= 0 and c.get("trail", True)
-    if s.get("ak") or s["key"] != "grid" or (ptp <= 0 and not trail) or not s["positions"]:
-        return
-    prices = _prices(reuse=0.4)
-    ts = int(time.time() * 1000)
-    for k in [k for k, v in _ISELL.items() if v <= ts or k not in s["positions"]]:
-        del _ISELL[k]
-
-    def sell(inst, price, lots, why):
-        # Satış olmadıysa (borsa hatası, serbest bakiye yok, sonucu doğrulanmamış emir) her turda (1 sn) yeniden
-        # denenmez: her deneme borsadaki zarar durdur emrini iptal edip günlüğe ve telefona hata yazar. 15 sn beklenir;
-        # arada koruma yeniden kurulur.
-        n0 = sum(len(p["lots"]) for p in s["positions"].values())
-        live._sell_lots(ts, inst, price, lots, why)
-        if live.armed and sum(len(p["lots"]) for p in s["positions"].values()) == n0:
-            _ISELL[inst] = ts + 15_000
-    for inst, pos in list(s["positions"].items()):
-        if not pos.get("lots") or inst in _ISELL or (hasattr(live, "_is_unsure") and live._is_unsure(inst)):
-            continue
-        if pos.get("trend"):
-            continue  # trend avcısının coini kademe kârıyla satılmaz: trend_sells iz süren stopla yönetir
-        price = okx.BID.get(inst) or prices.get(inst)
-        if not price:
-            continue
-        s["last_prices"][inst] = prices.get(inst, price)
-        if trail:  # 16: kârı izleyen stop anlık fiyatla (alış tahtası) izlenir
-            out, why = [], ""
-            for l in pos["lots"]:
-                w = gates.trail_exit(l, price, c["lot_tp"], config.FEE_RATE)
-                if w:
-                    out.append(l)
-                    why = w
-            if out:
-                sell(inst, price, out, why)
-            continue
-        cost = sum(l["cost"] for l in pos["lots"])
-        qty = sum(l["qty"] for l in pos["lots"])
-        if qty > 0 and price >= cost / qty * (1 + ptp):
-            sell(inst, price, list(pos["lots"]),
-                 f"Toplu kâr · {len(pos['lots'])} kademe · ortalamanın %{(price / (cost / qty) - 1) * 100:.1f} üstünde")
-
-
-def instant_buys(live, series):
-    """Kademeli stratejide anlık alım: son kapanmış mumlara göre hesaplanan alım fiyatına
-    şimdiki fiyat değerse hemen alır. Kurallar mum kapanışındaki alımla aynıdır."""
-    c = live.cfg
-    if live.s.get("ak") or live.s["key"] != "grid" or not c.get("instant"):
-        return None
-    w = watch(live, series)
-    if not w or not w["items"]:
-        return w
-    any_buy = False
-    # TL karşılığı anlık fiyatlar (tek istek, bu turda okunur: alım kararı eski fiyatla verilmez). Aynı turda anlık
-    # satış kontrolü az önce (0,5 sn içinde) okuduysa o liste kullanılır; arada satış yapıldıysa (saniyeler sürer) yeniden okunur
-    prices = _prices(reuse=0.5)
-    ts = int(time.time() * 1000)
-    s = live.s
-    for it in sorted(w["items"], key=lambda x: (prices.get(x["i"], x["p"]) / x["t"])):
-        inst = it["i"]
-        # Alım şartı satış (ask) fiyatıyla kontrol edilir: gerçekte ödenecek fiyat budur
-        price = okx.ASK.get(inst) or prices.get(inst)
-        if it.get("k") and price and price <= it["t"]:
-            live._gate(ts, inst, [x for _, x in series[inst][-300:]] if inst in series else [price])  # günlüğe yazılır
-        if not price or it["f"] or it.get("k") or price > it["t"]:
-            if prices.get(inst):
-                s["last_prices"][inst] = prices[inst]
-            continue
-        if s["halted"] or s["blocked_today"] or s.get("paused") or s.get("yen_hold") or s.get("port_hold") or s.get("key_wait") or not live._room(live._lot(c["max_lots"] - 1)):
-            break  # en küçük kademeye bile yer yok
-        # Bekçi: alış-satış farkı yüksekse (sığ tahta) alım yapılmaz; kayma zarara çevirir
-        spread = okx.SPREAD.get(inst, 0)
-        if spread > config.MAX_BUY_SPREAD:
-            key = f"spr_{inst}"
-            sl = s.setdefault("skip_log", {})
-            if ts - sl.get(key, 0) > 3_600_000:  # aynı coin için saatte bir not
-                for k_ in [k_ for k_, v_ in sl.items() if ts - v_ > 3_600_000]:
-                    del sl[k_]  # eski kayıtlar silinir, liste büyümez
-                sl[key] = ts
-                live._note(ts, f"Bekçi: {inst.split('-')[0]} alınmadı, alış-satış farkı %{spread * 100:.2f} (sınır %{config.MAX_BUY_SPREAD * 100:.1f})")
-            continue
-        avg = it["t"] / (1 - c["step"]) if c["step"] < 1 else it["t"]
-        why = f"{c.get('sma_h', 20):g} sa ortalamanın %{(1 - price / avg) * 100:.1f} altında · fark %{spread * 100:.2f}"
-        pos = s["positions"].get(inst)
-        bought = False
-        if pos:
-            n = len(pos["lots"])
-            last_e = pos["lots"][-1]["entry"]
-            if n < c["max_lots"] and price <= last_e * (1 - step_for(c, n)) and live._room(live._lot(n)):
-                bought = live._buy(ts, inst, price, live._lot(n),
-                                   f"{n + 1}. kademe · anlık · son alımın %{(1 - price / last_e) * 100:.1f} altında · fark %{spread * 100:.2f}")
-        elif live._can_open() and len(s["positions"]) < c["max_coins"] and live._room(live._lot(0)):
-            bought = live._buy(ts, inst, price, live._lot(0), f"1. kademe · anlık · {why}")
-        s["last_prices"][inst] = prices.get(inst, price)
-        any_buy = any_buy or bool(bought)
-        if bought and live.armed:
-            # gerçek alım birkaç saniye sürer: sıradaki coin için fiyatlar yeniden okunur; okunamazsa bu tur başka alım yapılmaz
-            try:
-                prices = _prices()
-                ts = int(time.time() * 1000)
-            except Exception as e:
-                print("Fiyatlar yenilenemedi; kalan alımlar bir sonraki tura kaldı:", e)
-                break
-    return None if any_buy else w  # alım olduysa liste eskidi: çağıran yeniden hesaplar
-
-
-# ---------- trend avcısı (Spot masası): bot.trend sinyali, bu masanın korumaları ve emir fonksiyonlarıyla ----------
-_AVSEEN = {}  # coin -> değerlendirilmiş son mum (aynı mum için ikinci kez alım denenmez)
-
-
-def trend_gate(L, S):
-    """Canlı trend alımı açık mı: karar ve sebebi kayda yazılır (L["avci"]; özet ve günlük buradan okur).
-    Durum değişince günlüğe bir kez Türkçe not düşülür. Açıksa True döner."""
-    on, why, bt, trail = trend.gate(trend.mode_of(S), trend.bt_read(), "spot")
-    if on and L.get("key") != "grid":
-        on, why = False, "Yalnız Kademeli stratejide çalışır"
-    A = L.get("avci") or {}
-    if A.get("on") != on or A.get("why") != why:
-        note(L, f"Trend avcısı {'açık' if on else 'kapalı'}: {why}")
-    new = {"on": on, "why": why, "bt": bt, "trail": trail}
-    if A != new:
-        L["avci"] = new
-    return on
-
-
-def trend_sells(live):
-    """Eldeki trend pozisyonları anlık fiyatla (alış tahtası) izlenir: iz süren stop / zarar sınırı. Alım kapalıyken,
-    bot durdurulmuşken ya da frendeyken de çalışır (çıkış hiçbir zaman engellenmez). Satış, masanın kendi satış
-    fonksiyonuyladır (live._sell_lots: borsadaki korumayı kaldırır, emri verir, kayda geçirir)."""
-    s = live.s
-    if s.get("ak"):
-        return  # Al-kaç açıkken trend çıkışı çalışmaz; pozisyonu Al-kaç kâr / zarar / süre kapatır
-    held = [(i, p) for i, p in s["positions"].items() if p.get("trend") and p.get("lots")]
-    if not held:
-        return
-    prices = _prices(reuse=0.5)
-    ts = int(time.time() * 1000)
-    for k in [k for k, v in _ISELL.items() if v <= ts or k not in s["positions"]]:
-        del _ISELL[k]
-    for inst, pos in held:
-        if inst in _ISELL or (hasattr(live, "_is_unsure") and live._is_unsure(inst)):
-            continue
-        price = okx.BID.get(inst) or prices.get(inst)
-        if not price:
-            continue
-        s["last_prices"][inst] = prices.get(inst, price)
-        why = live._avci_exit(pos, price)
-        if not why:
-            continue
-        n0 = sum(len(p["lots"]) for p in s["positions"].values())
-        live._sell_lots(ts, inst, price, list(pos["lots"]), why)
-        if live.armed and sum(len(p["lots"]) for p in s["positions"].values()) == n0:
-            _ISELL[inst] = ts + 15_000  # satış olmadı: 15 sn sonra yeniden (instant_sells ile aynı kural)
-
-
-def trend_buys(live, series):
-    """Yeni kapanan mumda yükseliş kırılımı olan coini yarım lotla alır. Kademe alımının geçtiği bütün kapılardan geçer:
-    dur/fren/günlük sınır/strateji bekleyişi/coin sayısı/nakit (_can_open), kullanım payı (_room), kara liste ve düşen
-    bıçak (_entry_ok), haber yasağı + piyasa anahtarı + eşitleme + hacim (_gate), alış-satış farkı (Bekçi). Elde olan
-    coin (kademeli ya da trend) yeniden alınmaz. Alım, masanın kendi alım fonksiyonuyladır (live._buy)."""
-    s, c = live.s, live.cfg
-    if s.get("ak") or s["key"] != "grid" or not (s.get("avci") or {}).get("on"):
-        return
-    now = int(time.time() * 1000)
-    cands = []
-    for inst, bars in series.items():
-        if not bars or _AVSEEN.get(inst) == bars[-1][0]:
-            continue
-        ts_bar = bars[-1][0]
-        if now - ts_bar > trend.FRESH_MS:
-            _AVSEEN[inst] = ts_bar  # mum eski (bot yeni başladı / mum geç geldi): eski kırılım kovalanmaz
-            continue
-        vols = okx.VOL.get(inst) or []
-        if len(vols) != len(bars):
-            continue  # hacimler mumlarla aynı çekimden değil (hizasız): bir sonraki turda
-        if inst in s["positions"] or inst in s.get("blocked", {}) or config.banned("spot", inst):
-            _AVSEEN[inst] = ts_bar
-            continue
-        closes = [x for _, x in bars[-300:]]
-        sig = trend.signal(closes, vols) if len(closes) >= max(trend.NEED, 240) else None
-        if not sig:
-            _AVSEEN[inst] = ts_bar
-            continue
-        cands.append((-sig["vr"], inst, ts_bar, closes, sig))
-    if not cands:
-        return
-    for k in [k for k in _AVSEEN if k not in series]:
-        del _AVSEEN[k]
-    prices = _prices(reuse=0.5)
-    for _, inst, ts_bar, closes, sig in sorted(cands):  # hacmi en güçlü kırılım önce
-        _AVSEEN[inst] = ts_bar
-        if not live._can_open() or len(s["positions"]) >= c["max_coins"]:
-            gates.note_block(s, inst, "avci", "trend: yeni coine yer yok / alım kapalı", now)
-            continue
-        if hasattr(live, "_is_unsure") and live._is_unsure(inst):
-            continue
-        if trend.cooling(s.get("trades"), inst, now, okx.BAR_MS):
-            continue
-        price = okx.ASK.get(inst) or prices.get(inst)
-        if not price or price < sig["level"] or price > closes[-1] * (1 + trend.CHASE):
-            gates.note_block(s, inst, "avci", "trend: fiyat kırılım aralığının dışında", now)
-            continue
-        spread = okx.SPREAD.get(inst, 0)
-        if spread > config.MAX_BUY_SPREAD:
-            gates.note_block(s, inst, "avci", f"trend: alış-satış farkı %{spread * 100:.2f}", now)
-            continue
-        amount = trend.lot(live._lot(0), live._min_buy(inst, price) + 0.5)
-        if amount < 10 or amount > s["cash"] or not live._room(amount):
-            gates.note_block(s, inst, "avci", "trend: bütçede yer yok ya da lot en küçük emre yetmiyor", now)
-            continue
-        if not live._entry_ok(closes, price, False, inst, spike=False) or not live._gate(now, inst, closes):
-            continue  # sebep emir günlüğüne yazıldı (bıçak / haber / piyasa / eşitleme / hacim)
-        if live._buy(now, inst, price, round(amount, 2), trend.buy_why(sig["vr"])) and live.armed:
-            break  # gerçek alım birkaç saniye sürer: kalan adaylar bir sonraki turda taze fiyatla değerlendirilir
 
 
 def signature(state, S):
@@ -1137,16 +886,6 @@ def main():
     state = load_state()
     from . import atilim
     atilim.prime(state)  # Atılım masasının parası, bakiyeye bakan her şeyden (aktarım, Futures) önce bilinsin
-    try:  # Global yenileyicinin kararı (açık / kapalı + seçtiği kurallar), ayarlar okunmadan önce (settings.apply kapıyı kurar)
-        from . import global_yen
-        global_yen.apply(state)
-    except Exception as e:
-        print("Global yenileyici kaydı okunamadı (Global yeni alıma kapalı sayılır):", e)
-    try:  # Spot yenileyicinin kararı (TL / USDT türü açık mı + seçtiği kurallar), ayarlar okunmadan önce (settings.apply kapıyı kurar)
-        from . import spot_yen
-        spot_yen.apply(state)
-    except Exception as e:
-        print("Spot yenileyici kaydı okunamadı (Spot yeni alıma kapalı sayılır):", e)
     try:
         from . import alkac
         alkac.bind(state)
@@ -1190,12 +929,6 @@ def _turn(state, S, N, t_start):
     L = setup_live(state, S)
     live = LivePortfolio(L, L["armed"])
     live.notifier = N  # deneme modunda da bildirim gelir, başlıkta "Deneme" yazar
-    try:  # trend avcısı: canlı alım yalnız geçmiş test artıdaysa açık; eldeki trend coinleri her durumda yönetilir
-        trend_gate(L, S)
-    except Exception as e:
-        L["avci"] = {"on": False, "why": "Trend avcısı denetimi yapılamadı", "bt": None, "trail": trend.TRAIL}
-        print("Trend avcısı denetimi yapılamadı:", e)
-    live.avci_trail = (L.get("avci") or {}).get("trail")
     was_halted = L["halted"]
     try:
         _spot_sync(live, state)  # borsada tetiklenen korumaları önce kayda geçir (borsa okuması arka planda)
@@ -1243,23 +976,7 @@ def _turn(state, S, N, t_start):
     if not state.get("design") and gates.MKT["px"] > 0:
         # yeni tasarımın başladığı an: uygulamadaki "Test ve gerçek" kartı bundan sonraki sonuçları beklentiyle karşılaştırır
         state["design"] = {"ts": int(time.time() * 1000), "btc": round(gates.MKT["px"], 2), "v": "1.111"}
-    try:  # piyasa anahtarı değişince bildirim (ortalama çevresinde gidip gelirse en çok 3 saatte bir)
-        if not gates.market_stale():
-            md, M = bool(gates.MKT["down"]), state.setdefault("mkt", {})
-            # M["down"] = son BİLDİRİLEN durum: 3 saat dolmadan değişirse bildirim bekler, durum sürerse sonra gider
-            if M.get("down") is None:
-                M["down"] = md
-            elif md != M["down"] and time.time() - M.get("note", 0) >= 3 * 3600:
-                M["note"], M["down"] = time.time(), md
-                if md:
-                    N.add("alerts", "Piyasa anahtarı kapandı", f"BTC {gates.MKT['px']:,.0f}, 5 günlük ortalamanın "
-                          f"({gates.MKT['ma']:,.0f}) altına indi. Spot yeni kademe almıyor (Global düşüşte de alır); eldekiler kurallarıyla satılır.", 3, ["shield"])
-                else:
-                    N.add("alerts", "Piyasa anahtarı açıldı", f"BTC {gates.MKT['px']:,.0f}, 5 günlük ortalamanın "
-                          f"({gates.MKT['ma']:,.0f}) üstüne çıktı. Spot yeniden alım yapabilir.", 3, ["chart_with_upwards_trend"])
-    except Exception as e:
-        print("Piyasa bildirimi:", e)
-    run_bars([live], live_events, live_series)
+    run_bars(live, live_events, live_series)
     thin_equity(L)
     liquidate(live, S)
     sell_selected(live, S)
@@ -1267,31 +984,8 @@ def _turn(state, S, N, t_start):
         buy_selected(live, S)
     except Exception as e:
         print("Elle alım yapılamadı:", e)
-    try:
-        from . import alkac, alkac_test
-        if alkac.on(S):
-            alkac_test.tick(state, S)  # Al-kaç ölçümü; eski kural yazılmaz, masa kapanmaz
-    except Exception as e:
-        print("Kural yenileyici çalışmadı:", e)
-    try:
-        from . import alkac, global_yen
-        if not alkac.on(S, "global"):
-            global_yen.tick(state, S, N)
-    except Exception as e:
-        print("Global yenileyici çalışmadı:", e)
-    try:
-        from . import alkac, spot_yen
-        if not alkac.on(S, "spot"):
-            spot_yen.tick(state, S, N)
-    except Exception as e:
-        print("Spot yenileyici çalışmadı:", e)
     hisse_state(state)
-    try:  # 1.203.0: eğilim kuralının parasız kaydı (emir yok, hiçbir masa okumaz)
-        from . import egilim
-        egilim.tick(state)
-    except Exception as e:
-        print("Eğilim izleme çalışmadı:", e)
-    try:  # Kurallar menüsü: elle test / öneri / yedek istekleri ve kalıcı geçmiş (yenileyicilerin tick'lerinden sonra)
+    try:  # Kurallar menüsü: kural değişikliklerinin kalıcı geçmişi ve yedekler
         from . import kurallar
         kurallar.step(state, S, N)
     except Exception as e:
@@ -1303,35 +997,21 @@ def _turn(state, S, N, t_start):
     convert_request(live, S, N)
     topup(live, S, N if L["armed"] else None)
     try:
-        instant_sells(live)  # toplu kâr al: hedefe değdiği an hepsini sat
-    except Exception as e:
-        print("Anlık toplu satış kontrolü yapılamadı:", e)
-    try:
-        trend_sells(live)  # trend avcısının coinleri: iz süren stop / zarar sınırı (anlık fiyatla)
-    except Exception as e:
-        print("Trend avcısı satış kontrolü yapılamadı:", e)
-    w = None
-    try:
-        w = instant_buys(live, live_series)  # fiyat alım seviyesine değdiği an al (mum kapanışını bekleme)
-    except Exception as e:
-        print("Anlık alım kontrolü yapılamadı:", e)
-    try:
-        trend_buys(live, live_series)  # trend avcısı: kademe alımlarından SONRA (yer ve bütçe önce kademenindir)
-    except Exception as e:
-        print("Trend avcısı alım kontrolü yapılamadı:", e)
-    try:
-        from . import alkac, alkac_trade
-        live.s["ak"] = alkac.on(S, "spot")
+        from . import alkac_trade
         _ak_prices(live)
-        if live.s["ak"]:
-            alkac_trade.spot(live, live_series, state)
+        alkac_trade.spot(live, live_series, state)
     except Exception as e:
         print("Al-kaç Spot:", e)
-    try:
-        # uygulamada "Bot ne yapıyor" kartı; anlık alım kontrolü az önce aynı listeyi hesapladıysa (ve alım olmadıysa) o kullanılır
-        L["watch"] = w if w is not None else watch(live, live_series)
+    try:  # uygulamadaki sinyal radarı
+        from . import alkac_trade as at
+        r = at.alkac.rule("spot")
+        L["watch"] = {"items": at.adaylar("spot", [i for i in live_series if not config.banned("spot", i)], lambda i: (live_series.get(i), okx.HI.get(i), okx.VOL.get(i)),
+                                          True, config.BAR_MIN * 60_000, lambda i: okx.ASK.get(i) or L["last_prices"].get(i),
+                                          {i: len(p["lots"]) for i, p in L["positions"].items()},
+                                          lambda i: "ters pozisyon var" if at._opp_short(state, i.split("-")[0]) else at._why_spot(live, i, r)),
+                      "lot": round(live._lot(), 2), "coins": len(L["positions"]), "max_coins": int(r["coins"])}
     except Exception as e:
-        print("İzleme listesi hazırlanamadı:", e)
+        print("Sinyal listesi hazırlanamadı:", e)
 
     if L["armed"] and L["halted"] and not was_halted:
         N.add("alerts", "Acil fren devrede", f"{L['halt_reason']}. Gerçek hesaptaki her şey satıldı, bot durdu.",
@@ -1439,44 +1119,12 @@ def _turn(state, S, N, t_start):
         print("Atılım masası hatası:", e)
     try:
         from . import meme
-        Sm = S
-        try:
-            from . import alkac
-            if alkac.on(S, "simya"):
-                rr = alkac.rule("simya", state)
-                Sm = {**S, "meme": {**(S.get("meme") or {}), "tp_pct": rr["tp_pct"], "sl_pct": rr["sl_pct"],
-                                    "max_hold_h": rr["hold_h"], "tp_part": rr.get("tp_part") or 100, "rest_h": rr["rest_h"], "ladder_on": False}}
-        except Exception as e:
-            print("Al-kaç Simya:", e)
-            if isinstance(S.get("alkac"), dict) and S["alkac"].get("on") is True and (S["alkac"].get("d") or {}).get("simya") is not False:
-                from . import alkac
-                rr = alkac.rule("simya")
-                Sm = {**S, "meme": {**(S.get("meme") or {}), "tp_pct": rr["tp_pct"], "sl_pct": rr["sl_pct"],
-                                    "max_hold_h": rr["hold_h"], "tp_part": 100, "ladder_on": False}}
-        meme.step(state, Sm)  # Simya ajanları: Gözcü, Bekçi, Ölçücü, Çıkışçı, Pump avcısı (ağ işi arka planda)
+        meme.step(state, S)  # Simya ajanları: Gözcü, Bekçi, Ölçücü, Çıkışçı, Pump avcısı (ağ işi arka planda)
     except Exception as e:
         print("Simya masası hatası:", e)
     try:
         from . import meme, meme_gercek
-        mc = {**meme.DEFAULT, **(S.get("meme") or {}), "_state": state}
-        try:
-            from . import alkac
-            if alkac.on(S, "simya"):
-                rr = alkac.rule("simya", state)
-                mc["tp_pct"], mc["sl_pct"], mc["max_hold_h"] = rr["tp_pct"], rr["sl_pct"], rr["hold_h"]
-                mc["tp_part"] = rr.get("tp_part") or 100
-                mc["rest_h"] = rr["rest_h"]
-                mc["ladder_on"] = False
-                mc["_alkac"] = True
-        except Exception as e:
-            print("Al-kaç Simya ayarı:", e)
-            if isinstance(S.get("alkac"), dict) and S["alkac"].get("on") is True and (S["alkac"].get("d") or {}).get("simya") is not False:
-                from . import alkac
-                rr = alkac.rule("simya")
-                mc["tp_pct"], mc["sl_pct"], mc["max_hold_h"] = rr["tp_pct"], rr["sl_pct"], rr["hold_h"]
-                mc["tp_part"], mc["ladder_on"], mc["_alkac"] = 100, False, True
-                mc["_no_new"] = True  # ayar okunamadı: yeni alım yok, çıkış Al-kaç
-        meme_gercek.step(state, S, mc, N)  # aynı kararlar Simya cüzdanında
+        meme_gercek.step(state, S, {**meme.cfg_of(S), "_state": state}, N)  # aynı kararlar Simya cüzdanında
     except Exception as e:
         print("Gerçek Simya masası hatası:", e)
     state.pop("viopr", None)  # kaldırılan VİOP (Deniz Yatırım) masasının eski kaydı
