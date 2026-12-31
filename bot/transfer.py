@@ -18,7 +18,7 @@ Otomatik bölüştürme (xfer.auto_split):
   "simya"  aynı yol; ulaşan tutarın tamamı tek g2m işiyle Simya'ya gider (Futures ve Global spot pay almaz).
   "off"    yeni yatırma OKX TR'de kalır.
 Simya payı (xfer.meme_on + xfer.meme_pct): "split"te dışarıdan gelen her yeni yatırmanın yüzdesi Global fon hesabında
-  biriktirilir, MPAY_MIN'i (1 USDT) ya da borsanın en az SOL çekimini geçince tek g2m işiyle SOL olarak Simya'ya gider.
+  biriktirilir, MPAY_MIN'i (5 USDT) ya da borsanın en az SOL çekimini geçince tek g2m işiyle SOL olarak Simya'ya gider.
 """
 import base64
 import copy
@@ -34,6 +34,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone, timedelta
 
+from . import cevir
 from .config import usdt
 
 def _addr(name):
@@ -64,7 +65,9 @@ DEFAULT = {"daily_max": 10000, "sweep_on": True, "sweep_pct": 50, "sweep_days": 
            "auto_split": "split"}
 SPLIT_MIN = 10.0   # USDT: bundan küçük yatırma bekletilir, biriktikçe birlikte gider
 SPLIT_TRIES = 3    # başarısız bölüştürme aktarımı en çok bu kadar denenir (aynı kimlikle; para olduğu yerde kalır)
-MPAY_MIN = 1.0     # USDT: Simya payı birikimi bunu geçince tek g2m işi açılır. Borsanın en az SOL çekimi daha yüksekse
+SIM_MIN = 1.0      # USDT: "simya" bölüştürmesinde bundan küçük yatırma OKX TR'de bekler (Global'e gelince birikime yazılır)
+MPAY_MIN = 5.0     # USDT: Simya birikimi buna ulaşınca tek g2m işi açılır (1.234.0: 1 → 5, Mustafa'nın kararı: sabit ağ ücretinin payı
+#                    %1,5'ten %0,4'e iner). Elle gönderimi bekletmez. Borsanın en az SOL çekimi daha yüksekse
 #                    o tutar kayda yazılır (mpay.min) ve birikim ona ulaşmadan SOL alınmaz (meme_aktar._g2m).
 MPAY_MAX_PCT = 50  # Simya payı yüzdesinin tavanı (ayarda daha büyüğü girilse de)
 MPAY_RETRY = 3600  # sn: gönderilemeyen pay bu kadar sonra yeniden denenir; art arda başarısızlıkta ikiye katlanır
@@ -203,6 +206,20 @@ class Ex:
             return "none"
         st = rows[0].get("state")
         return st if st in ("success", "failed") else "pending"
+
+    def move_done(self, cid):
+        """Bu kimlikle hesaplar arası aktarım yapılmış mı? Kesin yanıt: True / False. Sürüyorsa ya da sorulamadıysa OSError
+        (kayıt kaybolmuşken "bilinmiyor" yanıtı "yapılmadı" sayılıp aynı para ikinci kez taşınmasın)."""
+        try:
+            rows = self.req("GET", f"/api/v5/asset/transfer-state?clientId={cid}&type=0")
+        except RuntimeError as e:
+            if str(e)[:5] in BUSY:
+                raise OSError("hesaplar arası aktarımın durumu okunamadı")
+            return False  # borsa açıkça "böyle bir kayıt yok" dedi
+        st = next((r.get("state") for r in rows or [] if r.get("clientId") == cid), "failed")
+        if st not in ("success", "failed"):
+            raise OSError("hesaplar arası aktarım sürüyor")
+        return st == "success"
 
     def chain(self):
         """USDT'nin Arbitrum One ağı: tam ağ adı, ücret, en az çekim."""
@@ -635,16 +652,39 @@ def _prepare(ex, side, amt, job, X=None, state=None):
     t = ex.trading("USDT") if side == "tr" else 0.0
     if f + t < need and side == "tr":
         short = need - f - t
-        tl_need = round(short * _rate() * 1.006 + 1, 2)
-        tl_f = ex.funding("TRY")
-        if ex.trading("TRY") < tl_need and tl_f > 0:
-            ex.move("TRY", min(tl_f, tl_need), FUNDING, TRADING)
-        if ex.trading("TRY") < tl_need:
+        tl_need = round(max(short, cevir.MIN_USDT * 1.03) * _rate() * 1.006 + 1, 2)  # borsanın en küçük emri 1 USDT
+        # Spot masasının TL'si sayılmaz ("botun parasını kullan" seçiliyse sayılır): önce Nakit'teki boş TL geçer
+        spot = 0.0 if use_bot_money(job, job.get("src") == "split") else max(0.0, float(((state or {}).get("live") or {}).get("cash") or 0))
+        tl_f, tl_t = ex.funding("TRY"), ex.trading("TRY")
+        eksik = tl_need - max(0.0, tl_t - spot)
+        yok = tl_f < eksik  # boş TL gerçekten yetmiyor
+        add = min(tl_f, math.ceil(eksik * 100) / 100 + 0.01) if eksik > 0 else 0.0  # kuruş fazlası: aktarım aşağı yuvarlanır, eksik kalmasın
+        if add > 0:
+            ex.move("TRY", add, FUNDING, TRADING)
+            tl_t = ex.trading("TRY")
+        if job.get("cvt") and yok and time.time() - job["cvt"] >= cevir.SETTLE and short <= max(cevir.MIN_USDT * 1.03, need * 0.03) and job["amt"] - short >= 1:
+            # Çevirme bitti, kuruşluk eksik kaldı ama onu alacak boş TL yok: iş bekletilmez, tutar eldekine indirilir
+            amt0, job["amt"] = job["amt"], math.floor((job["amt"] - short) * 100 + 1e-6) / 100
+            need -= amt0 - job["amt"]
+            if job.get("bot_tl"):
+                job["bot_tl"] = round(max(0.0, job["bot_tl"] - (amt0 - job["amt"]) * _rate()), 2)
+            for nx in (X or {}).get("jobs") or []:
+                if job.get("next") and nx.get("id") == job["next"] and nx.get("stage") == "new":
+                    nx["amt"] = job["amt"]
+            ex.move("USDT", min(t, need - f + 0.000001), TRADING, FUNDING)
+            return True
+        if tl_t < tl_need * 0.997:  # %0,6 payın yarısı: kurun küçük oynaması işi bekletmesin
             job["msg"] = "TR'de yeterli boş TL/USDT yok; bekleniyor (bot coin sattıkça açılır)"
             return False
-        ex.market("USDT-TRY", "buy", f"{tl_need:.2f}", quote=True)
-        time.sleep(1)
-        t = ex.trading("USDT")
+        # 1.234.0: önce limit emir (ücreti düşük), dolmayan kısım piyasa. Belirsiz emirde OSError: iş bekler, ikinci emir verilmez
+        if not cevir.ready(job):
+            return False
+        want = t + cevir.buy(ex, job, short, min(tl_need, tl_t), max(0.0, tl_t - spot - tl_need)) * 0.99
+        for _ in range(10):  # alınan USDT bakiyede görünene kadar (yoksa aynı eksik bir daha alınırdı)
+            time.sleep(1)
+            t = ex.trading("USDT")
+            if t >= want:
+                break
     if f + t < need and job.get("src") == "fut":
         # Futures'tan TR/KASA: bütçe düşürüldü, bot fazlayı fon hesabına geçirince gönderilir
         job["msg"] = f"Futures'tan Global fon hesabına geçmesi bekleniyor ({max(0.0, f):.2f} / {need:.2f})"
@@ -658,6 +698,13 @@ def _prepare(ex, side, amt, job, X=None, state=None):
         return False
     ex.move("USDT", min(t, need - f + 0.000001), TRADING, FUNDING)
     return True
+
+
+def _cv_left(job):
+    """İptal edilen / düşen işin yazısına: çevirme başladıysa alınan USDT nerede."""
+    if float(job.get("ctot") or 0) >= 0.01:
+        return f" · bu aktarım için TL'den çevrilen {job['ctot']:.2f} USDT OKX TR'de USDT olarak duruyor"
+    return " · çevirme emrinin sonucu okunamadı; OKX TR'de USDT alınmış olabilir" if job.get("cvw") and job.get("net_ts") else ""
 
 
 def _net_err(e):
@@ -737,7 +784,7 @@ def _send(ex, side, addr, dest, amt, job, X):
             raise RuntimeError(f"{src_nm} iç transferi kabul etmedi ({str(e)[:70]}). {src_nm} adres defterine {NAMES[dest]} UID'ni "
                                f"'OKX kullanıcısı · UID' olarak ekle ve API çekimi için doğrulamasız işaretle; sonra tekrar dene")
         raise
-    job.update(stage="sent", wdId=res.get("wdId"), fee=fee, chain=chain, sent_ts=int(time.time() * 1000))
+    job.update(stage="sent", wdId=res.get("wdId"), fee=round(fee + float(job.get("cfee") or 0), 4), chain=chain, sent_ts=int(time.time() * 1000))
     if not job.get("link"):  # zincirin 2. adımı günlük sınıra ikinci kez sayılmaz
         X["day_sum"] = round(X.get("day_sum", 0) + amt, 2)
     _note(X, f"{NAMES[side]} → {NAMES[dest]}: {amt:.2f} USDT gönderildi ({chain}, ücret {fee:g})")
@@ -922,24 +969,47 @@ def _poll(C, job, X, N):
             if job.get("src") != "split":  # otomatik bölüştürmede tek bildirim, masalara eklenince gider (_split_step)
                 N.add("money", "OKX Global'e ulaştı", f"{got:.2f} USDT OKX Global'e geçti.", 4, ["globe_with_meridians"])
         else:  # TR'ye geldi: TL'ye çevrilip "Nakit"e konur
-            X["g_base"] = round(max(0.0, X.get("g_base", 0) - job["amt"]), 2)
+            if not job.get("gb"):  # çevirme yeniden denenirse ikinci kez düşülmez
+                X["g_base"], job["gb"] = round(max(0.0, X.get("g_base", 0) - job["amt"]), 2), 1
             late = time.time() * 1000 - max(job.get("sent_ts") or job.get("ts") or time.time() * 1000, job.get("lock_ts") or 0) > 3 * 3600_000
+            tl_net = None
             try:
                 if late:  # saatler önce ulaşmış (takip geç yakaladı): para bu arada başka işte kullanılmış olabilir; çevrilmez
                     raise RuntimeError("geç fark edildi; USDT olarak bırakıldı")
-                dex.move("USDT", got, FUNDING, TRADING)
-                time.sleep(0.5)
-                usdt = min(got, dex.trading("USDT"))
-                dex.market("USDT-TRY", "sell", f"{math.floor(usdt * 100) / 100:.2f}")
-                time.sleep(1)
-                tl = dex.trading("TRY")
-                tl_got = min(tl, usdt * _rate() * 1.01)
-                dex.move("TRY", tl_got, TRADING, FUNDING)
-                job["tl"] = round(tl_got, 2)
-                N.add("money", "OKX TR'ye ulaştı", f"{got:.2f} USDT geldi, ~{tl_got:,.0f} TL'ye çevrilip Nakit'e kondu. Bankaya çekebilirsin.".replace(",", "."), 4, ["moneybag"])
+                if not cevir.ready(job):
+                    return
+                if not (job.get("mv") or {}).get("r", {}).get("ok") and not cevir.sold_before(dex, job) and not dex.move_done(cl_id(job, "vr")):
+                    move_once(dex, job, "r", "USDT", got, FUNDING, TRADING)
+                    for _ in range(10):  # para işlem hesabında görünene kadar
+                        time.sleep(0.5)
+                        if dex.trading("USDT") >= got - 0.01:
+                            break
+                job["cvs"] = 1
+                tl_net, left, why = cevir.sell(dex, job, got)
+                if tl_net <= 0:
+                    raise RuntimeError(why or "borsa emri almadı")
+                for _ in range(5):  # satışın TL'si bakiyede görünene kadar
+                    time.sleep(1)
+                    tl = dex.trading("TRY")
+                    if tl >= tl_net * 0.999:
+                        break
+                once = dex.move_done(cl_id(job, "vq"))  # sert kapanmadan önce Nakit'e konmuşsa ikinci kez taşınmaz
+                tl_got = tl_net if once else min(tl, tl_net)  # yalnız bu satışın net TL'si (eskiden kurdan %1 fazlasıyla hesaplanıyor, Spot'un TL'sine taşabiliyordu)
+                if not once:
+                    move_once(dex, job, "q", "TRY", tl_got, TRADING, FUNDING)
+                job["tl"], job["fee"] = round(tl_got, 2), job.get("cfee")
+                N.add("money", "OKX TR'ye ulaştı", f"{got:.2f} USDT geldi, ~{tl_got:,.0f} TL'ye çevrilip Nakit'e kondu. Bankaya çekebilirsin.".replace(",", ".")
+                      + (f" {left:.2f} USDT çevrilmedi, USDT olarak duruyor: {why}." if left >= 0.01 else ""), 4, ["moneybag"])
             except Exception as e:
+                if not late and (_net_err(e) or str(e)[:5] in BUSY) and time.time() - job.setdefault("ct0", time.time()) < 900:
+                    job["msg"] = f"TL'ye çevirme kontrol ediliyor: {str(e)[:100]}"  # sonucu belirsiz: 15 dk boyunca kimliğiyle sorulur, ikinci emir verilmez
+                    return
                 if late:
                     N.add("money", "OKX TR'ye ulaştı", f"{got:.2f} USDT OKX TR'de. Geç fark edildiği için TL'ye çevrilmedi, USDT olarak duruyor.", 4, ["moneybag"])
+                elif tl_net:
+                    N.add("alerts", "TL'ye çevrildi ama Nakit'e konamadı", f"{got:.2f} USDT geldi; ~{tl_net:,.0f} TL OKX TR alım-satım hesabında duruyor: {e}".replace(",", "."), 4, ["warning"])
+                elif tl_net is None and job.get("cvs"):  # emir verilmiş olabilir: "duruyor" denmez
+                    N.add("alerts", "TL'ye çevirmenin sonucu okunamadı", f"{got:.2f} USDT OKX TR'ye geldi; bir kısmı ya da tamamı satılmış olabilir, TL'si alım-satım hesabındadır. OKX TR'den bak: {e}", 4, ["warning"])
                 else:
                     N.add("alerts", "TR'ye geldi ama TL'ye çevrilemedi", f"{got:.2f} USDT TR'de duruyor: {e}", 4, ["warning"])
             job["stage"] = "done"
@@ -1003,7 +1073,10 @@ def quiesce(timeout=90):
     """Yeniden başlamadan önce: süren aktarım işi bitsin (yarım kalan SOL/USDT gönderimi tekrar edilmesin)."""
     th = _JOBS.get("t")
     if th and th.is_alive():
+        cevir.S["stop"] = True  # limit emrin dolması beklenmez: iptal edilir, kalan piyasa emriyle biter
         th.join(timeout)
+        if not th.is_alive():  # hâlâ sürüyorsa yeni limit emir de beklemesin; sonraki iş turu başlarken sıfırlanır (step)
+            cevir.S["stop"] = False
 
 
 def _track(X):
@@ -1076,6 +1149,18 @@ def _merge_jobs(X, N):
 
 def _run_jobs(X, C, cfg, state, N, now):
     """Aktarım işleri (arka planda, durumun kopyası üzerinde çalışır; sonuç ana turda birleştirilir)."""
+    tr_ok = True
+    if getattr(C.get("tr"), "ok", False):
+        try:  # önceki oturumdan duran limit emir varsa önce iptal edilir (TL'yi tutar, boş para hesabını bozar)
+            cevir.sweep(C["tr"])
+            cevir.S.update(bad=0.0, told=False)
+        except Exception as e:
+            print("Aktarım: duran çevirme emri kontrol edilemedi:", type(e).__name__)
+            cevir.S["bad"] = cevir.S.get("bad") or now
+            tr_ok = now - cevir.S["bad"] > 900  # hep okunamıyorsa aktarımlar sonsuza dek beklemez: her iş kendi emirlerini kimliğiyle sorar
+            if tr_ok and not cevir.S.get("told"):
+                cevir.S["told"] = True
+                N.add("alerts", "OKX TR'de duran emir kontrol edilemedi", "TL ↔ USDT çevirme emirleri 15 dakikadır okunamıyor. OKX TR'de açık USDT-TRY emri varsa iptal et.", 4, ["warning"])
     for job in X["jobs"]:
         if job["stage"] in ("done", "failed"):
             continue
@@ -1110,6 +1195,9 @@ def _run_jobs(X, C, cfg, state, N, now):
         try:
             if not ex.ok:
                 raise RuntimeError(f"{NAMES[src]} anahtarı tanımlı değil")
+            if not tr_ok and (src == "tr" and job["stage"] == "new" or dest == "tr" and job["stage"] != "new"):
+                job["msg"] = "OKX TR'deki çevirme emri kontrol ediliyor; birazdan sürecek"
+                continue
             if job["stage"] == "new":
                 if job.get("hold"):
                     continue  # bu turda açıldı: kayıt diske yazılmadan gönderilmez (bkz. _split_step)
@@ -1234,6 +1322,7 @@ def _run_jobs(X, C, cfg, state, N, now):
                         job["msg"] += f" · {back:.2f} USDT alım-satım hesabına geri kondu"
                 except Exception:
                     pass
+                job["msg"] += _cv_left(job)
             if job["stage"] == "failed" and src == "g" and ex.ok:
                 _g_take_back(ex, job, X)
             _note(X, f"HATA {NAMES[src]} → {NAMES[dest]} {job['amt']} USDT: {job['msg']}")
@@ -1391,7 +1480,7 @@ def _split_step(X, state, cfg, C, N, now, busy, S=None):
     job = next((j for j in X["jobs"] if j["id"] == jid), None) if jid else None
     if jid and job is None:
         sp["job"] = None  # iş listeden çıkmış (temizlik): para olduğu yerde, yeniden istenmez
-    elif job and not on and not busy and job["stage"] == "new" and not str(job.get("msg") or "").startswith(_UNSURE):
+    elif job and not on and not busy and job["stage"] == "new" and not job.get("net_ts") and not str(job.get("msg") or "").startswith(_UNSURE):
         # Özellik kapatıldı, iş henüz gönderilmedi: gönderilmez (para OKX TR'de kalır). Gönderilmiş / sonucu belirsiz iş
         # sürer: yoldaki para masalara yazılır.
         job.update(stage="failed", msg="iptal edildi: otomatik bölüştürme kapatıldı")
@@ -1428,7 +1517,7 @@ def _split_step(X, state, cfg, C, N, now, busy, S=None):
         N.add("money", "Yatırılan para Simya'ya ayrıldı" if mode == "simya" else "Yatırılan para bölüştürüldü",
               text + (". Global fon hesabından SOL olarak gidecek." if mode == "simya" else ". Masaların bütçesi o kadar arttı; kâr/zarar sayılmaz."), 4, ["moneybag"])
         if sim >= 0.01:
-            # 1.178.0: Simya'ya gidecek para Simya payı birikimine yazılır (tek kuyruk): 1 USDT'yi ya da borsanın en az
+            # 1.178.0: Simya'ya gidecek para Simya payı birikimine yazılır (tek kuyruk): MPAY_MIN'i ya da borsanın en az
             # SOL çekimini geçince tek g2m işiyle gider; küçük yatırmalar boşa düşmez, birikip gider
             _mpay_add(X, sim, "simya:" + jid)
     elif job and job["stage"] == "failed" and not busy:
@@ -1458,7 +1547,7 @@ def _split_step(X, state, cfg, C, N, now, busy, S=None):
     if r <= 0:
         return
     val = lambda i: i["amt"] if i["ccy"] == "USDT" else i["amt"] / r
-    lim = MPAY_MIN if cfg.get("auto_split") == "simya" else SPLIT_MIN  # Simya'ya giden yatırma 1 USDT'den gider
+    lim = SIM_MIN if cfg.get("auto_split") == "simya" else SPLIT_MIN  # Simya'ya giden yatırma 1 USDT'den gider
     big = next((i for i in sp["pend"] if val(i) >= lim), None)
     batch = [big] if big else []
     if not big:
@@ -1783,7 +1872,7 @@ def _mpay_step(X, state, cfg, C, N, now, busy):
         why = "gönderim iptal edildi; yeniden başlatmak için Simya payını kapatıp aç"
     elif amt < need:
         extra = ". OKX Global'in en az SOL çekimi bu kadar; para fon hesabında duruyor, SOL alınmadı" if need > MPAY_MIN + 0.01 else ""
-        mp["why"] = f"birikim {need:g} USDT'yi geçince gönderilir" + extra
+        mp["why"] = f"birikim {need:g} USDT olunca gönderilir" + extra
         return
     elif not C["g"].ok:
         why = "OKX Global anahtarı tanımlı değil"
@@ -1962,7 +2051,7 @@ def step(state, S, N):
                 ex.move("USDT", back, FUNDING, TRADING)
             if src == "g" and ex.ok:
                 back = _g_take_back(ex, job, X)
-            job.update(stage="failed", msg=f"iptal edildi; {back:.2f} USDT alım-satım hesabına geri kondu")
+            job.update(stage="failed", msg=f"iptal edildi; {back:.2f} USDT alım-satım hesabına geri kondu{_cv_left(job)}")
         except Exception as e:
             job.update(stage="failed", msg=f"iptal edildi; para fon hesabında kaldı ({str(e)[:80]})")
         _note(X, f"İptal: {NAMES[src]} {job['amt']} USDT · {job['msg']}")
@@ -1987,8 +2076,10 @@ def step(state, S, N):
     _track(X)
     _bot_withdrawn(X, state)
     # 1.178.0: süren aktarım 5 sn'de bir ilerletilir (eskiden 15 sn); istekler uç başına sıradan geçer (_pace), borsa sınırının altında
-    if now - X.get("tick", 0) >= JOB_TICK and not alive and any(j["stage"] not in ("done", "failed") and not j.get("hold") for j in X["jobs"]):
-        X["tick"] = now
+    ilk = not cevir.S["clean"] and now - cevir.S["try"] >= 30  # iş yokken de: önceki oturumdan duran çevirme emri aranır
+    if now - X.get("tick", 0) >= JOB_TICK and not alive and (ilk or any(j["stage"] not in ("done", "failed") and not j.get("hold") for j in X["jobs"])):
+        X["tick"] = cevir.S["try"] = now
+        cevir.S["stop"] = False
         snap = copy.deepcopy(X)
         snap["jobs"] = [j for j in snap["jobs"] if not j.get("hold")]  # bu turda açılan iş kayıt yazılmadan işlenmez
         _JOBS["base"] = {k: snap.get(k, 0) for k in ("day_sum", "g_base", "fcut_d")}

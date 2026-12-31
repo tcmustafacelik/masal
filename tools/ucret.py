@@ -76,6 +76,42 @@ def dogrudan(g, tr, tg):
         print("  doğrudan SOL-TRY ölçülemedi:", str(e)[:100])
 
 
+def dolum(tr, inst="USDT-TRY", sure=170):
+    """Limit emir ne kadar sürede dolar? Emir makasın içine, karşı tarafın bir adım önüne konmuş sayılır (sıranın başı);
+    o andan sonra oradan geçen işlem hacmiyle karşılaştırılır. Araya daha iyi emir girerse o andan sonrası sayılmaz."""
+    try:
+        i = tr.req("GET", f"/api/v5/public/instruments?instType=SPOT&instId={inst}")[0]
+        tk = float(i["tickSz"])
+        print(f"  {inst}: adım {i['tickSz']} · miktar adımı {i['lotSz']} · en az {i['minSz']}")
+        T, K, t0 = {}, [], time.time()
+        while time.time() - t0 < sure:
+            a, b = defter(tr, inst)
+            K.append((time.time(), a[0][0], b[0][0]))
+            for x in tr.req("GET", f"/api/v5/market/trades?instId={inst}&limit=500"):
+                T[x["tradeId"]] = (int(x["ts"]) / 1000, x["side"], float(x["px"]), float(x["sz"]))
+            time.sleep(1.2)
+        L = sorted(T.values())
+        for yon in ("al", "sat"):
+            for u in (20, 100, 500, 1000):
+                son = []
+                for w in (15, 30, 45, 60):
+                    n = top = 0
+                    for an, ask, bid in K:
+                        if an > K[-1][0] - w:
+                            break
+                        top += 1
+                        px = ask - tk if yon == "al" else bid + tk
+                        bit = next((t for t, a2, b2 in K if an < t <= an + w and (b2 > px + tk / 2 if yon == "al" else a2 < px - tk / 2)), an + w)
+                        v = sum(z for ts, sd, p, z in L if an < ts <= bit and ((sd == "sell") if yon == "al" else (sd == "buy")))
+                        n += v >= u
+                    son.append(f"{w} sn %{100 * n / max(1, top):.0f}")
+                print(f"  {yon} {u} USDT: dolma " + " · ".join(son) + f" ({top}+ örnek)")
+        mk = sorted((a / b - 1) * 100 for _, a, b in K)
+        print(f"  makas ortanca %{mk[len(mk) // 2]:.3f} · işlem akışı dakikada {sum(x[3] for x in L) / max(1, (L[-1][0] - L[0][0]) / 60):.0f} USDT, {len(L) / max(1, (L[-1][0] - L[0][0]) / 60):.1f} işlem")
+    except Exception as e:
+        print("  dolum ölçülemedi:", str(e)[:100])
+
+
 def sat(satir, q):
     """q coinlik piyasa satışının getirisi."""
     top = 0.0
@@ -100,6 +136,8 @@ def main():
     oran(tr, "TR", "USDT-TRY")
     oran(tr, "TR", "SOL-TRY")
     dogrudan(g, tr, t)
+    print("Limit emrin dolması (OKX TR)")
+    dolum(tr)
     for tur in range(2):
         a, b = defter(g, "SOL-USDT")
         mid = (a[0][0] + b[0][0]) / 2

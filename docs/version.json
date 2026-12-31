@@ -1,13 +1,21 @@
 {
-  "version": "1.233.0",
+  "version": "1.234.0",
   "date": "2026-12-31",
   "notes": [
-    "Kasalar göndermeden önce gerçek ücreti ve ulaşacak tutarı yazar; ücret OKX'ten canlı okunur",
-    "Simya → KASA aktarımı 1 kuruş farkla beklemede kalmıyor",
-    "KASA'ya gönderirken ayrılan pay 0,2 USDT yerine gerçek ağ ücreti + 0,1",
-    "KASA ve Simya yolları en ucuz ağda; ağlar değişmedi"
+    "Otomatik Simya payı 1 yerine 5 USDT birikince gönderilir; elle gönderim beklemez",
+    "Aktarımda TL ↔ USDT önce düşük ücretli limit emirle çevrilir (en çok 45 sn), dolmayan kısım piyasa emriyle tamamlanır",
+    "OKX TR'ye gelen paradan yalnız satışın TL'si Nakit'e geçer; Spot masasının TL'sine dokunulmaz"
   ],
   "history": [
+    {
+      "version": "1.234.0",
+      "date": "2026-12-31",
+      "notes": [
+        "Otomatik Simya payı 1 yerine 5 USDT birikince gönderilir; elle gönderim beklemez",
+        "Aktarımda TL ↔ USDT önce düşük ücretli limit emirle çevrilir (en çok 45 sn), dolmayan kısım piyasa emriyle tamamlanır",
+        "OKX TR'ye gelen paradan yalnız satışın TL'si Nakit'e geçer; Spot masasının TL'sine dokunulmaz"
+      ]
+    },
     {
       "version": "1.233.0",
       "date": "2026-12-31",
@@ -107,13 +115,6 @@
       "date": "2026-12-31",
       "notes": [
         "Atılım'da üç kademe daha geniş aralıklı: teminata göre +%40, +%70 ve +%100. Zarar durdur ikinci kademeden sonra kâra çekilir; erken çekme geçmiş sinyallerde sonucu bozuyordu. Kaldıraç kartındaki ölçüm 2.374 sinyalle yenilendi."
-      ]
-    },
-    {
-      "version": "1.224.0",
-      "date": "2026-12-31",
-      "notes": [
-        "Atılım'da otomatik kaldıraç: bot her coine uygun kaldıracı 10x ile 100x arasında kendisi seçer; kapatırsan seçtiğin kaldıraç kullanılır. Kaldıraç masa çalışırken değişir, açık işlemler kendi kaldıracıyla sürer. 20x üstünde zarar durdur tasfiyeden önce kalacak şekilde yakına kurulur."
       ]
     }
   ]

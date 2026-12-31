@@ -96,7 +96,7 @@ const SECTIONS: Sec[]=[
   ['meme.max_loss','Toplam zarar freni',()=>+mmD().max_loss>0?'Bu kadar zararda masa durur, tokenler satılır':'Kapalı (0): masa hiç durmaz','USDT',5,0,1e6,0]]},
  {t:'Yeni yatırılan para',tab:'kasa',g:'yatir',i:'i-in',c:'teal',xk:['xfer.auto_split'],s:()=>{const x: any=(draft as any).xfer||{};return (SPLIT_OPTS.find(o=>o[0]===(x.auto_split||'split'))||SPLIT_OPTS[1])[2]+(x.meme_on!==false&&+x.meme_pct>0?` · Simya payı ${pc(+x.meme_pct)}`:'')},
   sw:[['xfer.meme_on','Simya payı','Açık: OKX Global\'e dışarıdan yatırdığın ve (Bölüştür seçiliyken) OKX TR\'ye yatırdığın her paranın aşağıdaki yüzdesi SOL\'a çevrilip Simya cüzdanına gider. Simya öncelikli seçiliyse yatırmanın tamamı zaten Simya\'ya gider. Kapalı: pay ayrılmaz, birikim gönderilmez']],f:[
-  ['xfer.meme_pct','Simya payı oranı','Her yeni yatırmadan Simya\'ya ayrılan pay; birikim 1 USDT\'yi geçince tek seferde gönderilir. Borsanın en az SOL çekimi daha yüksekse o tutar yazılır ve birikim ona ulaşınca gider (en çok %50)','%',1,0,50,0]]},
+  ['xfer.meme_pct','Simya payı oranı','Her yeni yatırmadan Simya\'ya ayrılan pay; birikim 5 USDT olunca tek seferde gönderilir. Borsanın en az SOL çekimi daha yüksekse o tutar yazılır ve birikim ona ulaşınca gider (en çok %50)','%',1,0,50,0]]},
  {t:'Aktarım izinleri',tab:'kasa',g:'aktar',i:'i-vault',c:'amber',s:()=>{const x: any=(draft as any).xfer||{};return `Günde en çok ${U(x.daily_max||10000,0)} · ${x.wd_on?'KASA çekimi açık':'KASA çekimi kapalı'}`},sw:[['xfer.wd_on','KASA\'ya çekim izni','Açık: borsalardan KASA\'ya çekim yapılabilir. Kapalı: çekim isteğini bot da reddeder; borsalar arası aktarım etkilenmez'],['xfer.use_bot','Aktarımda masa parasını kullan','Açık: Kasalar › Tutar gir masa parası açık başlar. Kapalı: yalnız boş parayla başlar. Tek dokunuşun kendi düğmesi var']],f:[
   ['xfer.daily_max','Günlük aktarım sınırı','Bir günde borsalardan en fazla gönderilecek','USDT',500,10,10000,0]]},
  {t:'Ortak sınırlar',tab:'app',g:'ortak',i:'i-shield',c:'red',s:()=>`Günlük ${pc(draft.risk.port_day_pct)} · haftalık ${pc(draft.risk.port_week_pct)} · açık işlem en çok ${pc((draft as any).alkac?.cap_pct??70)}`,f:[
@@ -339,7 +339,7 @@ function spotExtra(){const L: any=S?.strategies?.live;if(!L?.halted)return '';
 const SPLIT_OPTS: [string,string,string,string][]=[['simya','i-bolt','Simya öncelikli','yeni yatırma Simya\'ya'],['split','i-layers','Bölüştür','Global spot masasına'],['off','i-bank','OKX TR\'de kalsın','elle aktarırsın']];
 function splitExtra(): string{const x: any=(draft as any).xfer||{},v=x.auto_split==='simya'?'simya':x.auto_split==='off'?'off':'split',sp: any=(S as any)?.xfer?.split,l=sp?.last;
   const pend=sp&&(+sp.pend_tl>0||+sp.pend_usdt>0)?[+sp.pend_tl>0?tl(+sp.pend_tl,0):'',+sp.pend_usdt>0?U(+sp.pend_usdt,2):''].filter(Boolean).join(' + '):'';
-  const body=v==='simya'?'Yatırma onaylanınca para OKX Global\'e geçer, Simya birikimine yazılır ve 1 USDT olunca (borsanın en az SOL çekimi daha yüksekse o tutara ulaşınca) SOL olarak Simya cüzdanına gider. Global spot bu yatırmadan pay almaz. Bölüştürme Spot botunun parasını almaz.'
+  const body=v==='simya'?'Yatırma onaylanınca para OKX Global\'e geçer, Simya birikimine yazılır ve 5 USDT olunca (borsanın en az SOL çekimi daha yüksekse o tutara ulaşınca) SOL olarak Simya cüzdanına gider. Global spot bu yatırmadan pay almaz. Bölüştürme Spot botunun parasını almaz.'
     :v==='split'?`Yatırma onaylanınca para OKX Global'e geçer. Simya payı açıksa önce o ayrılır; kalan Global spot bütçesine eklenir (kâr/zarar sayılmaz). Atılım ve Hisse'nin bütçesini kendi ekranında sen yazarsın. Spot botunun parası alınmaz. ${nf(+sp?.min||10,0)} USDT altı bekler, biriktikçe gider.`
     :'Yatırılan para OKX TR\'de boşta kalır; Kasalar\'dan kendin gönderirsin.';
   const last=v==='simya'&&l?.simya?` <span>Son: Simya +${U(+l.simya,2)}.</span>`:v==='split'&&l?` <span>Son: Global spot +${U(+l.gs||0,2)}.</span>`:'';
@@ -351,7 +351,7 @@ const mpayP=(): any=>{const m=(S as any)?.xfer?.mpay;return m&&typeof m==='objec
 /** [birikim yazısı, sebep] */
 function mpayTxt(): [string,string]{const m=mpayP();if(!m)return ['',''];
   const acc=+m.acc||0,busy=+m.busy||0;
-  return [U(acc,2)+(busy>0?` · ${U(busy,2)} yolda`:''),m.why?String(m.why):'']}
+  return [(busy>0||!(+m.min>0)?U(acc,2):nf(acc,2)+' / '+U(+m.min,2))+(busy>0?` · ${U(busy,2)} yolda`:''),m.why?String(m.why):'']}
 function mpayHint(): string{const m=mpayP();if(!m)return '';const [t,why]=mpayTxt(),x: any=(draft as any)?.xfer||{},on=x.meme_on!==false&&+x.meme_pct>0;
   return `<p class="hint" style="margin:0 2px 12px"><span>Simya payı birikimi: ${t}.</span>${why?` <span>${escH(noteNum(why))}</span>`:''}${on&&x.auto_split==='off'?' <span>Otomatik bölüştürme kapalıyken OKX TR yatırmasından pay ayrılmaz (para Global\'e gitmez); yalnız OKX Global\'e gelen yatırmadan ayrılır.</span>':''}${+m.sent>0?` <span>Bugüne kadar gönderilen: ${U(+m.sent,2)}.</span>`:''}</p>`}
 function gspotExtra(){const g=(draft as any).gspot||{};let h='';

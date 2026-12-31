@@ -78,6 +78,8 @@ class G:
     def req(self, method, path, body=None):
         if "withdrawal-history" in path:
             return []
+        if "orders-pending" in path:
+            return []  # duran çevirme emri yok (cevir.sweep)
         if path.startswith("/api/v5/trade/order"):
             usd = self.orders[-1][2]
             return [{"accFillSz": str(usd / 100), "state": "filled"}]
@@ -189,7 +191,9 @@ T._mpay_step(Xm, {"money": {}}, {"meme_on": True, "meme_pct": 10, "daily_max": 1
 mp = Xm["mpay"]
 chk(abs(mp["drop"] - 6.39) < 1e-9 and any("uzlaştırıldı" in str(x) for x in Xm["log"]), f"eski birikim temizlendi {mp}")
 chk(not mp.get("fail_ts"), "uzlaştırma sonrası saat başı yineleme yok")
-chk(any(j["dir"] == "g2m" and j["src"] == "pay" and abs(j["amt"] - 2.0) < 1e-9 for j in Xm["jobs"]), "fondaki 2 USDT gönderilir")
+# 1.234.0: 5 USDT birikmeden gönderilmez; fondaki 2 USDT birikimde kalır
+chk(abs(mp["acc"] - 2.0) < 1e-9 and not any(j["dir"] == "g2m" and j["src"] == "pay" and j["stage"] == "new" for j in Xm["jobs"]),
+    f"fondaki 2 USDT birikimde bekler {mp}")
 
 # iş yokken: birikim fondaki paradan 10 dk boyunca fazlaysa fondakine iner
 now = time.time()

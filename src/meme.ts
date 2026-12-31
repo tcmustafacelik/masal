@@ -4,7 +4,7 @@
  * Ölçücü (cüzdandaki boş SOL'un yüzdesi) → Pump avcısı (hacim patlaması + alıcı baskısı) → Çıkışçı (kademeli kâr al:
  * stop alışa, üç kademe satış, kalan iz süren stopla; zarar kes, süre, likidite çekilmesi). Elle al / Ekle: mmBuy (bot aynı
  * Bekçi kontrollerinden geçirir). Bütçe sabit değil: Simya cüzdanındaki gerçek tutar; kâr masada kalır ve büyür.
- * Simya payı (Ayarlar, birikim 1 USDT) ve "Simya öncelikli" bölüştürme de para getirir; KASA'ya aktarımı kullanıcı yapar.
+ * Simya payı (Ayarlar, birikim 5 USDT) ve "Simya öncelikli" bölüştürme de para getirir; KASA'ya aktarımı kullanıcı yapar.
  * Ayar: buluttaki şifreli ayarlarda {meme: {...}}; gizli alt anahtarlar (wallet, real, max_loss) özete düz yazılmaz. */
 let MM_ULK = false, MM_ULK_T: any = 0; // Simya adresi kilidi
 const MM_DEF: any = {on: true, real: false, wallet: '', size_pct: 15, max_pos: 10, min_liq: 10000, max_fdv: 20000000, min_age_min: 5, max_age_h: 168,

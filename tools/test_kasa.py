@@ -22,7 +22,7 @@ class N:
 
 
 # --- 1 USDT eşiği ---
-chk(T.MPAY_MIN == 1.0, f"MPAY_MIN 1 olmalı, {T.MPAY_MIN}")
+chk(T.MPAY_MIN == 5.0, f"MPAY_MIN 5 olmalı, {T.MPAY_MIN}")
 chk(abs(A.sol_floor(0.01, 0.001, 100) - 1.155) < 1e-6, "en az çekim + ücret %5 payla")
 msg = A.sol_min_msg(1, 0.02, 3.2)
 chk("SOL" in msg and "gönderilmedi" in msg and "fon hesabında" in msg, msg)
@@ -38,13 +38,13 @@ def mpay(acc, **extra):
     return X
 
 
-X = mpay(1.5)
+X = mpay(5.2)
 jobs = [j for j in X["jobs"] if j["dir"] == "g2m" and j["src"] == "pay"]
-chk(len(jobs) == 1 and jobs[0]["amt"] == 1.5, f"1,50 USDT birikim iş açmalı {X['jobs']} {X['mpay']}")
+chk(len(jobs) == 1 and jobs[0]["amt"] == 5.2, f"5,20 USDT birikim iş açmalı {X['jobs']} {X['mpay']}")
 chk(X["mpay"]["acc"] == 0, "birikim işe yazılınca sıfırlanır")
 
-X = mpay(0.4)
-chk(not X["jobs"] and "1" in str(X["mpay"].get("why")), f"1 USDT altı bekler: {X['mpay'].get('why')}")
+X = mpay(4.9)
+chk(not X["jobs"] and X["mpay"]["acc"] == 4.9 and "5 USDT" in str(X["mpay"].get("why")), f"5 USDT altı bekler: {X['mpay'].get('why')}")
 
 # Borsa alt sınırı: iş düşer, birikime döner, hemen yeniden açılmaz
 now = time.time()
@@ -70,7 +70,7 @@ X = {"jobs": [{"id": "as1", "dir": "tr2g", "amt": 8.02, "got": 8.02, "stage": "d
      "log": [], "split": {"job": "as1", "fut": 0, "gs": 0, "pend": [], "ids": [], "sigs": [], "done": [], "hist": [], "on_ts": 1}}
 T._split_step(X, {"money": {}}, {"auto_split": "simya", "meme_on": True, "meme_pct": 10, "daily_max": 10000},
               {"g": type("E", (), {"ok": True})()}, N(), time.time(), False, {"gspot": {"on": True, "real": True}})
-# 1.178.0: Simya'ya giden yatırma tek kuyruğa (Simya birikimi) yazılır; 1 USDT ya da borsanın SOL alt sınırı gelince gider
+# 1.178.0: Simya'ya giden yatırma tek kuyruğa (Simya birikimi) yazılır; 5 USDT (1.234.0) ya da borsanın SOL alt sınırı gelince gider
 g2m = [j for j in X["jobs"] if j["dir"] == "g2m"]
 chk(not g2m and X["mpay"]["acc"] == 8.02, f"simya: tamamı birikime {g2m} {X.get('mpay')}")
 chk(X["split"]["fut"] == 0 and X["split"]["gs"] == 0, "Futures ve Global spot pay almaz")
@@ -78,7 +78,7 @@ T._split_step(X, {"money": {}}, {"auto_split": "simya", "meme_on": True, "meme_p
               {"g": type("E", (), {"ok": True})()}, N(), time.time(), False, {"gspot": {"on": True, "real": True}})
 chk(X["mpay"]["acc"] == 8.02, "aynı yatırma iki kez yazılmaz; simya modunda pay ayrıca ayrılmaz")
 # Simya payı kapalı olsa da "simya" modunda birikim gönderilir
-X2 = {"jobs": [], "log": [], "day_sum": 0, "mpay": {"acc": 2.5, "sent": 0, "n": 0, "keys": ["s"], "ids": [], "hist": []}}
+X2 = {"jobs": [], "log": [], "day_sum": 0, "mpay": {"acc": 6.5, "sent": 0, "n": 0, "keys": ["s"], "ids": [], "hist": []}}
 T._mpay_step(X2, {"money": {}}, {"meme_on": False, "meme_pct": 10, "daily_max": 10000, "auto_split": "simya"},
              {"g": type("E", (), {"ok": True})()}, N(), time.time(), False)
 chk(len([j for j in X2["jobs"] if j["dir"] == "g2m"]) == 1, f"simya modunda pay kapalıyken de gider {X2['mpay']}")

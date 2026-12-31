@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.233.0';
+const APP_VERSION = '1.234.0';
 let S = null, sel = 'live';
 function localStore(k, v) { try {
     if (v === undefined)
@@ -1771,7 +1771,7 @@ function kvFeeH(f, t, a, got = true) {
         return a > 0 ? row('i-shield', 'Ücret', '<span>henüz okunmadı</span>') : row('i-shield', 'Ücret', '<span>tutarı yazınca görünür</span>');
     const sum = F.conv + F.net, pc = sum / a * 100, p = [];
     if (F.conv > 0)
-        p.push(`<span>${f === 'tr' && t !== 'm' ? 'TL → USDT çevirme' : t === 'tr' && f !== 'm' ? 'USDT → TL çevirme' : 'çevirme'}</span> ${feU(F.conv)}`);
+        p.push(`<span>${f === 'tr' && t !== 'm' ? 'TL → USDT çevirme, en çok' : t === 'tr' && f !== 'm' ? 'USDT → TL çevirme, en çok' : 'çevirme'}</span> ${feU(F.conv)}`);
     if (F.net > 0)
         p.push(`<span>${f === 'k' && t !== 'm' ? 'ağ, ETH ile' : 'ağ'}</span> ${feU(F.net)}`);
     return row('i-shield', 'Ücret', `≈ ${feU(sum)}<small>%${nf(pc, pc < 0.1 ? 3 : 2)} · ${p.join(' + ')}</small>`)
@@ -2003,7 +2003,7 @@ function renderXfer() {
         else if (!kvBusy(kvForm()))
             kvCustom(true);
     }
-    const kb = put('kvB', `${acc >= 0.01 || busyAmt || mp.why && +mp.drop > 0 ? `<div class="kvmp">${ic('i-bolt')}<span>Simya birikimi <b>${U(acc, 2)}</b>${busyAmt ? ` · gönderiliyor ${U(busyAmt, 2)}` : ''}${mp.why ? ` · ${escH(String(mp.why))}` : ''}</span></div>` : ''}
+    const kb = put('kvB', `${acc >= 0.01 || busyAmt || mp.why && +mp.drop > 0 ? `<div class="kvmp">${ic('i-bolt')}<span>Simya birikimi <b>${!busyAmt && +mp.min > 0 ? nf(acc, 2) + ' / ' + U(+mp.min, 2) : U(acc, 2)}</b>${busyAmt ? ` · gönderiliyor ${U(busyAmt, 2)}` : ''}${mp.why ? ` · ${escH(String(mp.why))}` : ''}</span></div>` : ''}
     <h2 class="mh">${ic('i-list')}Aktarımlar<span class="hsum">${jobs ? (live ? `${live} süren` : 'son işler') : 'yok'}</span></h2><div class="card xf kvsec">${jobs ? `<div class="xj">${jobs}</div>` : '<p class="hint">Süren aktarım yok.</p>'}</div>`);
     on(kb, '[data-xc]', b => { cancelXfer(b.dataset.xc, b); });
     on(put('kvG', xGlobalIc(X) + `<div class="xt x2" style="margin-top:8px">${desk}</div><p class="hint">Global spot masasına ayrılmış parayı geri almak için. Atılım ve Hisse'nin parası, masayı kapatınca Fon'a döner.</p>`), '[data-x]', () => { KV_GS = !KV_GS; if (KV_GS)
