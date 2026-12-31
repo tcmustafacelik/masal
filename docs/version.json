@@ -1,10 +1,17 @@
 {
-  "version": "1.228.0",
+  "version": "1.228.1",
   "date": "2026-12-31",
   "notes": [
-    "Hisse masası Atılım'ın aynısı oldu (otomatik kaldıraç, 3 kademeli kâr); eski Futures sistemi kalktı"
+    "Ayar yedeği Hisse masasını kendiliğinden açamaz; eski Futures'tan artan para Global Fon hesabına döner; Varsayılan düğmesi otomatik kaldıracı kapatmaz"
   ],
   "history": [
+    {
+      "version": "1.228.1",
+      "date": "2026-12-31",
+      "notes": [
+        "Ayar yedeği Hisse masasını kendiliğinden açamaz; eski Futures'tan artan para Global Fon hesabına döner; Varsayılan düğmesi otomatik kaldıracı kapatmaz"
+      ]
+    },
     {
       "version": "1.228.0",
       "date": "2026-12-31",
@@ -106,13 +113,6 @@
       "date": "2026-12-30",
       "notes": [
         "Al-kaç açıkken borsadaki stop her masada Al-kaç yüzdesini izler; Spot anlık fiyatla satar; iki telefondaki ayar birbirini ezmez"
-      ]
-    },
-    {
-      "version": "1.218.1",
-      "date": "2026-12-30",
-      "notes": [
-        "Kural değişince kilitlenmiş kârın zarar durduru artık gevşemez; borsada stop kurulamazsa yeni kuralın yerinden tamamlanır. Yarısı satılmış Simya tokenine ekleme yapınca token hemen satılmaz. Ekranlar her masanın Al-kaç anahtarını ayrı gösterir."
       ]
     }
   ]

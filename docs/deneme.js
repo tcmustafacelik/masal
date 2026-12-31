@@ -286,7 +286,7 @@ async function dnVwap() {
         render();
 }
 const dnHiH = (lev) => `<p class="kmn bad">${ic('i-info')}<span>${lev}×: fiyat yaklaşık %${nf((1 / lev - (lev <= 50 ? .0065 : .004)) * 100, 1)} ters giderse borsa pozisyonu siler. Zarar durdur bu yüzden %${dnSlS(lev)} uzağa kurulur; küçük dalgalanmada sık çalışır.</span></p>${lev > 50 ? `<p class="dnn">OKX sınırı daha düşük olan coin kendi sınırıyla açılır: DOGE ve HYPE 50×, ZEC 70×.</p>` : ''}`;
-const dnOlcH = () => DNX === 'h' ? `<p class="dnn"><span>12 hissede 9 ayın 2.670 sinyali, işlem başına ortalama sonuç, teminata göre (en çok 16 saat / 72 saat):</span> ${['3× −%0,1 / −%0,3 ·', '10× −%0,5 / −%1 ·', '20× −%1 / −%2.'].map(x => `<span class="nw1">${x}</span>`).join(' ')} <span>Hiçbiri kazandırmadı.</span></p>` : `<p class="dnn"><span>2.374 geçmiş sinyalde işlem başına ortalama sonuç, teminata göre:</span> ${['10× +%0,4 ·', '20× %0 ·', '30× −%0,6 ·', 'otomatik −%2 ·', '50× −%4,6 ·', '100× −%9,1.'].map(x => `<span class="nw1">${x}</span>`).join(' ')} <span>Kaldıraç büyüdükçe kayıp büyüyor.</span>${akOn('atilim') && akSaved(DN_M[DNX].ak, 'hold') !== 16 ? ` <span>Ölçüm en çok 16 saat tutmaya göre; sendeki süre ${hrs(akSaved(DN_M[DNX].ak, 'hold'))} saat.</span>` : ''}</p>`;
+const dnOlcH = () => DNX === 'h' ? `<p class="dnn"><span>12 hissede 9 ayın 2.670 sinyali, işlem başına ortalama sonuç, teminata göre (en çok 16 saat / 72 saat):</span> ${['3× −%0,1 / −%0,3 ·', '10× −%0,5 / −%1 ·', '20× −%1 / −%2 ·', 'otomatik −%1,1 / −%2.'].map(x => `<span class="nw1">${x}</span>`).join(' ')} <span>Hiçbiri kazandırmadı. 50× açılabilen hisselerde de öyle.</span></p>` : `<p class="dnn"><span>2.374 geçmiş sinyalde işlem başına ortalama sonuç, teminata göre:</span> ${['10× +%0,4 ·', '20× %0 ·', '30× −%0,6 ·', 'otomatik −%2 ·', '50× −%4,6 ·', '100× −%9,1.'].map(x => `<span class="nw1">${x}</span>`).join(' ')} <span>Kaldıraç büyüdükçe kayıp büyüyor.</span>${akOn('atilim') && akSaved(DN_M[DNX].ak, 'hold') !== 16 ? ` <span>Ölçüm en çok 16 saat tutmaya göre; sendeki süre ${hrs(akSaved(DN_M[DNX].ak, 'hold'))} saat.</span>` : ''}</p>`;
 const dnLvs = () => DNX === 'h' ? DN_LV.filter(v => v <= 50) : DN_LV;
 const dnAutoB = (on, at) => `<button type="button" ${at} class="dnau${on ? ' on' : ''}"${DN_BUSY ? ' disabled' : ''}><i>${ic('i-spark')}</i><span><b>Otomatik</b><small>${DNX === 'h' ? 'Bot her hisseye uygun kaldıracı seçer; hissenin OKX sınırı geçilmez <span class="nw1">(çoğu 20×, bazıları 50×)</span>' : 'Bot her coine uygun kaldıracı seçer: sakin coin yüksek, oynak coin düşük <span class="nw1">(10× – 100×)</span>'}</small></span>${on ? ic('i-check') : ''}</button>`;
 let DN_LARM = -1, DN_LT = 0;
@@ -655,8 +655,8 @@ function dnBind() {
         else if (!DN_D)
             return;
         else if (dn === 'def') {
-            const { lev, stop_pct, brk, vwap, fund } = DN_DEF;
-            DN_D = { lev, stop_pct, brk, vwap, fund };
+            const { lev, lev_auto, stop_pct, brk, vwap, fund } = DN_DEF;
+            DN_D = { lev, lev_auto, stop_pct, brk, vwap, fund };
             dnDraw();
         }
         else if (dnr) {

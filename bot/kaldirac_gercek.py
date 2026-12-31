@@ -959,7 +959,7 @@ def _sync(D, R, cfg):
         # başlangıç, borsadaki tutara göre yeniden kurulur ve masa açılır
         R["dead"], R["funded"] = "", round(max(0.0, total - loss), 4)
         _note(R, "info", "Masa yeniden açıldı: durma, hesaptan para çıkışı zarar sanıldığı için olmuştu")
-    if not R["dead"] and ((R["funded"] > 0 and total - R["funded"] <= floor) or loss <= floor):
+    if not R["dead"] and cfg.get("son") != "bosalt" and ((R["funded"] > 0 and total - R["funded"] <= floor) or loss <= floor):
         R["dead"] = (f"toplam zarar {config.usdt(limit)} sınırına ulaştı" if floor == -limit
                      else f"toplam zarar sınırına ulaştı (kâr zirvesinden {config.usdt(limit)} geri verildi)")
         R.pop("dead_at", None)
@@ -1041,10 +1041,11 @@ def _sync(D, R, cfg):
                     # gün başı 0 olsa da (boş hesap) giren bütçe günlük sınırın tabanıdır
                     R["day_eq"] = round(float(R.get("day_eq") or 0) + amt, 4)
             elif (cfg.get("ret") and cfg["ret"] != R.get("ret") and not R["pos"] and not R.get("opening")
-                  and R["funded"] > want + 0.5):
+                  and (R["funded"] > want + 0.5 or cfg.get("son") == "bosalt")):
                 # 6: Futures → Global aktarımı: bütçe düşürüldü, fazlası (yalnız masanın kendi parası) fon hesabına döner
                 old, R["ret"] = R.get("ret"), cfg["ret"]
-                amt = math.floor(min(R["funded"] - want, max(0.0, eq - want), avail) * 100) / 100
+                son = cfg.get("son") == "bosalt"  # 1.228.1: emekli masanın artan parasının tamamı (kârı da) Fon'a döner
+                amt = math.floor(min(1e9 if son else R["funded"] - want, max(0.0, eq - want), avail) * 100) / 100
                 if amt >= 0.5:
                     cid = "fr" + os.urandom(8).hex()
                     R["ret_try"] = {"eq": eq, "amt": amt, "id": cfg["ret"], "old": old, "ts": time.time(), "cid": cid}
@@ -1058,8 +1059,8 @@ def _sync(D, R, cfg):
                     R["funded"] = round(R["funded"] - amt, 4)
                     R["eq"], R["avail"] = round(eq - amt, 4), round(avail - amt, 4)
                     R["day_eq"] = max(0.0, R["day_eq"] - amt)
-                    _note(R, "info", f"{config.usdt(amt)} futures'tan Global fon hesabına geçti (bütçe {config.usdt(R['funded'])})")
-                else:
+                    _note(R, "info", f"{config.usdt(amt)} futures'tan Global fon hesabına geçti" + ("" if son else f" (bütçe {config.usdt(R['funded'])})"))
+                elif not son:
                     _note(R, "info", "Futures'tan geri alınacak boş para yok (pozisyon ya da zarar)")
             elif ht and eq <= ht["eq"] - ht["amt"] * 0.9:
                 # Önceki kâr aktarımının yanıtı kaybolmuştu ama para fona geçmiş: kâr sayılır (zarar sanılıp masa durmasın)
@@ -1067,7 +1068,7 @@ def _sync(D, R, cfg):
                 R["harvest"] = round(R["harvest"] + amt, 4)
                 _note(R, "info", f"Kâr {amt:.2f} USDT fon hesabına alınmış (doğrulandı; KASA süpürmesine dahil olur)")
                 R["day_eq"] = max(0.0, R["day_eq"] - amt)
-            elif cfg.get("_harvest", True) and not R["pos"] and R.get("realized", 0) - R["harvest"] - R.get("taken", 0.0) >= 1 and eq > want + 1:
+            elif cfg.get("_harvest", True) and not cfg.get("son") and not R["pos"] and R.get("realized", 0) - R["harvest"] - R.get("taken", 0.0) >= 1 and eq > want + 1:
                 # Kâr fona yalnız KASA'ya süpürme açıkken (Çekim izni) alınır. Kapalıyken kâr masada kalır: sonraki işlemlerin
                 # risk ve teminat hesabı büyüyen kasaya göre yapılır (bileşik büyüme). İzin sonradan açılırsa birikmiş kâr
                 # (pozisyon yokken) buradan fona alınır; başlangıç (funded) ikisinde de değişmez.
@@ -1939,7 +1940,7 @@ def step(state, S, paper_cfg, N=None):
     if cut > 0:  # aktarımın İşlem hesabından aldığı para: masa onu fondan geri çekmesin (bütçe o kadar düşük)
         cfg["real_budget"] = round(max(0.0, float(cfg["real_budget"] or 0) - cut), 2)
     if cfg.get("son"):  # emekli masa: Fon'dan bütçe tamamlamaz
-        cfg["real_budget"] = min(float(cfg["real_budget"] or 0), float(R.get("funded") or 0))
+        cfg["real_budget"] = 0.0 if cfg["son"] == "bosalt" else min(float(cfg["real_budget"] or 0), float(R.get("funded") or 0))
     cfg["_harvest"] = bool((S.get("xfer") or {}).get("wd_on"))  # Çekim izni kapalı: kâr masada kalır (bileşik)
     cfg["_held"] = list(L.get("positions") or {})
     cfg["_stops"] = {c: p.get("stop") for c, p in (L.get("positions") or {}).items()}

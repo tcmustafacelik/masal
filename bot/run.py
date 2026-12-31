@@ -463,6 +463,9 @@ def lev_view(S):
     return {**S, "lev": {**lv, "coins": coins + [c for c in extra if c not in coins]}}
 
 
+_ESKI = {}  # günlüğe durum değişince bir kez yazılır (tutar yok)
+
+
 def retire_futures(state, S):
     """1.228.0 · Eski Futures / Hisse sistemi kalktı (Mustafa'nın kararı, 31.12.2026): yeni işlem açmaz, ayarı okunmaz. Yalnız ondan
     kalan açık işlem kendi stopu ve süresiyle kapanana kadar yönetilir. Dönen: hâlâ yönetilecek iş var mı."""
@@ -474,16 +477,51 @@ def retire_futures(state, S):
     lv.update(on=left, real=left, hold=True, hisse_hold=True, hand_sync=False, ret=0, son=True)
     if isinstance(S.get("hisse"), dict):
         S["hisse"] = {**S["hisse"], "on": False}
-    if not left:
-        kaldirac_gercek._W["cfg"].update(real=False, son=True)  # işçi bu oturumda dönmeye devam eder: para taşımasın, işlem açmasın
-    if not left and R:
-        eq = float(R.get("eq") or 0)
-        if R.get("on") or eq > 0:  # kalan birkaç kuruş İşlem hesabında boş paradır (aktarımlar kullanabilir); masanın değeri 0
-            R.update(on=False, eq=0.0, avail=0.0, funded=round(float(R.get("funded") or 0) - eq, 4), err="", halt="")
-        L = state.get("lev")
-        if isinstance(L, dict) and L.get("positions"):
-            L["positions"] = {}  # gerçekte olmayan sinyal kaydı
-    return left
+    if _ESKI.get("v") != left and R:
+        _ESKI["v"] = left
+        print("Eski Futures: " + ("kalan işlem kendi stopuyla sürüyor" if left else "açık işlem yok"))
+    if left or not R:
+        if not left:
+            kaldirac_gercek._W["cfg"].update(real=False, son=True)
+        return left
+    L = state.get("lev")
+    if isinstance(L, dict) and L.get("positions"):
+        L["positions"] = {}  # gerçekte olmayan sinyal kaydı
+    if not R.get("son_ok"):
+        # 1.228.1: işlem bitti; masada artan boş USDT bir kez Global Fon hesabına döner (Atılım / Hisse bütçesini oradan alır).
+        # Para taşıma eski "Futures → Global" yolunun aynısı: kimlikli aktarım, yanıtı kaybolursa borsaya sorulur.
+        bosalt = {"real": True, "ret": "son", "son": "bosalt", "real_budget": 0.0}
+        X = state.get("xfer") if isinstance(state.get("xfer"), dict) else {}
+        tasi = any(j.get("stage") not in ("done", "failed") and not j.get("hold") and not j.get("wait") for j in X.get("jobs") or [])
+        if tasi and live.get("ret") != "son":
+            R["son_ts"] = live["son_ts"] = time.time()
+            lv.update(bosalt, ret=0)  # süren aktarımın parası İşlem hesabından geçiyor olabilir: bitene kadar taşıma başlamaz
+            return True
+        t0 = live.setdefault("son_ts", R.setdefault("son_ts", time.time()))
+
+        def bitti():
+            return live.get("ret") == "son" and not live.get("ret_try")
+        sure = time.time() - t0 >= 3600
+        if not (bitti() or sure) or not kaldirac_gercek._LOCK.acquire(False):
+            lv.update(bosalt)
+            return True
+        try:
+            tamam = bitti()  # işçi o arada yanıtı kaybolan bir aktarım bırakmış olabilir: kilit altında yeniden bakılır
+            if tamam or sure:
+                live["son_ok"] = True
+                if live is not R:
+                    R = state["levr"] = json.loads(json.dumps(live))
+        finally:
+            kaldirac_gercek._LOCK.release()
+        if not (tamam or sure):
+            lv.update(bosalt)
+            return True
+        print("Eski Futures: " + ("artan para Global Fon hesabına döndü ya da taşınacak para yok; masa kapandı" if tamam else "artan para taşınamadı; İşlem hesabında boşta, Kasalar'dan aktarılabilir"))
+    kaldirac_gercek._W["cfg"].update(real=False, son=True, ret=0)  # işçi bu oturumda dönmeye devam eder: para taşımasın, işlem açmasın
+    eq = float(R.get("eq") or 0)
+    if R.get("on") or eq > 0:  # kalan birkaç kuruş İşlem hesabında boş paradır; masanın değeri 0
+        R.update(on=False, eq=0.0, avail=0.0, funded=round(float(R.get("funded") or 0) - eq, 4), err="", halt="")
+    return False
 
 
 def desk_commands(state, S):

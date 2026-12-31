@@ -10,7 +10,7 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "data", "summary.jso
 
 # Herkese açık özette gösterilmeyen ayarlar (para tutarları, cüzdan, kara liste, istekler): uygulama kilidi açınca
 # şifreli kutudaki tam ayarları kullanır
-BOT_VER = "1.228.0"
+BOT_VER = "1.228.1"
 _PRIVATE = {"deneme", "denemeh", "budget", "kasa", "real_total", "target", "xfer", "ban", "fav", "notify", "sell", "buy", "convert", "liquidate",
             "xfer_req", "xfer_cancel", "dust", "desk_cmd", "kural_req", "test_req", "clear", "clear_all", "topup"}
 _PRIVATE_SUB = {"lev": ("real_budget", "max_loss", "real", "real_reset", "cross_ok", "ret", "add_fold"),
@@ -193,6 +193,12 @@ def _krl(state):
 def _bkt(state):
     b = state.get("bkt")
     return {x: b.get(x) for x in ("am", "pm")} if isinstance(b, dict) else None
+
+
+def _eski(state):
+    """Kaldırılan eski Futures'tan kalan iş (yalnız var / para / yok; ad ve tutar yok). "yok" olunca eski motorun kodu silinebilir."""
+    R = state.get("levr") if isinstance(state.get("levr"), dict) else {}
+    return "var" if R.get("pos") or R.get("opening") else "para" if R and not R.get("son_ok") else "yok"
 
 
 def _simya_kapi(state):
@@ -426,7 +432,7 @@ def build(state, S=None):
         out["settings"] = public_settings(S)  # tam ayarlar şifreli kutuda; açıkta yalnız gizli olmayan alanlar
         # Eski biçimdeki yedek kutu (live_enc) artık yazılmıyor: uygulama 1.82'den beri sıkıştırılmış kutuyu okuyor; özet ~%30 küçüldü
         from .transfer import ADDR_SRC  # adres değil, yalnız nereden okunduğu ("gizli" / "kod")
-        out["live_public"] = {"armed": lv["armed"], "paused": lv["paused"], "addr": ADDR_SRC, "simya": _simya_st(), "simya_kapi": _simya_kapi(state)}
+        out["live_public"] = {"armed": lv["armed"], "paused": lv["paused"], "addr": ADDR_SRC, "simya": _simya_st(), "simya_kapi": _simya_kapi(state), "eski": _eski(state)}
         out["okx"] = None
     with open(OUT, "w", encoding="utf-8") as f:
         f.write(json.dumps(out, ensure_ascii=False, separators=(",", ":")))  # dumps: C kodlayıcı (json.dump ~3 kat yavaş)

@@ -1,4 +1,4 @@
-const APP_VERSION='1.228.0';
+const APP_VERSION='1.228.1';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -3520,7 +3520,7 @@ async function cloudPatch_(fn: PatchFn, msg: string, retry = true): Promise<bool
  *  mine: bu ekrandan kaydedilen, base: ekran açılırkenki hâl, raw: o anda dosyada yazan (eksik alanlar tamamlanmadan),
  *  theirs: dosyanın şimdiki hâli. Bu ekranda değiştirilmemiş ama dosyada değişmiş alan dosyadan alınır; ikisinde de
  *  değiştiyse bu ekranınki geçerlidir. Listeler ve şifreli kutular bölünmez. mine yerinde değişir; dönen: ötekinden alınan var mı. */
-const SET_REQ = ['deneme', 'stop_all', 'sell', 'convert', 'liquidate', 'xfer_req', 'xfer_cancel', 'dust', 'desk_cmd', 'kural_req', 'buy', 'clear', 'lang', 'theme', 'accent']; // save_ kendi kuralıyla alır
+const SET_REQ = ['deneme', 'denemeh', 'stop_all', 'sell', 'convert', 'liquidate', 'xfer_req', 'xfer_cancel', 'dust', 'desk_cmd', 'kural_req', 'buy', 'clear', 'lang', 'theme', 'accent']; // save_ kendi kuralıyla alır
 const setAtom = (v: any): boolean => !v || typeof v !== 'object' || Array.isArray(v) || v.enc === 1;
 function setMerge3(mine: any, base: any, raw: any, theirs: any, skip: string[] = []): boolean {
   const eq = (a: any, b: any): boolean => JSON.stringify(a) === JSON.stringify(b), ob = (v: any): any => setAtom(v) ? {} : v; let got = false;
@@ -3562,7 +3562,7 @@ async function save_(obj?: Settings, msg?: string, keepDraft?: boolean, retry = 
     if((+(own as any).liquidate||0)>(+B.o.liquidate||0))data.paused=true; // "Hepsini sat" botu da durdurur: öteki cihaz arada açmış olsa da
     // Başka cihazdan/ekrandan gelmiş bekleyen istekler (satış, alım, aktarım, masa komutu, çevirme, hepsini sat, bildirim temizleme) bu kayıtla silinmesin
     {const d:any=data;
-      d.deneme=fr.deneme;d.stop_all=fr.stop_all===true; // yalnız "Hepsini durdur" düğmesi değiştirir; ayar kaydı eski değerle geri açmasın
+      d.deneme=fr.deneme;d.denemeh=fr.denemeh;d.stop_all=fr.stop_all===true; // yalnız "Hepsini durdur" düğmesi değiştirir; ayar kaydı eski değerle geri açmasın
       for(const k of ['sell','convert'])if((fr[k]?.ts||0)>(d[k]?.ts||0))d[k]=fr[k];
       if((+fr.liquidate||0)>(+d.liquidate||0))d.liquidate=fr.liquidate;
       if(fr.notify&&d.notify&&(fr.notify.cleared||0)>(d.notify.cleared||0))d.notify.cleared=fr.notify.cleared;

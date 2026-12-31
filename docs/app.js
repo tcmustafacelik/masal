@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.228.0';
+const APP_VERSION = '1.228.1';
 const ICON = { dip: 'i-dip', trend: 'i-trend', grid: 'i-grid', kural: 'i-list', live: 'i-coins' };
 const COLORS = { dip: '#2F6FDE', trend: '#7A5AC8', grid: '#178A5B', kural: '#C2410C', live: '#7C8696' };
 const AMBER = 'var(--acc)';
@@ -6172,7 +6172,7 @@ async function cloudPatch_(fn, msg, retry = true) {
         return false;
     }
 }
-const SET_REQ = ['deneme', 'stop_all', 'sell', 'convert', 'liquidate', 'xfer_req', 'xfer_cancel', 'dust', 'desk_cmd', 'kural_req', 'buy', 'clear', 'lang', 'theme', 'accent'];
+const SET_REQ = ['deneme', 'denemeh', 'stop_all', 'sell', 'convert', 'liquidate', 'xfer_req', 'xfer_cancel', 'dust', 'desk_cmd', 'kural_req', 'buy', 'clear', 'lang', 'theme', 'accent'];
 const setAtom = (v) => !v || typeof v !== 'object' || Array.isArray(v) || v.enc === 1;
 function setMerge3(mine, base, raw, theirs, skip = []) {
     const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b), ob = (v) => setAtom(v) ? {} : v;
@@ -6248,6 +6248,7 @@ async function save_(obj, msg, keepDraft, retry = true, base0) {
         {
             const d = data;
             d.deneme = fr.deneme;
+            d.denemeh = fr.denemeh;
             d.stop_all = fr.stop_all === true;
             for (const k of ['sell', 'convert'])
                 if ((fr[k]?.ts || 0) > (d[k]?.ts || 0))

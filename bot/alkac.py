@@ -25,7 +25,7 @@ RULES = {
     "atilim": {"tp": 0.035, "sl": 0.022, "hold_h": 16,
                "note": "9 coin, 15 dk: kullanılan kural seçim −%8,6, doğrulama +%0,4; seçim yarısı eksi. Daha iyi aday %2,8 / %1,8 / 12 saat doğrulama +%1,3 ama seçim −%13,3; kural değişmedi"},
     "ahis": {"tp": 0.035, "sl": 0.022, "hold_h": 16,
-             "note": "12 hisse, 9 ay, 2.670 sinyal: 10x kademeli işlem başına −%0,5 (16 sa) / −%1,0 (72 sa); hiçbiri artı değil"},
+             "note": "12 hisse, 9 ay, 2.670 sinyal: 10x kademeli işlem başına −%0,5 (16 sa) / −%1,0 (72 sa), otomatik kaldıraç −%1,1 / −%2,0; hiçbiri artı değil"},
     "simya": {"tp_pct": 12, "sl_pct": 8, "hold_h": 2, "tp_part": 50, "rest_h": 24,
               "note": "gidiş-dönüş kayma+ücret ~%3; kâr %12'de yarısı satılır, kalan zirveden zarar kes kadar dönünce ya da en çok 24 saatte satılır; geçmişle ölçülemedi"},
 }

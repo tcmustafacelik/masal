@@ -1,6 +1,6 @@
 """1.228.0 · Atılım · Hisse masası (bot/deneme_h.py): Atılım'ın bütün testleri ikinci masada da geçer; iki masa birbirinin kaydına,
 parasına ve kilidine karışmaz; seans ve bölünme engeli; eski Futures emekliliği. Ağ yok. Çalıştır: python3 tools/test_1228.py"""
-import os, subprocess, sys, tempfile, time
+import json, os, subprocess, sys, tempfile, time
 KOK = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, KOK)
 
@@ -134,16 +134,95 @@ def main():
     st = {"levr": {"on": True, "pos": {"NFLX": {}}, "opening": {}, "eq": 5.0, "funded": 6.0}, "lev": {"positions": {"NFLX": {}}}}
     chk(run.retire_futures(st, S) is True and S["lev"]["real"] and S["lev"]["hold"] and S["lev"]["hisse_hold"] and S["lev"]["son"] and not S["hisse"]["on"], "açık işlem varken yalnız yönetir")
     chk(st["levr"]["eq"] == 5.0, "açık işlem varken kayda dokunmaz")
-    st["levr"]["pos"] = {}
-    chk(run.retire_futures(st, S) is False and S["lev"]["real"] is False and S["lev"]["on"] is False, "işlem bitince tamamen kapanır")
-    chk(K._W["cfg"].get("real") is False and K._W["cfg"].get("son") is True, "oturumda dönen işçi de para taşımaz")
-    chk(st["levr"]["eq"] == 0 and st["levr"]["funded"] == 1.0 and st["levr"]["on"] is False and not st["lev"]["positions"], "kalan para boş sayılır, sonuç değişmez")
-    once = dict(st["levr"])
-    run.retire_futures(st, S)
-    chk(st["levr"] == once, "yinelenince değişmez")
+    # işlem bitti: artan para bir kez Fon'a döner, sonra masa tamamen kapanır
+    class Masa:
+        def __init__(s, eq, hata=None, durum=None):
+            s.eq, s.hata, s.durum, s.mv, s.ex = eq, hata, durum, [], s
+        def balance(s): return s.eq, s.eq
+        def positions(s): return {}
+        def funding(s, c): return 100.0
+        def move(s, ccy, amt, a, b, cid=None):
+            s.mv.append((round(amt, 2), a, b, bool(cid)))
+            if s.hata: raise s.hata
+            s.eq -= amt
+        def move_state(s, cid): return s.durum
+        def __getattr__(s, k): return lambda *a, **kw: None
     from bot import transfer
+    gspot.PHYS["busy"] = False
+    atilim_share, atilim.share = atilim.share, lambda live, pre=None: None
+
+    def kur(eq=7.0, funded=6.0, **k):
+        R = {**K._new({}), "on": True, "eq": eq, "funded": funded, "realized": eq - funded, "sync": 1, "day": K._day(), "day_eq": eq, "day_pl": eq - funded, "trades": [{"ts": 1, "pnl": 1}], **k}
+        K._W["R"] = None
+        return {"levr": R, "lev": {"positions": {"NFLX": {}}}}, {"lev": {"on": True, "real": True, "real_budget": 30, "coins": ["BTC"]}, "hisse": {"on": True}}
+
+    def tur(D, st, S):
+        a = run.retire_futures(st, S)
+        if a:
+            cfg = {**K.DEFAULT, "coins": [], "daily_loss_pct": 5, "auto": True, "_harvest": True, **S["lev"]}
+            K._sync(D, st["levr"], cfg)
+        return a
+    for ad, eq, fu in (("kârda", 7.0, 6.0), ("zararda", 3.0, 6.0)):
+        st, S = kur(eq, fu)
+        D = Masa(eq)
+        chk(tur(D, st, S) is True and S["lev"]["on"] is False and S["lev"]["hold"] and D.mv == [(eq, transfer.TRADING, transfer.FUNDING, True)], f"{ad}: artan paranın tamamı Fon'a döner {D.mv}")
+        chk(not st["levr"]["dead"] and not st["lev"]["positions"], f"{ad}: masa 'durdu' demez, sinyal kaydı boş")
+        S["lev"]["real_budget"] = 30
+        chk(tur(D, st, S) is False and S["lev"]["real"] is False and len(D.mv) == 1, f"{ad}: ikinci kez taşınmaz, masa kapanır")
+        R = st["levr"]
+        chk(R["eq"] == 0 and R["on"] is False and abs(R["funded"] - (fu - eq)) < 1e-6 and R["son_ok"], f"{ad}: sonuç değişmez {R['funded']}")
+        once = dict(R)
+        chk(tur(D, st, S) is False and st["levr"] == once, f"{ad}: yinelenince değişmez")
+    chk(K._W["cfg"].get("real") is False and K._W["cfg"].get("son") is True, "oturumda dönen işçi de para taşımaz")
+    st, S = kur()
+    D = Masa(7.0, OSError("yanıt yok"), "success")
+    try:
+        tur(D, st, S)
+    except OSError:
+        pass
+    chk(run.retire_futures(st, S) is True and st["levr"].get("ret_try"), "yanıt kayboldu: masa kapanmadan sonuç beklenir")
+    D.hata, D.eq = None, 0.0
+    st["levr"]["ret_try"]["ts"] -= 61
+    st["levr"]["zero_ts"] = time.time() - 61
+    tur(D, st, S)
+    chk(len(D.mv) == 1 and run.retire_futures(st, S) is False, "para gitmişse ikinci kez gönderilmez")
+    st, S = kur()
+    D = Masa(7.0, RuntimeError("58350: ret"))
+    tur(D, st, S)
+    chk(tur(D, st, S) is True and len(D.mv) == 1, "borsa reddederse 5 dk beklenir")
+    st["levr"]["son_ts"] -= 3601
+    chk(run.retire_futures(st, S) is False and K._W["cfg"].get("ret") == 0, "bir saatte olmazsa masa yine kapanır, işçi sonradan para taşımaz")
+    st, S = kur()
+    st["xfer"] = {"jobs": [{"id": 0, "stage": "done"}, {"id": 1, "stage": "sent"}]}
+    D = Masa(7.0)
+    chk(tur(D, st, S) is True and not D.mv, "Kasalar aktarımı sürerken para taşınmaz")
+    st["xfer"]["jobs"][1]["stage"] = "done"
+    chk(tur(D, st, S) is True and len(D.mv) == 1 and tur(D, st, S) is False, "aktarım bitince taşınır ve kapanır")
+    st, S = kur()
+    K._W["R"] = json.loads(json.dumps(st["levr"]))
+    K._W["R"]["ret"] = "son"
+    K._LOCK.acquire()
+    chk(run.retire_futures(st, S) is True and not st["levr"].get("son_ok"), "işçi borsayla konuşurken kapanmaz")
+    K._LOCK.release()
+    chk(run.retire_futures(st, S) is False and st["levr"]["son_ok"] and K._W["R"]["son_ok"] and st["levr"] is not K._W["R"], "kilit boşalınca işçinin son kaydıyla kapanır")
+    st, S = kur(0.2, 0.2)
+    D = Masa(0.2)
+    tur(D, st, S)
+    chk(not D.mv and run.retire_futures(st, S) is False, "kuruş taşınmaz")
+    atilim.share = atilim_share
+    from bot import report
+    chk([report._eski(x) for x in ({"levr": {"pos": {"A": {}}}}, {"levr": {"eq": 1}}, {"levr": {"son_ok": True}}, {})] == ["var", "para", "yok", "yok"], "açık özette yalnız var / para / yok")
     chk(transfer._desk_live(S, "fut") is False, "yeni yatırma eski Futures'a yazılmaz")
     chk(run.retire_futures({}, {"lev": {}}) is False, "hiç kaydı olmayan hesap")
+
+    # 6) ekran: ayar yedeği ve Kaydet iki masanın kutusuna da dokunmaz (yedekten dönüş kapalı masayı gerçek parayla açmasın)
+    rd = lambda p: open(os.path.join(KOK, p), encoding="utf-8").read()
+    km, ap, dn = rd("src/kurallar.ts"), rd("src/app.ts"), rd("src/deneme.ts")
+    keep = km[km.index("const KM_KEEP ="):km.index("const KM_KEEP_SUB")]
+    req = ap[ap.index("const SET_REQ ="):].split("\n")[0]
+    for m in (A, H):
+        chk(f"'{m.SET}'" in keep and f"'{m.SET}'" in req and f"d.{m.SET}=fr.{m.SET};" in ap, f"yedek / Kaydet {m.SET} kutusunu değiştirmez")
+    chk("const {lev, lev_auto, stop_pct" in dn, "Varsayılan düğmesi otomatik kaldıracı kapatmaz")
 
     print(f"{ok} geçti" + (f" · KALDI: {bad}" if bad else ""))
     os._exit(1 if bad else 0)
