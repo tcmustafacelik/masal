@@ -1,4 +1,4 @@
-const APP_VERSION='1.229.0';
+const APP_VERSION='1.229.1';
 const ICON={dip:'i-dip',trend:'i-trend',grid:'i-grid',kural:'i-list',live:'i-coins'};
 const COLORS={dip:'#2F6FDE',trend:'#7A5AC8',grid:'#178A5B',kural:'#C2410C',live:'#7C8696'};
 const AMBER='var(--acc)'; // seçili çizgi: tema vurgu rengi (kehribar)
@@ -919,7 +919,7 @@ function openGBuy(inst0: string){
     if(!amt)amt=Math.round(Math.min(nxt,free)*100)/100;
     const w=(P?.watch||[]).find((x: any)=>x.i===inst),banned=!!sy&&banAll(orig||S?.settings).includes(banKey(sy));
     const full=!p&&(G.positions||[]).length>=+(gs.max_coins??5),maxl=n>=+(gs.max_lots??5);
-    const why=!sy?'':banned?'Bu coin Global kara listesinde.':!w?'Bu coin için bot hedefi yok; elle alım kilitli.':w.g>0?`Alım kilitli: fiyat botun alım hedefinin %${nf(w.g,1)} üstünde. Fiyat hedefe inince açılır.`:w?.fs?'Futures masası bu coinde KISA; ters pozisyon açılmaz.':full?`En çok ${gs.max_coins??5} coin tutulur; önce birini sat.`:maxl?`Bu coinde en çok ${gs.max_lots??5} kademe alınır.`:free<5?'Kullanılabilir para 5 USDT\'nin altında.':'';
+    const why=!sy?'':banned?'Bu coin Global kara listesinde.':!w?'Bu coin için bot hedefi yok; elle alım kilitli.':w.g>0?`Alım kilitli: fiyat botun alım hedefinin %${nf(w.g,1)} üstünde. Fiyat hedefe inince açılır.`:w?.fs?'Vadeli bir masa bu coinde KISA; ters pozisyon açılmaz.':full?`En çok ${gs.max_coins??5} coin tutulur; önce birini sat.`:maxl?`Bu coinde en çok ${gs.max_lots??5} kademe alınır.`:free<5?'Kullanılabilir para 5 USDT\'nin altında.':'';
     document.getElementById('qTitle').textContent=sy?`${sy} · Global elle al`:'Global elle al';
     document.getElementById('qText').innerHTML=`<div class="xfs">
       <label class="gbin">${ic('i-coins')}<input id="gbSym" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Coin (ör. BTC)" value="${escH(sy)}"><span>/USDT</span></label>
@@ -949,7 +949,7 @@ document.addEventListener('click',e=>{const t=(e.target as HTMLElement).closest?
   if(!i||!t.classList.contains('wr')){openGBuy(i);return}
   // aday kutusu: önce mumlu grafik (alım seviyesi çizgisiyle), altında "Al" düğmesi
   const w: any=(((S as any)?.gspot?.watch)||[]).find((x: any)=>x.i===i),tg=w&&w.g!=null?w.p/(1+w.g/100):0;
-  openCoin(i,'g',tg?[[tg,'Alım seviyesi','#3B6FD8']]:[],w?[['Durum',w.fs?'Futures kısa · alınmaz':w.f?'Filtrede · bekliyor':w.g<=0?'Alım seviyesinde':'Alım seviyesine %'+nf(w.g,1)]]:undefined,['Elle al',()=>openGBuy(i)])});
+  openCoin(i,'g',tg?[[tg,'Alım seviyesi','#3B6FD8']]:[],w?[['Durum',w.fs?'Vadeli kısa · alınmaz':w.f?'Filtrede · bekliyor':w.g<=0?'Alım seviyesinde':'Alım seviyesine %'+nf(w.g,1)]]:undefined,['Elle al',()=>openGBuy(i)])});
 /** Global spot masası (OKX Global, USDT pariteleri, kademeli strateji): gerçek masa; alım adayları botun taramasından. */
 /** Gerçek Global masasında borsadaki gerçek para: kendi USDT'si + eldeki coinlerin değeri (bütçe değil) */
 const gReal=(G: any)=>(+G?.phys||0)+(+G?.fund_res||0)+((G?.positions||[]) as any[]).reduce((a,p)=>a+(+p.val||0),0);
@@ -983,7 +983,7 @@ function renderGspot(part?: boolean): string {
   const warm = P && P.uni && P.warm < P.uni ? `<p class="hint">Mumlar yükleniyor: ${P.warm}/${P.uni} coin hazır. Bir coin, 60 saatlik verisi tamamlanınca alınabilir.</p>` : '';
   const empty = real && gReal(G) < 0.5;
   const ready = Math.min(+G.fund_res || 0, G.start);
-  const st = real ? (hold ? `<b>Yenileyici kapalı tutuyor:</b> ${GY?.ts ? GY.trial ? 'yeni ayar kâğıt üstünde deneniyor' : 'son test şartları sağlamadı' : 'ilk test sürüyor'}; yeni alım yok, eldeki coinler kurallarıyla satılır. Haftada bir yeniden sınar; ${GY?.trial ? 'deneme 30 günün sonunda artıdaysa kendisi açar' : 'sağlam ayar bulursa önce 30 gün kâğıt üstünde dener, artıda biterse kendisi açar'}.` : empty ? (splitOn() ? `<b>Masada para yok.</b> Hata ya da zarar değil. OKX TR'ye yatırdığın para kendiliğinden bölüştürülür; yarısı bu masaya eklenir. Elle göndermek için Kasalar › Aktar, sonra Eşleştir.` : `<b>Masada para yok.</b> Hata ya da zarar değil. Kasalar'dan Global'e USDT gönder, sonra aşağıdaki Eşleştir'e dokun: boştaki para masaya eklenir.`) : !(G.positions || []).length && !(+G.phys > 0.5) && (+G.fund_res || 0) > 0.5 ? `<b>Alım bekleniyor.</b> Fon hesabında ${usd(ready)} bu masaya ayrıldı; ilk alımda işlem hesabına geçer. Elle aktarımlar ve diğer masalar bu paraya dokunmaz.` : G.halt ? `<b class="dn">Yeni alım durdu: ${esc(G.halt)}.</b>` : !gs.real ? '<b>Gerçek mod kapalı:</b> yeni alım yok, eldeki coinler kurallarıyla satılır.' : 'Para Global fon hesabından alım anında işlem hesabına geçer; futures masasının parasına dokunulmaz.')
+  const st = real ? (hold ? `<b>Yenileyici kapalı tutuyor:</b> ${GY?.ts ? GY.trial ? 'yeni ayar kâğıt üstünde deneniyor' : 'son test şartları sağlamadı' : 'ilk test sürüyor'}; yeni alım yok, eldeki coinler kurallarıyla satılır. Haftada bir yeniden sınar; ${GY?.trial ? 'deneme 30 günün sonunda artıdaysa kendisi açar' : 'sağlam ayar bulursa önce 30 gün kâğıt üstünde dener, artıda biterse kendisi açar'}.` : empty ? (splitOn() ? `<b>Masada para yok.</b> Hata ya da zarar değil. OKX TR'ye yatırdığın para (Simya payı ayrılınca) kendiliğinden bu masaya eklenir. Elle göndermek için Kasalar › Aktar, sonra Eşleştir.` : `<b>Masada para yok.</b> Hata ya da zarar değil. Kasalar'dan Global'e USDT gönder, sonra aşağıdaki Eşleştir'e dokun: boştaki para masaya eklenir.`) : !(G.positions || []).length && !(+G.phys > 0.5) && (+G.fund_res || 0) > 0.5 ? `<b>Alım bekleniyor.</b> Fon hesabında ${usd(ready)} bu masaya ayrıldı; ilk alımda işlem hesabına geçer. Elle aktarımlar ve diğer masalar bu paraya dokunmaz.` : G.halt ? `<b class="dn">Yeni alım durdu: ${esc(G.halt)}.</b>` : !gs.real ? '<b>Gerçek mod kapalı:</b> yeni alım yok, eldeki coinler kurallarıyla satılır.' : 'Para Global fon hesabından alım anında işlem hesabına geçer; futures masasının parasına dokunulmaz.')
     : '';
   const hero = `
       ${((h: string) => real && !empty ? h : h.replace(/<div class="drisk">[\s\S]*?<\/div><\/div>\s*/, ''))(deskHero('Masada gerçek para',
@@ -1547,7 +1547,7 @@ function renderXfer(){
     return `<button data-dust="${k}"><span class="xrt">${xEnd(f)}${ic('i-chev')}<span class="xe e5">${to}</span></span><b>${XEND[f][0]}</b><small>${l.length?`${l.length} coin · ${U(u,2)}`:'artık yok'}</small></button>`}).join('');
   const desk=['gs2g'].map(k=>{const [f,t,sub]=XDIR[k],sh=(e: string)=>e==='g'?'Fon':XEND[e][0];return `<button data-x="${k}"><span class="xrt">${xEnd(f)}${ic('i-chev')}${xEnd(t)}</span><b>${sh(f)} → ${sh(t)}</b><small>${sub}</small></button>`}).join('');
   const sm=X?.split?.mode,mp: any=X?.mpay||{};
-  const auto=sm==='simya'?smShut()?'Yeni yatırılan para Simya\'ya gider; Simya\'nın alım kapısı kapalı, SOL olarak bekler.':'Yeni yatırılan para Simya\'ya gider.':sm==='split'?'Yeni yatırılan para yarı Futures, yarı Global.':'Yeni yatırılan para OKX TR\'de kalır.';
+  const auto=sm==='simya'?smShut()?'Yeni yatırılan para Simya\'ya gider; Simya\'nın alım kapısı kapalı, SOL olarak bekler.':'Yeni yatırılan para Simya\'ya gider.':sm==='split'?'Yeni yatırılan para Global spot masasına gider.':'Yeni yatırılan para OKX TR\'de kalır.';
   const acc=+mp.acc||0,busyAmt=+mp.busy||0;
   const fold=(id: string,title: string,sub: string,body: string,c='')=>`<div class="kvfold${XOPEN.has(id)?' on':''}"><button type="button" class="kvfh ${c}" data-xopen="${id}"><span class="kvfi">${ic('i-chev')}</span><b>${title}</b><small>${sub}</small></button>${XOPEN.has(id)?`<div class="kvfb xf">${body}</div>`:''}</div>`;
   const pBtn=(p: number)=>{const e=kvEst(KV_FROM,KV_TO,p),off=kind==='off'||e==null||e<1;

@@ -458,7 +458,7 @@ dif = [(i, a, b) for i, (a, b) in enumerate(zip(o1, o2)) if abs(a[0] - b[0]) > .
 chk(not dif, f"Futures aynı kalır: {len(dif)} fark, ilk {dif[:2]}")
 chk([l[2] for l in F1["log"]] == [l[2] for l in F2["log"]], f"Futures yatırma / çekme / zarar sanmaz {[l[2] for l in F2['log']]}")
 chk(p1 == p2 and not any(p2), "Deneme'nin zararı ve para giriş çıkışı portföy frenini tetiklemez")
-chk(all("BTC" != t["sym"] for t in tr) and any("Futures masasında açık" in l[2] for l in T._W["R"]["log"]) and "BTC" in X2.pos, "Futures'ın coinine girilmez")
+chk(all("BTC" != t["sym"] for t in tr) and any("eski sistemde açık" in l[2] for l in T._W["R"]["log"]) and "BTC" in X2.pos, "Futures'ın coinine girilmez")
 chk(abs(X2.eq() - F2["eq"]) < .05, f"kapanınca işlem hesabında yalnız Futures'ın parası kalır {X2.eq()} {F2['eq']}")
 # tersi: Deneme'nin coininde Futures açmaz
 st, S, D = fresh(fund=50, trade=40)

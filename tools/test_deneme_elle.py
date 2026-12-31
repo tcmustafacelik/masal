@@ -126,7 +126,7 @@ chk("SOL" not in H.B["x"].pos, "Hepsini durdur elle açmayı keser")
 st, S, D = ready()
 G._W["R"] = {"pos": {"SOL": {}}, "opening": {}}
 send(st, S, D, id="f1", act="open", sym="SOL", side=1)
-chk("SOL" not in H.B["x"].pos and any("Futures" in l[2] for l in T._W["R"]["log"]), "Futures açıkken aynı coin açılmaz")
+chk("SOL" not in H.B["x"].pos and any("eski sistemde açık" in l[2] for l in T._W["R"]["log"]), "Futures açıkken aynı coin açılmaz")
 G._W["R"] = None
 
 st, S, D = ready()

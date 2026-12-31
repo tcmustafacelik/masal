@@ -1,10 +1,17 @@
 {
-  "version": "1.229.0",
+  "version": "1.229.1",
   "date": "2026-12-31",
   "notes": [
-    "Eski Futures ve Hisse sisteminin kullanılmayan kodu silindi; açık kalan işlem aynı kurallarla yönetilir"
+    "Yeni yatırmanın Global spot masasına gittiği her yerde doğru yazılır; bot güncellemesi oturum bitmeden de alınabilir"
   ],
   "history": [
+    {
+      "version": "1.229.1",
+      "date": "2026-12-31",
+      "notes": [
+        "Yeni yatırmanın Global spot masasına gittiği her yerde doğru yazılır; bot güncellemesi oturum bitmeden de alınabilir"
+      ]
+    },
     {
       "version": "1.229.0",
       "date": "2026-12-31",
@@ -104,15 +111,6 @@
         "Spot ve Global masasının alım, satış ve reddi günlükte izlenir; sinyal gelip alınmadıysa sebebi yazılır (tutarlar gizli)",
         "Oturum sonunda botun nadiren çökmesine yol açabilecek hata giderildi",
         "Al-kaç kuralı eskisine döndürülünce borsadaki stop beklemeden taşınır"
-      ]
-    },
-    {
-      "version": "1.220.0",
-      "date": "2026-12-30",
-      "notes": [
-        "Spot ve Global'de borsadaki stop kaldırılmadan yerinde taşınır; borsa kabul etmezse eski yol çalışır",
-        "Ters pozisyon izni ilgili iki masanın Al-kaç anahtarına bağlı",
-        "ntfy sınırı dolunca bildirim silinmez, sonra tek mesajda gelir"
       ]
     }
   ]

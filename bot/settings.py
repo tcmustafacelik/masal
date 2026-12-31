@@ -24,7 +24,7 @@ DEFAULTS = {
     "clear": 0,  # zaman damgası yeniyse eski kayıtlar (akış, aktarım geçmişi, masa günlükleri, bildirimler) temizlenir
     "clear_all": 0,  # zaman damgası yeniyse (clear ile birlikte) işlem geçmişleri de silinir
     "xfer": {"daily_max": 10000, "sweep_on": True, "sweep_pct": 50, "sweep_days": 7, "sweep_min": 10, "use_bot": False, "wd_on": False,
-             "auto_split": "split",  # "off" | "split" (yarı Futures, yarı Global spot) | "simya" (yeni yatırmanın tamamı Simya'ya)
+             "auto_split": "split",  # "off" | "split" (kalan Global spota) | "simya" (yeni yatırmanın tamamı Simya'ya)
              # Simya payı (transfer._mpay_step): dışarıdan gelen her yeni yatırmanın meme_pct yüzdesi SOL olarak Simya'ya gider
              "meme_on": True, "meme_pct": 10},
     "dust": [],

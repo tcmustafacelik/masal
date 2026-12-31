@@ -72,5 +72,20 @@ chk(st["hsec"] == {"all": ["NVDA", "NFLX"]}, "ikinci turda değişmez")
 chk("NFLX" in settings.hisse_list({"hisse": {"auto": True}}), "açık hisse işlemi hisse sayılır")
 run.hisse_state({})
 chk(report._hsec({}) is None, "kayıt yoksa boş")
+# oturum içi güncelleme denetimi: loop'un "yeni kod açılıyor mu" satırı var olan modülleri ister ve gerçekten açılır
+import re, subprocess
+lp = open(os.path.join(KOK, "bot", "loop.py"), encoding="utf-8").read()
+sat = re.search(r'"-c", "(import bot\.loop[^"]+)"', lp)[1]
+mods = re.findall(r"bot\.(\w+)", sat)
+chk(all(os.path.exists(os.path.join(KOK, "bot", m + ".py")) for m in mods), "güncelleme denetimi silinen dosyayı istemez")
+z = subprocess.run([sys.executable, "-c", sat], cwd=KOK, capture_output=True, text=True, timeout=100)
+chk(z.returncode == 0, "güncelleme denetimi yeni kodu açar " + z.stderr[-200:])
+import ast
+for f in os.listdir(os.path.join(KOK, "bot")):  # silinen / olmayan modüle hiçbir yerde bağ yok
+    if f.endswith(".py"):
+        for d in ast.walk(ast.parse(open(os.path.join(KOK, "bot", f), encoding="utf-8").read())):
+            if isinstance(d, ast.ImportFrom) and d.level == 1 and d.module is None:
+                for a in d.names:
+                    chk(os.path.exists(os.path.join(KOK, "bot", a.name + ".py")), f"{f}: bot.{a.name} yok")
 print(f"{ok} geçti" + (f" · KALDI: {bad}" if bad else ""))
 os._exit(1 if bad else 0)

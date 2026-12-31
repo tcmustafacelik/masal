@@ -1538,7 +1538,7 @@ def manual_buy(state, S, inst, amt=None):
     if config.banned("gspot", inst):
         return no("kara listede")
     if inst in _fut_short(state):
-        return no("futures masası bu coinde KISA; ters pozisyon açılmaz")
+        return no("vadeli bir masa bu coinde KISA; ters pozisyon açılmaz")
     if inst in G["pending"]:
         return no("önceki emri sürüyor")
     with _LOCK:

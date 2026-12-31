@@ -367,7 +367,7 @@ def _open(D, R, cfg, c, k, sg, live):
         return False  # elle kapatılan coin aynı mumda yeniden açılmaz
     name = "UZUN" if side > 0 else "KISA"
     hb, hw = haber.banned(f"{c}-USDT")
-    bad = (cfg["hold"] if cfg.get("hold") else "Futures masasında açık" if _fut_busy(c)
+    bad = (cfg["hold"] if cfg.get("hold") else "eski sistemde açık" if _fut_busy(c)
            else "borsada bu coinde başka pozisyon var" if c in live else f"en fazla {SLOT} pozisyon" if len(R["pos"]) + len(R["opening"]) >= SLOT
            else "kara listede" if config.banned("lev", c) else f"haber: {hw}" if hb
            else "Global spot'ta elde (ters pozisyon)" if side < 0 and c in cfg.get("spot", ()) else _stock_block(c))
@@ -986,7 +986,7 @@ def _manual_block(R, cfg, c, side, live, adding):
     if c not in COINS:
         return f"bu {'hisse' if STOCK else 'coin'} {TITLE} listesinde değil"
     if _fut_busy(c):
-        return "Futures masasında açık"
+        return "eski sistemde açık"
     if c in live and not adding:
         return "borsada bu coinde başka pozisyon var"
     if not adding and len(R["pos"]) + len(R["opening"]) >= SLOT:

@@ -2355,7 +2355,7 @@ EN.update({  # 1.183.13: Ajan masası, durum penceresi ve kazanç kapıları
     'soğuk cüzdan · {0}': 'cold wallet · {0}',
     '{0} süren': '{0} running',
     'Fon · İşlem': 'Funding · Trading',
-    'Futures durdu': 'Futures stopped',
+    'Eski Futures durdu': 'Old Futures stopped',
     'Cüzdandan para çıktı · kontrol et': 'Money left the wallet · check it',
     'Simya cüzdanı · masa durdu': 'Simya wallet · desk stopped',
     'Durdu: toplam zarar': 'Stopped: total loss',
@@ -2445,7 +2445,7 @@ for _a, _b in (('az önce', 'just now'), ('{0} dk önce', '{0} min ago'), ('{0} 
         _v = '{%d}' % _a.count('{')
         EN[f"{_a} · {_c.replace('{V}', _v)}"] = f"{_b} · {_d.replace('{V}', _v)}"
 
-_BLK = (('Futures masasında açık', 'open on the Futures desk'), ('borsada bu coinde başka pozisyon var', 'the exchange already holds another position in this coin'),
+_BLK = (('eski sistemde açık', 'open in the old system'), ('seans: ABD borsası kapalı (hafta sonu / tatil)', 'session: US market closed (weekend / holiday)'), ('hisse bölünmesi yakın', 'stock split is near'), ('bölünme takvimi henüz okunamadı', 'split calendar not read yet'), ('borsada bu coinde başka pozisyon var', 'the exchange already holds another position in this coin'),
         ('en fazla {V} pozisyon', 'at most {V} positions'), ('kara listede', 'on the blacklist'), ("Global spot'ta elde (ters pozisyon)", 'held on Global spot (opposite position)'),
         ('sözleşme bilgisi yok', 'no contract data'), ('borsanın en küçük işlemi için pay yetmiyor', "the share is too small for the exchange's minimum trade"),
         ('günlük portföy düşüşü {V} (sınır {W})', 'daily portfolio drop {V} (limit {W})'), ('haftalık portföy düşüşü {V} (sınır {W})', 'weekly portfolio drop {V} (limit {W})'),
@@ -3213,6 +3213,18 @@ for _s, _v in (
     ('Kapandı · SOL uzun', 'Closed · SOL long'),
     ('Kapandı · SOL kısa', 'Closed · SOL short'),
     # 1.228.0 · Hisse masası Atılım'ın aynısı; eski Futures kalktı
+    ("OKX TR hesabına 100 TL geldi. Otomatik bölüştürme açık: yeni yatırma Global spot masasına gönderilir (Simya payı açıksa önce o ayrılır).", "100 TL arrived in your OKX TR account. Automatic split is on: the new deposit goes to the Global spot desk (the Simya share, if on, is set aside first)."),
+    ("Eski Futures 5 USDT · yalnız kapanışı bekleniyor", "Old Futures 5 USDT · only waiting to close"), ("Eski Futures 5 USDT", "Old Futures 5 USDT"),
+    ('Vadeli bir masa bu coinde KISA; ters pozisyon açılmaz.', 'A futures desk is SHORT in this coin; no opposite position is opened.'),
+    ('vadeli bir masa bu coinde KISA; ters pozisyon açılmaz', 'a futures desk is SHORT in this coin; no opposite position is opened'),
+    ('Yeni yatırılan para Global spot masasına gider.', 'New deposits go to the Global spot desk.'),
+    ('Vadeli kısa · alınmaz', 'Futures short · not bought'),
+    ("Hata ya da zarar değil. OKX TR'ye yatırdığın para (Simya payı ayrılınca) kendiliğinden bu masaya eklenir. Elle göndermek için Kasalar › Aktar, sonra Eşleştir.", 'Not an error or a loss. Money you deposit to OKX TR (after the Simya share) is added to this desk by itself. To send by hand: Balances › Transfer, then Match.'),
+    ("Geri dön: bot kuralları yedekteki hâline getirir, önce şimdiki hâli yedekler, geçmişe yazar. Testi 75 günden eski bir yedek Global'i ya da Spot'u yeni alıma açmaz. Haftalık otomatik test sürer.", 'Restore: the bot returns the rules to the backup, saves the current state first and writes it to the history. A backup whose test is older than 75 days does not open Global or Spot to new buys. The weekly automatic test continues.'),
+    ("Al-kaç açıkken yedekten geri dönüş Al-kaç kuralını değiştirmez; bot geri yüklemeyi uygulamaz. Geri dön: bot kuralları yedekteki hâline getirir, önce şimdiki hâli yedekler, geçmişe yazar. Testi 75 günden eski bir yedek Global'i ya da Spot'u yeni alıma açmaz. Haftalık otomatik test sürer.", 'While quick exit is on, restoring a backup does not change the quick-exit rule; the bot does not apply the restore. Restore: the bot returns the rules to the backup, saves the current state first and writes it to the history. A backup whose test is older than 75 days does not open Global or Spot to new buys. The weekly automatic test continues.'),
+    ('eski sistemde açık', 'open in the old system'),
+    ('yalnız kapanışı bekleniyor', 'only waiting to close'),
+    ('Otomatik bölüştürme açık: yeni yatırma Global spot masasına gönderilir (Simya payı açıksa önce o ayrılır).', 'Automatic split is on: the new deposit goes to the Global spot desk (the Simya share, if on, is set aside first).'),
     ("Fon ve İşlem hesabındaki boş USDT SOL'a çevrilip gider. Açık pozisyon teminatı kalır.", "Idle USDT in the funding and trading accounts is converted to SOL and sent. Open position margin stays."),
     ("Açık pozisyon teminatına dokunulmaz.", "Open position margin is not touched."),
     ("Hisse 25,00 USDT", "Stocks 25,00 USDT"), ("Atılım 25,00 USDT", "Atılım 25,00 USDT"),

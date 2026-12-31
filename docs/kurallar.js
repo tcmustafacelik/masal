@@ -484,7 +484,7 @@ function kmBakH() {
     if (!list.length)
         return h + `<div class="card"><div class="empty">${ic('i-vault')}<div>${KM_BAK == null ? 'Yükleniyor…' : 'Henüz yedek yok. Bot bir kuralı değiştirmeden önce kendisi yedek alır.'}</div></div></div></section>`;
     return h + `<div class="card kml">${nBar('krb', list.length)}${nCut('krb', list).map(b => kmBakRow(b)).join('')}</div>
-    <p class="hint kmhint">${typeof akOn === 'function' && akOn() ? 'Al-kaç açıkken yedekten geri dönüş Al-kaç kuralını değiştirmez; bot geri yüklemeyi uygulamaz. ' : ''}Geri dön: bot kuralları yedekteki hâline getirir, önce şimdiki hâli yedekler, geçmişe yazar. Testi 75 günden eski bir yedek Global'i ya da Spot'u yeni alıma açmaz. Futures'ta geri dönüş ve şartları sağlamayan öneriyi zorla uygulamak yeni kripto girişini hemen açmaz; bot kuralı hemen yeniden sınar, sağlam bulursa açılır. Haftalık otomatik test sürer.</p></section>`;
+    <p class="hint kmhint">${typeof akOn === 'function' && akOn() ? 'Al-kaç açıkken yedekten geri dönüş Al-kaç kuralını değiştirmez; bot geri yüklemeyi uygulamaz. ' : ''}Geri dön: bot kuralları yedekteki hâline getirir, önce şimdiki hâli yedekler, geçmişe yazar. Testi 75 günden eski bir yedek Global'i ya da Spot'u yeni alıma açmaz. Haftalık otomatik test sürer.</p></section>`;
 }
 function kmBind() {
     const root = document.getElementById('kuralv');

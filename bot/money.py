@@ -152,7 +152,7 @@ def scan(state, L, N, note, data=None):
         title, body, tags = MSG[kind]
         if kind == "yatirma" and ((state.get("xfer") or {}).get("split") or {}).get("on_ts"):
             # Otomatik bölüştürme açıkken para Spot botuna verilmez: "Alım-satım hesabına aktar" yönlendirmesi yanlış olurdu
-            body = "OKX TR hesabına {x} geldi. Otomatik bölüştürme açık: yeni yatırma yarı yarıya Futures ve Global spot masalarına gönderilir."
+            body = "OKX TR hesabına {x} geldi. Otomatik bölüştürme açık: yeni yatırma Global spot masasına gönderilir (Simya payı açıksa önce o ayrılır)."
         x = _fmt(ccy, amt)
         if kind == "cekme":  # Masal'ın kendi aktarımı değilse (kimlikle bilinir; TL çekimi hep elle) uyarı eklenir
             meta = ev[5] if len(ev) > 5 and isinstance(ev[5], dict) else None
