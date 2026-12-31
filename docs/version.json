@@ -1,10 +1,17 @@
 {
-  "version": "1.231.1",
+  "version": "1.232.0",
   "date": "2026-12-31",
   "notes": [
-    "Tek bir coinin haber yasağı artık masanın kapısı kapalı gibi görünmez; açık pozisyonlar ve radar bölümü kapatılabilir; küçük hizalama ve çeviri düzeltmeleri"
+    "Kasalar tek pencerede: para gönderme, geri alma, küçük bakiyeler ve aktarım adımları aynı ekranda açılır, alttan pencere çıkmaz. Aktarım kuralları aynı"
   ],
   "history": [
+    {
+      "version": "1.232.0",
+      "date": "2026-12-31",
+      "notes": [
+        "Kasalar tek pencerede: para gönderme, geri alma, küçük bakiyeler ve aktarım adımları aynı ekranda açılır, alttan pencere çıkmaz. Aktarım kuralları aynı"
+      ]
+    },
     {
       "version": "1.231.1",
       "date": "2026-12-31",
@@ -101,13 +108,6 @@
       "date": "2026-12-31",
       "notes": [
         "Atılım masasında kaldıraç 10x ve üstü işlemler artık kârı üç kademede alır: teminata göre +%25, +%35 ve +%50'de parça parça satar; +%15'te zarar durdur girişin üstüne çekilir, kalan kısım iz süren stopla sürer. Açık işlemler kapanmadan sisteme girer."
-      ]
-    },
-    {
-      "version": "1.222.1",
-      "date": "2026-12-31",
-      "notes": [
-        "Kurallar'daki Al-kaç kartları masanın gerçek durumunu yazar: durdu, alım durduruldu, bugün durdu, para yetersiz"
       ]
     }
   ]
