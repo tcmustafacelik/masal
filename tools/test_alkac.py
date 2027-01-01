@@ -47,7 +47,7 @@ st3 = {"pnl": {"d": {}}, "gspotr": {"eq": 40, "positions": {"SOL-USDT": {"lots":
 chk(abs(alkac._exposure(st3) - 8) < 1e-6, "global lot maliyeti")
 
 c = alkac.cfg({"alkac": {"lock_pct": 900, "cap_pct": "x"}})
-chk(c == {"lock_pct": 40.0, "cap_pct": 70.0} and alkac.cfg({})["cap_pct"] == 70 and alkac.cfg({"alkac": {"lock_pct": 900}})["lock_pct"] == 80, f"bozuk sınır varsayılana döner ({c})")
+chk(c["lock_pct"] == 40.0 and c["cap_pct"] == 70.0 and c["dk"] in alkac.DKS and alkac.cfg({})["cap_pct"] == 70 and alkac.cfg({"alkac": {"lock_pct": 900}})["lock_pct"] == 80, f"bozuk sınır varsayılana döner ({c})")
 A = alkac.tick({"pnl": {"d": {}}, "port": {}, "alkac": {"since": 5, "base": 0, "ds": {"spot": 9}, "seen": {"spot|A": 1}, "meas": {"x": 1}}}, {"alkac": {"on": False, "d": {"spot": False}}})
 chk(A["on"] is True and A["since"] == 5 and alkac.since({"alkac": A}, "spot") == 9 and A["seen"] and "meas" not in A, "eski kapalı anahtar tek kuralı kapatmaz; süre ve mum kaydı kalır, ölçüm kaydı düşer")
 chk(port.stopped({"port": {"stop": True}}), "hepsini durdur ayrı durur")

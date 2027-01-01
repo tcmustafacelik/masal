@@ -74,17 +74,21 @@ def log(state, who, act, old=None, new=None, why="", by="oto"):
 
 
 def _watch(state, k):
-    """Kullanıcı bir masanın kuralını değiştirdiyse geçmişe yazılır."""
+    """Kullanıcı bir masanın kuralını ya da ortak girişi (karar süresi, listeye eklenen) değiştirdiyse geçmişe yazılır."""
     from . import alkac
-    for d in alkac.DESKS:
-        new, old = alkac.view(d), k["now"].get(d)
+    eski = set(k["now"])
+    for d in (*alkac.DESKS, "ortak"):
+        new, old = {"dk": alkac.dk(), "ek": alkac.ek()} if d == "ortak" else alkac.view(d), k["now"].get(d)
+        ilk = d == "ortak" and old is None and "spot" in eski  # 1.237.0'a geçiş: o güne kadar 15 dk ve masanın kendi listesiydi
+        if ilk:
+            old = {"dk": 15, "ek": 0}
+        k["now"][d] = new
         if new == old:
             continue
-        k["now"][d] = new
         if isinstance(old, dict):
             c = [x for x in new if new[x] != old.get(x)]
             if c:
-                log(state, d, "change", {x: old.get(x) for x in c}, {x: new[x] for x in c}, by="elle")
+                log(state, d, "change", {x: old.get(x) for x in c}, {x: new[x] for x in c}, by="oto" if ilk else "elle")
 
 
 def _name(v, default="Yedek"):

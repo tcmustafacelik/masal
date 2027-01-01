@@ -110,8 +110,8 @@ function msAgents(k) {
             ['i-pnl', 'Çıkışçı', 'Kâr alır, zirveden dönünce satar, zararı keser', n ? `${n} tokeni izliyor` : last ? 'son satış ' + fm(last) : 'elde token yok', n > 0]];
     }
     if (k === 'atilim' || k === 'ahis') {
-        const d = akK(k), D = dnR(d) || {}, P = D.positions || [], s = dnSet(d), lv = P.map(p => +p.lev || 0).filter(Boolean), rad = DN_M[d].coins.length, wd = dnWide(d).length, pt = (D.trades || []).find((t) => t.part);
-        return [['i-target', 'Avcı', 'Her 15 dakikada bir kırılım ve hacim arar', `${rad} ${k === 'ahis' ? 'hisseyi' : 'coini'} izliyor${wd ? ` · radarda ${rad + wd}` : ''}`, on],
+        const d = akK(k), D = dnR(d) || {}, P = D.positions || [], s = dnSet(d), lv = P.map(p => +p.lev || 0).filter(Boolean), rad = dnOto(d).length, wd = DN_M[d].coins.length + dnWide(d).length, pt = (D.trades || []).find((t) => t.part);
+        return [['i-target', 'Avcı', `Her ${akDk()} dakikada bir kırılım ve hacim arar`, `${rad} ${k === 'ahis' ? 'hisseyi' : 'coini'} izliyor${wd > rad ? ` · radarda ${wd}` : ''}`, on],
             ['i-bolt', 'Kaldıraççı', s.lev_auto ? 'Kaldıracı oynaklığa göre kendisi seçer' : 'Seçtiğin kaldıracı kullanır', lv.length ? `açık işlemlerde ${Math.min(...lv) === Math.max(...lv) ? lv[0] + '×' : `${Math.min(...lv)}× – ${Math.max(...lv)}×`}` : s.lev_auto ? 'otomatik' : s.lev + '×', on],
             ['i-pnl', 'Kademeci', 'Kârı üç kademede alır, kalanı izler', pt ? `son kademe ${escH(pt.sym)} <span class="${cls(+pt.pnl)}">${sgnU(+pt.pnl || 0)}</span> · ${ago(+pt.ts)}` : `ilk kademe teminata göre +%${DN_LAD[0][0]}`, P.length > 0],
             ['i-shield', 'Bekçi', 'Zarar kes emrini borsada tutar, süreyi sayar', P.length ? `${P.length} işlemi koruyor` : last ? 'son kapanış ' + fm(last) : 'açık işlem yok', P.length > 0]];
@@ -146,10 +146,10 @@ function msRadarH(k) {
     const pf = k === 'spot' ? px : msPx, L = msRadar(k).map(w => {
         const g = +w.g, vr = +w.vr || 0, ok = g >= 0 && vr >= 1.3, pr = ok ? 1 : Math.min(.99, Math.min(1, vr / 1.3) * .5 + (1 - Math.min(1, Math.max(0, -g) / 5)) * .5), no = !w.h && w.kw;
         return { ad: escH(sym(w.i)), ek: pf(+w.p), pr, st: w.h ? 'open' : no ? 'no' : rdSt(ok, pr), at: ` data-gr="${k}" data-in="${escH(w.i)}"`,
-            say: no ? escH(w.kw) : ok ? 'saat kapanışı bekleniyor' : `${g >= 0 ? 'zirveyi aştı' : `zirveye %${nf(-g, 1)}`}${w.vr == null ? '' : ` · hacim ${nf(vr, 1)}/1,3`}`,
+            say: no ? escH(w.kw) : ok ? 'mum kapanışı bekleniyor' : `${g >= 0 ? 'zirveyi aştı' : `zirveye %${nf(-g, 1)}`}${w.vr == null ? '' : ` · hacim ${nf(vr, 1)}/1,3`}`,
             btn: `<button type="button" class="ladd" data-ela="${k}" data-in="${escH(w.i)}">Al</button>` };
     }).sort((a, b) => b.pr - a.pr);
-    return rdCard(k, L, Math.max(1, Math.ceil((36e5 - Date.now() % 36e5) / 6e4)), skRows(4), `<p class="dnn">Yüzde, sinyale yakınlıktır: son ${hrs(akSaved(k, 'look'))} saatin zirvesine uzaklık ve hacim. Bot saat kapanınca bakar; fiyat zirvenin üstünde, hacim ortalamanın en az 1,3 katıysa alır. Grafik için coinin adına dokun.</p>`);
+    return rdCard(k, L, akLeft(), skRows(4), `<p class="dnn">Yüzde, sinyale yakınlıktır: son ${hrs(akSaved(k, 'look'))} saatin zirvesine uzaklık ve hacim. Bot ${akDk()} dakikada bir, mum kapanınca bakar; fiyat zirvenin üstünde, hacim ortalamanın en az 1,3 katıysa alır. Grafik için coinin adına dokun.</p>`);
 }
 const msRuleH = (k, x = '') => `<h2 class="mh">${ic('i-gear')}Kural ve ayarlar<button class="mset" type="button" data-sett="${MS[k][3]}">${ic('i-gear')}Değiştir</button></h2><div class="card">
     ${k === 'simya' ? '<div class="kmd"><span>Giriş</span><b>hacim patlaması ve alıcı baskısı</b></div>' : `<div class="kmd"><span>Giriş</span><b>${hrs(akSaved(k, 'look'))} saatlik zirve + hacim</b></div>`}

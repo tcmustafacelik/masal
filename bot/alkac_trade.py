@@ -1,57 +1,22 @@
-"""Spot ve Global masalarının Al-kaç kararları: giriş saatlik kırılım, çıkış kâr / zarar / süre.
+"""Spot ve Global masalarının Al-kaç kararları: giriş kırılım (her alkac.dk dakikada bir, kapanan mumla), çıkış
+kâr / zarar / süre. Kanal `look` saattir; karar saat başını beklemez (mumlar mum.py'de, arka planda okunur).
 
 Emir, masanın kendi alım ve satış yolundan gider. Çift emir koruması o yollarda kalır.
 """
 import time
 
-from . import alkac, config
+from . import alkac, config, mum
 
 
-def _hour_rows(rows, close_ts, bar_ms, highs=None, vols=None):
-    """15 dk mumları saatlik muma indirger: (saat, kapanış, hacim, en yüksek).
-    Saat ancak kapanış dilimi geldiyse alınır; eksik son 15 dk ile saat kapanmış sayılmaz.
-    close_ts: Spot mum zamanı kapanış anıdır. Global mum zamanı açılıştır."""
-    buckets = {}
-    for i, r in enumerate(rows or []):
-        if not isinstance(r, (list, tuple)) or len(r) < 2:
-            continue
-        try:
-            ts = int(r[0])
-            px = float(r[1])
-            hi = float(highs[i]) if highs is not None and i < len(highs) else (float(r[3]) if len(r) > 3 else px)
-            vol = float(vols[i]) if vols is not None and i < len(vols) else (float(r[2]) if len(r) > 2 else 0.0)
-        except (TypeError, ValueError, IndexError):
-            continue
-        open_ts = ts - bar_ms if close_ts else ts
-        hour = open_ts // 3_600_000
-        b = buckets.setdefault(hour, {"c": px, "h": hi, "v": 0.0, "slots": set()})
-        b["c"] = px
-        b["h"] = max(b["h"], hi)
-        b["v"] += vol
-        b["slots"].add(open_ts)
-    now_h = int(time.time() * 1000) // 3_600_000
-    out = []
-    for h in sorted(buckets):
-        if h >= now_h:
-            continue
-        last_open = h * 3_600_000 + 3_600_000 - bar_ms
-        if last_open not in buckets[h]["slots"]:
-            continue
-        b = buckets[h]
-        out.append((h * 3_600_000, b["c"], b["v"], b["h"]))
-    return out
-
-
-def _fire_h(hours, look):
-    """Ölçülen kural: kapanış önceki saatlerin en yükseğini aşar ve saatlik hacim ortalamanın 1,3 katıdır."""
-    if len(hours) < look + 1:
-        return False
-    window = hours[-(look + 1):-1]
-    last = hours[-1]
-    avg = sum(x[2] for x in window) / look
-    if avg <= 0:
-        return False
-    return last[1] > max(x[3] for x in window) and last[2] > 1.3 * avg
+def _kirilim(inst, dk, look, host, sonraki=False):
+    """Kapanan dk'lık mumda kırılım: (mumun kapanışı, kapanış, kırıldı mı, kanalın tepesi, hacim katı); son mum henüz gelmediyse None.
+    Kapanış son `look` saatin en yükseğini aşar, mumun hacmi o saatlerin mum ortalamasının 1,3 katıdır."""
+    n, r = look * 60 // dk, mum.have(inst, dk, host)
+    if len(r) < n + 1 or r[-1][0] != mum.last(dk) and not (sonraki and r[-1][0] == mum.last(dk) - dk * 60_000):
+        return None
+    w, x = r[-n - 1:-1], r[-1]
+    avg, top = sum(y[4] for y in w) / n, max(y[1] for y in (r[-n:] if sonraki else w))
+    return x[0] + dk * 60_000, x[3], avg > 0 and x[3] > top and x[4] > 1.3 * avg, top, x[4] / avg if avg > 0 else None
 
 
 _SEEN = {}  # (masa, coin) -> son karar verilen mum. Aynı mumda kapanan coin yeniden alınmaz.
@@ -103,7 +68,7 @@ def durum(desk, why):
 
 
 def engel(desk, inst, bar, why):
-    """Sinyal geldi ama alım yapılmadı: sebebi o saat için bir kez günlüğe yazılır."""
+    """Sinyal geldi ama alım yapılmadı: sebebi o mum için bir kez günlüğe yazılır."""
     k = (desk, inst, bar)
     if k in _TOLD:
         return
@@ -115,10 +80,11 @@ def engel(desk, inst, bar, why):
 
 
 def _fresh(desk, coin, bar):
-    """Bu saatte karar verilmiş mi. Kayıt ancak alım kabul edilince yazılır."""
+    """Bu mumda karar verilmemiş mi. Kayıt mumun kapanış anıdır (karar süresi değişse de aynı kapanışa ikinci kez girilmez) ve
+    ancak alım kabul edilince yazılır."""
     if not bar:
         return True
-    return _SEEN.get((desk, coin)) != bar
+    return bar > _SEEN.get((desk, coin), 0)
 
 
 def _age_h(ts_ms, since):
@@ -171,20 +137,17 @@ def spot(live, series, state):
     if not live._can_open():
         return
     held = len(live.s.get("positions") or {})
-    bar_ms = int(getattr(config, "BAR_MIN", 15) or 15) * 60_000
-    for inst, bars in (series or {}).items():
+    dk = alkac.dk()
+    mum.kick(list(series or {}), dk, config.BASE_URL, int(r["look"]) * 60 // dk)
+    for inst in list(series or {}):
         if held >= r["coins"] or inst in (live.s.get("positions") or {}):
             continue
         if config.banned("spot", inst):
             continue
-        try:
-            from . import okx
-            hourly = _hour_rows(bars, True, bar_ms, okx.HI.get(inst), okx.VOL.get(inst))
-        except Exception:
-            hourly = _hour_rows(bars, True, bar_ms)
-        if not _fire_h(hourly, int(r["look"])):
+        k = _kirilim(inst, dk, int(r["look"]), config.BASE_URL)
+        if not k or not k[2]:
             continue
-        bar = hourly[-1][0] if hourly else 0
+        bar = k[0]
         if not _fresh("spot", inst, bar):
             continue
         why = "ters pozisyon var" if _opp_short(state, inst.split("-")[0]) else _why_spot(live, inst, r)
@@ -193,9 +156,11 @@ def spot(live, series, state):
             continue
         try:
             from . import okx
-            px = okx.ASK.get(inst) or hourly[-1][1]
+            px = okx.ASK.get(inst) or prices.get(inst)
         except Exception:
-            px = hourly[-1][1]
+            px = prices.get(inst)
+        if not px:
+            continue
         amt = live._lot()
         if round(amt, 2) < 10:  # live._buy bu tutarı sessizce geçer
             engel("Spot", inst, bar, "alım tutarı 10 TL'nin altında (masadaki para ya da alım yüzdesi küçük)")
@@ -290,18 +255,19 @@ def gspot_acts(G, c, snap, base, can_buy, ts, state, avoid=()):
     cash = float(G.get("cash") or 0)
     room = float(c.get("use") or 0.85) * float(base or 0)
     used = sum(l["cost"] for i, p in (G.get("positions") or {}).items() if i not in sold for l in p.get("lots") or [])
+    dk = alkac.dk()
+    mum.kick(list(snap.get("uni") or []), dk, mum.OKX, int(r["look"]) * 60 // dk)
     for inst in list(snap.get("uni") or []):
         if held >= r["coins"] or (inst in (G.get("positions") or {}) and inst not in sold) or inst in (G.get("pending") or {}):
             continue
         if config.banned("gspot", inst):
             continue
-        rows = (snap.get("c") or {}).get(inst) or []
-        hourly = _hour_rows(rows, False, 900_000)
         a = ask.get(inst)
         b = (snap.get("bid") or {}).get(inst) or 0
-        if not a or not _fire_h(hourly, int(r["look"])):
+        k = _kirilim(inst, dk, int(r["look"]), mum.OKX)
+        fire, bar = bool(k and k[2]), k[0] if k else 0
+        if not a or not fire:
             continue
-        bar = hourly[-1][0] if hourly else 0
         if not _fresh("gspot", inst, bar):
             continue
         amt = max(5.0, round(float(base or 0) * 0.12, 2))
@@ -319,27 +285,23 @@ def gspot_acts(G, c, snap, base, can_buy, ts, state, avoid=()):
     return acts
 
 
-_ADAY = {}  # (masa, coin) -> (son mum, kırılım yeri, son saatin hacim katı)
-
-
-def adaylar(desk, uni, rows_of, close_ts, bar_ms, px_of, held, why_of, n=60):
-    """Ekrandaki sinyal radarı: kırılıma en yakın coinler. Yalnız gösterir, karar vermez.
-    t: kırılım yeri (son `look` saatin en yükseği) · g: fiyatın ona uzaklığı (%, 0 ve üstü: aştı) · vr: son saatin hacmi / ortalama."""
-    look, out = int(alkac.rule(desk)["look"]), []
+def adaylar(desk, uni, px_of, held, why_of, n=60):
+    """Ekrandaki sinyal radarı: kırılıma en yakın coinler. Kararın baktığı mumların aynısı; yalnız gösterir, karar vermez.
+    t: kırılım yeri (son `look` saatin en yükseği) · g: fiyatın ona uzaklığı (%, 0 ve üstü: aştı) · vr: son kapanan mumun hacmi / ortalama."""
+    look, dk, out = int(alkac.rule(desk)["look"]), alkac.dk(), []
+    host = config.BASE_URL if desk == "spot" else mum.OKX
+    mum.kick(list(uni), dk, host, look * 60 // dk)
     for inst in uni:
-        a = rows_of(inst)
-        rows, px = a[0], px_of(inst)
-        if not rows or not px:
+        px, k = px_of(inst), _kirilim(inst, dk, look, host, True)
+        if not px or not k or not k[3]:
             continue
-        k, last = (desk, inst), (rows[-1][0], look, int(time.time()) // 3600)
-        if (_ADAY.get(k) or (0,))[0] != last:
-            h = _hour_rows(rows, close_ts, bar_ms, a[1], a[2])
-            w = h[-look:]
-            avg = sum(x[2] for x in h[-look - 1:-1]) / look if len(h) > look else 0
-            _ADAY[k] = (last, max(x[3] for x in w) if len(w) == look else 0, round(h[-1][2] / avg, 1) if avg > 0 else None)
-        t, vr = _ADAY[k][1:]
-        if not t:
-            continue
-        out.append({"i": inst, "p": px, "t": t, "g": round((px / t - 1) * 100, 2), "vr": vr, "h": held.get(inst, 0), "kw": why_of(inst)})
+        top = k[3]
+        if desk == "spot":
+            from . import okx
+            try:
+                top *= okx.tl_factor(inst)  # Spot'ta fiyatlar TL karşılığıyla tutulur
+            except Exception:
+                continue  # kuru okunamayan parite listede görünmez, öbürleri kalır
+        out.append({"i": inst, "p": px, "t": top, "g": round((px / top - 1) * 100, 2), "vr": None if k[4] is None else round(k[4], 1), "h": held.get(inst, 0), "kw": why_of(inst)})
     out.sort(key=lambda x: -x["g"])
     return out[:n]

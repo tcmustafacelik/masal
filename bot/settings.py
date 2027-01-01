@@ -67,7 +67,7 @@ DEFAULTS = {
     "spot": {"hand_sync": True},
     "notify": {"enabled": False, "topic": "", "trades": True, "alerts": True, "daily": True, "money": True, "rules": True, "daily_hour": 21, "cleared": 0},
     # Al-kaç: bütün masaların kuralı. r: masa başına kullanıcının değerleri (None = kodun kuralı, alkac.RULES; sınırlar alkac.FIELDS)
-    "alkac": {"lock_pct": 40, "cap_pct": 70, "maker": True,
+    "alkac": {"lock_pct": 40, "cap_pct": 70, "maker": True, "dk": 15, "ek": 51,
               "r": {d: dict.fromkeys(("tp", "sl", "hold", "look", "coins", "part", "rest")) for d in ("spot", "global", "atilim", "ahis", "simya")}},
 }
 

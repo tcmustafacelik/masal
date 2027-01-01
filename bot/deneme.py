@@ -25,14 +25,16 @@ import os
 import threading
 import time
 
-from . import config, genis, haber, httpcache, transfer
+from concurrent.futures import ThreadPoolExecutor
+
+from . import config, genis, haber, httpcache, mum, transfer
 from . import kaldirac_gercek as K
 
 DEFAULT = {"on": False, "budget": 0.0, "lev": 3, "brk": True, "vwap": False, "fund": False, "stop_pct": 50, "start": 0, "lev_auto": True}
 LEVS = (1, 2, 3, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100)  # coin'in OKX sınırı daha düşükse o kullanılır (DOGE, HYPE 50x; ZEC 75x; 100x üstü yok)
 HI = 20                # bunun üstünde stop kaldıraca göre daralır (lad_sl): olağan stop tasfiyenin gerisinde kalırdı
 COINS = ("BTC", "ETH", "SOL", "HYPE", "XRP", "ZEC", "DOGE", "CL", "BZ")  # sınanan evren (CL, BZ: petrol)
-GEN = "k"              # geniş listenin türü (genis.py): yalnız radarda görünür ve elle açılır, bot orada kendiliğinden işlem açmaz
+GEN = "k"              # geniş listenin türü (genis.py): radarda görünür, elle açılır; bot ilk alkac.ek kadarında kendisi de açar
 OIL = ("CL", "BZ")     # petrolde fonlama kuralı sınanmadı
 MIN_BUDGET = 15.0      # USDT, 3x için. 1x'te aynı teminatın üçte biri kadar işlem açılır; en küçük bütçe kaldıraçla büyür (min_budget)
 
@@ -46,10 +48,11 @@ def min_budget(lev):
     return max(MIN_BUDGET, round(MIN_BUDGET * 3 / lv, 2))
 SLOT = 5               # en çok pozisyon; teminat kasanın 1/SLOT'u
 Q = 900_000            # ms: 15 dk
+PEN = {15: 96, 5: 288}  # karar mumu (alkac.dk, dakika) -> kanal: kaç mum (24 saat)
 HOLD = 96              # mum: en çok 24 saat
 S_ATR = 4.0            # zarar durdur mesafesi (ATR)
 FAR_ATR = 40.0         # iz süren stopta borsaya yazılan uzak hedef (emir hedefsiz bağlanamıyor)
-FRESH = 90             # sn: mum kapanışından sonra giriş için en geç süre (bayat sinyale girilmez)
+FRESH = 90             # sn: mum kapanışından sonra giriş için en geç süre (bayat sinyale girilmez); 5 dk mumda 60
 SYNC = 10
 CL = "msld"            # açma emirlerinin kimlik öneki (Futures: mslf)
 TITLE = "Atılım"
@@ -81,9 +84,11 @@ _W = {"t": None, "R": None, "cfg": None, "pub": "", "sync": 0.0, "try": 0.0, "or
 
 
 # ---------- kurallar (saf işlevler; sınamadaki kodla aynı sonucu verir: tools/test_deneme.py) ----------
-def calc(rows):
-    """Kapanmış mumlardan (ts, yüksek, düşük, kapanış, USDT hacmi) son mumun göstergeleri; veri yetmezse None."""
-    if len(rows) < 110:
+def calc(rows, dk=15):
+    """Kapanmış dk'lık mumlardan (ts, yüksek, düşük, kapanış, USDT hacmi) son mumun göstergeleri; veri yetmezse None.
+    atr hep 15 dakikalık karşılığıdır (kaldıraç ve stop kuralı mum süresiyle değişmesin)."""
+    n = PEN[dk]
+    if len(rows) < n + 1 or len(rows) < 110:
         return None
     atr, pc = 0.0, rows[0][3]
     for i, r in enumerate(rows):
@@ -100,9 +105,9 @@ def calc(rows):
         pv, v = pv + (r[1] + r[2] + r[3]) / 3 * r[4], v + r[4]
         vw = pv / v if v > 0 else r[3]
         side.append(r[3] > vw)
-    prev = rows[-97:-1]
-    m = sum(r[4] for r in prev) / 96
-    return {"t": rows[-1][0], "c": rows[-1][3], "atr": atr, "vw": vw, "n": len(side) - 1, "side": side,
+    prev = rows[-n - 1:-1]
+    m = sum(r[4] for r in prev) / n
+    return {"t": rows[-1][0], "q": dk * 60_000, "c": rows[-1][3], "atr": atr if dk == 15 else atr * math.sqrt(15 / dk), "vw": vw, "n": len(side) - 1, "side": side,
             "vr": rows[-1][4] / m if m > 0 else 0.0, "hh": max(r[1] for r in prev), "ll": min(r[2] for r in prev)}
 
 
@@ -123,8 +128,9 @@ def signals(k, cfg, flip=0):
             out.append(("B", 1, k["hh"]))
         elif k["c"] < k["ll"]:
             out.append(("B", -1, k["ll"]))
-    if cfg.get("vwap") and k["vr"] >= 2 and k["n"] >= 12:
-        up, old = k["side"][-1], k["side"][-13:-1]
+    w = 12 * Q // k.get("q", Q)  # 3 saat
+    if cfg.get("vwap") and k["vr"] >= 2 and k["n"] >= w:
+        up, old = k["side"][-1], k["side"][-w - 1:-1]
         if up and not any(old):
             out.append(("A", 1, None))
         elif not up and all(old):
@@ -398,7 +404,7 @@ def _open(D, R, cfg, c, k, sg, live):
         return False
     cl = CL + os.urandom(12).hex()
     w = {"cl": cl, "side": side, "ts": int(time.time() * 1000), "stop": stop, "tp": tp, "lev": lev, "ct": sp["ctVal"], "rule": rule, "lvl": lvl,
-         "d": d, "bar": k["t"] + Q, "ak": bool(cfg.get("ak")), "ak_r": [cfg["ak_sl"], cfg["ak_tp"]] if cfg.get("ak") else None,
+         "d": d, "bar": k["t"] + k.get("q", Q), "ak": bool(cfg.get("ak")), "ak_r": [cfg["ak_sl"], cfg["ak_tp"]] if cfg.get("ak") else None,
          **({} if c in COINS else {"mmr": gt[0], "tmax": gt[1]})}
     R["opening"][c] = w  # kimlik gönderimden önce kayda geçer: yanıt kaybolsa da emir bununla bulunur
     try:
@@ -819,12 +825,28 @@ def sync(D, R, cfg):
     return live
 
 
-# ---------- 15 dakikalık karar ----------
-def _candles(c):
-    d = httpcache.get_json(f"https://www.okx.com/api/v5/market/candles?instId={c}-USDT-SWAP&bar=15m&limit=300", timeout=8, headers={"User-Agent": "masal/1.0"})
-    if d.get("code") != "0":
-        raise RuntimeError(d.get("msg"))
-    return [(int(r[0]), float(r[2]), float(r[3]), float(r[4]), float(r[7] or 0)) for r in reversed(d["data"]) if r[8] == "1"]
+# ---------- mum kapanışında karar ----------
+def _dk():
+    """Karar mumu (dakika): bütün masalarda ortak."""
+    from . import alkac
+    return alkac.dk()
+
+
+def _candles(c, dk=15):
+    return mum.rows(f"{c}-USDT-SWAP", dk)
+
+
+def _topla(want, dk):
+    """Bütün sembollerin mumları aynı anda: {sembol: mumlar ya da hata}. İstek hızını mum.gate tutar."""
+    def one(c):
+        try:
+            return _candles(c, dk)
+        except Exception as e:
+            return e
+    if not want:
+        return {}
+    with ThreadPoolExecutor(min(mum.WORK, len(want))) as p:
+        return dict(zip(want, p.map(one, want)))
 
 
 def _rates(c):
@@ -835,20 +857,25 @@ def _rates(c):
 
 
 def fetch(R, cfg):
-    """Yeni kapanmış 15 dk mumu varsa bütün coinlerin göstergeleri: (mum başlangıcı, {coin: gösterge}); yoksa None. Kilit dışında çağrılır."""
-    now = time.time()
-    t0 = int(now * 1000) // Q * Q - Q
-    age = now - (t0 + Q) / 1000
+    """Yeni kapanmış karar mumu varsa bütün coinlerin göstergeleri: (mum başlangıcı, {coin: gösterge}); yoksa None. Kilit dışında çağrılır."""
+    now, dk = time.time(), _dk()
+    q = dk * 60_000
+    t0 = int(now * 1000) // q * q - q
+    age = now - (t0 + q) / 1000
     if R["bar"] >= t0 or age < 3 or now - _W["try"] < 5:
         return None
     _W["try"] = now
-    want = COINS + tuple(c for c in R["pos"] if c not in COINS) if cfg["on"] and not R["dead"] else tuple(R["pos"])
-    out, miss = {}, 0
+    entry = cfg["on"] and not R["dead"] and not (STOCK and K.stock_closed())  # ABD borsası kapalıyken hissede giriş aranmaz
+    wide = genis.auto(GEN, COINS) if entry else ()
+    want = tuple(dict.fromkeys((*(COINS if entry else ()), *R["pos"], *wide)))
+    out, miss, late, got = {}, 0, 0, _topla(want, dk)
     for c in want:
         try:
-            rows = _candles(c)
-            k = calc(rows) if rows and rows[-1][0] == t0 else None
-            if k and c not in OIL and (cfg.get("fund") or (R["pos"].get(c) or {}).get("rule") == "C") and t0 % 3_600_000 == 0:
+            rows = got[c]
+            if isinstance(rows, Exception):
+                raise rows
+            k = calc(rows, dk) if rows and rows[-1][0] == t0 else None
+            if k and c in COINS and c not in OIL and (cfg.get("fund") or (R["pos"].get(c) or {}).get("rule") == "C") and t0 % 3_600_000 == 0:
                 rr = _rates(c)
                 k["flip"] = fund_flip(rr, t0)
                 k["sign"] = next(((x[1] > 0) - (x[1] < 0) for x in rr if x[0] == t0), 0)
@@ -856,10 +883,12 @@ def fetch(R, cfg):
                 out[c] = k
             else:
                 miss += c in COINS or not cfg["on"]  # geniş listeden açılanın mumu gecikirse masanın kendi kararı beklemez (çıkışı anlık fiyatla)
+                late += c in wide and bool(rows) and rows[-1][0] < t0
         except Exception as e:
             miss += c in COINS or not cfg["on"]
+            late += c in wide
             R["err"] = f"{c} mumu alınamadı: {e}"[:200]
-    if miss and age < 45:
+    if miss and age < 45 or late and age < 10:
         return None  # borsa mumu henüz kapatmamış olabilir: birkaç saniye sonra yeniden
     return t0, out
 
@@ -886,6 +915,7 @@ def _ak_live(D, R, cfg):
 def decide(D, R, cfg, bar, live):
     """Kapanan mumla karar: önce çıkışlar, sonra (hacim oranı yüksek olandan başlayarak) girişler. K._LOCK altında."""
     t0, ks = bar
+    q = _dk() * 60_000
     R["bar"] = t0
     for c, p in list(R["pos"].items()):
         k = ks.get(c)
@@ -894,7 +924,7 @@ def decide(D, R, cfg, bar, live):
         if cfg.get("ak") and p.get("entry") and k.get("c"):
             side, entry, px = p["side"], float(p["entry"]), float(k["c"])
             move = side * (px / entry - 1) if entry else 0
-            age_h = (t0 + Q - max(p["bar"], int(cfg.get("ak_since") or 0) * 1000)) / 3_600_000
+            age_h = (t0 + q - max(p["bar"], int(cfg.get("ak_since") or 0) * 1000)) / 3_600_000
             if move <= -pos_sl(p, float(cfg.get("ak_sl") or 0.022)):
                 _shut(D, R, c, "Al-kaç zarar")
             elif move >= lad_tp(p, float(cfg.get("ak_tp") or 0.035)):
@@ -904,7 +934,7 @@ def decide(D, R, cfg, bar, live):
             continue  # Al-kaç: gerekçe bozuldu, 24 saat ve VWAP izi bu modda çıkış değildir
         elif broken(p, k, k.get("sign", 0)):
             _shut(D, R, c, "gerekçe bozuldu (" + RULE[p["rule"]] + ")")
-        elif (t0 + Q - p["bar"]) >= HOLD * Q:
+        elif (t0 + q - p["bar"]) >= HOLD * Q:
             _shut(D, R, c, "24 saat doldu")
         elif p["rule"] == "A":
             ns = k["c"] - p["side"] * p["d"]
@@ -917,15 +947,24 @@ def decide(D, R, cfg, bar, live):
     if not cfg["on"] or R["dead"] or not R["filled"] or R["mv"] or cfg["start"] != R["start"]:
         return
     t1 = time.time()
-    sig = [(-k["vr"], c, s) for c, k in ks.items() if c in COINS for s in signals(k, cfg, k.get("flip", 0))]  # geniş listede otomatik giriş yok
-    for _, c, s in sorted(sig, key=lambda x: x[:2]):
-        if time.time() - (t0 + Q) / 1000 > FRESH:
+    wide = genis.auto(GEN, COINS)  # eklenenlerde yalnız ölçülen kural (kırılım) işler
+    sig = [(-k["vr"], c, s) for c, k in ks.items() if c in COINS or c in wide
+           for s in signals(k, cfg if c in COINS else {"brk": cfg.get("brk")}, k.get("flip", 0))]
+    sig.sort(key=lambda x: (x[1] not in COINS, *x[:2]))  # aynı mumda masanın kendi listesi önce girer, geniş liste kalan yere
+    dolu = []
+    for _, c, s in sig:
+        if not cfg.get("hold") and not holds(c) and len(R["pos"]) + len(R["opening"]) >= SLOT:
+            dolu.append(c)  # 60 coinde her sinyale ayrı not yazılmaz: geçmişte işlemler görünür kalsın
+            continue
+        if time.time() - (t0 + q) / 1000 > (FRESH if q == Q else 60):
             _note(R, "info", f"{c}: sinyal gecikti, girilmedi")
             continue
         if K._W.get("quit"):
             break  # bot yeniden başlıyor
         # ucuz giriş kuyrukta bekler: ortak kilit uzun tutulmasın diye aynı mumdaki sonraki sinyaller hemen piyasadan alınır
         _open(D, R, {**cfg, "maker": cfg.get("maker") and time.time() - t1 < 8}, c, ks[c], s, live)
+    if dolu:
+        _note(R, "risk", f"ENGEL {', '.join(dict.fromkeys(dolu))}: en fazla {SLOT} pozisyon")
     _refresh(R)
 
 
@@ -980,8 +1019,11 @@ def _stale(c):
 
 
 def _live_k(c):
-    rows = _candles(c)
-    return calc(rows) if rows else None
+    rows = _candles(c, _dk())
+    q = _dk() * 60_000
+    if not rows or rows[-1][0] < mum.last(_dk()) - q:
+        return None  # borsa boş yanıt verdi: eski mumla miktar ve stop hesaplanmaz
+    return calc(rows, _dk())
 
 
 def _manual_block(R, cfg, c, side, live, adding):
@@ -1471,5 +1513,5 @@ def public(state):
                            "liq": p["liq"], "margin": round(p["margin"], 4), "pnl": round(p.get("upl", 0), 4),
                            "why": p["why"], "lev": p["lev"], "closing": bool(p.get("closing"))} for c, p in R["pos"].items()],
             "trades": done[-40:][::-1], "log": R["log"][-40:][::-1], "equity_series": R["equity"][-200:], "closed": n,
-            "total": round(sum(t["pnl"] for t in done) + q["pnl"], 2), "win_rate": round(win / n * 100) if n else None, "fee": R.get("fee"),
+            "total": round(sum(t["pnl"] for t in done) + q["pnl"], 2), "win_rate": round(win / n * 100) if n else None, "fee": R.get("fee"), "dk": alkac.dk(),
             "wide": genis.view(GEN, COINS, alkac.rule(AKD)["sl"]) if R.get("on") else []}

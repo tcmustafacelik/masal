@@ -25,24 +25,28 @@ def fn(ad):
 
 rnd, H, B = random.Random(7), [], []
 D0 = 1_798_000_000_000 // 86_400_000 * 86_400_000
-for s in range(1500):
-    px, rows, t0 = 100.0, [], D0 + rnd.randrange(96) * T.Q
+for s in range(1900):
+    dk = 5 if s >= 1500 else 15
+    N, Q = T.PEN[dk] + 14, dk * 60_000
+    px, rows, t0 = 100.0, [], D0 + rnd.randrange(T.PEN[dk]) * Q
     drift = rnd.choice((-.002, -.0005, 0, .0005, .002))
-    for i in range(110):
-        o = px; px *= 1 + rnd.gauss(drift if i < 109 or s % 2 else -drift * 14, .002)
-        rows.append([t0 + (i - 109) * T.Q, max(o, px) * 1.0008, min(o, px) * .9992, px, rnd.uniform(50, 150) * (rnd.choice((1, 3, 9)) if i == 109 else 1)])
-    H.append(rows)
-    k = T.calc([tuple(r) for r in rows])
+    for i in range(N):
+        o = px; px *= 1 + rnd.gauss(drift if i < N - 1 or s % 2 else -drift * 14, .002)
+        rows.append([t0 + (i - N + 1) * Q, max(o, px) * 1.0008, min(o, px) * .9992, px, rnd.uniform(50, 150) * (rnd.choice((1, 3, 9)) if i == N - 1 else 1)])
+    H.append([dk, rows])
+    k = T.calc([tuple(r) for r in rows], dk)
     g = {(a, b) for a, b, _ in T.signals(k, {"brk": True, "vwap": True})}
     B.append([any(a == "B" for a, _ in g), any(a == "A" for a, _ in g), k["vr"], k["atr"] / k["c"]])
-code = "const nf=(v,d)=>v.toFixed(d);" + fn("dnRadCalc") + fn("dnRadRow") + """
+chk(json.loads(re.search(r"DN_PEN = (\{[^}]+\})", js)[1].replace("15:", '"15":').replace(" 5:", '"5":')) == {str(k): v for k, v in T.PEN.items()}, "kanal uzunluğu bottan farklı")
+code = "const nf=(v,d)=>v.toFixed(d),DN_PEN={15:96,5:288};" + fn("dnRadCalc") + fn("dnRadRow") + """
 const H=JSON.parse(require('fs').readFileSync(0,'utf8'));
-console.log(JSON.stringify(H.map(k=>{const x=dnRadCalc(k);return [dnRadRow(x,{brk:true})[3],dnRadRow(x,{vwap:true})[3],x.vr,x.atr/x.px]})));"""
+console.log(JSON.stringify(H.map(([d,k])=>{const x=dnRadCalc(k,d);return [dnRadRow(x,{brk:true})[3],dnRadRow(x,{vwap:true})[3],x.vr,x.atr/x.px]})));"""
 out = json.loads(subprocess.run(["node", "-e", code], input=json.dumps(H), capture_output=True, text=True, check=True).stdout)
 chk(all(a[0] == b[0] for a, b in zip(out, B)), "kırılım sonucu bottan farklı")
 chk(all(a[1] == b[1] for a, b in zip(out, B)), "VWAP sonucu bottan farklı")
 chk(all(abs(a[2] - b[2]) < 1e-9 for a, b in zip(out, B)), "hacim katı farklı")
 chk(all(abs(a[3] - b[3]) < 1e-9 for a, b in zip(out, B)), "ATR farklı")
+chk(sum(b[0] for b in B[1500:]) > 8 and any(b[1] for b in B[1500:]), f"5 dk örneklerinde sinyal az {sum(b[0] for b in B[1500:])} {sum(b[1] for b in B[1500:])}")
 chk(sum(b[0] for b in B) > 30 and sum(b[1] for b in B) > 30, f"örneklerde yeterli sinyal yok: {sum(b[0] for b in B)} / {sum(b[1] for b in B)}")
 from bot import deneme_h as TH
 for M, c in ((T, "k"), (TH, "h")):

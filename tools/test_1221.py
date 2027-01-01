@@ -67,16 +67,15 @@ for s, gizli in (("current order size: 120 contracts, position 40 contracts", ("
                  ("Available: 12.34", ("12.34",)), ("Balance: 1.2e-05", ("1.2", "e-05")), ("Available USDT: -12.34", ("12.34",))):
     chk(not any(g in _Mask.mask(s) for g in gizli), f"borsa yazısı {_Mask.mask(s)}")
 
-# 3) sinyal gelip alınmayınca sebep saatte bir kez, durum yalnız değişince
+# 3) sinyal gelip alınmayınca sebep mumda bir kez, durum yalnız değişince
 alkac.fix({"alkac": {"on": True, "fix": 1, "desk_fix": 1}})
 haber.banned = lambda i: (False, "")
-AT._fire_h = lambda h, l: bool(h)
+import mum_sahte
 now = int(time.time() * 1000)
-sa = now // 3_600_000 * 3_600_000 - 3_600_000
-glob = [[sa + k * 900_000, 10.0, 5.0, 10.0] for k in range(4)]
-spot = [[sa + (k + 1) * 900_000, 10.0, 5.0, 10.0] for k in range(4)]
-I = "ZZZ-USDT"
-snap = lambda b=9.99: {"bid": {I: b}, "ask": {I: 10.0}, "uni": [I], "c": {I: glob}}
+I, spot = "ZZZ-USDT", []
+mum_sahte.koy(I)
+mum_sahte.koy(I, config.BASE_URL)
+snap = lambda b=9.99: {"bid": {I: b}, "ask": {I: 10.0}, "uni": [I], "c": {}}
 bos = lambda cash=100.0, **k: {"cash": cash, "positions": {}, "pending": {}, **k}
 
 

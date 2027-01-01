@@ -1,11 +1,23 @@
 {
-  "version": "1.236.1",
+  "version": "1.237.0",
   "date": "2027-01-01",
   "notes": [
-    "Spot masası kapalıyken Global de alım yapmaz: Global ekranı artık bunu yazıyor",
-    "Masada para yokken radarda UZUN / KISA yerine sebebi yazar"
+    "Tek sistem: Simya dışındaki bütün masalar 15 dakikada bir, mum kapanınca karar verir (Spot ve Global eskiden saat başında bakıyordu)",
+    "Atılım ve Hisse'de bot radardaki listenin tamamında (en çok 60) kendisi de işlem açar; hepsi elle de açılır",
+    "Ayarlar › Genel: Karar süresi ve Botun açtığı ek sembol",
+    "Global'in canlı fiyatı mum okunurken beklemez"
   ],
   "history": [
+    {
+      "version": "1.237.0",
+      "date": "2027-01-01",
+      "notes": [
+        "Tek sistem: Simya dışındaki bütün masalar 15 dakikada bir, mum kapanınca karar verir (Spot ve Global eskiden saat başında bakıyordu)",
+        "Atılım ve Hisse'de bot radardaki listenin tamamında (en çok 60) kendisi de işlem açar; hepsi elle de açılır",
+        "Ayarlar › Genel: Karar süresi ve Botun açtığı ek sembol",
+        "Global'in canlı fiyatı mum okunurken beklemez"
+      ]
+    },
     {
       "version": "1.236.1",
       "date": "2027-01-01",
@@ -111,13 +123,6 @@
       "date": "2026-12-31",
       "notes": [
         "Ayar yedeği Hisse masasını kendiliğinden açamaz; eski Futures'tan artan para Global Fon hesabına döner; Varsayılan düğmesi otomatik kaldıracı kapatmaz"
-      ]
-    },
-    {
-      "version": "1.228.0",
-      "date": "2026-12-31",
-      "notes": [
-        "Hisse masası Atılım'ın aynısı oldu (otomatik kaldıraç, 3 kademeli kâr); eski Futures sistemi kalktı"
       ]
     }
   ]

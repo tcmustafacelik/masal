@@ -4,7 +4,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from bot import alkac_trade, haber
+from bot import alkac_trade, config, haber
 
 ok = 0
 
@@ -17,50 +17,45 @@ def chk(c, m):
     print("  ok ", m)
 
 
-# 16 adet 15 dk mum 4 saattir: saatlik kural ateşlenmez. 17 saatlik kapanış gerekir.
+# kırılım: kapanış son 16 saatin en yükseğini aşar, mumun hacmi ortalamanın 1,3 katını geçer; iki karar süresinde de
+import mum_sahte
+from bot import alkac, mum
 now = int(time.time() * 1000)
-hour = now // 3_600_000 * 3_600_000
-short = []
-for h in range(5):
-    for q in range(4):
-        short.append((hour - (5 - h) * 3_600_000 + q * 900_000, 100.0, 10.0))
-short[-1] = (short[-1][0], 140.0, 10.0)
-hourly = alkac_trade._hour_rows(short, False, 900_000)
-chk(not alkac_trade._fire_h(hourly, 16), "5 saatlik kapanış 16 saatlik kırılım sayılmaz")
-
-long = []
-for h in range(18):
-    for q in range(4):
-        vol = 20.0 if h == 17 else 10.0
-        long.append((hour - (18 - h) * 3_600_000 + q * 900_000, 100.0 + h, vol, 100.0 + h))
-long[-1] = (long[-1][0], 200.0, 20.0, 200.0)
-hourly = alkac_trade._hour_rows(long, False, 900_000)
-chk(len(hourly) >= 17, f"saatlik kapanış sayısı ({len(hourly)})")
-chk(alkac_trade._fire_h(hourly, 16), "saatlik yüksek ve hacimle kırılım ateşlenir")
-quiet = [row[:2] + (10.0, row[3]) for row in long]
-chk(not alkac_trade._fire_h(alkac_trade._hour_rows(quiet, False, 900_000), 16), "hacim 1,3 kat değilse kırılım yok")
-
-# kapanış dilimi yoksa saat alınmaz
-gap = long[:-1]
-chk(len(alkac_trade._hour_rows(gap, False, 900_000)) == len(hourly) - 1, "eksik son 15 dk saati kapatmaz")
-
-# Spot kapanış zamanı da aynı saate iner
-spot_rows = [(t + 900_000, c) for t, c, _, _ in long]
-hs = alkac_trade._hour_rows(spot_rows, True, 900_000, [r[3] for r in long], [r[2] for r in long])
-chk(alkac_trade._fire_h(hs, 16), "Spot kapanış zamanı saatlik kırılıma iner")
+kir = lambda: alkac_trade._kirilim("K-USDT", alkac.dk(), 16, mum.OKX)
+for dk in alkac.DKS:
+    alkac.fix({"alkac": {"dk": dk}})
+    chk(alkac.dk() == dk, f"karar süresi ortak ayardan okunur ({dk})")
+    mum_sahte.koy("K-USDT")
+    k = kir()
+    chk(k and k[2] and abs(k[3] - 10.01) < 1e-9 and round(k[4], 1) == 2.0, f"{dk} dk: zirve ve hacimle kırılım ateşlenir")
+    mum_sahte.koy("K-USDT", hacim=1.2)
+    chk(kir() and not kir()[2], f"{dk} dk: hacim 1,3 kat değilse kırılım yok")
+    mum_sahte.koy("K-USDT", kir=False)
+    chk(kir() and not kir()[2], f"{dk} dk: zirve aşılmadıysa kırılım yok")
+    mum_sahte.koy("K-USDT", n=16 * 60 // dk)
+    chk(kir() is None, f"{dk} dk: 16 saatlik geçmiş yoksa karar yok")
+    mum_sahte.koy("K-USDT", gec=1)
+    chk(kir() is None and alkac_trade._kirilim("K-USDT", dk, 16, mum.OKX, True), f"{dk} dk: son mum gelmeden karar yok, radar öncekiyle sürer")
+alkac.fix({"alkac": {"dk": 7}})
+chk(alkac.dk() == alkac.DEF["dk"], "tanınmayan süre varsayılana döner")
+alkac.fix({})
 
 # başarısız alım mumu yakmaz
 alkac_trade._SEEN.clear()
 chk(alkac_trade._fresh("spot", "ZZZ", 5), "alım olmadan mum taze kalır")
-chk(alkac_trade._fresh("spot", "ZZZ", 5), "başarısız deneme aynı saati yakmaz")
+chk(alkac_trade._fresh("spot", "ZZZ", 5), "başarısız deneme aynı mumu yakmaz")
 alkac_trade._remember("spot", "ZZZ", 5)
-chk(not alkac_trade._fresh("spot", "ZZZ", 5), "kabul edilen alımdan sonra aynı saat kapalı")
+chk(not alkac_trade._fresh("spot", "ZZZ", 5), "kabul edilen alımdan sonra aynı mum kapalı")
+K15 = 1_798_812_000_000  # kayıt kapanış anıdır: 15 dk'dan 5 dk'ya geçince aynı kapanışa ikinci kez girilmez
+alkac_trade._remember("spot", "QQQ", K15)
+chk(not alkac_trade._fresh("spot", "QQQ", K15) and not alkac_trade._fresh("spot", "QQQ", K15 - 300_000) and alkac_trade._fresh("spot", "QQQ", K15 + 300_000), "süre değişince aynı kapanış yeniden alınmaz")
 
 # haber yasağı Global alımı keser
 alkac_trade._SEEN.clear()
 haber.MODE = "yasak"
 haber.BANS = {"BBB": (now + 3_600_000, "test", "t")}
-snap = {"bid": {"BBB-USDT": 199}, "ask": {"BBB-USDT": 199.2}, "uni": ["BBB-USDT"], "c": {"BBB-USDT": long}}
+snap = {"bid": {"BBB-USDT": 199}, "ask": {"BBB-USDT": 199.2}, "uni": ["BBB-USDT"], "c": {}}
+mum_sahte.koy("BBB-USDT")
 st = {"alkac": {"on": True, "since": 1}}
 acts = alkac_trade.gspot_acts({"cash": 100.0, "positions": {}, "pending": {}}, {"use": 0.9}, snap, 100, True, now, st)
 chk(not any(a[0] == "buy" for a in acts), "haber yasağı Global Al-kaç alımını keser")
@@ -85,7 +80,7 @@ chk(not any(a[0] == "buy" for a in acts), "eşitleme kilidi Global alımı keser
 # temiz durumda alım olur
 alkac_trade._SEEN.clear()
 acts = alkac_trade.gspot_acts({"cash": 100.0, "positions": {}, "pending": {}}, {"use": 0.9}, snap, 100, True, now, st)
-chk(any(a[0] == "buy" and a[1] == "BBB-USDT" for a in acts), f"kapılar açıkken saatlik kırılım alınır ({acts})")
+chk(any(a[0] == "buy" and a[1] == "BBB-USDT" for a in acts), f"kapılar açıkken kırılım alınır ({acts})")
 
 # Spot kullanım payı
 class Live:
@@ -106,13 +101,11 @@ class Live:
         pass
 live = Live()
 from bot import okx
-okx.HI["EEE-USDT"] = [r[3] for r in long]
-okx.VOL["EEE-USDT"] = [r[2] for r in long]
+mum_sahte.koy("EEE-USDT", config.BASE_URL)
 okx.ASK = {"EEE-USDT": 200}
 okx.BID = {"EEE-USDT": 199}
 okx.SPREAD = {"EEE-USDT": 0.001}
-spot_bars = [(t + 900_000, c) for t, c, _, _ in long]
-alkac_trade.spot(live, {"EEE-USDT": spot_bars}, {"alkac": {"on": True, "since": 1}})
+alkac_trade.spot(live, {"EEE-USDT": []}, {"alkac": {"on": True, "since": 1}})
 chk(live.bought == 0, "kullanım payı doluyken Spot Al-kaç almaz")
 
 # port bildirimi

@@ -1005,8 +1005,7 @@ def _turn(state, S, N, t_start):
     try:  # uygulamadaki sinyal radarı
         from . import alkac_trade as at
         r = at.alkac.rule("spot")
-        L["watch"] = {"items": at.adaylar("spot", [i for i in live_series if not config.banned("spot", i)], lambda i: (live_series.get(i), okx.HI.get(i), okx.VOL.get(i)),
-                                          True, config.BAR_MIN * 60_000, lambda i: okx.ASK.get(i) or L["last_prices"].get(i),
+        L["watch"] = {"items": at.adaylar("spot", [i for i in live_series if not config.banned("spot", i)], lambda i: okx.ASK.get(i) or L["last_prices"].get(i),
                                           {i: len(p["lots"]) for i, p in L["positions"].items()},
                                           lambda i: "ters pozisyon var" if at._opp_short(state, i.split("-")[0]) else at._why_spot(live, i, r)),
                       "lot": round(live._lot(), 2), "coins": len(L["positions"]), "max_coins": int(r["coins"])}

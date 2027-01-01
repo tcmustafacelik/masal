@@ -117,7 +117,7 @@ function dnCardH() {
     const pick = P.length > 1 ? `<div class="dnpk">${P.map(x => `<button type="button" data-dnc="${escH(x.sym)}" class="${x.sym === c ? 'on' : ''}">${escH(x.sym)}</button>`).join('')}</div>` : '';
     const mk = p ? [[+p.entry, 'Giriş', '#3B6FD8'], [+p.stop, 'Stop', '#C9473F'], ...(p.tp != null ? [[+p.tp, 'Hedef', '#178A5B']] : [])] : [];
     const say = p ? escH(rsn(p.why)) : wait ? 'Sinyal aranıyor' : on ? 'Yeni işlem durduruldu' : st === 'KAPALI' ? 'Masa kapalı; işlem açmaz' : st === 'DURDU' ? 'Masa durdu; işlem açmaz' : 'Masa hazırlanıyor';
-    return `<h2 class="mh">${ic('i-chart')}Canlı<span class="hsum">OKX Global vadeli · 15 dk</span></h2><div class="card dnlv">${pick}
+    return `<h2 class="mh">${ic('i-chart')}Canlı<span class="hsum">OKX Global vadeli · ${akDk()} dk</span></h2><div class="card dnlv">${pick}
     <div class="dnlh">${cico(c + '-USDT')}<div class="dnlt"><b>${escH(c)}</b><small>${p ? `${ago(p.ts)} açıldı` : 'yalnız piyasa fiyatı'}</small></div>${p ? `<em class="${p.side === 'UZUN' ? 'up' : 'dn'}">${p.side} ${p.lev}×</em>` : ''}</div>
     ${ok ? coinSvg(rows, mk) : DN_K.err && DN_K.c === c ? `<div class="empty">${ic('i-chart')}<div>Grafik verisi alınamadı</div></div>` : skChart()}
     <div class="dnst">${steps}</div>
@@ -132,7 +132,7 @@ async function dnCandles() {
     DN_K.busy = c;
     let rows = [];
     try {
-        const j = await tfetch(`https://www.okx.com/api/v5/market/candles?instId=${encodeURIComponent(c)}-USDT-SWAP&bar=15m&limit=60`, { cache: 'no-store' }, 6000).then(r => r.json());
+        const j = await tfetch(`https://www.okx.com/api/v5/market/candles?instId=${encodeURIComponent(c)}-USDT-SWAP&bar=${akDk()}m&limit=60`, { cache: 'no-store' }, 6000).then(r => r.json());
         rows = (j?.data || []).map((x) => [+x[0], +x[1], +x[2], +x[3], +x[4], +x[5]]).filter((x) => x.every(isFinite)).reverse();
     }
     catch (e) { }
@@ -155,20 +155,23 @@ async function dnCandles() {
 }
 const DN_CN = { CL: 'Petrol (CL)', BZ: 'Brent (BZ)' };
 const dnPf = (v) => nf(v, v >= 100 ? 2 : Math.max(4, Math.min(14, 3 - Math.floor(Math.log10(v || 1)))));
+const DN_PEN = { 15: 96, 5: 288 };
 const DN_SP = {};
 const DN_RD = { t: 0, busy: false, v: {} };
 let DN_VARM = 0;
 const dnWide = (k = DNX) => (dnR(k)?.wide || []).filter((w) => Array.isArray(w) && w[0] && !DN_M[k].coins.includes(w[0]));
 const dnOwn = (c, k = DNX) => DN_M[k].coins.includes(c);
+const dnOto = (k = DNX) => [...DN_M[k].coins, ...dnWide(k).filter(w => w[5]).map(w => String(w[0]))];
 const dnSyms = (k = DNX) => [...new Set([...DN_M[k].coins, ...(dnR(k)?.positions || []).map((p) => String(p.sym)), ...dnWide(k).map(w => w[0])])];
 function dnSp(c) {
     const w = dnOwn(c) ? null : dnWide().find(x => x[0] === c);
     return w ? { lev: +w[1], ct: +w[2], lot: +w[3], min: +w[4] } : DN_SP[c];
 }
-function dnRadCalc(k) {
-    if (k.length < 98)
+function dnRadCalc(k, dk = 15) {
+    const n = DN_PEN[dk], w = 180 / dk;
+    if (k.length < n + 2)
         return null;
-    const l = k[k.length - 1], prev = k.slice(-97, -1), m = prev.reduce((a, x) => a + x[4], 0) / 96, day = Math.floor(l[0] / 864e5), side = [];
+    const l = k[k.length - 1], prev = k.slice(-n - 1, -1), m = prev.reduce((a, x) => a + x[4], 0) / n, day = Math.floor(l[0] / 864e5), side = [];
     let pv = 0, v = 0, vw = l[3], atr = 0, pc = k[0][3];
     k.forEach((x, i) => { const tr = Math.max(x[1] - x[2], Math.abs(x[1] - pc), Math.abs(x[2] - pc)); atr = i ? atr + 2 / 15 * (tr - atr) : tr; pc = x[3]; });
     for (const x of k)
@@ -178,8 +181,8 @@ function dnRadCalc(k) {
             vw = v > 0 ? pv / v : x[3];
             side.push(x[3] > vw);
         }
-    const old = side.slice(-13, -1), one = old.length === 12 && old.every(x => x === old[0]);
-    return { vr: m > 0 ? l[4] / m : 0, up: (Math.max(...prev.map(x => x[1])) - l[3]) / l[3], dn: (l[3] - Math.min(...prev.map(x => x[2]))) / l[3], vw: (l[3] - vw) / l[3], turn: one ? (old[0] ? -1 : 1) : 0, px: l[3], atr };
+    const old = side.slice(-w - 1, -1), one = old.length === w && old.every(x => x === old[0]);
+    return { vr: m > 0 ? l[4] / m : 0, up: (Math.max(...prev.map(x => x[1])) - l[3]) / l[3], dn: (l[3] - Math.min(...prev.map(x => x[2]))) / l[3], vw: (l[3] - vw) / l[3], turn: one ? (old[0] ? -1 : 1) : 0, px: l[3], atr: atr * Math.sqrt(15 / dk) };
 }
 function dnRadRow(x, s) {
     const pc = (v) => '%' + nf(Math.abs(v) * 100, 1), near = (d, w) => 1 - Math.min(1, Math.max(0, d) / w), out = [];
@@ -217,34 +220,34 @@ function dnRadH() {
     const s = dnSet();
     if (!s.brk && !s.vwap)
         return '';
-    const P = dnR()?.positions || [], can = s.brk || s.fund, para = +dnR()?.funded > 0, L = dnSyms().filter(c => DN_RD.v[c]).map(c => {
-        const x = DN_RD.v[c], r = dnRadRow(x, s), op = P.find(p => p.sym === c), both = op ? '' : dnRadNo(c, 1, x), kn = op ? '' : dnRadNo(c, -1, x), no = both || (r[4] < 0 ? kn : ''), pr = r[3] ? 1 : Math.min(.99, r[0]);
+    const P = dnR()?.positions || [], can = s.brk || s.fund, para = +dnR()?.funded > 0, oto = dnOto(), ayri = dnSyms().some(c => !oto.includes(c)), L = dnSyms().filter(c => DN_RD.v[c]).map(c => {
+        const own = dnOwn(c), bot = oto.includes(c), x = DN_RD.v[c], r = dnRadRow(x, own ? s : { brk: s.brk }), op = P.find(p => p.sym === c), both = op ? '' : dnRadNo(c, 1, x), kn = op ? '' : dnRadNo(c, -1, x), no = both || (r[4] < 0 ? kn : ''), pr = r[3] ? 1 : Math.min(.99, r[0]);
         const lv = op ? op.lev : s.lev_auto && dnSp(c)?.lev ? dnCoinLev(c, x) : 0;
-        const own = dnOwn(c);
-        return { ad: escH(DN_CN[c] || c), ek: (lv ? lv + '×' : '') + (own && dnWide().length ? ic('i-spark') : ''), pr, st: op ? 'open' : both ? 'no' : rdSt(r[3], pr), say: no || (r[3] ? own ? 'mum kapanışı bekleniyor' : 'bot açmaz, elle açabilirsin' : `${r[1]} · hacim ${r[2]}`),
+        return { ad: escH(DN_CN[c] || c), ek: (lv ? lv + '×' : '') + (bot && ayri ? ic('i-spark') : ''), pr, st: op ? 'open' : both ? 'no' : rdSt(r[3], pr), say: no || (r[3] ? bot ? 'mum kapanışı bekleniyor' : 'bot açmaz, elle açabilirsin' : `${r[1]} · hacim ${r[2]}`),
             btn: op || both || !para ? '' : (kn ? [1] : [1, -1]).map(d => `<button type="button" class="ladd" data-dnopen="${escH(c)}" data-sd="${d}">${d > 0 ? 'UZUN' : 'KISA'}</button>`).join('') };
     }).sort((a, b) => b.pr - a.pr);
-    return rdCard(DNX, L, Math.max(1, Math.ceil((9e5 - Date.now() % 9e5) / 6e4)), DN_RD.t && !DN_RD.busy ? `<div class="empty">${ic('i-target')}<div>Fiyatlar alınamadı</div></div>` : skRows(4), `${para ? '' : `<p class="mnote">${ic('i-wallet')}Masada henüz para yok: bütçe gelince UZUN ve KISA burada görünür.</p>`}<p class="dnn">Yüzde, sinyale yakınlıktır: fiyatın kırılıma uzaklığı ve hacim; yeni mumda hacim düşük başlar. Bot 15 dakikada bir, mum kapanınca karar verir; çıkış anlık fiyatladır. UZUN ya da KISA önce onay penceresini açar.</p>${dnWide().length ? `<p class="dnn">${ic('i-spark')}<span>İşaretli ${DN_M[DNX].coins.length} ${DNX === 'h' ? 'hissede' : 'coinde'} bot kendisi de işlem açar. Öbürlerini yalnız sen açarsın; stop, hedef ve kademeyi yine bot yönetir.</span></p>` : ''}
+    return rdCard(DNX, L, akLeft(), DN_RD.t && !DN_RD.busy ? `<div class="empty">${ic('i-target')}<div>Fiyatlar alınamadı</div></div>` : skRows(4), `${para ? '' : `<p class="mnote">${ic('i-wallet')}Masada henüz para yok: bütçe gelince UZUN ve KISA burada görünür.</p>`}<p class="dnn">Yüzde, sinyale yakınlıktır: fiyatın kırılıma uzaklığı ve hacim; yeni mumda hacim düşük başlar. Bot ${akDk()} dakikada bir, mum kapanınca karar verir; çıkış anlık fiyatladır. UZUN ya da KISA önce onay penceresini açar.</p>${ayri ? `<p class="dnn">${ic('i-spark')}<span>İşaretli ${oto.length} ${DNX === 'h' ? 'hissede' : 'coinde'} bot kendisi de işlem açar. Öbürlerini yalnız sen açarsın; stop, hedef ve kademeyi yine bot yönetir. Sayı Ayarlar › Genel'de.</span></p>` : ''}
     ${s.vwap && !can ? '' : `<div class="dnvw"><span><b>${s.vwap ? 'VWAP açık' : 'VWAP kapalı'}</b><small>${s.vwap ? 'Fiyat günün hacimli ortalamasını geçince de girer; işlem sayısı artar' : 'Açılırsa fiyat günün hacimli ortalamasını geçince de girer; geçmişte kırılımdan daha çok kaybettirdi'}</small></span><button type="button" class="btn${DN_VARM ? ' kwarn' : ''}" data-dn="vwap"${DN_BUSY ? ' disabled' : ''}>${DN_VARM ? 'Onayla' : s.vwap ? 'VWAP\'ı kapat' : 'VWAP\'ı aç'}</button></div>`}`);
 }
 const DN_RW = {};
 async function dnRow(c) {
+    const dk = akDk(), N = Math.min(300, DN_PEN[dk] + 14);
     const get = async (n) => {
-        const j = await tfetch(`https://www.okx.com/api/v5/market/candles?instId=${encodeURIComponent(c)}-USDT-SWAP&bar=15m&limit=${n}`, { cache: 'no-store' }, 8000).then(r => r.json());
+        const j = await tfetch(`https://www.okx.com/api/v5/market/candles?instId=${encodeURIComponent(c)}-USDT-SWAP&bar=${dk}m&limit=${n}`, { cache: 'no-store' }, 8000).then(r => r.json());
         return (j?.data || []).map((r) => [+r[0], +r[2], +r[3], +r[4], +r[7]]).filter((r) => r.every(isFinite)).reverse();
     };
     try {
         const o = DN_RW[c];
         let k = [];
-        if (o && o.k.length >= 98 && Date.now() - o.k[o.k.length - 1][0] < 27e5) {
+        if (o && o.dk === dk && o.k.length >= DN_PEN[dk] + 2 && Date.now() - o.k[o.k.length - 1][0] < dk * 18e4) {
             const n = await get(3);
             if (n.length && n[0][0] <= o.k[o.k.length - 1][0])
-                k = [...o.k.filter(r => r[0] < n[0][0]), ...n].slice(-110);
+                k = [...o.k.filter(r => r[0] < n[0][0]), ...n].slice(-N);
         }
         if (!k.length)
-            k = await get(110);
+            k = await get(N);
         if (k.length)
-            DN_RW[c] = { t: Date.now(), k };
+            DN_RW[c] = { t: Date.now(), k, dk };
     }
     catch (e) { }
 }
@@ -257,7 +260,7 @@ async function dnRadar() {
         try {
             const v = {};
             for (const c of all) {
-                const o = DN_RW[c], x = o && Date.now() - o.t < 12e4 ? dnRadCalc(o.k) : null;
+                const o = DN_RW[c], x = o && o.dk === akDk() && Date.now() - o.t < 12e4 ? dnRadCalc(o.k, o.dk) : null;
                 if (x)
                     v[c] = x;
             }

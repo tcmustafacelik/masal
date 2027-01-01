@@ -53,6 +53,8 @@ def get(path):
 
 W._get = get
 W.scan()
+from bot import alkac
+alkac.fix({"alkac": {"ek": 51}})
 chk(W.coins("k", T.COINS) == ("SUI", "PEPE") and W.coins("h", TH.COINS) == ("PLTR",), f"bakım teminatı büyük ya da okunamayan coin girmez; masanın kendi listesi tekrar etmez {W._S}")
 n = sum("position-tiers" in r for r in REQ)
 W.scan()
@@ -64,7 +66,7 @@ for m in (.004, .01, .02):
         t = W.lev_top("SUI", sl)
         chk(t <= 20 and (t == 0 or sl < 1 / t - m), f"stop tasfiyeden önce çalışır {m} {sl} {t}")
 W._TIER["SUI"] = (NOW, .01, 1000)
-chk(W.view("k", T.COINS, .022) == [["SUI", 20, 10.0, .1, .1], ["PEPE", 20, 10.0, .1, .1]], f"ekran satırı {W.view('k', T.COINS, .022)}")
+chk(W.view("k", T.COINS, .022) == [["SUI", 20, 10.0, .1, .1, 1], ["PEPE", 20, 10.0, .1, .1, 1]], f"ekran satırı {W.view('k', T.COINS, .022)}")
 W._S["t"] -= W.OLD + 1
 chk(W.coins("k") == () and W.view("k", (), .02) == [], "6 saatten eski liste kullanılmaz")
 W._S["t"] = NOW
@@ -73,17 +75,21 @@ H.CT.update(SUI=10, PEPE=10, RISK=10)
 H.PX0.update(SUI=2.0, PEPE=2.0, RISK=2.0)
 
 
-def candles(c):
-    px, t0 = H.B["x"].px[c], int(H.CLOCK["t"] * 1000) // T.Q * T.Q - T.Q
-    return [(t0 - (119 - i) * T.Q, px * 1.002, px * .998, px, 1000.0) for i in range(120)]
+def candles(c, dk=15):
+    q, n = dk * 60_000, T.PEN[dk] + 24
+    px, t0 = H.B["x"].px[c], int(H.CLOCK["t"] * 1000) // q * q - q
+    return [(t0 - (n - 1 - i) * q, px * 1.002, px * .998, px, 1000.0) for i in range(n)]
 
 
 T._candles = candles
+from bot import alkac
 T.AK = True
 
 
 def ready(**kw):
     st, S, D = H.fresh(**kw)
+    S["alkac"] = {**S.get("alkac", {}), "ek": 51}
+    alkac.fix(S)
     H.run(st, S, D)
     W._S["t"] = H.CLOCK["t"]
     return st, S, D
@@ -96,19 +102,53 @@ def send(st, S, D, **cmd):
 
 
 not_ = lambda: " | ".join(l[2] for l in T._W["R"]["log"])
-# otomatik giriş yok
+from bot import alkac
+
+
+def ort(S, **k):
+    S["alkac"] = {**S.get("alkac", {}), **k}
+    alkac.fix(S)
+
+
+chk(alkac.cfg({}) == {"lock_pct": 40.0, "cap_pct": 70.0, "dk": 15, "ek": 51} and alkac.cfg({"alkac": {"lock_pct": 40, "cap_pct": 70}})["ek"] == 51, "varsayılan: 15 dk, radarın tamamı (Mustafa, 1 Ocak 2027)")
+# radardaki bütün liste elle açılır; bot kendi listesi + ilk `ek` sembolde kendisi açar
 st, S, D = ready(lev_auto=True)
+ort(S, ek=0)
 H.nextbar()
 H.run(st, S, D, bar=H.bar(SUI=(1, 20), PEPE=(-1, 30), SOL=(1, 9)))
-chk(set(H.B["x"].pos) == {"SOL"}, f"bot geniş listede kendiliğinden açmaz {list(H.B['x'].pos)}")
+oto = lambda: {w[0]: w[5] for w in T.public(st)["wide"]}
+chk(set(H.B["x"].pos) == {"SOL"} and oto() == {"SUI": 0, "PEPE": 0}, f"ek=0: bot açmaz, radarda durur {list(H.B['x'].pos)} {oto()}")
+send(st, S, D, id="w0", act="open", sym="PEPE", side=1)
+chk("PEPE" in H.B["x"].pos, "ek=0: elle açılır")
+send(st, S, D, id="w00", act="close", sym="PEPE")
+ort(S, ek=1)
+H.nextbar()
+H.run(st, S, D, bar=H.bar(SUI=(1, 20), PEPE=(-1, 30)))
+chk(set(H.B["x"].pos) == {"SOL", "SUI"} and oto() == {"SUI": 1, "PEPE": 0}, f"ek=1: bot yalnız ilk eklenende açar {list(H.B['x'].pos)} {oto()}")
+q = T._W["R"]["pos"]["SUI"]
+chk(q["rule"] == "B" and q["lev"] <= 20 and q.get("mmr") and H.B["x"].algo["SUI"]["sl"], f"bot açınca da kaldıraç sınırı ve borsada stop {q['lev']}")
+# aynı mumda masanın kendi listesi önce girer; yer dolunca tek satır not
+st, S, D = ready(lev_auto=True)
+ort(S, ek=51)
+H.nextbar()
+n0 = len(T._W["R"]["log"])
+H.run(st, S, D, bar=H.bar(SUI=(1, 90), PEPE=(-1, 80), BTC=(1, 7), ETH=(1, 7), SOL=(1, 7), HYPE=(1, 7)))
+eng = [l[2] for l in T._W["R"]["log"][n0:] if "en fazla" in l[2]]
+chk(set(H.B["x"].pos) == {"BTC", "ETH", "SOL", "HYPE", "SUI"} and eng == ["ENGEL PEPE: en fazla 5 pozisyon"], f"kendi listesi öncelikli, kalan yere eklenen {list(H.B['x'].pos)} {eng}")
+# eklenende yalnız kırılım işler (VWAP ve fonlama orada ölçülmedi)
+st, S, D = ready(lev_auto=True, vwap=True)
+ort(S, ek=51)
+H.nextbar()
+B = H.bar()
+for c in ("SUI", "SOL"):
+    B[1][c] = {**(B[1].get(c) or H.bar(**{c: (1, 1)})[1][c]), "vr": 3, "n": 30, "side": [False] * 30 + [True]}
+H.run(st, S, D, bar=B)
+chk(set(H.B["x"].pos) == {"SOL"}, f"eklenende VWAP girişi yok {list(H.B['x'].pos)}")
 # elle açma: kaldıraç, stop, hedef
 send(st, S, D, id="w1", act="open", sym="SUI", side=1)
 p = T._W["R"]["pos"].get("SUI")
 chk(p and p["rule"] == "M" and p["lev"] <= 20 and H.B["x"].algo.get("SUI"), f"elle açılır, stop ve hedef borsada {p}")
 chk(p and .02 < 1 - H.B["x"].algo["SUI"]["sl"] / 2.0 < .024, f"stop kuralın yerinde {H.B['x'].algo.get('SUI')}")
-# karar mumu geldiğinde eldeki geniş liste coini de istenir
-src = open(os.path.join(_d, "..", "bot", "deneme.py"), encoding="utf-8").read()
-chk('want = COINS + tuple(c for c in R["pos"] if c not in COINS)' in src and "if c in COINS for s in signals(" in src, "mum kararı: eldeki coin okunur, sinyal yalnız masanın kendi listesinden")
 # üç kademe + iz süren stop
 c0, lev = H.B["x"].pos["SUI"]["n"], p["lev"]
 for g in T.lad_moves(lev):
@@ -168,7 +208,6 @@ T._W["orph"] = 0.0
 H.run(st, S, D, sec=80)
 chk("SUI" not in H.B["x"].pos and "PEPE" in H.B["x"].pos, f"sahipsiz kendi emrimiz kapanır, elle açılmış pozisyona dokunulmaz {list(H.B['x'].pos)}")
 # kural açık işlemde gevşetilse de stop tasfiyenin gerisine düşmez; ekleme de
-from bot import alkac
 st, S, D = ready(lev_auto=True)
 W._TIER["SUI"] = (NOW, .02, 1000)
 send(st, S, D, id="g1", act="open", sym="SUI", side=1)
@@ -205,11 +244,63 @@ chk("SUI" in H.B["x"].pos, "tek sembolün hatası komutu ve eşitlemeyi durdurma
 # eldeki geniş liste coininin mumu gelmezse masanın kendi kararı beklemez
 H.nextbar()
 n0, cn = time.time(), T._candles
-T._candles = lambda c: (_ for _ in ()).throw(OSError("yok")) if c == "SUI" else cn(c)
+T._candles = lambda c, dk=15: (_ for _ in ()).throw(OSError("yok")) if c == "SUI" else cn(c)
 T._W["R"]["bar"], T._W["try"] = 0, 0.0
 k = FETCH(T._W["R"], T._W["cfg"])
 T._candles = cn
-chk(k and set(k[1]) == set(T.COINS), f"karar gecikmez {k and sorted(k[1])}")
+chk(k and set(k[1]) == set(T.COINS) | {"PEPE"}, f"karar gecikmez {k and sorted(k[1])}")
+# 5 dakikalık karar: bütün liste okunur, kanal 24 saat; süre değişince açık işlem kendi kuralıyla sürer
+st, S, D = ready(lev_auto=True)
+ort(S, dk=15)
+H.nextbar()
+H.run(st, S, D, bar=H.bar(SOL=(1, 9)))
+p0 = dict(T._W["R"]["pos"]["SOL"])
+ort(S, dk=5)
+H.run(st, S, D, sec=30)
+p1 = T._W["R"]["pos"]["SOL"]
+chk(all(p0[x] == p1[x] for x in ("entry", "stop", "tp", "lev", "bar", "contracts")), "süre değişince açık işlemin stopu, hedefi ve saati aynı kalır")
+H.CLOCK["t"] = (H.CLOCK["t"] // 300 + 7) * 300 + 4
+R, W._S["t"] = T._W["R"], H.CLOCK["t"]
+T._W["try"] = 0.0
+SINYAL = {"PEPE"}
+T._candles = lambda c, dk=15: (lambda r: r[:-1] + [(*r[-1][:3], r[-1][1] * 1.01, 9000.0)] if c in SINYAL else r)(cn(c, dk))
+k = FETCH(R, T._W["cfg"])
+chk(k and set(k[1]) == set(T.COINS) | {"SUI", "PEPE"} and k[0] == int(H.CLOCK["t"]) // 300 * 300_000 - 300_000 and k[1]["PEPE"]["q"] == 300_000, f"5 dk: bütün liste, son kapanan mum {k and (k[0], sorted(k[1]))}")
+T.decide(D, R, T._W["cfg"], k, D.positions())
+chk(R["pos"].get("PEPE") and R["pos"]["PEPE"]["bar"] == k[0] + 300_000 and R["bar"] == k[0], f"5 dk mumda kırılım işlemi açılır {list(R['pos'])}")
+T._W["try"] = 0.0
+chk(FETCH(R, T._W["cfg"]) is None, "aynı mumda ikinci karar yok: kapanan coin yeniden alınmaz")
+H.CLOCK["t"] += 300
+T._W["try"] = 0.0
+k = FETCH(R, T._W["cfg"])
+H.CLOCK["t"] += 70
+n1 = len(R["pos"])
+del R["pos"]["PEPE"]
+H.B["x"].pos.pop("PEPE", None)
+T.decide(D, R, T._W["cfg"], k, D.positions())
+chk("PEPE" not in R["pos"] and "sinyal gecikti" in R["log"][-1][2], "5 dk: 60 saniyeden eski sinyale girilmez")
+ks = T.K.stock_closed
+T.STOCK, T.K.stock_closed = True, lambda *a: True
+H.CLOCK["t"] = (H.CLOCK["t"] // 300 + 1) * 300 + 4
+T._W["try"] = 0.0
+k = FETCH(R, T._W["cfg"])
+T.STOCK, T.K.stock_closed = False, ks
+chk(k and set(k[1]) == set(R["pos"]), f"hissede borsa kapalıyken yalnız eldeki okunur {k and sorted(k[1])}")
+# 15 dk'ya dönünce de ilk kapanan mumda sürer
+ort(S, dk=15, ek=0)
+H.nextbar()
+H.CLOCK["t"] += 900
+T._W["try"] = 0.0
+k = FETCH(R, T._W["cfg"])
+chk(k and set(k[1]) == set(T.COINS) | set(R["pos"]) and k[1]["BTC"]["q"] == 900_000, "15 dk ve yalnız masanın listesi: eski düzen")
+ort(S, ek=51)
+T._candles = cn
+# borsa boş yanıt verir de eldeki mum eskiyse elle açma beklenir, eski fiyattan emir verilmez
+T._candles = lambda c, dk=15: [(r[0] - 40 * T.Q, *r[1:]) for r in cn(c, dk)]
+chk(T._live_k("SUI") is None, "eski mumla elle açılmaz")
+T._candles = cn
+chk(T._live_k("SUI"), "güncel mumla açılır")
+st, S, D = ready()
 chk([T._px(x) for x in (4.4e-6, 1.2345678e-9, 90000, .15)] == ["0.0000044", "0.00000000123457", "90000", "0.15"], "küçük fiyat notlarda okunur yazılır")
 v = T.public(st)
 chk([w[0] for w in v["wide"]] == ["SUI", "PEPE"], f"özette liste {v['wide']}")

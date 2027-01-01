@@ -14,7 +14,6 @@ def chk(c, n):
 alkac_trade._SEEN.clear()
 bars = [(1_700_000_000_000 + i * 3_600_000, 100 + i) for i in range(20)]
 bars[-1] = (bars[-1][0], 200)
-chk(alkac_trade._fire_h([(t, c, 2.0 if c == 200 else 1.0, c) for t, c in bars], 16), "kırılım ateşlenir")
 n = 0
 for _ in range(8):
     if alkac_trade._fresh("spot", "BTC-USDT", int(bars[-1][0])):
@@ -27,13 +26,10 @@ chk(alkac_trade._fresh("spot", "BTC-USDT", int(bars2[-1][0])), "yeni mumda yenid
 # gspot: satılan coinin maliyeti kullanımdan düşer, aynı mumda yeniden alınmaz
 alkac_trade._SEEN.clear()
 G = {"cash": 100.0, "positions": {"AAA-USDT": {"lots": [{"qty": 1, "cost": 40, "ts": 1, "entry": 40}]}}, "pending": {}}
-base = 1_700_000_400_000 - (1_700_000_400_000 % 3_600_000) - 20 * 3_600_000
-rows = [(base + i * 900_000, 10 + i * 0.01, 1, 10 + i * 0.01) for i in range(80)]
-rows[-1] = (rows[-1][0], 20, 8, 20)
-for i in range(76, 80):
-    rows[i] = (rows[i][0], rows[i][1] if i < 79 else 20, 8, rows[i][3] if i < 79 else 20)
+import mum_sahte
+mum_sahte.koy("BBB-USDT", px=19.9)
 snap = {"bid": {"AAA-USDT": 50, "BBB-USDT": 20}, "ask": {"AAA-USDT": 50.1, "BBB-USDT": 20},
-        "uni": ["BBB-USDT"], "c": {"BBB-USDT": rows, "AAA-USDT": rows}}
+        "uni": ["BBB-USDT"], "c": {}}
 st = {"alkac": {"on": True, "since": 1, "rules": alkac.RULES}}
 acts = alkac_trade.gspot_acts(G, {"use": 0.9}, snap, 100, True, int(time.time() * 1000), st)
 chk(any(a[0] == "sell" and a[1] == "AAA-USDT" for a in acts), f"kârda satış ({acts})")

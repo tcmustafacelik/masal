@@ -5,7 +5,13 @@ import time
 
 from . import port
 
-DEF = {"lock_pct": 40, "cap_pct": 70}
+DEF = {"lock_pct": 40, "cap_pct": 70, "dk": 15, "ek": 51}
+
+# 1.237.0 tek sistem (Mustafa'nın kararı, 1 Ocak 2027: "Tek sistem olacak ayrı gayrı yok"): Simya dışındaki bütün masalar girişe aynı
+# sürede bir karar verir (alkac.dk, dakika; kapanan mumla). alkac.ek: Atılım ve Hisse'de botun ölçülen listeye ek olarak kendisinin de işlem
+# açtığı sembol sayısı (hacim sırasıyla; 51 = radarın tamamı, kalanı elle açılır). İkisi de ortak ayardır, masa başına yazılmaz. Ölçüm: DEVIR.md.
+DKS = (5, 15)
+EK_MAX = 51
 
 # Ölçüm (30.12.2026): 180 gün (saatlik mum), 12 likit coin, seçim ilk 120 gün, doğrulama son 60 gün,
 # ücret + kayma, vadelide fonlama. Sayılar DEVIR.md'de. Kural en az kötü doğrulama sonucudur.
@@ -29,9 +35,20 @@ def cfg(S):
     a = (S or {}).get("alkac") if isinstance(S, dict) else None
     out = {**DEF, **{k: a[k] for k in DEF if k in a}} if isinstance(a, dict) else dict(DEF)
     try:
-        return {"lock_pct": min(80.0, max(0.0, float(out["lock_pct"] or 0))), "cap_pct": min(95.0, max(20.0, float(out["cap_pct"] or 70)))}
+        return {"lock_pct": min(80.0, max(0.0, float(out["lock_pct"] or 0))), "cap_pct": min(95.0, max(20.0, float(out["cap_pct"] or 70))),
+                "dk": int(out["dk"]) if out["dk"] in DKS else DEF["dk"], "ek": int(min(EK_MAX, max(0, float(out["ek"]))))}
     except (TypeError, ValueError):
-        return {"lock_pct": 40.0, "cap_pct": 70.0}
+        return {"lock_pct": 40.0, "cap_pct": 70.0, "dk": DEF["dk"], "ek": DEF["ek"]}
+
+
+def dk():
+    """Karar mumu (dakika), bütün masalarda."""
+    return _ORT["dk"]
+
+
+def ek():
+    """Atılım ve Hisse'de botun ölçülen listeye ek olarak kendisinin açtığı sembol sayısı."""
+    return _ORT["ek"]
 
 
 DESKS = ("spot", "global", "atilim", "ahis", "simya")
@@ -53,6 +70,7 @@ FIELDS = {
 }
 MIN_TP = {"spot": 0.8, "global": 0.4}  # daha küçük kâr hedefi gidiş-dönüş ücreti karşılamaz; ücret kapısı (gates.fee_ok) alımı keserdi
 _USER = {}
+_ORT = {k: DEF[k] for k in ("dk", "ek")}
 
 
 def defaults():
@@ -129,6 +147,8 @@ def fix(S):
     global _USER
     if isinstance(S, dict):
         _USER = _user(S)
+        c = cfg(S)
+        _ORT.update(dk=c["dk"], ek=c["ek"])
 
 
 def _realized(state):
@@ -227,7 +247,7 @@ def tick(state, S):
     eq = _equity(state)
     locked = round(max(0.0, gained) * c["lock_pct"] / 100.0, 4)
     expo = round(_exposure(state), 4)
-    A.update(locked=locked, exposure=expo, equity=round(eq, 4), gained=round(gained, 4))
+    A.update(locked=locked, exposure=expo, equity=round(eq, 4), gained=round(gained, 4), dk=c["dk"])
     if eq > 1 and expo >= eq * c["cap_pct"] / 100.0:
         A.update(hold=True, why="Al-kaç: açık işlem sınırı doldu")
     elif eq > 1 and locked > 0 and eq - expo <= locked + 1.0:
@@ -258,4 +278,4 @@ def _clear_hold(state):
 def public(state):
     A = state.get("alkac") if isinstance(state.get("alkac"), dict) else {}
     # locked / gained USDT tutarıdır: açık özete yazılmaz, şifreli kutuda durur
-    return {"on": True, "hold": A.get("hold") is True, "why": str(A.get("why") or "")[:80], "rules": rules()}
+    return {"on": True, "hold": A.get("hold") is True, "why": str(A.get("why") or "")[:80], "rules": rules(), "dk": dk()}

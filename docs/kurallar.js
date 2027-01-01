@@ -1,6 +1,6 @@
 "use strict";
 const KM_HD = { spot: ['Spot', 'b', 'i-coins'], global: ['Global', 't', 'i-globe'], atilim: ['Atılım', 'e', 'i-flag'],
-    ahis: ['Hisse', 'p', 'i-trend'], simya: ['Simya', 'a', 'i-bolt'], smy: ['Simya bekçisi', 'a', 'i-shield'] };
+    ahis: ['Hisse', 'p', 'i-trend'], simya: ['Simya', 'a', 'i-bolt'], smy: ['Simya bekçisi', 'a', 'i-shield'], ortak: ['Bütün masalar', 'm', 'i-shield'] };
 const KM_ACT = { change: ['kural değişti', 'b'], cut: ['bekçi payı küçülttü', 'a'], back: ['bekçi payı geri aldı', 'g'] };
 const KM_KEEP = ['sell', 'convert', 'liquidate', 'clear', 'clear_all', 'buy', 'desk_cmd', 'kural_req', 'xfer_req', 'xfer_cancel', 'dust',
     'live_reset', 'stop_all', 'deneme', 'denemeh', 'lang', 'theme', 'accent'];
@@ -20,7 +20,8 @@ function kmRule(who, o) {
     if (who === 'smy')
         return o.size == null ? '—' : `<span>giriş payı %${kmG(o.size)}</span>`;
     const N = { look: v => `${hrs(v)} saatlik kırılım`, tp: v => `kâr %${nf(v, 1)}`, sl: v => `zarar %${nf(v, 1)}`, hold: v => `en çok ${hrs(v)} saat`,
-        coins: v => `${nf(v, 0)} coin`, part: v => `kârda %${nf(v, 0)} satılır`, rest: v => `kalan ${hrs(v)} saat` };
+        coins: v => `${nf(v, 0)} coin`, part: v => `kârda %${nf(v, 0)} satılır`, rest: v => `kalan ${hrs(v)} saat`,
+        dk: v => `${nf(v, 0)} dakikada bir karar`, ek: v => `botun açtığı ek ${nf(v, 0)}` };
     return Object.keys(N).filter(k => o[k] != null).map(k => `<span>${N[k](+o[k])}</span>`).join(' · ') || '—';
 }
 function showKural(on) {
@@ -259,6 +260,7 @@ function kmStrip(o) {
     const c = JSON.parse(JSON.stringify(o || {}));
     for (const k of KM_KEEP)
         delete c[k];
+    c.alkac = { ...(c.alkac || {}), dk: PV(c, 'alkac.dk'), ek: PV(c, 'alkac.ek') };
     return c;
 }
 async function kmDownload(b) {
@@ -375,6 +377,8 @@ function kmAfterLoad() {
         riskSafe(t);
         Object.assign(d.risk, t.risk);
     }
+    if (o.alkac?.dk === undefined)
+        d.alkac = { ...(d.alkac || {}), dk: 15, ek: 0 };
     renderForm();
     toast('Yedekteki ayarlar taslağa yüklendi · gözden geçir, geçerli olması için Kaydet\'e bas');
 }

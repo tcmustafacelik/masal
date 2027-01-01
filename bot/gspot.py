@@ -17,7 +17,7 @@ import re
 import threading
 import time
 
-from . import alkac, alkac_trade, config, gates, httpcache, okx, port
+from . import alkac, alkac_trade, config, gates, httpcache, mum, okx, port
 
 BASE = "https://www.okx.com"
 DEFAULT = {
@@ -32,14 +32,13 @@ OLD_STOP = 0.08             # borsa, Al-kaç'ın stop yerini kabul etmezse konan
 MAX_ADD = 5                 # elle eklemeyle bir coinde en çok bu kadar alım
 FEE = 0.001                 # OKX Global spot alıcı (taker) ücreti
 MIN_ORDER = 5.0             # $: bundan küçük kademe alınmaz
-WARM = 240                  # 15 dk mum: 60 saatlik veri hazır sayılır (ekrandaki sayaç)
 EVERY = 0.8                 # fiyat okuma aralığı (sn): her turda (1 sn) taze fiyat; tek herkese açık istek
 # SOL: Simya aktarımı (Global ↔ Simya) Global'de SOL alıp satar; Global spot SOL tutmaz (aynı coine iki iş dokunmasın)
 STABLE = {"SOL", "USDT", "USDC", "DAI", "FDUSD", "TUSD", "PYUSD", "USDG", "RLUSD", "USDE", "EURT", "EUR", "XAUT", "PAXG",
           "BUSD", "USDP", "USD1", "USDQ", "SUSDE", "WBTC", "STETH", "WETH", "WSTETH", "CBBTC"}
 
 _LOCK = threading.Lock()
-_SNAP = {"ts": 0, "bid": {}, "ask": {}, "last": {}, "vol": {}, "c": {}, "v": {}, "uni": [], "err": "", "bar": 0}
+_SNAP = {"ts": 0, "bid": {}, "ask": {}, "last": {}, "vol": {}, "v": {}, "uni": [], "err": ""}
 _TH = {"t": None, "last": 0.0, "uni_t": 0.0}
 _INST = {}                  # instId -> (lotSz, minSz)
 _TICK = {}                  # instId -> tickSz (borsa stopunun tetik fiyatı bu adıma yuvarlanır)
@@ -58,13 +57,8 @@ def _get(path, timeout=10):
     return d["data"]
 
 
-def _bar_ts(now=None):
-    now = now or time.time()
-    return int(now // 900 * 900 * 1000)
-
-
 def _fetch(held, n_coins):
-    """Tek istek: bütün spot fiyatları. Yeni 15 dk'lık mum kapanınca (ya da hiç yoksa) izlenen coinlerin mumları."""
+    """Tek istek: bütün spot fiyatları; saatte bir izlenen liste. Mumlar mum.py'de, ayrı iş parçacığında: canlı fiyat onları beklemez."""
     try:
         rows = _get("/api/v5/market/tickers?instType=SPOT")
         bid, ask, last, vol = {}, {}, {}, {}
@@ -101,35 +95,7 @@ def _fetch(held, n_coins):
             _TH["uni_t"] = now
         with _LOCK:
             _SNAP.update(bid=bid, ask=ask, last=last, vol=vol, uni=uni, ts=int(now * 1000))
-        want = list(dict.fromkeys(list(uni) + list(held)))
-        bar = _bar_ts(now - 3)  # mum kapandıktan 3 sn sonra
-        need = [i for i in want if (_SNAP["c"].get(i) or [[0]])[-1][0] < bar - 900_000]
-        if need:
-            from concurrent.futures import ThreadPoolExecutor
-            out, errs = {}, []
-
-            def one(i):
-                try:
-                    have = _SNAP["c"].get(i)
-                    lim = 300 if not have or len(have) < WARM else 10
-                    r = _get(f"/api/v5/market/candles?instId={i}&bar=15m&limit={lim}")
-                    r = [x for x in r if x[8] == "1"]  # yalnız kapanmış mumlar
-                    out[i] = [(int(x[0]), float(x[4]), float(x[6]), float(x[2])) for x in reversed(r)]  # (ts, kapanış, hacim, en yüksek)
-                except Exception as e:
-                    errs.append(f"{i}: {e}")
-            with ThreadPoolExecutor(6) as pool:
-                list(pool.map(one, need))
-            with _LOCK:
-                for i, rows in out.items():
-                    if not rows:
-                        continue  # boş yanıt eldeki mumları silmesin
-                    old = [x for x in (_SNAP["c"].get(i) or []) if x[0] < (rows[0][0] if rows else 0)]
-                    _SNAP["c"][i] = (old + rows)[-400:]
-                for i in list(_SNAP["c"]):
-                    if i not in want:
-                        del _SNAP["c"][i]
-                _SNAP["err"] = errs[0] if errs else ""
-                _SNAP["bar"] = bar
+            _SNAP["err"] = ""
     except Exception as e:
         _SNAP["err"] = str(e)[:200]
 
@@ -1346,15 +1312,14 @@ def step(state, S, N=None):
     _kick(held, c["coins"])
     with _LOCK:
         snap = {"ts": _SNAP["ts"], "bid": dict(_SNAP["bid"]), "ask": dict(_SNAP["ask"]), "uni": list(_SNAP["uni"]),
-                "c": dict(_SNAP["c"]), "err": _SNAP["err"]}
+                "err": _SNAP["err"] or mum.ERR.get(mum.OKX, "")}
     if not snap["ts"]:
         return
     ts = int(time.time() * 1000)
     # Alım adayları gerçek masanın elindekilere göre (eldeki coinin bir sonraki kademesi)
     if c["on"]:
         av, D = _fut_short(state), R or P
-        P["watch"] = alkac_trade.adaylar("global", [i for i in snap["uni"] if not config.banned("gspot", i)], lambda i: (snap["c"].get(i), None, None), False, 900_000,
-                                         snap["ask"].get, {i: len(p["lots"]) for i, p in D["positions"].items()},
+        P["watch"] = alkac_trade.adaylar("global", [i for i in snap["uni"] if not config.banned("gspot", i)], snap["ask"].get, {i: len(p["lots"]) for i, p in D["positions"].items()},
                                          lambda i: "ters pozisyon var" if i in av else alkac_trade._why_gspot(D, i, alkac.rule("global")))
         P["err"] = snap["err"]
     # Gerçek masa
@@ -1510,8 +1475,9 @@ def public(G):
         return None
     with _LOCK:
         bid = dict(_SNAP["bid"])
-        warm = sum(1 for r in _SNAP["c"].values() if len(r) >= WARM)
-        n = len(_SNAP["uni"])
+        uni = list(_SNAP["uni"])
+    dk, n = alkac.dk(), len(uni)
+    warm = sum(1 for i in uni if len(mum.have(i, dk)) > int(alkac.rule("global")["look"]) * 60 // dk)  # kanalı hazır coin (ekrandaki sayaç)
     pos = []
     for inst, p in G["positions"].items():
         qty = sum(l["qty"] for l in p["lots"])

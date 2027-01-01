@@ -103,7 +103,9 @@ const SECTIONS: Sec[]=[
   ['risk.port_day_pct','Günlük düşüş freni','Bütün masalar birlikte bu kadar düşünce yeni alım durur; açık işlemler korunur. 0 = kapalı','%',.5,0,50,1],
   ['risk.port_week_pct','Haftalık düşüş freni','Haftalık birleşik düşüş bu sınırı aşınca yeni alım durur. 0 = kapalı','%',.5,0,80,1],
   ['alkac.cap_pct','Açık işlem sınırı','Bütün masalar birlikte paranın bu kadarını aşınca yeni alım durur','%',5,20,95,0],
-  ['alkac.lock_pct','Kilitlenen kâr','Gerçekleşen kârın yeni işleme ayrılmayan payı','%',5,0,80,0]]},
+  ['alkac.lock_pct','Kilitlenen kâr','Gerçekleşen kârın yeni işleme ayrılmayan payı','%',5,0,80,0],
+  ['alkac.dk','Karar süresi','Simya dışındaki bütün masalar girişe bu sıklıkta, mum kapanınca karar verir: 5 ya da 15','dk',10,5,15,0],
+  ['alkac.ek','Botun açtığı ek sembol','Atılım ve Hisse\'de bot kendi listesine ek olarak hacmi en yüksek bu kadar sembolde de işlem açar; kalanını radardan yalnız sen açarsın. 51 = radarın tamamı','adet',5,0,51,0]]},
 ];
 const secId=(s: Sec)=>s.tab+':'+s.t;
 const STABS: [string,string,string][]=[['spot','i-coins','Spot'],['gspot','i-globe','Global'],['fut','i-flag','Atılım'],['viop','i-trend','Hisse'],['meme','i-bolt','Simya'],['kasa','i-vault','Kasalar'],['app','i-gear','Genel']];
@@ -169,7 +171,13 @@ const AK_F: Record<string, [string, string, string, number, number, number, numb
   rest: ['Kalanın süresi', 'Satılmayan kısım en çok bu kadar tutulur', 'saat', 1, .5, 720, 1],
   coins: ['En çok coin', 'Aynı anda elde tutulan', 'coin', 1, 1, 6, 0], part: ['Kârda satılan', 'Kalanı zirveden dönünce satılır; %100 yazarsan hepsi satılır', '%', 10, 10, 100, 0]};
 /** Ayar değeri: Al-kaç kuralında boşsa kodun değeri */
-function PV(o: any, k: string): any {const v = P(o, k); if (v != null || !k.startsWith('alkac.r.')) return v; const [, , d, f] = k.split('.'); return akBase(o, d, f)}
+/** Bütün masaların ortak girişi (bot: alkac.DEF): karar süresi (dakika) ve Atılım / Hisse'de botun açtığı ek sembol sayısı */
+const AK_ORT: Record<string, number> = {'alkac.dk': 15, 'alkac.ek': 51};
+/** Botun kullandığı karar süresi; bot henüz yazmadıysa ayardaki */
+const akDk = (): number => {const v = +((S as any)?.alkac?.dk ?? PV(orig || (S as any)?.settings || {}, 'alkac.dk')); return v === 5 ? 5 : 15};
+/** Karara kalan dakika (mum kapanışı) */
+const akLeft = (): number => Math.max(1, Math.ceil((akDk() * 6e4 - Date.now() % (akDk() * 6e4)) / 6e4));
+function PV(o: any, k: string): any {const v = P(o, k); if (v != null) return v; if (k in AK_ORT) return AK_ORT[k]; if (!k.startsWith('alkac.r.')) return v; const [, , d, f] = k.split('.'); return akBase(o, d, f)}
 /** Yazılmamış alanın değeri: Hisse, Atılım'ın aynısı olduğu için önce Atılım'da yazdığını izler (bot: alkac.rule) */
 function akBase(o: any, d: string, f: string): any {return (d === 'ahis' ? P(o, `alkac.r.atilim.${f}`) : null) ?? AK_DEF[d]?.[f]}
 /** Kodun değeriyle aynı yazılan alan kayda girmez: kod kuralı ileride değişirse dokunulmamış alan onu izler */
@@ -282,7 +290,7 @@ function bindField(el: HTMLElement){const k=el.dataset.k,inp=el.querySelector('i
     const r0=String(raw).trim();let v=dc>0?parseFloat(r0.replace(',','.')):parseFloat(r0.replace(/[.,\s]/g,''));
     const em=el.querySelector('em');
     if(isNaN(v)||v<mn||v>mx){el.querySelector('.step').classList.add('bad');em.textContent=`${nf(mn,dc)} ile ${nf(mx,dc)} arasında olmalı`;draft._bad=(draft._bad||new Set()).add(k)}
-    else{el.querySelector('.step').classList.remove('bad');em.textContent='';draft._bad?.delete(k);v=+v.toFixed(dc);if(k.startsWith('alkac.r.'))akSet(k,v);else SETP(draft,k,v);if(fromBtn)inp.value=fv(v,dc)}
+    else{el.querySelector('.step').classList.remove('bad');em.textContent='';draft._bad?.delete(k);v=+v.toFixed(dc);if(k==='alkac.dk')v=v<10?5:15;if(k.startsWith('alkac.r.'))akSet(k,v);else SETP(draft,k,v);if(fromBtn)inp.value=fv(v,dc)}
     fit();refresh()};
   inp.oninput=()=>set(inp.value);inp.onblur=()=>{if(!draft._bad?.has(k))inp.value=fv(PV(draft,k),+inp.dataset.dec);fit()};
   el.querySelectorAll<HTMLElement>('button[data-d]').forEach(b=>b.onclick=()=>{const st=+inp.dataset.step;let v=PV(draft,k)+(+b.dataset.d)*st;

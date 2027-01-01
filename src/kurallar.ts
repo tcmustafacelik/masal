@@ -5,7 +5,7 @@
  * yüklenir, Kaydet'e basınca geçerli olur. İstekler: {kural_req: [{id, ts, act: backup | del, ...}]} */
 /** Masa → [ad, renk sınıfı, simge] */
 const KM_HD: Record<string, [string, string, string]> = {spot: ['Spot', 'b', 'i-coins'], global: ['Global', 't', 'i-globe'], atilim: ['Atılım', 'e', 'i-flag'],
-  ahis: ['Hisse', 'p', 'i-trend'], simya: ['Simya', 'a', 'i-bolt'], smy: ['Simya bekçisi', 'a', 'i-shield']};
+  ahis: ['Hisse', 'p', 'i-trend'], simya: ['Simya', 'a', 'i-bolt'], smy: ['Simya bekçisi', 'a', 'i-shield'], ortak: ['Bütün masalar', 'm', 'i-shield']};
 const KM_ACT: Record<string, [string, string]> = {change: ['kural değişti', 'b'], cut: ['bekçi payı küçülttü', 'a'], back: ['bekçi payı geri aldı', 'g']};
 /** Yedekten ayar geri yüklenirken DOKUNULMAYAN alanlar: tek seferlik istekler ve zaman damgalı tetikler (eski bir değer
  *  yeniden satış / sıfırlama / aktarım başlatmasın), görünüm, bildirim kanalı, cüzdan, bölüştürme sayaçları. */
@@ -27,7 +27,8 @@ function kmRule(who: string, o: any): string {
   if (!o || typeof o !== 'object') return '—';
   if (who === 'smy') return o.size == null ? '—' : `<span>giriş payı %${kmG(o.size)}</span>`;
   const N: Record<string, (v: number) => string> = {look: v => `${hrs(v)} saatlik kırılım`, tp: v => `kâr %${nf(v, 1)}`, sl: v => `zarar %${nf(v, 1)}`, hold: v => `en çok ${hrs(v)} saat`,
-    coins: v => `${nf(v, 0)} coin`, part: v => `kârda %${nf(v, 0)} satılır`, rest: v => `kalan ${hrs(v)} saat`};
+    coins: v => `${nf(v, 0)} coin`, part: v => `kârda %${nf(v, 0)} satılır`, rest: v => `kalan ${hrs(v)} saat`,
+    dk: v => `${nf(v, 0)} dakikada bir karar`, ek: v => `botun açtığı ek ${nf(v, 0)}`};
   return Object.keys(N).filter(k => o[k] != null).map(k => `<span>${N[k](+o[k])}</span>`).join(' · ') || '—';
 }
 function showKural(on: boolean) {
@@ -147,6 +148,7 @@ async function kmAct(act: string, arg: string) {
 function kmStrip(o: any): any {
   const c = JSON.parse(JSON.stringify(o || {}));
   for (const k of KM_KEEP) delete c[k];
+  c.alkac = {...(c.alkac || {}), dk: PV(c, 'alkac.dk'), ek: PV(c, 'alkac.ek')}; // varsayılan ileride değişse de yedek bugünkü düzeni taşır
   return c;
 }
 /** Yedeği dosya olarak indir: içerik kullanıcının şifresiyle şifreli (depo dışında da açık durmaz) */
@@ -197,5 +199,6 @@ function kmAfterLoad() {
   if (d.risk && typeof d.risk === 'object' && o.risk && typeof o.risk === 'object' && !(+o.risk.port_fix >= 1)) { // 1.211.1'den önceki yedek: geniş frenler geri gelmesin (yedekte olmayan alana dokunulmaz)
     const t: any = {risk: {}}; for (const k in RISK_FIX) if (o.risk[k] !== undefined) t.risk[k] = o.risk[k];
     riskSafe(t); Object.assign(d.risk, t.risk)}
+  if (o.alkac?.dk === undefined) d.alkac = {...(d.alkac || {}), dk: 15, ek: 0}; // 1.237.0'dan önceki yedek: o günün karar süresi ve listesi
   renderForm(); toast('Yedekteki ayarlar taslağa yüklendi · gözden geçir, geçerli olması için Kaydet\'e bas');
 }

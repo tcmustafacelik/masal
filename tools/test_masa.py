@@ -30,7 +30,7 @@ kur(s=>s.settings.gspot.on=false);ok(st('global')==='KAPALI'&&kap('spot')==='','
 kur(s=>s.gspotr.drift=true);ok(kap('global')==='Borsa eşleşmesi','eşleşmeyen kayıt');
 kur(s=>s.strategies.live.positions=[1,2,3].map(i=>({inst:'A'+i+'-USDT',qty:1,avg:1,price:1,cost:1})));ok(kap('spot').includes('Yer'),'coin sınırı doldu '+kap('spot'));
 kur();for(const k of ['spot','global','atilim','ahis','simya']){const a=h.run(`msAgents('${k}')`);ok(a.length>=4&&a.every(x=>x.length===5&&x[1]&&x[2]),k+' ajanları')}
-ok(h.run("msRadarH('spot')").includes('saat kapanışı bekleniyor')&&h.run("msRadarH('spot')").includes('zirveye %2,0'),'radar satırları');
+ok(h.run("msRadarH('spot')").includes('mum kapanışı bekleniyor')&&h.run("msRadarH('spot')").includes('zirveye %2,0'),'radar satırları');
 kur(s=>s.strategies.live.watch={items:[{i:'BTC-USDT',p:1}]});ok(!h.run("msRadarH('spot')").includes('BTC'),'eski botun özetinde radar iskelet gösterir');
 ok(['Al-kaç kâr','Al-kaç: 16 sa','elle satış'].map(x=>h.run(`rsn(${JSON.stringify(x)})`)).join()==='kâr al,16 sa,elle satış','gerekçe yazısı');
 // her sayfa hatasız çizilir ve eski sözcük geçmez

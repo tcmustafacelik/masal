@@ -1,7 +1,7 @@
-"""Geniş liste (1.236.0, Mustafa'nın isteği): Atılım ve Hisse radarında gösterilen ve ELLE açılabilen ek coinler / hisseler.
+"""Geniş liste (1.236.0): Atılım ve Hisse'nin ölçülen listesinin yanında radarda görünen ve elle açılabilen coinler / hisseler, hacim sırasıyla.
 
-Bot bu listede kendiliğinden işlem AÇMAZ: otomatik giriş yalnız deneme.COINS ve deneme_h.COINS içindir (deneme.decide). Elle açılan
-işlemi masa aynen yönetir (stop, hedef, kademe, süre). Listeye yalnız masanın yönetebileceği sözleşme girer: OKX USDT vadelisi, canlı,
+Bot bunların ilk alkac.ek kadarında kendisi de işlem açar (auto; 0 = yalnız ölçülen liste, 51 = radarın tamamı). Aynı mumda masanın
+kendi listesi önce girer (deneme.decide). İşlemi kim açarsa açsın masa yönetir (stop, hedef, kademe, süre). Listeye yalnız masanın yönetebileceği sözleşme girer: OKX USDT vadelisi, canlı,
 en az AGE gündür işlem görüyor, günlük hacmi ve alış-satış farkı yeterli, bakım teminatı okunmuş ve MMR'yi geçmiyor.
 
 Kaldıraç (lev_top): en çok HI (20x). Küçük coinlerde OKX'in bakım teminatı büyük olduğundan stop, tasfiyeye kalan yolun en çok %80'inde
@@ -89,14 +89,21 @@ def coins(kind, own=(), S=None):
     return tuple(c for c in S[kind] if c not in own)
 
 
+def auto(kind, own=(), S=None):
+    """Botun kendiliğinden de işlem açtığı ekler: listenin ilk alkac.ek sembolü."""
+    from . import alkac
+    return coins(kind, own, S)[:alkac.ek()]
+
+
 def view(kind, own, base):
-    """Ekrana: [[sembol, en yüksek kaldıraç, sözleşme büyüklüğü, miktar adımı, en az miktar]]."""
+    """Ekrana: [[sembol, en yüksek kaldıraç, sözleşme büyüklüğü, miktar adımı, en az miktar, bot kendisi de açar mı (1 / 0)]]."""
     S, out = _S, []
+    oto = auto(kind, own, S)
     for c in coins(kind, own, S):
         sp = S["sp"][c]
         t = lev_top(c, base, sp)
         if t:
-            out.append([c, t, sp["ct"], sp["lot"], sp["min"]])
+            out.append([c, t, sp["ct"], sp["lot"], sp["min"], int(c in oto)])
     return out
 
 
@@ -140,7 +147,7 @@ def kick():
     def run():
         try:
             scan()
-            print(f"Geniş liste: {len(_S['k'])} coin, {len(_S['h'])} hisse (yalnız elle açma)")
+            print(f"Geniş liste: {len(_S['k'])} coin, {len(_S['h'])} hisse uygun")
         except Exception as e:
             print("Geniş liste okunamadı:", e)
     _TH["t"] = threading.Thread(target=run, daemon=True, name="genis")

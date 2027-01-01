@@ -26,7 +26,13 @@ st = {"krl": {"hist": [{"t": 1, "d": "kyen", "a": "change"}], "pend": {"x": 1}, 
 alkac.fix({})
 KR.step(st, {})
 k = st["krl"]
-chk(len(k["hist"]) == 1 and "pend" not in k and "q" not in k and k["bak"] == [] and set(k["now"]) == set(alkac.DESKS), "eski geçmiş kalır, öneri ve sıra düşer, ilk turda yanlış değişiklik yazılmaz")
+chk(len(k["hist"]) == 1 and "pend" not in k and "q" not in k and k["bak"] == [] and set(k["now"]) == {*alkac.DESKS, "ortak"}, "eski geçmiş kalır, öneri ve sıra düşer, ilk turda yanlış değişiklik yazılmaz")
+g = {"krl": {"now": {d: alkac.view(d) for d in alkac.DESKS}}}
+alkac.fix({"alkac": {"dk": 5, "ek": 20}})
+KR.step(g, {})
+KR.step(g, {})
+chk([(x["d"], x["by"], x["old"], x["new"]) for x in g["krl"]["hist"]] == [("ortak", "oto", {"dk": 15, "ek": 0}, {"dk": 5, "ek": 20})], f"tek sisteme geçiş geçmişe bir kez yazılır {g['krl']['hist']}")
+alkac.fix({})
 alkac.fix({"alkac": {"r": {"atilim": {"hold": 4}, "simya": {"tp": 20}}}})
 KR.step(st, {})
 KR.step(st, {})

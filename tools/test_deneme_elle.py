@@ -24,7 +24,7 @@ def chk(c, n):
         bad.append(n)
 
 
-def candles(c):
+def candles(c, dk=15):
     px = H.B["x"].px[c]
     t0 = int(H.CLOCK["t"] * 1000) // T.Q * T.Q - T.Q
     rows = []
