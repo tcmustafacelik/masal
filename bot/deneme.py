@@ -833,7 +833,7 @@ def _dk():
 
 
 def _candles(c, dk=15):
-    return mum.rows(f"{c}-USDT-SWAP", dk)
+    return mum.rows(f"{c}-USDT-SWAP", dk, acele=True)
 
 
 def _topla(want, dk):

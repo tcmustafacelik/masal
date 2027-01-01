@@ -8,7 +8,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from . import config, gates, haber, okx, report, settings, vault
+from . import config, gates, haber, mum, okx, report, settings, vault
 from .live import tr_err, spot_snapshot
 from .notify import Notifier
 from .engine import new_state, run_bars
@@ -713,13 +713,15 @@ def _stale(inst):
 
 
 def _fetch_bars(need):
-    """Arka plan: mumlar aynı anda çekilir (hız sınırı okx._get içinde), hepsi bitince tek adımda yayınlanır."""
+    """Arka plan: mumlar aynı anda çekilir (hız sınırı mum.gate içinde), hepsi bitince tek adımda yayınlanır."""
     bars, vols, his = {}, {}, {}
 
     def one(i):
         no = _bar_no()
         try:
-            bars[i] = (no, time.time(), okx.candles(i, limit=300, retries=2, vol_out=vols, hi_out=his))
+            r, f = mum.rows(i, config.BAR_MIN, config.BASE_URL), okx.tl_factor(i)  # kararın okuduğu önbellek: aynı mum iki kez istenmez
+            bars[i] = (no, time.time(), [(x[0] + okx.BAR_MS, x[3] * f) for x in r])  # zaman = kapanış, fiyat TL karşılığı
+            vols[i], his[i] = [x[4] for x in r], [x[1] * f for x in r]
         except Exception as e:
             _BARS["fail"][i] = time.time()
             print("Atlandı:", i, e)

@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.237.1';
+const APP_VERSION = '1.237.2';
 let S = null, sel = 'live';
 function localStore(k, v) { try {
     if (v === undefined)

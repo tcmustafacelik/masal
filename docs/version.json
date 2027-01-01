@@ -1,10 +1,17 @@
 {
-  "version": "1.237.1",
+  "version": "1.237.2",
   "date": "2027-01-01",
   "notes": [
-    "Spot masası duraklatılmışken de Global'de elle alım yapılır; otomatik alım kuralı aynı"
+    "Mum kapanışında fiyat istekleri tek sırada: borsanın hız sınırına takılmaz, Atılım ve Hisse daha erken karar verir"
   ],
   "history": [
+    {
+      "version": "1.237.2",
+      "date": "2027-01-01",
+      "notes": [
+        "Mum kapanışında fiyat istekleri tek sırada: borsanın hız sınırına takılmaz, Atılım ve Hisse daha erken karar verir"
+      ]
+    },
     {
       "version": "1.237.1",
       "date": "2027-01-01",
@@ -113,13 +120,6 @@
       "date": "2026-12-31",
       "notes": [
         "Yeni yatırmanın Global spot masasına gittiği her yerde doğru yazılır; bot güncellemesi oturum bitmeden de alınabilir"
-      ]
-    },
-    {
-      "version": "1.229.0",
-      "date": "2026-12-31",
-      "notes": [
-        "Eski Futures ve Hisse sisteminin kullanılmayan kodu silindi; açık kalan işlem aynı kurallarla yönetilir"
       ]
     }
   ]

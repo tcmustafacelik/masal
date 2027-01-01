@@ -76,12 +76,53 @@ chk(len(o) == 60 and not er, "60 sembol birlikte")
 t, w = [0.0], []
 m0, time.monotonic = time.monotonic, lambda: t[0]
 time.sleep = lambda s: w.append(s)
-mum._NEXT.clear()
+mum._NEXT[0] = 0.0
 for _ in range(41):
     mum.gate()
 chk(abs(max(w) - 40 * mum.GAP) < 1e-6 and 2 / mum.GAP < 40, f"2 saniyede en çok {2 / mum.GAP:.0f} istek {max(w)}")
 time.monotonic = m0
 time.sleep = lambda s: None
+# OKX TR ile Global aynı sırayı paylaşır; karar bekleyen masa öne geçer; aynı mum iki kez istenmez
+from bot import okx, run
+SL, SY = [], []
+time.sleep = lambda s: SL.append(s)
+mum._NEXT[0] = 0.0
+t[0], time.monotonic = 1000.0, lambda: t[0]
+okx._LAST[0] = 0.0
+for h in (mum.OKX, config.BASE_URL, mum.OKX, config.BASE_URL):
+    mum.gate(h)
+chk(abs(mum._NEXT[0] - 1000 - 4 * mum.GAP) < 1e-6, f"iki sunucu tek sırada {mum._NEXT}")
+mum._ACELE[0] = 1
+
+
+def uyku(s):
+    SY.append(s)
+    if len(SY) == 3:
+        mum._ACELE[0] = 0
+
+
+time.sleep = uyku
+mum._NEXT[0] = 0.0
+mum.gate(mum.OKX, True)
+chk(not SY and mum._ACELE[0] == 1, "öncelikli istek beklemez, sayaç geri iner")
+mum.gate(mum.OKX)
+chk(len(SY) >= 3, "öbürü öncelikli bitene kadar bekler")
+time.monotonic, time.sleep = m0, lambda s: None
+mum._NEXT[0] = okx._LAST[0] = 0.0
+n = len(ASK)
+import threading
+T = [threading.Thread(target=mum.rows, args=("CIFT-USDT", 15)) for _ in range(8)]
+[x.start() for x in T]; [x.join(5) for x in T]
+chk(len(ASK) == n + 1, f"aynı mumu sekiz iş parçacığı bir kez ister {len(ASK) - n}")
+# Spot'un mum listesi aynı önbellekten: okx.candles ile aynı sonuç, ikinci istek yok
+okx._RATE.update(v=40.0, t=time.time())
+okx._get = lambda path, p=None, **k: e0("x?" + urllib.parse.urlencode(p))["data"]
+eski = okx.candles("SPOT-USDT", limit=300, vol_out={}, hi_out=(H := {}))
+run._fetch_bars(["SPOT-USDT"])
+b, v, h = run._BARS.pop("out")
+chk(b["SPOT-USDT"][2] == eski and h["SPOT-USDT"] == H["SPOT-USDT"], f"Spot mumları aynı {b['SPOT-USDT'][2][-1]} {eski[-1]}")
+n = len(ASK)
+chk(mum.rows("SPOT-USDT", 15, config.BASE_URL)[-1][0] == mum.last(15) and len(ASK) == n, "karar aynı mumu yeniden istemez")
 # arka plan
 CLK["t"] = CLK["t"] // 300 * 300 + 1
 n = len(ASK)
@@ -115,11 +156,11 @@ chk(a == 36 and b <= 6, f"gelmeyen mum seyrelerek sorulur {a} {b}")
 chk(tur(5, ("K1", "K2", "K3")) >= 1 and mum.have("K3", 5), "listeye yeni giren beklemez")
 LATE.clear()
 # 429 / 50011: o sunucunun sırası 2 sn ileri alınır
-mum._NEXT.clear()
+mum._NEXT[0] = 0.0
 t0 = time.monotonic()
 httpcache.get_json = lambda *a, **k: (_ for _ in ()).throw(OSError("HTTP Error 429: Too Many Requests"))
 mum.many(["X1"], 5)
-chk(mum._NEXT[mum.OKX] > t0 + 1.9 and "429" in mum.ERR[mum.OKX], f"hız sınırında bekler, sebep ekrana gider {mum.ERR}")
+chk(mum._NEXT[0] > t0 + 1.9 and "429" in mum.ERR[mum.OKX], f"hız sınırında bekler, sebep ekrana gider {mum.ERR}")
 httpcache.get_json = e0
 mum.many(["X1"], 5)
 chk(mum.ERR[mum.OKX] == "", "düzelince hata silinir")
