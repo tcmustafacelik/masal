@@ -1,4 +1,3 @@
-"use strict";
 const DN_DEF = { on: false, budget: 0, lev: 3, brk: true, vwap: false, fund: false, stop_pct: 50, start: 0, lev_auto: true, slots: 5 }, DN_MIN = 15;
 const dnMin = (lev) => Math.max(DN_MIN, Math.round(DN_MIN * 3 / Math.max(1, +(lev || 3)) * 100) / 100);
 const DN_LV = [1, 2, 3, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
@@ -204,8 +203,8 @@ function dnRadNo(c, side, x) {
         return 'kara listede';
     if (H && H.mode !== 'uyari' && (H.bans || []).some((b) => b?.sym === c))
         return 'haber yasağı';
-    if (P.length >= (s.slots||5))
-        return 'yer yok: ' + (s.slots||5) + ' işlem açık';
+    if (P.length >= 5)
+        return 'yer yok: 5 işlem açık';
     const held = (A?.gspotr?.positions || []).some((g) => g.sym === c) || (A?.strategies?.live?.positions || []).some((g) => String(g.sym || g.inst || '').split('-')[0] === c);
     if (side < 0 && held)
         return 'Spot\'ta elde, kısa açılmaz';
@@ -214,7 +213,7 @@ function dnRadNo(c, side, x) {
     const lev = dnLevFor(s, x.px > 0 ? x.atr / x.px : 0, p?.lev || 0, true, sl);
     if (sl > 0 && dnSl(lev, sl) >= .8 / lev)
         return 'stop, tasfiyeye çok yakın';
-    return p && eq > 0 && Math.floor(Math.min(eq / (s.slots||5), free) * .97 / (lev > DN_HI ? 1 + .0012 * lev : 1) * lev / x.px / p.ct / p.lot + 1e-9) * p.lot < p.min ? 'tutar çok küçük' : '';
+    return p && eq > 0 && Math.floor(Math.min(eq / (s.slots || 5), free) * .97 / (lev > DN_HI ? 1 + .0012 * lev : 1) * lev / x.px / p.ct / p.lot + 1e-9) * p.lot < p.min ? 'tutar çok küçük' : '';
 }
 function dnRadH() {
     const s = dnSet();
@@ -372,7 +371,7 @@ async function dnLevSet(v, go) {
 function dnTopH(ed) {
     const s = dnSet(), r = dnR(), [t, c] = dnSt(), b = dnBusy(r), hold = typeof stopAll === 'function' && stopAll() ? 'Hepsini durdurdun: bu masa da yeni işlem açmaz.' : S?.port?.hold ? (S.port.alkac ? 'Açık işlem sınırı doldu: bu masa da yeni işlem açmaz. Açık işlemler kurallarıyla sürer.' : 'Portföy freni devrede: bu masa da yeni işlem açmaz. Açık işlemler kurallarıyla sürer.') : '';
     const funded = +r?.funded || 0, eq = b ? +r.equity || 0 : 0, pnl = b ? deskNet(DN_M[DNX].net) || +r.pnl || 0 : 0, lim = Math.min(funded * s.stop_pct / 100, funded * 0.95), left = Math.max(0, lim + (+r?.pnl || 0));
-    const hero = typeof deskHero === 'function' ? deskHero('Masa', eq, `<span class="nw1">bütçe ${U(funded, 2)}</span>${b && funded > 0 ? ` · <span class="nw1">bu açılışta ${sgnU(+r?.pnl || 0)}</span>` : ''}`, pnl, funded, left, lim, [['Pozisyon', String((r?.positions || []).length) + '/' + (s.slots||5)], ['İşlem', String(+r?.closed || 0)], ['Kazanma', r?.win_rate == null ? '—' : '%' + r.win_rate], ['Kaldıraç', s.lev_auto ? 'Oto' : s.lev + 'x']], 'toplam') : '';
+    const hero = typeof deskHero === 'function' ? deskHero('Masa', eq, `<span class="nw1">bütçe ${U(funded, 2)}</span>${b && funded > 0 ? ` · <span class="nw1">bu açılışta ${sgnU(+r?.pnl || 0)}</span>` : ''}`, pnl, funded, left, lim, [['Pozisyon', String((r?.positions || []).length) + '/' + (s.slots || 5)], ['İşlem', String(+r?.closed || 0)], ['Kazanma', r?.win_rate == null ? '—' : '%' + r.win_rate], ['Kaldıraç', s.lev_auto ? 'Oto' : s.lev + 'x']], 'toplam') : '';
     let h = `<h2 class="mh">${ic(DNX === 'h' ? 'i-trend' : 'i-flag')}${DN_M[DNX].nm}<span class="hsum"><em class="rbadge">GERÇEK</em>OKX Global</span><em class="kst s-${c}"><i></i>${t}</em></h2><div class="card mdesk lvh">${hero}`;
     if (b && s.on && !r?.dead && +r.funded > 0 && +r.funded < (+s.budget || 0) - 0.5)
         h += `<p class="mnote">${ic('i-info')}Bütçenin ${U(+r.funded, 2)} kadarı geldi; masa bu tutarla çalışıyor. Artırmak için kapatıp yeniden aç.</p>`;
@@ -410,9 +409,9 @@ function dnFormH() {
     <div class="lvt dns">${[30, 50, 70, 100].map(v => `<button type="button" data-dns="${v}" class="${v === d.stop_pct ? 'on' : ''}${v > 50 ? ' hi' : ''}"><b>%${v}</b><small>${v === 50 ? 'varsayılan' : v === 100 ? 'tamamı' : v < 50 ? 'temkinli' : 'gevşek'}</small></button>`).join('')}</div>
     <div class="dnl"><b>Açık pozisyon</b><span>En fazla bu kadar işlem aynı anda açık kalır; teminat buna göre bölünür</span></div>
     <div class="dna" style="justify-content:center;gap:12px">
-      <button type="button" class="btn" data-dnsl="-1" style="min-width:44px;padding:8px 12px">−</button>
-      <b style="font-size:22px;min-width:36px;text-align:center">${d.slots||5}</b>
-      <button type="button" class="btn" data-dnsl="1" style="min-width:44px;padding:8px 12px">+</button>
+      <button type="button" class="btn" data-dnsl="-1" style="min-width:44px;padding:8px 12px">${ic('i-minus') || '−'}</button>
+      <b style="font-size:22px;min-width:36px;text-align:center">${d.slots || 5}</b>
+      <button type="button" class="btn" data-dnsl="1" style="min-width:44px;padding:8px 12px">${ic('i-plus') || '+'}</button>
     </div>
     <p class="dnn">Varsayılan 5. Azaltırsan her işleme daha çok teminat düşer; artırırsan aynı bütçe daha çok coine bölünür.</p>
     <div class="kmb"><button type="button" class="btn" data-dn="save"${DN_BUSY ? ' disabled' : ''}>${ic('i-check')}Kaydet</button><button type="button" class="btn primary" data-dn="go"${DN_BUSY ? ' disabled' : ''}>${ic('i-power')}${st === 'DURDU' ? 'Yeniden aç' : 'Kaydet ve aç'}</button></div>
@@ -526,7 +525,7 @@ function openDnAdd(sym) {
         return;
     }
     const eq = +r.equity || +r.funded || 0, used = (r.positions || []).reduce((a, q) => a + (+q.margin || 0), 0), free = Math.max(0, eq - used);
-    const s = dnSet(), mg = Math.max(0, Math.min(eq / (s.slots||5), free) * 0.97), x = dnExit(p), why = r.dead ? 'masa durdu' : mg < 0.5 ? 'boş teminat yetmiyor' : '';
+    const s = dnSet(), mg = Math.max(0, Math.min(eq / (s.slots || 5), free) * 0.97), x = dnExit(p), why = r.dead ? 'masa durdu' : mg < 0.5 ? 'boş teminat yetmiyor' : '';
     const q = document.getElementById('qsh');
     q.dataset.n = '';
     qHead('i-layers', 'Vazgeç');
@@ -578,7 +577,7 @@ function openDnOpen(sym, side0) {
       <div class="xinfo">
         <div>${ic('i-chart')}<span>Fiyat</span><b>${px ? dnPf(px) + ' USDT' : '—'}${px && pxTL(px) ? ' · ' + pxTL(px) : ''}</b></div>
         <div>${ic('i-layers')}<span>Kaldıraç</span><b>${lv}x · izole${s.lev_auto ? ' · otomatik' : ''}</b></div>
-        <div>${ic('i-wallet')}<span>Pay</span><b>≈ ${U(eq / (s.slots||5), 2)}${usdTL(eq / (s.slots||5)) ? ' · ' + usdTL(eq / (s.slots||5)) : ''}</b></div>
+        <div>${ic('i-wallet')}<span>Pay</span><b>≈ ${U(eq / (s.slots || 5), 2)}${usdTL(eq / (s.slots || 5)) ? ' · ' + usdTL(eq / (s.slots || 5)) : ''}</b></div>
         <div>${ic('i-stop')}<span>Zarar durdur</span><b>${px ? dnPf(aStop) : '—'}</b></div>
         <div>${ic('i-target')}<span>Kâr al</span><b>${px ? dnPf(aTp) : '—'}</b></div>
       </div>
@@ -624,7 +623,7 @@ async function dnSave(open) {
         toast('Bütçe çok yüksek');
         return;
     }
-    const v = { budget: b, lev: d.lev, lev_auto: !!d.lev_auto, stop_pct: d.stop_pct, brk: !!d.brk, vwap: !!d.vwap, fund: !!d.fund, slots: Math.max(1, Math.min(20, +(d.slots||5))), ...(open ? { on: true, start: Date.now() } : { on: false }) };
+    const v = { budget: b, lev: d.lev, lev_auto: !!d.lev_auto, stop_pct: d.stop_pct, brk: !!d.brk, vwap: !!d.vwap, fund: !!d.fund, slots: Math.max(1, Math.min(20, +(d.slots || 5))), ...(open ? { on: true, start: Date.now() } : { on: false }) };
     const me = DN_M[DNX];
     DN_BUSY = true;
     dnDraw();
@@ -690,8 +689,8 @@ function dnBind() {
         else if (!DN_D)
             return;
         else if (dn === 'def') {
-            const { lev, lev_auto, stop_pct, brk, vwap, fund } = DN_DEF;
-            DN_D = { lev, lev_auto, stop_pct, brk, vwap, fund };
+            const { lev, lev_auto, stop_pct, brk, vwap, fund, slots } = DN_DEF;
+            DN_D = { lev, lev_auto, stop_pct, brk, vwap, fund, slots };
             dnDraw();
         }
         else if (dnr) {
@@ -706,6 +705,10 @@ function dnBind() {
         }
         else if (dns) {
             DN_D.stop_pct = +dns;
+            dnDraw();
+        }
+        else if (dnsl) {
+            DN_D.slots = Math.max(1, Math.min(20, (+DN_D.slots || 5) + +dnsl));
             dnDraw();
         }
     });
