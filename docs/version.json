@@ -1,10 +1,17 @@
 {
-  "version": "1.237.4",
+  "version": "1.237.5",
   "date": "2027-01-01",
   "notes": [
-    "Ayarlar formu masa çalışırken de görünür. Açık pozisyon sayısı − / + ile değiştirilebilir, Kaydet hemen uygular."
+    "Karar sayacı dk:sn.salise gösterir. Canlı kart daha sık yenilenir. Ücret ajanı eklendi (al-kaç etkilenmez)."
   ],
   "history": [
+    {
+      "version": "1.237.5",
+      "date": "2027-01-01",
+      "notes": [
+        "Karar sayacı dk:sn.salise gösterir. Canlı kart daha sık yenilenir. Ücret ajanı eklendi (al-kaç etkilenmez)."
+      ]
+    },
     {
       "version": "1.237.4",
       "date": "2027-01-01",

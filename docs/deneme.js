@@ -1,5 +1,5 @@
 "use strict";
-const DN_DEF = { on: false, budget: 0, lev: 3, brk: true, vwap: false, fund: false, stop_pct: 50, start: 0, lev_auto: true, slots: 5 }, DN_MIN = 15;
+const DN_DEF = { on: false, budget: 0, lev: 3, brk: true, vwap: false, fund: false, stop_pct: 50, start: 0, lev_auto: true, slots: 5, fee_ok: true }, DN_MIN = 15;
 const dnMin = (lev) => Math.max(DN_MIN, Math.round(DN_MIN * 3 / Math.max(1, +(lev || 3)) * 100) / 100);
 const DN_LV = [1, 2, 3, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
 const DN_RULE = [
@@ -53,13 +53,13 @@ function dnView(v) {
     dnDraw();
     dnCandles();
     dnRadar();
-    DN_T = setInterval(() => { dnCandles(); dnRadar(); }, 2500);
+    DN_T = setInterval(() => { dnCandles(); dnRadar(); }, 500);
 }
 function dnDirty() {
     if (!DN_D)
         return false;
     const s = dnSet();
-    return ['lev', 'stop_pct', 'brk', 'vwap', 'fund', 'lev_auto', 'slots'].some(k => DN_D[k] !== s[k]) || dnAmt() !== (+s.budget || 0);
+    return ['lev', 'stop_pct', 'brk', 'vwap', 'fund', 'lev_auto', 'slots', 'fee_ok'].some(k => DN_D[k] !== s[k]) || dnAmt() !== (+s.budget || 0);
 }
 const dnAmt = () => Math.max(0, Math.round((parseFloat(String(DN_B).replace(',', '.')) || 0) * 100) / 100);
 function dnDraw() {
@@ -76,7 +76,7 @@ function dnDraw() {
     const ed = dnEdit();
     if (!DN_D) {
         const s = dnSet();
-        DN_D = { lev: s.lev, stop_pct: s.stop_pct, brk: s.brk, vwap: s.vwap, fund: s.fund, lev_auto: s.lev_auto, slots: s.slots || 5 };
+        DN_D = { lev: s.lev, stop_pct: s.stop_pct, brk: s.brk, vwap: s.vwap, fund: s.fund, lev_auto: s.lev_auto, slots: s.slots || 5, fee_ok: s.fee_ok !== false };
         DN_B = +s.budget > 0 ? String(s.budget).replace('.', ',') : '';
     }
     morph(box, dnTopH(ed));
@@ -127,7 +127,7 @@ async function dnCandles() {
     if (!DN_ON || document.hidden || !pw)
         return;
     const P = dnR()?.positions || [], c = (P.find(x => x.sym === DN_C) || P[0])?.sym || DN_M[DNX].base;
-    if (DN_K.busy === c || (DN_K.c === c && Date.now() - DN_K.t < 10000))
+    if (DN_K.busy === c || (DN_K.c === c && Date.now() - DN_K.t < 2000))
         return;
     DN_K.busy = c;
     let rows = [];
@@ -408,6 +408,10 @@ function dnFormH() {
     ${dnRiskH()}
     <div class="dnl"><b>Zarar sınırı</b><span>Bütçenin bu kadarı gidince masa durur, kalan para geri döner</span></div>
     <div class="lvt dns">${[30, 50, 70, 100].map(v => `<button type="button" data-dns="${v}" class="${v === d.stop_pct ? 'on' : ''}${v > 50 ? ' hi' : ''}"><b>%${v}</b><small>${v === 50 ? 'varsayılan' : v === 100 ? 'tamamı' : v < 50 ? 'temkinli' : 'gevşek'}</small></button>`).join('')}</div>
+    <div class="dnl"><b>Ücret ajanı</b><span>Hareket ücretten küçükse yeni giriş yok; açık pozisyon ve al-kaç etkilenmez</span></div>
+    <div class="dna" style="justify-content:center">
+      <button type="button" class="btn${d.fee_ok !== false ? ' on' : ''}" data-dn="fee">${d.fee_ok !== false ? 'Açık' : 'Kapalı'}</button>
+    </div>
     <div class="dnl"><b>Açık pozisyon</b><span>En fazla bu kadar işlem aynı anda açık kalır; teminat buna göre bölünür</span></div>
     <div class="dna" style="justify-content:center;gap:12px">
       <button type="button" class="btn" data-dnsl="-1" style="min-width:44px;padding:8px 12px">${ic('i-minus') || '−'}</button>
@@ -624,7 +628,7 @@ async function dnSave(open) {
         toast('Bütçe çok yüksek');
         return;
     }
-    const v = { budget: b, lev: d.lev, lev_auto: !!d.lev_auto, stop_pct: d.stop_pct, brk: !!d.brk, vwap: !!d.vwap, fund: !!d.fund, slots: Math.max(1, Math.min(20, +(d.slots || 5))), ...(open ? { on: true, start: Date.now() } : { on: false }) };
+    const v = { budget: b, lev: d.lev, lev_auto: !!d.lev_auto, stop_pct: d.stop_pct, brk: !!d.brk, vwap: !!d.vwap, fund: !!d.fund, slots: Math.max(1, Math.min(20, +(d.slots || 5))), fee_ok: d.fee_ok !== false, ...(open ? { on: true, start: Date.now() } : { on: false }) };
     const me = DN_M[DNX];
     DN_BUSY = true;
     dnDraw();
@@ -690,8 +694,8 @@ function dnBind() {
         else if (!DN_D)
             return;
         else if (dn === 'def') {
-            const { lev, lev_auto, stop_pct, brk, vwap, fund, slots } = DN_DEF;
-            DN_D = { lev, lev_auto, stop_pct, brk, vwap, fund, slots };
+            const { lev, lev_auto, stop_pct, brk, vwap, fund, slots, fee_ok } = DN_DEF;
+            DN_D = { lev, lev_auto, stop_pct, brk, vwap, fund, slots, fee_ok };
             dnDraw();
         }
         else if (dnr) {
@@ -710,6 +714,10 @@ function dnBind() {
         }
         else if (dnsl) {
             DN_D.slots = Math.max(1, Math.min(20, (+DN_D.slots || 5) + +dnsl));
+            dnDraw();
+        }
+        else if (dn === 'fee') {
+            DN_D.fee_ok = DN_D.fee_ok === false;
             dnDraw();
         }
     });
