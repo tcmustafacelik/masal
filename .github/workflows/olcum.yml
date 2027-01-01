@@ -2,6 +2,10 @@ name: Kural ölçümü
 # Elle çalıştırılır; yalnız herkese açık OKX fiyatlarını okur. Anahtar yok, emir yok, depoya yazmaz. Betik: tools/genis_olc.py
 on:
   workflow_dispatch:
+    inputs:
+      gun:
+        description: Kaç gün
+        default: "180"
 permissions:
   contents: read
 concurrency:
@@ -23,7 +27,7 @@ jobs:
   parca:
     needs: liste
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -34,4 +38,5 @@ jobs:
       - env:
           LISTE: ${{ needs.liste.outputs.l }}
           P: ${{ matrix.p }}
-        run: python3 -u tools/genis_olc.py parca --parca "$P/12"
+          GUN: ${{ inputs.gun }}
+        run: python3 -u tools/genis_olc.py parca --parca "$P/12" --gun "$GUN"

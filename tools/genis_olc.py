@@ -5,24 +5,39 @@ kullanmaz. GitHub'da `olcum.yml` ile parça parça çalışır (elle başlatıl�
   LISTE='…' python3 tools/genis_olc.py parca --parca 0/12  → indirir, bütün seçenekleri hesaplar, işlemleri sıkıştırılmış satırlarla yazar
   python3 tools/genis_olc.py birlestir günlük1.txt …       → tablo
 
+Seçim ölçüsü (sonuç görülmeden yazıldı, 1 Ocak 2027; Mustafa: "çok fark yoksa 5 dk, 15 daha iyiyse 15" ve "şu anki sistem bana günlük
+kazandırıyor, ona göre ayarla"): temel bugünkü düzendir (15 dk + masanın listesi; Spot / Global: 1 saat). "5 dk · 24 saat" (Spot / Global:
+"5 dk · 16 saat") ve geniş listede otomatik giriş ayrı ayrı ve birlikte ölçülür; her biri ancak ay_ort%'da temelden 10 puandan fazla kötü
+değilse açık gelir. ay_ort%: tam bütçeyle başlayan ayrı 30 günlerin ortalama sonucu (önce 60 gün; iki ay
+çeliştiği ve işlem az olduğu için aynı ölçüyle 180 güne uzatıldı, iki sonuç da DEVIR.md'de). Aynı anda sinyal gelirse masanın kendi listesi önce girer.
+Son hâli (12:59, "Tek sistem olacak ayrı gayrı yok"): süre ve liste bütün masalarda tektir; karar dört masanın (Atılım, Hisse, Spot, Global)
+eşit ağırlıklı ortalamasıyla bir kez verilir. Bugün çalışan tek masa Atılım olduğundan onun tek başına 10 puandan fazla kötüleşmesi de engeldir.
+
 Vadeli masalar (k kripto, h hisse): kural botla aynı (deneme.calc / signals kırılım, lad_* kademeler, lev_for otomatik kaldıraç, Al-kaç sl ve süre),
 çıkış 1 dk mumla. Spot masaları (g): yalnız alış, saatlik kuralın tanımı, çıkış 5 dk mumla. Aynı mumda stop ve kâr birlikte değerse STOP sayılır.
 Maliyet tek yön: vadeli %0,05 ücret + %0,01 kayma (masanın listesi) / %0,03 (geniş liste); spot %0,15. Fonlama yok; semboller bugünün hacmiyle
 seçildiğinden sonuç gerçekte biraz daha kötüdür. Seçenekler önceden yazılıdır: en iyisini aramak için çoğaltma."""
-import argparse, base64, collections, json, math, os, re, statistics as st, sys, time, urllib.request, zlib
+import argparse, base64, collections, json, math, os, re, statistics as st, sys, threading, time, urllib.request, zlib
+from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from bot import alkac, config, deneme as T, deneme_h as TH, genis as W, kaldirac_gercek as K
 
 FEE, SLIP_OWN, SLIP_GEN, COST_G = .0005, .0001, .0003, .0015
 GUN = 60
 #: (ad, mum dk, kanal mumu, hacim katı)
-SEC = [("15 dk (bugünkü)", 15, 96, 6.0), ("5 dk · 24 saat", 5, 288, 6.0), ("5 dk · 8 saat", 5, 96, 6.0), ("3 dk · 24 saat", 3, 480, 6.0),
-       ("3 dk · 4,8 saat", 3, 96, 6.0), ("1 dk · 24 saat", 1, 1440, 6.0), ("1 dk · 1,6 saat", 1, 96, 6.0)]
+SEC = [("15 dk (bugünkü)", 15, 96, 6.0), ("5 dk · 24 saat", 5, 288, 6.0)]
 SEC_G = [("1 saat (bugünkü)", 60, 16, 1.3), ("15 dk · 16 saat", 15, 64, 1.3), ("5 dk · 16 saat", 5, 192, 1.3)]
+
+
+_KAPI, _SIRA = threading.Lock(), [0.0]
 
 
 def raw(path):
     for k in range(7):
+        with _KAPI:
+            t = max(time.monotonic(), _SIRA[0])
+            _SIRA[0] = t + .115  # OKX sınırı: 2 sn'de 20 istek
+        time.sleep(max(0, t - time.monotonic()))
         try:
             d = json.loads(urllib.request.urlopen(urllib.request.Request("https://www.okx.com/api/v5/" + path, headers={"User-Agent": "masal/1.0"}), timeout=15).read())
             if d.get("code") == "0":
@@ -51,18 +66,25 @@ def liste():
 
 
 def indir(inst, bar, dk, gun):
-    R, end = {}, int(time.time() * 1000) // 3_600_000 * 3_600_000
-    after = end
-    while after > end - gun * 86_400_000:
-        t0 = time.time()
+    """Mumlar 4 kola bölünüp aynı anda iner (hız tek kapıdan)."""
+    end = int(time.time() * 1000) // 3_600_000 * 3_600_000
+    b = gun * 86_400_000 // 4
+    with ThreadPoolExecutor(4) as p:
+        L = list(p.map(lambda i: _dilim(inst, bar, end - i * b, end - (i + 1) * b), range(4)))
+    R = {t: x for d in L for t, x in d.items()}
+    return [[t, *R[t]] for t in sorted(R)]
+
+
+def _dilim(inst, bar, after, alt):
+    R = {}
+    while after > alt:
         d = raw(f"market/history-candles?instId={inst}&bar={bar}&limit=300&after={after}")
         if not d:
             break
         for r in d:
             R[int(r[0])] = [float(x) for x in (r[2], r[3], r[4], r[7] or 0)]
         after = int(d[-1][0])
-        time.sleep(max(0, .13 - time.time() + t0))  # OKX sınırı: 2 sn'de 20 istek
-    return [[t, *R[t]] for t in sorted(R)]
+    return R
 
 
 def topla(k, dk, alt):
@@ -122,11 +144,11 @@ def islem(k, i, s, e, lev, sl, hold, cost):
     return None
 
 
-def masa(S, tek=.2, yer=5):
+def masa(S, tek=.2, yer=5, own={}, giren=None):
     """Masanın yerleri dolana kadar sırayla girilir; her işlem o anki kasanın tek payı. Dönen: (sonuç, en büyük düşüş, giriş, 10 günde bir başlayan
     çalışmaların günlük ortalama değişimi: kasa bitince ortalama bozulmasın diye sabit paylı hesap)."""
     eq, pk, dd, acik, n, sab, ilk, son = 1.0, 1.0, 0.0, [], 0, 0.0, None, 0
-    for t0, t1, c, r in sorted(S):
+    for t0, _, c, t1, r, *_ in sorted((x[0], 1 - own.get(x[2], 1), x[2], x[1], x[3]) for x in S):
         ilk, son = t0 if ilk is None else ilk, max(son, t1)
         for x in sorted(y for y in acik if y[0] <= t0):
             eq += x[2]
@@ -137,6 +159,8 @@ def masa(S, tek=.2, yer=5):
         acik.append((t1, c, max(eq, 0) * tek * .97 * max(r, -1)))
         sab += tek * .97 * max(r, -1)
         n += 1
+        if giren is not None:
+            giren.append((t0, c))
     for x in sorted(acik):
         eq += x[2]
         pk, dd = max(pk, eq), max(dd, 1 - eq / max(pk, eq))
@@ -200,24 +224,30 @@ def birlestir(a):
                 L = json.loads(m[1])
     X = [x for n in B for x in json.loads(zlib.decompress(base64.b64decode("".join(B[n][i] for i in sorted(B[n])))))]
     print(f"{len(B)} parça, {len(X)} işlem, {len(L)} sembol")
+    OWN = {i: x[2] for i, x in enumerate(L)}
     out = []
     for tur in "khg":
         for v, sec in enumerate(SEC_G if tur == "g" else SEC):
-            for lad, kim in (("bugünkü liste", {1}), ("geniş liste", {0, 1})):
-                for z in ((0,) if tur == "g" else (0, 1)):
-                    if tur == "g" and kim == {0, 1}:
-                        continue
-                    S = [x for x in X if x[1] == v and x[2] == z and L[x[0]][0] == tur and L[x[0]][2] in kim]
+            sira = [i for i, x in enumerate(L) if x[0] == tur]  # masanın listesi, sonra hacim sırasıyla ekler
+            for boy in ((60,) if tur == "g" else (sum(L[i][2] for i in sira), 20, 30, 45, 60)):
+                for z in ((0,) if tur == "g" or v and boy not in (9, 12, 60) else (0, 1)):
+                    lad, kim = f"{min(boy, len(sira))} sembol", set(sira[:boy])
+                    S = [x for x in X if x[1] == v and x[2] == z and x[0] in kim]
                     if len(S) < 10:
                         continue
                     r, gun = [x[5] / 1e5 for x in S], a.gun
                     mid = sorted(x[3] for x in S)[len(S) // 2]
                     h1, h2 = [x[5] / 1e3 for x in S if x[3] < mid], [x[5] / 1e3 for x in S if x[3] >= mid]
-                    m = masa([(x[3], x[3] + x[4], x[0], x[5] / 1e5) for x in S], *((.12, 3) if tur == "g" else (.2, 5)))
-                    lev = st.mean(x[7] for x in S)
+                    m = masa([(x[3], x[3] + x[4], x[0], x[5] / 1e5) for x in S], *((.12, 3) if tur == "g" else (.2, 5)), own=OWN)
+                    lev, gir = st.mean(x[7] for x in S), []
+                    masa([(x[3], x[3] + x[4], x[0], x[5] / 1e5) for x in S], *((.12, 3) if tur == "g" else (.2, 5)), own=OWN, giren=gir)
+                    son = max(x[3] + x[4] for x in X if L[x[0]][0] == tur)  # ayrı 30 günler: her biri tam bütçeyle baştan başlar
+                    D30 = [[x for x in S if son - g1 * 1440 <= x[3] < son - g0 * 1440] for g0, g1 in [(g, g + 30) for g in range(a.gun - 30, -1, -30)]]
+                    son3 = [round(masa([(x[3], x[3] + x[4], x[0], x[5] / 1e5) for x in S if x[3] >= son - g1 * 1440], *((.12, 3) if tur == "g" else (.2, 5)), own=OWN)[0] * 100, 1) for g1 in (7, 14, 21)]
+                    m30 = [masa([(x[3], x[3] + x[4], x[0], x[5] / 1e5) for x in d], *((.12, 3) if tur == "g" else (.2, 5)), own=OWN) for d in D30]
                     row = {"tur": tur, "kural": sec[0], "liste": lad, "kaldirac": "oto" if z == 0 else "10x", "sinyal_gun": round(len(S) / gun, 1), "giris_gun": round(m[2] / gun, 1), "islem_ort%": round(st.mean(r) * 100, 2),
                            "hata": round(st.stdev(r) / math.sqrt(len(r)) * 100, 2), "kazanan%": round(sum(y > 0 for y in r) / len(r) * 100), "kademe1%": round(sum(x[6] >= 1 for x in S) / len(S) * 100),
-                           "yari1": round(st.mean(h1), 2), "yari2": round(st.mean(h2), 2), "masa%": round(m[0] * 100, 1), "dusus%": round(m[1] * 100), "gunluk%": round(m[3] * 100, 2), "sure_dk": round(st.median(x[4] for x in S)), "ort_lev": round(lev)}
+                           "aylar%": [round(x[0] * 100) for x in m30], "ay_ort%": round(st.mean(x[0] for x in m30) * 100, 1), "ay_giris": [x[2] for x in m30], "son7_14_21%": son3, "kendi_giris": sum(OWN[c] for _, c in gir), "yari1": round(st.mean(h1), 2), "yari2": round(st.mean(h2), 2), "masa%": round(m[0] * 100, 1), "dusus%": round(m[1] * 100), "gunluk%": round(m[3] * 100, 2), "sure_dk": round(st.median(x[4] for x in S)), "ort_lev": round(lev)}
                     out.append(row)
                     print(" | ".join(f"{y}" for y in row.values()), flush=True)
     if a.out:
