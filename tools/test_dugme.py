@@ -35,6 +35,7 @@ h.g.__K.length=0;h.run("__o('BTC',1)");ok(!h.g.__K.length,'pencere açmak istek 
 // yakın olan üstte, yüzde ve "az kaldı" doğru
 h.run("showView('fut');DN_RD.v.DOGE={vr:5.5,up:.001,dn:.05,vw:0,turn:0,px:100,atr:.2};DN_RD.v.SOL={vr:0,up:.03,dn:.05,vw:0,turn:0,px:100,atr:.2};DN_RD.v.CL={vr:6.5,up:-.001,dn:.05,vw:0,turn:0,px:100,atr:.2}");
 const t=h.run('dnRadH()'),ad=[...t.matchAll(/<div><b>([^<]+)</g)].map(x=>x[1]);ok(ad[0]==='Petrol (CL)'&&ad[1]==='DOGE'&&ad[ad.length-1]==='SOL','sıra: '+ad.join());ok(t.includes('%100')&&t.includes('şart tamam')&&t.includes('az kaldı')&&t.includes('2 yakın'),'yakınlık yazıları');
+h.run("S.denr.funded=0");ok(!h.run('dnRadH()').includes('data-dnopen')&&h.run('dnRadH()').includes('henüz para yok'),'parasız masada düğme yerine sebep');h.run("S.denr.funded=25;S.settings.paused=true;orig=J(S.settings)");ok(h.run("msState('global')[0]")==='BEKLEMEDE'&&h.run("msGates('global')[0][1]")===false,'Spot beklemedeyken Global de beklemede görünür');h.run("S.settings.paused=false;orig=J(S.settings)");ok(h.run("msState('global')[0]")==='ÇALIŞIYOR','Global çalışıyor');
 // 1.236.0 geniş liste: radarda görünür, elle açılır; bot açar denmez
 h.run("S.denr.wide=[['PEPE',20,10,.1,.1],['SUI',10,1,.1,.1],['BTC',5,1,1,1]];for(const c of ['PEPE','SUI'])DN_RD.v[c]={vr:c==='SUI'?9:.5,up:c==='SUI'?-.001:.02,dn:.05,vw:0,turn:0,px:1,atr:.002};S.denr.equity=1e4");
 ok(h.run("dnSyms('k').join()")==='BTC,ETH,SOL,HYPE,XRP,ZEC,DOGE,CL,BZ,PEPE,SUI','semboller '+h.run("dnSyms('k').join()"));

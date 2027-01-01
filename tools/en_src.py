@@ -3628,6 +3628,8 @@ for _s, _v in (
     ('Fiyat günün hacimli ortalamasını geçince de girer; işlem sayısı artar', 'Also enters when the price crosses the daily VWAP; more trades'),
     ('ters pozisyon var', 'opposite position open'),
     ('Geniş listeden: kaldıraç en çok 20×, açtıktan sonra bot yönetir.', 'From the wide list: leverage is at most 20×, and the bot manages it once open.'),
+    ('Masada henüz para yok: bütçe gelince UZUN ve KISA burada görünür.', 'No money in this desk yet: LONG and SHORT appear here once the budget arrives.'),
+    ('Spot masası kapalıyken Global de yeni alım yapmaz; satışlar sürer', 'Global does not buy while the Spot desk is off; sells continue'),
     ('bot açmaz, elle açabilirsin', 'the bot will not open it, you can'),
     ('İşaretli 9 coinde bot kendisi de işlem açar. Öbürlerini yalnız sen açarsın; stop, hedef ve kademeyi yine bot yönetir.', 'The bot also opens trades itself in the 9 marked coins. Only you open the others; the bot still manages stop, target and steps.'),
     ('İşaretli 12 hissede bot kendisi de işlem açar. Öbürlerini yalnız sen açarsın; stop, hedef ve kademeyi yine bot yönetir.', 'The bot also opens trades itself in the 12 marked stocks. Only you open the others; the bot still manages stop, target and steps.'),

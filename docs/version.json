@@ -1,12 +1,19 @@
 {
-  "version": "1.236.0",
+  "version": "1.236.1",
   "date": "2027-01-01",
   "notes": [
-    "Atılım ve Hisse radarında çok daha fazla coin ve hisse: sinyale yakınlığı görünür, UZUN / KISA ile elle açılır. Bot bunlarda kendiliğinden işlem açmaz",
-    "Elle açılan yeni coinde stop, hedef ve kademeyi bot yönetir; kaldıraç en çok 20×",
-    "Spot ve Global radarı izlenen bütün coinleri gösterir"
+    "Spot masası kapalıyken Global de alım yapmaz: Global ekranı artık bunu yazıyor",
+    "Masada para yokken radarda UZUN / KISA yerine sebebi yazar"
   ],
   "history": [
+    {
+      "version": "1.236.1",
+      "date": "2027-01-01",
+      "notes": [
+        "Spot masası kapalıyken Global de alım yapmaz: Global ekranı artık bunu yazıyor",
+        "Masada para yokken radarda UZUN / KISA yerine sebebi yazar"
+      ]
+    },
     {
       "version": "1.236.0",
       "date": "2027-01-01",
@@ -111,13 +118,6 @@
       "date": "2026-12-31",
       "notes": [
         "Hisse masası Atılım'ın aynısı oldu (otomatik kaldıraç, 3 kademeli kâr); eski Futures sistemi kalktı"
-      ]
-    },
-    {
-      "version": "1.227.0",
-      "date": "2026-12-31",
-      "notes": [
-        "Bugün saat saat ve işlem kartı Atılım ile Simya'yı da sayar; kapanan işlemin sebebi net yazılır (iz süren stop, zarar durdur, hedef); Simya'nın durumu her ekranda aynı"
       ]
     }
   ]

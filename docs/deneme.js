@@ -217,14 +217,14 @@ function dnRadH() {
     const s = dnSet();
     if (!s.brk && !s.vwap)
         return '';
-    const P = dnR()?.positions || [], can = s.brk || s.fund, L = dnSyms().filter(c => DN_RD.v[c]).map(c => {
+    const P = dnR()?.positions || [], can = s.brk || s.fund, para = +dnR()?.funded > 0, L = dnSyms().filter(c => DN_RD.v[c]).map(c => {
         const x = DN_RD.v[c], r = dnRadRow(x, s), op = P.find(p => p.sym === c), both = op ? '' : dnRadNo(c, 1, x), kn = op ? '' : dnRadNo(c, -1, x), no = both || (r[4] < 0 ? kn : ''), pr = r[3] ? 1 : Math.min(.99, r[0]);
         const lv = op ? op.lev : s.lev_auto && dnSp(c)?.lev ? dnCoinLev(c, x) : 0;
         const own = dnOwn(c);
         return { ad: escH(DN_CN[c] || c), ek: (lv ? lv + '×' : '') + (own && dnWide().length ? ic('i-spark') : ''), pr, st: op ? 'open' : both ? 'no' : rdSt(r[3], pr), say: no || (r[3] ? own ? 'mum kapanışı bekleniyor' : 'bot açmaz, elle açabilirsin' : `${r[1]} · hacim ${r[2]}`),
-            btn: op || both ? '' : (kn ? [1] : [1, -1]).map(d => `<button type="button" class="ladd" data-dnopen="${escH(c)}" data-sd="${d}">${d > 0 ? 'UZUN' : 'KISA'}</button>`).join('') };
+            btn: op || both || !para ? '' : (kn ? [1] : [1, -1]).map(d => `<button type="button" class="ladd" data-dnopen="${escH(c)}" data-sd="${d}">${d > 0 ? 'UZUN' : 'KISA'}</button>`).join('') };
     }).sort((a, b) => b.pr - a.pr);
-    return rdCard(DNX, L, Math.max(1, Math.ceil((9e5 - Date.now() % 9e5) / 6e4)), DN_RD.t && !DN_RD.busy ? `<div class="empty">${ic('i-target')}<div>Fiyatlar alınamadı</div></div>` : skRows(4), `<p class="dnn">Yüzde, sinyale yakınlıktır: fiyatın kırılıma uzaklığı ve hacim; yeni mumda hacim düşük başlar. Bot 15 dakikada bir, mum kapanınca karar verir; çıkış anlık fiyatladır. UZUN ya da KISA önce onay penceresini açar.</p>${dnWide().length ? `<p class="dnn">${ic('i-spark')}<span>İşaretli ${DN_M[DNX].coins.length} ${DNX === 'h' ? 'hissede' : 'coinde'} bot kendisi de işlem açar. Öbürlerini yalnız sen açarsın; stop, hedef ve kademeyi yine bot yönetir.</span></p>` : ''}
+    return rdCard(DNX, L, Math.max(1, Math.ceil((9e5 - Date.now() % 9e5) / 6e4)), DN_RD.t && !DN_RD.busy ? `<div class="empty">${ic('i-target')}<div>Fiyatlar alınamadı</div></div>` : skRows(4), `${para ? '' : `<p class="mnote">${ic('i-wallet')}Masada henüz para yok: bütçe gelince UZUN ve KISA burada görünür.</p>`}<p class="dnn">Yüzde, sinyale yakınlıktır: fiyatın kırılıma uzaklığı ve hacim; yeni mumda hacim düşük başlar. Bot 15 dakikada bir, mum kapanınca karar verir; çıkış anlık fiyatladır. UZUN ya da KISA önce onay penceresini açar.</p>${dnWide().length ? `<p class="dnn">${ic('i-spark')}<span>İşaretli ${DN_M[DNX].coins.length} ${DNX === 'h' ? 'hissede' : 'coinde'} bot kendisi de işlem açar. Öbürlerini yalnız sen açarsın; stop, hedef ve kademeyi yine bot yönetir.</span></p>` : ''}
     ${s.vwap && !can ? '' : `<div class="dnvw"><span><b>${s.vwap ? 'VWAP açık' : 'VWAP kapalı'}</b><small>${s.vwap ? 'Fiyat günün hacimli ortalamasını geçince de girer; işlem sayısı artar' : 'Açılırsa fiyat günün hacimli ortalamasını geçince de girer; geçmişte kırılımdan daha çok kaybettirdi'}</small></span><button type="button" class="btn${DN_VARM ? ' kwarn' : ''}" data-dn="vwap"${DN_BUSY ? ' disabled' : ''}>${DN_VARM ? 'Onayla' : s.vwap ? 'VWAP\'ı kapat' : 'VWAP\'ı aç'}</button></div>`}`);
 }
 const DN_RW = {};

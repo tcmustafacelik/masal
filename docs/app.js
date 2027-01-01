@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.236.0';
+const APP_VERSION = '1.236.1';
 let S = null, sel = 'live';
 function localStore(k, v) { try {
     if (v === undefined)
@@ -1460,7 +1460,7 @@ function deskShort(k) {
     }
     if (k === 'spot' && x?.halted || k === 'global' && s.gspotr?.halt)
         return 'durdu';
-    if (k === 'spot' && x?.paused)
+    if (k === 'spot' && x?.paused || k === 'global' && kmSt().paused)
         return 'beklemede';
     if (allWhy())
         return 'alım durduruldu';

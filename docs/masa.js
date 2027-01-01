@@ -49,7 +49,7 @@ function msOpenH(k) {
 }
 function msGates(k) {
     const o = [], A = S || {}, st = kmSt(), H = A.haber || {}, dn = k === 'atilim' || k === 'ahis', nd = dn ? akK(k) : 'k', D = dn ? dnR(nd) : null, G = msG(), x = msX(), M = mmR();
-    o.push(['Masa', msOn(k) && !(k === 'spot' && x?.paused) && !(dn && D?.dead) && !(k === 'simya' && M?.dead), k === 'spot' && x?.paused ? 'Beklemede: yeni alım yapmaz, satışlar sürer' : !msOn(k) ? 'Kapalı' : dn && D?.dead || k === 'simya' && M?.dead ? 'Durdu: ' + escH(String((dn ? D : M).dead)) : 'Açık']);
+    o.push(['Masa', msOn(k) && !(k === 'spot' && x?.paused) && !(k === 'global' && st.paused) && !(dn && D?.dead) && !(k === 'simya' && M?.dead), k === 'spot' && x?.paused ? 'Beklemede: yeni alım yapmaz, satışlar sürer' : k === 'global' && st.paused && msOn(k) ? 'Spot masası kapalıyken Global de yeni alım yapmaz; satışlar sürer' : !msOn(k) ? 'Kapalı' : dn && D?.dead || k === 'simya' && M?.dead ? 'Durdu: ' + escH(String((dn ? D : M).dead)) : 'Açık']);
     const all = allWhy();
     o.push(['Ortak sınırlar', !all, all ? escH(all) : 'Bütün masaların günlük, haftalık ve açık işlem sınırına uzak']);
     if (k === 'spot') {

@@ -1,4 +1,4 @@
-const APP_VERSION='1.236.0';
+const APP_VERSION='1.236.1';
 let S: Summary = null,sel = 'live' as StrategyKey;
 
 function localStore(k: string, v?: string): string | null {try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
@@ -811,7 +811,8 @@ function deskLack(k: DeskK): [string,string,string]|null{const s: any=S||{},no=(
 /** Masanın kısa durumu ('' = çalışıyor); sekme ve Özet kutusu aynı sözü yazar. Sıra: tam duruş → bütün masaları durduran fren → günlük sınır → test kapısı → para */
 function deskShort(k: DeskK): string{const s: any=S||{},x=s.strategies?.live;
   if(k==='atilim'||k==='ahis'){const d=dnSt(k==='ahis'?'h':'k')[0];return d==='ÇALIŞIYOR'?(allWhy()?'alım durduruldu':k==='ahis'&&hsShut()?'borsa kapalı':''):d==='PARA BEKLİYOR'?'para bekliyor':d.toLocaleLowerCase('tr')}
-  if(k==='spot'&&x?.halted||k==='global'&&s.gspotr?.halt)return 'durdu';if(k==='spot'&&x?.paused)return 'beklemede';
+  if(k==='spot'&&x?.halted||k==='global'&&s.gspotr?.halt)return 'durdu';if(k==='spot'&&x?.paused||k==='global'&&kmSt().paused)return 'beklemede'; // bot: gspot.step can — Spot beklemedeyken Global de almaz
+ 
   if(allWhy())return 'alım durduruldu';if(k==='spot'&&x?.blocked_today&&!spotEmpty(x))return 'bugün durdu';
   return deskLack(k)?.[0]||''}
 const spotLow=(x: any): boolean=>!!x&&!x.locked&&!!x.armed&&!(x.positions||[]).length&&(+x.cash||0)<50;
