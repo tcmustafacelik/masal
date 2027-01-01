@@ -360,7 +360,7 @@ function openDnAdd(sym: string) {
   const r = dnR(), p: any = (r?.positions || []).find((x: any) => x.sym === sym);
   if (!p) {toast(`${sym} bu masada açık değil; ekleme yalnız açık pozisyona yapılır`); return}
   const eq = +r.equity || +r.funded || 0, used = (r.positions || []).reduce((a: number, q: any) => a + (+q.margin || 0), 0), free = Math.max(0, eq - used);
-  const mg = Math.max(0, Math.min(eq / (s.slots||5), free) * 0.97), x = dnExit(p), why = r.dead ? 'masa durdu' : mg < 0.5 ? 'boş teminat yetmiyor' : '';
+  const s = dnSet(), mg = Math.max(0, Math.min(eq / (s.slots||5), free) * 0.97), x = dnExit(p), why = r.dead ? 'masa durdu' : mg < 0.5 ? 'boş teminat yetmiyor' : '';
   const q = document.getElementById('qsh'); q.dataset.n = ''; qHead('i-layers', 'Vazgeç'); document.getElementById('qTitle').textContent = `${sym} · pozisyona ekle`;
   document.getElementById('qText').innerHTML = `<div class="xfs"><div class="xinfo">
       <div>${ic(p.side === 'UZUN' ? 'i-buy' : 'i-sell')}<span>Pozisyon</span><b>${p.side} · ${p.lev}x · izole</b></div>
