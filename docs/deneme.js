@@ -526,7 +526,7 @@ function openDnAdd(sym) {
         return;
     }
     const eq = +r.equity || +r.funded || 0, used = (r.positions || []).reduce((a, q) => a + (+q.margin || 0), 0), free = Math.max(0, eq - used);
-    const mg = Math.max(0, Math.min(eq / (s.slots||5), free) * 0.97), x = dnExit(p), why = r.dead ? 'masa durdu' : mg < 0.5 ? 'boş teminat yetmiyor' : '';
+    const s = dnSet(), mg = Math.max(0, Math.min(eq / (s.slots||5), free) * 0.97), x = dnExit(p), why = r.dead ? 'masa durdu' : mg < 0.5 ? 'boş teminat yetmiyor' : '';
     const q = document.getElementById('qsh');
     q.dataset.n = '';
     qHead('i-layers', 'Vazgeç');
