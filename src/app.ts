@@ -1,4 +1,4 @@
-const APP_VERSION='1.235.0';
+const APP_VERSION='1.235.1';
 let S: Summary = null,sel = 'live' as StrategyKey;
 
 function localStore(k: string, v?: string): string | null {try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
@@ -1822,6 +1822,7 @@ function morphN(a: Node,b: Node): boolean{const x=a.childNodes,y=b.childNodes;if
   for(let i=0;i<x.length;i++){const m=x[i] as any,n=y[i];if(m.nodeType!==n.nodeType||m.nodeName!==n.nodeName)return false;
     if(m.nodeType===1&&m.dataset?.nw){if(m._o===(n as Element).innerHTML)continue;return false} // tek satıra sarılmış açıklama: metni aynıysa dokunulmaz
     if(m.nodeType===1){for(const at of (n as Element).attributes){if(at.name==='aria-label'||at.name==='title'||at.name==='placeholder')continue;if(m.getAttribute(at.name)!==at.value)m.setAttribute(at.name,at.value)}
+      if(m.hasAttribute('disabled')&&!(n as Element).hasAttribute('disabled'))m.removeAttribute('disabled'); // iş bitince düğme kilitli kalmasın
       if(!morphN(m,n))return false}
     else if((m._s??m.nodeValue)!==n.nodeValue){m.nodeValue=n.nodeValue;m._s=n.nodeValue}}
   return true}

@@ -40,6 +40,13 @@ console.log(JSON.stringify(out));process.exit()
 r = subprocess.run(["node", "-e", JS, f"{R}/tools/ekran_dene.cjs", json.dumps(settings.DEFAULTS)], capture_output=True, text=True, timeout=120)
 assert r.returncode == 0 and r.stdout.strip(), r.stderr[-1500:]
 o = json.loads(r.stdout.strip().split("\n")[-1])
+# yerinde güncelleme (morphN): iş sürerken kilitlenen düğme, iş bitince açılır
+js = rd("docs/app.js")
+i = js.index("function morphN(")
+kod = js[i:js.index("\n}", i) + 2] + r"""
+const el=(at)=>({nodeType:1,nodeName:'BUTTON',dataset:{},childNodes:[],at,get attributes(){return Object.entries(this.at).map(([name,value])=>({name,value}))},getAttribute(k){return this.at[k]??null},setAttribute(k,v){this.at[k]=v},hasAttribute(k){return k in this.at},removeAttribute(k){delete this.at[k]}});
+const a={childNodes:[el({class:'btn'})]},o=[];for(const at of [{class:'btn',disabled:''},{class:'btn on'}]){morphN(a,{childNodes:[el(at)]});o.push('disabled' in a.childNodes[0].at)}console.log(JSON.stringify([o,a.childNodes[0].at.class]))"""
+o.append([json.loads(subprocess.run(["node", "-e", kod], capture_output=True, text=True, check=True).stdout) == [[True, False], "btn on"], "iş bitince düğme kilitli kalıyor"])
 # her düğmenin data-* alanını dinleyen bir yer var mı (bütün ekranlar)
 src = {f: rd(f"src/{f}.ts") for f in ("app", "masa", "ayar", "deneme", "meme", "kurallar", "ofis", "hisse", "hareket")}
 hep = "\n".join(src.values())

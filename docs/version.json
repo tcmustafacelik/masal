@@ -1,11 +1,17 @@
 {
-  "version": "1.235.0",
+  "version": "1.235.1",
   "date": "2027-01-01",
   "notes": [
-    "Atılım ve Hisse radarında UZUN / KISA artık çalışıyor: önce onay penceresi açılır",
-    "Sinyal radarı bütün masalarda ince ve sade: solda sinyale yakınlık yüzdesi, az kalan üstte"
+    "Kaldıraç ya da VWAP değişince 'Kapat ve parayı geri al' düğmesi kilitli kalmıyor"
   ],
   "history": [
+    {
+      "version": "1.235.1",
+      "date": "2027-01-01",
+      "notes": [
+        "Kaldıraç ya da VWAP değişince 'Kapat ve parayı geri al' düğmesi kilitli kalmıyor"
+      ]
+    },
     {
       "version": "1.235.0",
       "date": "2027-01-01",
@@ -108,13 +114,6 @@
       "date": "2026-12-31",
       "notes": [
         "Atılım ekranı ile ayarları aynı şeyi söyler: radarda açık coin kendi kaldıracını, bakiye seyri ve bütçe masadaki tutarı yazar; Ayarlar'da Atılım'ın kâr al, zarar kes açıklamaları kademeli kâra uyar ve masaya geçiş düğmesi var. Özet sekmesi artık hep dolu; bot notlarındaki fiyatlar Türkçe biçimde."
-      ]
-    },
-    {
-      "version": "1.225.1",
-      "date": "2026-12-31",
-      "notes": [
-        "Atılım formunda kaldıraçların altında artık zarar durdur uzaklığı ve yeni ölçüm yazar; eski testin sonucu karışıklık yaratıyordu."
       ]
     }
   ]

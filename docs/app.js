@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.235.0';
+const APP_VERSION = '1.235.1';
 let S = null, sel = 'live';
 function localStore(k, v) { try {
     if (v === undefined)
@@ -3387,6 +3387,8 @@ function morphN(a, b) {
                 if (m.getAttribute(at.name) !== at.value)
                     m.setAttribute(at.name, at.value);
             }
+            if (m.hasAttribute('disabled') && !n.hasAttribute('disabled'))
+                m.removeAttribute('disabled');
             if (!morphN(m, n))
                 return false;
         }
