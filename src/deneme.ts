@@ -52,7 +52,7 @@ function dnDraw() {
   const ed = dnEdit();
   if (!DN_D) {const s = dnSet(); DN_D = {lev: s.lev, stop_pct: s.stop_pct, brk: s.brk, vwap: s.vwap, fund: s.fund, lev_auto: s.lev_auto, slots: s.slots || 5}; DN_B = +s.budget > 0 ? String(s.budget).replace('.', ',') : ''}
   morph(box, dnTopH(ed)); // yerinde günceller: basılan düğme yenilemede silinip basış kaybolmaz
-  if (setH(form, ed ? dnFormH() : '')) {const i = document.getElementById('dnAmt') as HTMLInputElement; if (i) {i.value = DN_B; i.oninput = () => {DN_B = i.value; dnTag()}}}
+  if (setH(form, dnFormH())) {const i = document.getElementById('dnAmt') as HTMLInputElement; if (i) {i.value = DN_B; i.oninput = () => {DN_B = i.value; dnTag()}}}
   setH(more, ed ? dnTradesH() : dnLiveH());
   dnTag();
 }
@@ -266,8 +266,8 @@ function dnFormH(): string {
       <button type="button" class="btn" data-dnsl="1" style="min-width:44px;padding:8px 12px">${ic('i-plus')||'+'}</button>
     </div>
     <p class="dnn">Varsayılan 5. Azaltırsan her işleme daha çok teminat düşer; artırırsan aynı bütçe daha çok coine bölünür.</p>
-    <div class="kmb"><button type="button" class="btn" data-dn="save"${DN_BUSY ? ' disabled' : ''}>${ic('i-check')}Kaydet</button><button type="button" class="btn primary" data-dn="go"${DN_BUSY ? ' disabled' : ''}>${ic('i-power')}${st === 'DURDU' ? 'Yeniden aç' : 'Kaydet ve aç'}</button></div>
-    <p class="dnn">Kaydet masayı açmaz. ${st === 'DURDU' ? 'Yeniden aç' : 'Kaydet ve aç'}, bütçeyi hemen gerçek işleme ayırır.</p></div>`;
+    <div class="kmb"><button type="button" class="btn" data-dn="save"${DN_BUSY ? ' disabled' : ''}>${ic('i-check')}Kaydet</button>${['KAPALI','DURDU'].includes(st) ? `<button type="button" class="btn primary" data-dn="go"${DN_BUSY ? ' disabled' : ''}>${ic('i-power')}${st === 'DURDU' ? 'Yeniden aç' : 'Kaydet ve aç'}</button>` : ''}</div>
+    <p class="dnn">${['KAPALI','DURDU'].includes(st) ? `Kaydet masayı açmaz. ${st === 'DURDU' ? 'Yeniden aç' : 'Kaydet ve aç'}, bütçeyi hemen gerçek işleme ayırır.` : 'Kaydet, açık pozisyon sayısını hemen uygular. Masa çalışmaya devam eder.'}</p></div>`;
 }
 /** 20× üstünde stopun girişe en çok uzaklığı, oran (bot: lad_sl; test ikisinin aynı olduğuna bakar) */
 const DN_HI = 20, dnSl = (lev: number, base: number): number => lev <= DN_HI ? base : Math.min(base, .7 * (1 / lev - (lev <= 50 ? .0065 : .004) - .001));
