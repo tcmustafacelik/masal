@@ -1,82 +1,85 @@
-"""1.236.0 · Ölçüm: Atılım / Hisse kuralı geniş listede ve daha kısa mumda ücretten sonra ne bırakıyor? YALNIZ OKUR (herkese açık OKX mumu),
-ayar / emir yazmaz, anahtar kullanmaz. Karar Mustafa'nın; sonuç ekrana ve --out dosyasına yazılır.
+"""Ölçüm: hızlı karar (5 dk ve altı) ve geniş liste ücretten sonra ne bırakıyor? YALNIZ OKUR (herkese açık OKX mumu); ayar / emir yazmaz, anahtar
+kullanmaz. GitHub'da `olcum.yml` ile parça parça çalışır (elle başlatılır), sonuç burada birleştirilir. Karar Mustafa'nın.
 
-  python3 tools/genis_olc.py indir --tur k --parca 0/4 --gun 90 --dir /tmp/olc     (parçalar yan yana çalışabilir)
-  python3 tools/genis_olc.py hesap --tur k --dir /tmp/olc
+  python3 tools/genis_olc.py liste                         → semboller (tek satır JSON; LISTE ortam değişkeniyle parçalara verilir)
+  LISTE='…' python3 tools/genis_olc.py parca --parca 0/12  → indirir, bütün seçenekleri hesaplar, işlemleri sıkıştırılmış satırlarla yazar
+  python3 tools/genis_olc.py birlestir günlük1.txt …       → tablo
 
-Kural botla aynı (deneme.calc / signals kırılım, lad_* kademeler, lev_for otomatik kaldıraç, Al-kaç sl ve süre). Girişler mum kapanışından, çıkışlar
-5 dk mumla: aynı mumda stop ve kademe birlikte değerse STOP sayılır (kötümser). Maliyet tek yön %0,05 ücret + %0,01 kayma (masanın listesi) /
-%0,03 kayma (geniş liste); fonlama yok. Ölçülen seçenekler önceden yazılıdır, en iyisini aramak için çoğaltma."""
-import argparse, json, math, os, statistics as st, sys, time, urllib.request
+Vadeli masalar (k kripto, h hisse): kural botla aynı (deneme.calc / signals kırılım, lad_* kademeler, lev_for otomatik kaldıraç, Al-kaç sl ve süre),
+çıkış 1 dk mumla. Spot masaları (g): yalnız alış, saatlik kuralın tanımı, çıkış 5 dk mumla. Aynı mumda stop ve kâr birlikte değerse STOP sayılır.
+Maliyet tek yön: vadeli %0,05 ücret + %0,01 kayma (masanın listesi) / %0,03 (geniş liste); spot %0,15. Fonlama yok; semboller bugünün hacmiyle
+seçildiğinden sonuç gerçekte biraz daha kötüdür. Seçenekler önceden yazılıdır: en iyisini aramak için çoğaltma."""
+import argparse, base64, collections, json, math, os, re, statistics as st, sys, time, urllib.request, zlib
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from bot import alkac, deneme as T, deneme_h as TH, genis as W
+from bot import alkac, config, deneme as T, deneme_h as TH, genis as W, kaldirac_gercek as K
 
-M5 = 300_000
-FEE, SLIP_OWN, SLIP_GEN = .0005, .0001, .0003
-#: ad -> (mum dk, kanal mumu, hacim katı)
-SEC = {"15 dk (bugünkü)": (15, 96, 6.0), "5 dk, 24 saat kanal": (5, 288, 6.0), "5 dk, 8 saat kanal": (5, 96, 6.0)}
+FEE, SLIP_OWN, SLIP_GEN, COST_G = .0005, .0001, .0003, .0015
+GUN = 60
+#: (ad, mum dk, kanal mumu, hacim katı)
+SEC = [("15 dk (bugünkü)", 15, 96, 6.0), ("5 dk · 24 saat", 5, 288, 6.0), ("5 dk · 8 saat", 5, 96, 6.0), ("3 dk · 24 saat", 3, 480, 6.0),
+       ("3 dk · 4,8 saat", 3, 96, 6.0), ("1 dk · 24 saat", 1, 1440, 6.0), ("1 dk · 1,6 saat", 1, 96, 6.0)]
+SEC_G = [("1 saat (bugünkü)", 60, 16, 1.3), ("15 dk · 16 saat", 15, 64, 1.3), ("5 dk · 16 saat", 5, 192, 1.3)]
 
 
-def raw(u):
-    for k in range(6):
+def raw(path):
+    for k in range(7):
         try:
-            return json.loads(urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "masal/1.0"}), timeout=15).read())["data"]
-        except Exception as e:
-            time.sleep(1 + k)
-    raise SystemExit("indirilemedi: " + u)
+            d = json.loads(urllib.request.urlopen(urllib.request.Request("https://www.okx.com/api/v5/" + path, headers={"User-Agent": "masal/1.0"}), timeout=15).read())
+            if d.get("code") == "0":
+                return d["data"]
+        except Exception:
+            pass
+        time.sleep(1 + k)
+    raise SystemExit("indirilemedi: " + path)
 
 
-def liste(tur, d):
-    """Semboller bir kez seçilir ve yazılır: (masanın listesi, geniş liste). Bugünün hacmine göre seçim geçmişi biraz iyi gösterir."""
-    p = os.path.join(d, f"liste_{tur}.json")
-    if os.path.exists(p):
-        return json.load(open(p))
+def liste():
+    """[[tür, sembol, masanın kendi listesinde mi, en yüksek kaldıraç]]"""
     W.scan()
-    o = {"own": list((T if tur == "k" else TH).COINS), "gen": list(W._S[tur]), "lev": {}}
-    ins = {x["instId"].split("-")[0]: float(x["lever"] or 0) for x in raw("https://www.okx.com/api/v5/public/instruments?instType=SWAP") if x["instId"].endswith("-USDT-SWAP")}
-    o["lev"] = {c: min(ins.get(c, 0), 20 if c in o["gen"] else 100) for c in o["own"] + o["gen"]}
-    json.dump(o, open(p, "w"))
-    return o
+    lev = {x["instId"].split("-")[0]: float(x["lever"] or 0) for x in raw("public/instruments?instType=SWAP") if x["instId"].endswith("-USDT-SWAP")}
+    sl, o = alkac.RULES["atilim"]["sl"], []
+    for tur, M in (("k", T), ("h", TH)):
+        o += [[tur, c, 1, int(min(lev.get(c, 0), T.LEVS[-1]))] for c in M.COINS if lev.get(c)]
+        o += [[tur, c, 0, W.lev_top(c, sl)] for c in W._S[tur] if c not in M.COINS and W.lev_top(c, sl)]
+    ok = {x["instId"] for x in raw("public/instruments?instType=SPOT") if x.get("state") == "live" and str(x.get("instCategory") or "1") == "1" and x.get("quoteCcy") == "USDT"}
+    g = []
+    for t in raw("market/tickers?instType=SPOT"):
+        c, b, a = t["instId"].split("-")[0], W._f(t["bidPx"]), W._f(t["askPx"])
+        if t["instId"] in ok and c not in W.STABLE and c.isascii() and 0 < b < a and a / b - 1 < .003:
+            g.append((W._f(t["volCcy24h"]), c))
+    return o + [["g", c, 1, 1] for _, c in sorted(g, reverse=True)[:60]]
 
 
-def indir(a):
-    L = liste(a.tur, a.dir)
-    k, n = map(int, a.parca.split("/"))
-    end = int(time.time() * 1000) // M5 * M5
-    for c in (L["own"] + L["gen"])[k::n]:
-        p = os.path.join(a.dir, f"{a.tur}_{c}.json")
-        if os.path.exists(p):
-            continue
-        R, after = {}, end
-        while after > end - a.gun * 86_400_000:
-            t0 = time.time()
-            d = raw(f"https://www.okx.com/api/v5/market/history-candles?instId={c}-USDT-SWAP&bar=5m&limit=300&after={after}")
-            if not d:
-                break
-            for r in d:
-                R[int(r[0])] = [float(x) for x in (r[2], r[3], r[4], r[7] or 0)]
-            after = int(d[-1][0])
-            time.sleep(max(0, .22 - time.time() + t0))  # 2 sn'de en çok 9 istek
-        json.dump([[t, *R[t]] for t in sorted(R)], open(p, "w"))
-        print(c, len(R), flush=True)
+def indir(inst, bar, dk, gun):
+    R, end = {}, int(time.time() * 1000) // 3_600_000 * 3_600_000
+    after = end
+    while after > end - gun * 86_400_000:
+        t0 = time.time()
+        d = raw(f"market/history-candles?instId={inst}&bar={bar}&limit=300&after={after}")
+        if not d:
+            break
+        for r in d:
+            R[int(r[0])] = [float(x) for x in (r[2], r[3], r[4], r[7] or 0)]
+        after = int(d[-1][0])
+        time.sleep(max(0, .13 - time.time() + t0))  # OKX sınırı: 2 sn'de 20 istek
+    return [[t, *R[t]] for t in sorted(R)]
 
 
-def topla(k, dk):
-    """5 dk mumlardan dk'lık kapanmış mumlar: (başlangıç, yüksek, düşük, kapanış, hacim, son 5 dk mumunun sırası)."""
-    n, out, B = dk // 5, [], None
+def topla(k, dk, alt):
+    """alt dakikalık mumlardan dk'lık KAPANMIŞ mumlar: [başlangıç, yüksek, düşük, kapanış, hacim, son alt mumun sırası]."""
+    out, B = [], None
     for i, r in enumerate(k):
         b = r[0] // (dk * 60_000) * (dk * 60_000)
         if not B or B[0] != b:
             B = [b, r[1], r[2], r[3], 0.0, i, 0]
             out.append(B)
         B[1], B[2], B[3], B[4], B[5], B[6] = max(B[1], r[1]), min(B[2], r[2]), r[3], B[4] + r[4], i, B[6] + 1
-    return [x for x in out if x[6] == n]
+    return [x for x in out if x[6] == dk // alt]
 
 
 def sinyal(b, kanal, kat):
-    """deneme.calc + signals (kırılım) ile aynı tanım; kanal: kaç mum. Dönen: [(5 dk sırası, yön, kapanış, ATR oranı, hacim katı)]."""
-    from collections import deque
-    out, atr, pc, V, hi, lo = [], 0.0, b[0][3] if b else 0, 0.0, deque(), deque()
+    """deneme.calc + signals (kırılım) ile aynı tanım; kanal: kaç mum. Dönen: [(alt mum sırası, yön, kapanış, ATR oranı, hacim katı)]."""
+    out, atr, pc, V, hi, lo = [], 0.0, b[0][3] if b else 0, 0.0, collections.deque(), collections.deque()
     for i, r in enumerate(b):
         tr = max(r[1] - r[2], abs(r[1] - pc), abs(r[2] - pc))
         atr = tr if i == 0 else atr + 2 / 15 * (tr - atr)
@@ -97,7 +100,7 @@ def sinyal(b, kanal, kat):
 
 
 def islem(k, i, s, e, lev, sl, hold, cost):
-    """Kademeli çıkış, 5 dk mumla. Dönen: (teminata göre sonuç, kapandığı sıra, geçilen kademe)."""
+    """Kademeli çıkış. Dönen: (teminata göre sonuç, kapandığı sıra, geçilen kademe)."""
     mv = T.lad_moves(lev)
     stop, left, pnl, lad, pk = -T.lad_sl(lev, sl), 1.0, -cost, 0, 0.0
     tp = T.lad_tp({"lev": lev, "lad": 0}, 0) if lev >= T.LAD_LEV else None
@@ -119,68 +122,111 @@ def islem(k, i, s, e, lev, sl, hold, cost):
     return None
 
 
-def masa(S, tek=.2):
-    """5 yerli masa: işlemler zaman sırasıyla, kasanın 1/5'i teminatla. Dönen: (son değer, en büyük düşüş, girilen işlem)."""
-    eq, pk, dd, acik, n = 1.0, 1.0, 0.0, [], 0
+def masa(S, tek=.2, yer=5):
+    """Masanın yerleri dolana kadar sırayla girilir; her işlem o anki kasanın tek payı. Dönen: (sonuç, en büyük düşüş, giriş, 10 günde bir başlayan
+    çalışmaların günlük ortalama değişimi: kasa bitince ortalama bozulmasın diye sabit paylı hesap)."""
+    eq, pk, dd, acik, n, sab, ilk, son = 1.0, 1.0, 0.0, [], 0, 0.0, None, 0
     for t0, t1, c, r in sorted(S):
+        ilk, son = t0 if ilk is None else ilk, max(son, t1)
         for x in sorted(y for y in acik if y[0] <= t0):
             eq += x[2]
             acik.remove(x)
             pk, dd = max(pk, eq), max(dd, 1 - eq / max(pk, eq))
-        if len(acik) >= 5 or any(x[1] == c for x in acik) or eq <= .05:
+        if len(acik) >= yer or any(x[1] == c for x in acik):
             continue
-        acik.append((t1, c, eq * tek * .97 * max(r, -1)))
+        acik.append((t1, c, max(eq, 0) * tek * .97 * max(r, -1)))
+        sab += tek * .97 * max(r, -1)
         n += 1
     for x in sorted(acik):
         eq += x[2]
         pk, dd = max(pk, eq), max(dd, 1 - eq / max(pk, eq))
-    return eq - 1, dd, n
+    return eq - 1, dd, n, sab / max(1, (son - (ilk or 0)) / 1440)
 
 
-def hesap(a):
-    L, R = liste(a.tur, a.dir), alkac.RULES["atilim"]
-    sl, hold = R["sl"], R["hold_h"]
-    D = {}
-    for c in L["own"] + L["gen"]:
-        p = os.path.join(a.dir, f"{a.tur}_{c}.json")
-        if os.path.exists(p):
-            k = json.load(open(p))
-            if len(k) > 2000:
-                D[c] = k
-    own, gen = [c for c in L["own"] if c in D], [c for c in L["gen"] if c in D]
-    gun = max((k[-1][0] - k[0][0]) / 864e5 for k in D.values())
-    print(f"{a.tur}: {len(own)} + {len(gen)} sembol, {gun:.0f} gün; stop %{sl * 100:g}, en çok {hold} saat, maliyet tek yön %0,06 / %0,08")
+def spot(k, i, e, tp, sl, hold):
+    end = k[i][0] + hold * 3_600_000
+    for j in range(i + 1, len(k)):
+        t, h, l, c, _ = k[j]
+        if l / e - 1 <= -sl:
+            return -sl - 2 * COST_G, j, 0
+        if h / e - 1 >= tp:
+            return tp - 2 * COST_G, j, 1
+        if t >= end or j == len(k) - 1:
+            return c / e - 1 - 2 * COST_G, j, 0
+
+
+def parca(a):
+    L = json.loads(os.environ["LISTE"])
+    n, m = map(int, a.parca.split("/"))
+    r, g = alkac.RULES["atilim"], alkac.RULES["global"]
     out = []
-    for ad, (dk, kanal, kat) in SEC.items():
-        for lname, C in (("bugünkü liste", own), ("yalnız ekler", gen), ("geniş liste", own + gen)):
-            for lv in ("oto", 10):
-                S = []
-                for c in C:
-                    k, cost = D[c], FEE + (SLIP_OWN if c in own else SLIP_GEN)
-                    for i, s, e, atr, vr in sinyal(topla(k, dk), kanal, kat):
-                        lev = min(lv, L["lev"].get(c) or 10) if lv != "oto" else T.lev_for({"lev": 10, "lev_auto": True, "ak": True, "ak_sl": sl}, atr * (math.sqrt(15 / dk)), L["lev"].get(c) or 10)
-                        x = islem(k, i, s, e, int(lev), sl, hold, cost)
-                        if x:
-                            S.append((k[i][0], k[x[1]][0], c, x[0], x[2], lev))
-                if len(S) < 20:
+    for q in range(n, len(L), m):
+        tur, c, own, top = L[q]
+        alt = 5 if tur == "g" else 1
+        k = indir(f"{c}-USDT" + ("" if tur == "g" else "-SWAP"), f"{alt}m", alt, a.gun)
+        if len(k) < 3000:
+            continue
+        cost = FEE + (SLIP_OWN if own else SLIP_GEN)
+        for v, (_, dk, kanal, kat) in enumerate(SEC_G if tur == "g" else SEC):
+            for i, s, e, atr, _ in sinyal(topla(k, dk, alt), kanal, kat):
+                if tur == "g":
+                    x = spot(k, i, e, g["tp"], g["sl"], g["hold_h"]) if s > 0 else None
+                    if x:
+                        out.append([q, v, 0, k[i][0] // 60000, (k[x[1]][0] - k[i][0]) // 60000, round(x[0] * 1e5), x[2], 1])
                     continue
-                r = [x[3] for x in S]
-                mid = sorted(x[0] for x in S)[len(S) // 2]
-                h1, h2 = [x[3] for x in S if x[0] < mid], [x[3] for x in S if x[0] >= mid]
-                m = masa([x[:4] for x in S])
-                row = {"kural": ad, "liste": lname, "kaldirac": lv, "sinyal": len(S), "gunde": round(len(S) / gun, 1), "islem_ort": round(st.mean(r) * 100, 2), "hata": round(st.stdev(r) / math.sqrt(len(r)) * 100, 2),
-                       "kazanan": round(sum(x > 0 for x in r) / len(r) * 100), "kademe1": round(sum(x[4] >= 1 for x in S) / len(S) * 100), "ilk_yari": round(st.mean(h1) * 100, 2), "ikinci_yari": round(st.mean(h2) * 100, 2),
-                       "masa": round(m[0] * 100, 1), "dusus": round(m[1] * 100), "girilen": m[2], "ort_kaldirac": round(st.mean(x[5] for x in S))}
-                out.append(row)
-                print(json.dumps(row, ensure_ascii=False), flush=True)
+                if tur == "h" and K.stock_closed(k[i][0] / 1000 + dk * 60):
+                    continue
+                oto = T.lev_for({"lev": 10, "lev_auto": True, "ak": True, "ak_sl": r["sl"]}, atr * math.sqrt(15 / dk), top)  # kaldıraç hep 15 dk oynaklığıyla seçilir
+                for z, lev in ((0, oto), (1, min(10, top))):
+                    x = islem(k, i, s, e, int(lev), r["sl"], r["hold_h"], cost)
+                    if x:
+                        out.append([q, v, z, k[i][0] // 60000, (k[x[1]][0] - k[i][0]) // 60000, round(max(x[0], -1) * 1e5), x[2], int(lev)])
+        print(c, tur, len(k), "mum", flush=True)
+    b = base64.b64encode(zlib.compress(json.dumps(out, separators=(",", ":")).encode(), 9)).decode()
+    for i in range(0, len(b), 4000):
+        print(f"@@{n}:{i // 4000}:{b[i:i + 4000]}")
+    print(f"@@{n}:son:{len(b)}", flush=True)
+
+
+def birlestir(a):
+    B, L = {}, None
+    for f in a.dosya:
+        for l in open(f, encoding="utf-8"):
+            m = re.search(r"@@(\d+):(\d+):(\S+)", l)
+            if m:
+                B.setdefault(int(m[1]), {})[int(m[2])] = m[3]
+            m = re.search(r'@LISTE (\[\[.*\]\])', l)
+            if m:
+                L = json.loads(m[1])
+    X = [x for n in B for x in json.loads(zlib.decompress(base64.b64decode("".join(B[n][i] for i in sorted(B[n])))))]
+    print(f"{len(B)} parça, {len(X)} işlem, {len(L)} sembol")
+    out = []
+    for tur in "khg":
+        for v, sec in enumerate(SEC_G if tur == "g" else SEC):
+            for lad, kim in (("bugünkü liste", {1}), ("geniş liste", {0, 1})):
+                for z in ((0,) if tur == "g" else (0, 1)):
+                    if tur == "g" and kim == {0, 1}:
+                        continue
+                    S = [x for x in X if x[1] == v and x[2] == z and L[x[0]][0] == tur and L[x[0]][2] in kim]
+                    if len(S) < 10:
+                        continue
+                    r, gun = [x[5] / 1e5 for x in S], a.gun
+                    mid = sorted(x[3] for x in S)[len(S) // 2]
+                    h1, h2 = [x[5] / 1e3 for x in S if x[3] < mid], [x[5] / 1e3 for x in S if x[3] >= mid]
+                    m = masa([(x[3], x[3] + x[4], x[0], x[5] / 1e5) for x in S], *((.12, 3) if tur == "g" else (.2, 5)))
+                    lev = st.mean(x[7] for x in S)
+                    row = {"tur": tur, "kural": sec[0], "liste": lad, "kaldirac": "oto" if z == 0 else "10x", "sinyal_gun": round(len(S) / gun, 1), "giris_gun": round(m[2] / gun, 1), "islem_ort%": round(st.mean(r) * 100, 2),
+                           "hata": round(st.stdev(r) / math.sqrt(len(r)) * 100, 2), "kazanan%": round(sum(y > 0 for y in r) / len(r) * 100), "kademe1%": round(sum(x[6] >= 1 for x in S) / len(S) * 100),
+                           "yari1": round(st.mean(h1), 2), "yari2": round(st.mean(h2), 2), "masa%": round(m[0] * 100, 1), "dusus%": round(m[1] * 100), "gunluk%": round(m[3] * 100, 2), "sure_dk": round(st.median(x[4] for x in S)), "ort_lev": round(lev)}
+                    out.append(row)
+                    print(" | ".join(f"{y}" for y in row.values()), flush=True)
     if a.out:
         json.dump(out, open(a.out, "w"), ensure_ascii=False)
 
 
 if __name__ == "__main__":
     P = argparse.ArgumentParser()
-    P.add_argument("is_", choices=["liste", "indir", "hesap"]); P.add_argument("--tur", default="k", choices=["k", "h"]); P.add_argument("--parca", default="0/1")
-    P.add_argument("--gun", type=int, default=90); P.add_argument("--dir", default="/tmp/olc"); P.add_argument("--out", default="")
+    P.add_argument("is_", choices=["liste", "parca", "birlestir"]); P.add_argument("dosya", nargs="*"); P.add_argument("--parca", default="0/1")
+    P.add_argument("--gun", type=int, default=GUN); P.add_argument("--out", default="")
     a = P.parse_args()
-    os.makedirs(a.dir, exist_ok=True)
-    {"liste": lambda a: print(liste(a.tur, a.dir)), "indir": indir, "hesap": hesap}[a.is_](a)
+    {"liste": lambda a: print(json.dumps(liste(), separators=(",", ":"))), "parca": parca, "birlestir": birlestir}[a.is_](a)

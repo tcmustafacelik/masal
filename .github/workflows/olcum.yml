@@ -1,0 +1,37 @@
+name: Kural ölçümü
+# Elle çalıştırılır; yalnız herkese açık OKX fiyatlarını okur. Anahtar yok, emir yok, depoya yazmaz. Betik: tools/genis_olc.py
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: olcum
+jobs:
+  liste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      l: ${{ steps.l.outputs.l }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (sabit sürüm)
+      - run: pip install --quiet cryptography==51.0.1
+      - id: l
+        run: |
+          python3 tools/genis_olc.py liste > /tmp/l
+          echo "@LISTE $(tail -1 /tmp/l)"
+          echo "l=$(tail -1 /tmp/l)" >> "$GITHUB_OUTPUT"
+  parca:
+    needs: liste
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        p: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (sabit sürüm)
+      - run: pip install --quiet cryptography==51.0.1
+      - env:
+          LISTE: ${{ needs.liste.outputs.l }}
+          P: ${{ matrix.p }}
+        run: python3 -u tools/genis_olc.py parca --parca "$P/12"
