@@ -1,10 +1,21 @@
 {
-  "version": "1.235.1",
+  "version": "1.236.0",
   "date": "2027-01-01",
   "notes": [
-    "Kaldıraç ya da VWAP değişince 'Kapat ve parayı geri al' düğmesi kilitli kalmıyor"
+    "Atılım ve Hisse radarında çok daha fazla coin ve hisse: sinyale yakınlığı görünür, UZUN / KISA ile elle açılır. Bot bunlarda kendiliğinden işlem açmaz",
+    "Elle açılan yeni coinde stop, hedef ve kademeyi bot yönetir; kaldıraç en çok 20×",
+    "Spot ve Global radarı izlenen bütün coinleri gösterir"
   ],
   "history": [
+    {
+      "version": "1.236.0",
+      "date": "2027-01-01",
+      "notes": [
+        "Atılım ve Hisse radarında çok daha fazla coin ve hisse: sinyale yakınlığı görünür, UZUN / KISA ile elle açılır. Bot bunlarda kendiliğinden işlem açmaz",
+        "Elle açılan yeni coinde stop, hedef ve kademeyi bot yönetir; kaldıraç en çok 20×",
+        "Spot ve Global radarı izlenen bütün coinleri gösterir"
+      ]
+    },
     {
       "version": "1.235.1",
       "date": "2027-01-01",
@@ -107,13 +118,6 @@
       "date": "2026-12-31",
       "notes": [
         "Bugün saat saat ve işlem kartı Atılım ile Simya'yı da sayar; kapanan işlemin sebebi net yazılır (iz süren stop, zarar durdur, hedef); Simya'nın durumu her ekranda aynı"
-      ]
-    },
-    {
-      "version": "1.226.0",
-      "date": "2026-12-31",
-      "notes": [
-        "Atılım ekranı ile ayarları aynı şeyi söyler: radarda açık coin kendi kaldıracını, bakiye seyri ve bütçe masadaki tutarı yazar; Ayarlar'da Atılım'ın kâr al, zarar kes açıklamaları kademeli kâra uyar ve masaya geçiş düğmesi var. Özet sekmesi artık hep dolu; bot notlarındaki fiyatlar Türkçe biçimde."
       ]
     }
   ]

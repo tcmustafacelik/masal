@@ -28,7 +28,7 @@ function msPos(k: 'spot' | 'global'): MsP[] {
   return ((msG()?.positions || []) as any[]).map(p => ({inst: p.inst, sy: p.sym, avg: +p.avg, now: +p.px, val: +p.val, cost: +p.cost, pnl: +p.pnl, ts: +p.ts, lots: +p.lots || 1, tags: tag(p),
     busy: !!p.pending || Date.now() - (DESK_BUSY['gspotr:' + p.inst] || 0) < 60000, stop: p.gs ? `Zarar kes emri borsada ${msPx(+p.gs)}` : ''}));
 }
-const msPx = (v: number): string => nf(v, v >= 100 ? 2 : v >= 1 ? 4 : Math.min(8, 2 - Math.floor(Math.log10(v || 1))));
+const msPx = (v: number): string => nf(v, v >= 100 ? 2 : v >= 1 ? 4 : Math.min(14, 2 - Math.floor(Math.log10(v || 1))));
 const msFm = (k: MsK) => k === 'spot' ? (v: number) => tlk(v) : (v: number) => U(v, 2);
 const msSg = (k: MsK, v: number): string => k === 'spot' ? (Math.abs(v) < .005 ? '' : v < 0 ? '−' : '+') + tlk(Math.abs(v)) : sgnU(v);
 /** Açık işlem satırı (Atılım'daki satırla aynı düzen): zarar kes ↔ kâr al çubuğu, kalan süre; sola kaydır: Sat · dokun: grafik */
@@ -81,8 +81,8 @@ function msAgents(k: MsK): [string, string, string, string, boolean][] {
       ['i-bolt', 'Pump avcısı', 'Hacim patlaması ve alıcı baskısında alır', tr.find(t => t.side === 'AL') ? `son alım ${escH(tr.find(t => t.side === 'AL').sy)} · ${ago(tr.find(t => t.side === 'AL').ts)}` : 'sinyal bekliyor', on],
       ['i-wallet', 'Ölçücü', 'Her girişte cüzdanın ne kadarının kullanılacağını ayarlar', g?.on ? `son satışlar zararda: giriş payı ${mmPct(mmSize())} kadar küçültüldü` : `giriş payı ${mmPct(mmSize())}`, on],
       ['i-pnl', 'Çıkışçı', 'Kâr alır, zirveden dönünce satar, zararı keser', n ? `${n} tokeni izliyor` : last ? 'son satış ' + fm(last) : 'elde token yok', n > 0]]}
-  if (k === 'atilim' || k === 'ahis') {const d = akK(k), D: any = dnR(d) || {}, P: any[] = D.positions || [], s = dnSet(d), lv = P.map(p => +p.lev || 0).filter(Boolean), rad = DNX === d ? DN_M[d].coins.filter(c => DN_RD.v[c]).length : 0, pt = (D.trades || []).find((t: any) => t.part);
-    return [['i-target', 'Avcı', 'Her 15 dakikada bir kırılım ve hacim arar', `${rad || DN_M[d].coins.length} ${k === 'ahis' ? 'hisseyi' : 'coini'} izliyor`, on],
+  if (k === 'atilim' || k === 'ahis') {const d = akK(k), D: any = dnR(d) || {}, P: any[] = D.positions || [], s = dnSet(d), lv = P.map(p => +p.lev || 0).filter(Boolean), rad = DN_M[d].coins.length, wd = dnWide(d).length, pt = (D.trades || []).find((t: any) => t.part);
+    return [['i-target', 'Avcı', 'Her 15 dakikada bir kırılım ve hacim arar', `${rad} ${k === 'ahis' ? 'hisseyi' : 'coini'} izliyor${wd ? ` · radarda ${rad + wd}` : ''}`, on],
       ['i-bolt', 'Kaldıraççı', s.lev_auto ? 'Kaldıracı oynaklığa göre kendisi seçer' : 'Seçtiğin kaldıracı kullanır', lv.length ? `açık işlemlerde ${Math.min(...lv) === Math.max(...lv) ? lv[0] + '×' : `${Math.min(...lv)}× – ${Math.max(...lv)}×`}` : s.lev_auto ? 'otomatik' : s.lev + '×', on],
       ['i-pnl', 'Kademeci', 'Kârı üç kademede alır, kalanı izler', pt ? `son kademe ${escH(pt.sym)} <span class="${cls(+pt.pnl)}">${sgnU(+pt.pnl || 0)}</span> · ${ago(+pt.ts)}` : `ilk kademe teminata göre +%${DN_LAD[0][0]}`, P.length > 0],
       ['i-shield', 'Bekçi', 'Zarar kes emrini borsada tutar, süreyi sayar', P.length ? `${P.length} işlemi koruyor` : last ? 'son kapanış ' + fm(last) : 'açık işlem yok', P.length > 0]]}

@@ -30,7 +30,7 @@ function msPos(k) {
     return (msG()?.positions || []).map(p => ({ inst: p.inst, sy: p.sym, avg: +p.avg, now: +p.px, val: +p.val, cost: +p.cost, pnl: +p.pnl, ts: +p.ts, lots: +p.lots || 1, tags: tag(p),
         busy: !!p.pending || Date.now() - (DESK_BUSY['gspotr:' + p.inst] || 0) < 60000, stop: p.gs ? `Zarar kes emri borsada ${msPx(+p.gs)}` : '' }));
 }
-const msPx = (v) => nf(v, v >= 100 ? 2 : v >= 1 ? 4 : Math.min(8, 2 - Math.floor(Math.log10(v || 1))));
+const msPx = (v) => nf(v, v >= 100 ? 2 : v >= 1 ? 4 : Math.min(14, 2 - Math.floor(Math.log10(v || 1))));
 const msFm = (k) => k === 'spot' ? (v) => tlk(v) : (v) => U(v, 2);
 const msSg = (k, v) => k === 'spot' ? (Math.abs(v) < .005 ? '' : v < 0 ? '−' : '+') + tlk(Math.abs(v)) : sgnU(v);
 function msPosH(k, p, fx) {
@@ -110,8 +110,8 @@ function msAgents(k) {
             ['i-pnl', 'Çıkışçı', 'Kâr alır, zirveden dönünce satar, zararı keser', n ? `${n} tokeni izliyor` : last ? 'son satış ' + fm(last) : 'elde token yok', n > 0]];
     }
     if (k === 'atilim' || k === 'ahis') {
-        const d = akK(k), D = dnR(d) || {}, P = D.positions || [], s = dnSet(d), lv = P.map(p => +p.lev || 0).filter(Boolean), rad = DNX === d ? DN_M[d].coins.filter(c => DN_RD.v[c]).length : 0, pt = (D.trades || []).find((t) => t.part);
-        return [['i-target', 'Avcı', 'Her 15 dakikada bir kırılım ve hacim arar', `${rad || DN_M[d].coins.length} ${k === 'ahis' ? 'hisseyi' : 'coini'} izliyor`, on],
+        const d = akK(k), D = dnR(d) || {}, P = D.positions || [], s = dnSet(d), lv = P.map(p => +p.lev || 0).filter(Boolean), rad = DN_M[d].coins.length, wd = dnWide(d).length, pt = (D.trades || []).find((t) => t.part);
+        return [['i-target', 'Avcı', 'Her 15 dakikada bir kırılım ve hacim arar', `${rad} ${k === 'ahis' ? 'hisseyi' : 'coini'} izliyor${wd ? ` · radarda ${rad + wd}` : ''}`, on],
             ['i-bolt', 'Kaldıraççı', s.lev_auto ? 'Kaldıracı oynaklığa göre kendisi seçer' : 'Seçtiğin kaldıracı kullanır', lv.length ? `açık işlemlerde ${Math.min(...lv) === Math.max(...lv) ? lv[0] + '×' : `${Math.min(...lv)}× – ${Math.max(...lv)}×`}` : s.lev_auto ? 'otomatik' : s.lev + '×', on],
             ['i-pnl', 'Kademeci', 'Kârı üç kademede alır, kalanı izler', pt ? `son kademe ${escH(pt.sym)} <span class="${cls(+pt.pnl)}">${sgnU(+pt.pnl || 0)}</span> · ${ago(+pt.ts)}` : `ilk kademe teminata göre +%${DN_LAD[0][0]}`, P.length > 0],
             ['i-shield', 'Bekçi', 'Zarar kes emrini borsada tutar, süreyi sayar', P.length ? `${P.length} işlemi koruyor` : last ? 'son kapanış ' + fm(last) : 'açık işlem yok', P.length > 0]];

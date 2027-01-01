@@ -3,7 +3,8 @@ portföy frenini etkilemeden çalışır. Sahte OKX (istek düzeyinde) kullanıl
 Çalıştır: python3 tools/test_deneme.py"""
 import os, random, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from bot import config, deneme as T, gspot, haber, kaldirac_gercek as G, port, settings, transfer
+from bot import config, deneme as T, genis, gspot, haber, kaldirac_gercek as G, port, settings, transfer
+genis.kick = lambda: None  # ağ yok
 
 ok, bad = 0, []
 

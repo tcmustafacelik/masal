@@ -59,7 +59,7 @@ for _ in range(4000):
     eq = rnd.uniform(5, 60); auto = rnd.random() < .5; L = T.lev_for({'lev': lev, 'lev_auto': auto, 'ak': True, 'ak_sl': .022}, at / px, sl); free = max(0.0, eq - sum(p["margin"] + p["pnl"] for p in P))
     want = "stop" if T.lad_sl(L, .022) >= 0.8 / L else "pay" if T.math.floor(T._share(eq, free, L) * L / px / sp["ct"] / sp["lot"] + 1e-9) * sp["lot"] < sp["min"] else ""
     H2.append([{'lev': lev, 'lev_auto': auto}, sp, {"px": px, "atr": at}, P, eq, want])
-k2 = "const DN_HI=20,dnSl=(l,b)=>l<=20?b:Math.min(b,.7*(1/l-(l<=50?.0065:.004)-.001));let SET,R,S={};const DN_SP={},dnSet=()=>SET,dnR=()=>R,DN_LADLEV=10,DN_LV=[1,2,3,5,10,20,30,40,50,60,70,80,90,100],kmSt=()=>({}),banAll=()=>[],banKey=x=>x,DNX='k',DN_M={k:{ak:'atilim'}},hsShut=()=>false;" + js[js.index("const DN_LEVK"):js.index("const dnCoinLev")] + fn("dnRadNo") + """
+k2 = "const DN_HI=20,dnSl=(l,b)=>l<=20?b:Math.min(b,.7*(1/l-(l<=50?.0065:.004)-.001));let SET,R,S={};const DN_SP={},dnSp=c=>DN_SP[c],dnSet=()=>SET,dnR=()=>R,DN_LADLEV=10,DN_LV=[1,2,3,5,10,20,30,40,50,60,70,80,90,100],kmSt=()=>({}),banAll=()=>[],banKey=x=>x,DNX='k',DN_M={k:{ak:'atilim'}},hsShut=()=>false;" + js[js.index("const DN_LEVK"):js.index("const dnCoinLev")] + fn("dnRadNo") + """
 const H=JSON.parse(require('fs').readFileSync(0,'utf8'));const o=H.map(([lev,sp,x,P,eq])=>{SET=lev;DN_SP.A=sp;R={equity:eq,positions:P};return dnRadNo('A',1,x)});
 SET={lev:1};R={equity:1e6,positions:[]};S.gspotr={positions:[{sym:'A'}]};const x={px:1,atr:.001};DN_SP.A={ct:1,lot:1,min:1,lev:0};
 const g=[dnRadNo('A',-1,x),dnRadNo('A',1,x)];console.log(JSON.stringify([o,g]))"""

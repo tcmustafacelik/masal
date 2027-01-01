@@ -322,7 +322,7 @@ def gspot_acts(G, c, snap, base, can_buy, ts, state, avoid=()):
 _ADAY = {}  # (masa, coin) -> (son mum, kırılım yeri, son saatin hacim katı)
 
 
-def adaylar(desk, uni, rows_of, close_ts, bar_ms, px_of, held, why_of, n=12):
+def adaylar(desk, uni, rows_of, close_ts, bar_ms, px_of, held, why_of, n=60):
     """Ekrandaki sinyal radarı: kırılıma en yakın coinler. Yalnız gösterir, karar vermez.
     t: kırılım yeri (son `look` saatin en yükseği) · g: fiyatın ona uzaklığı (%, 0 ve üstü: aştı) · vr: son saatin hacmi / ortalama."""
     look, out = int(alkac.rule(desk)["look"]), []

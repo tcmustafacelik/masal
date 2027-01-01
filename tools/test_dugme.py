@@ -24,7 +24,7 @@ const bas=s=>{const t=el(s);h.g.__K.length=0;let dur=false;const ev={target:t,pr
   for(const f of [...L.filter(x=>c.has(x)),null,...L.filter(x=>!c.has(x))]){if(f===null){if(dur)break;continue}try{f(ev)}catch(e){h.g.__K.push('HATA '+e.message)}}return h.g.__K.slice()};
 const dug=t=>[...t.matchAll(/<button[^>]*>/g)].map(m=>m[0]);
 for(const [v,k] of [['fut','k'],['viop','h']]){h.run(`showView('${v}');for(const c of DN_M.${k}.coins){DN_RD.v[c]={vr:1,up:.003,dn:.02,vw:0,turn:0,px:100,atr:.2};DN_SP[c]={ct:.001,lot:.01,min:.01,lev:50}}`);
-  const B=dug(h.run('dnRadH()')).filter(x=>x.includes('data-dnopen')),c0=h.run(`DN_M.${k}.coins.length`);ok(B.length===2*(c0-1),v+': açık olmayan her coinde UZUN ve KISA '+B.length);
+  const B=dug(h.run('dnRadH()')).filter(x=>x.includes('data-dnopen')),c0=h.run(`DN_M.${k}.coins.length`);ok(B.length===2*(c0-1)-(k==='k'?1:0),v+': açık olmayan her coinde UZUN ve KISA (Spot\'ta elde olan ETH\'de yalnız UZUN) '+B.length);
   for(const b of B){const c=b.match(/data-dnopen="(\w+)"/)[1],s=b.match(/data-sd="(-?1)"/)[1],r=bas(b);ok(r.join()===`aç ${c} ${s}`,`${v} ${c} ${s}: onay penceresi bir kez açılır → ${r.join()||'hiçbir şey'}`)}
   const P=dug(h.run(`dnPosH(dnR('${k}').positions[0])`)).filter(x=>x.includes('data-dnadd'));ok(P.length===1&&bas(P[0])[0]?.startsWith('ekle '),v+': Ekle');
   ok(!h.run('dnRadH()').match(new RegExp(`data-dnopen="${k==='k'?'XRP':'AMD'}"`)),v+': açık coinde UZUN / KISA yok')}
@@ -35,7 +35,19 @@ h.g.__K.length=0;h.run("__o('BTC',1)");ok(!h.g.__K.length,'pencere açmak istek 
 // yakın olan üstte, yüzde ve "az kaldı" doğru
 h.run("showView('fut');DN_RD.v.DOGE={vr:5.5,up:.001,dn:.05,vw:0,turn:0,px:100,atr:.2};DN_RD.v.SOL={vr:0,up:.03,dn:.05,vw:0,turn:0,px:100,atr:.2};DN_RD.v.CL={vr:6.5,up:-.001,dn:.05,vw:0,turn:0,px:100,atr:.2}");
 const t=h.run('dnRadH()'),ad=[...t.matchAll(/<div><b>([^<]+)</g)].map(x=>x[1]);ok(ad[0]==='Petrol (CL)'&&ad[1]==='DOGE'&&ad[ad.length-1]==='SOL','sıra: '+ad.join());ok(t.includes('%100')&&t.includes('şart tamam')&&t.includes('az kaldı')&&t.includes('2 yakın'),'yakınlık yazıları');
-console.log(JSON.stringify(out));process.exit()
+// 1.236.0 geniş liste: radarda görünür, elle açılır; bot açar denmez
+h.run("S.denr.wide=[['PEPE',20,10,.1,.1],['SUI',10,1,.1,.1],['BTC',5,1,1,1]];for(const c of ['PEPE','SUI'])DN_RD.v[c]={vr:c==='SUI'?9:.5,up:c==='SUI'?-.001:.02,dn:.05,vw:0,turn:0,px:1,atr:.002};S.denr.equity=1e4");
+ok(h.run("dnSyms('k').join()")==='BTC,ETH,SOL,HYPE,XRP,ZEC,DOGE,CL,BZ,PEPE,SUI','semboller '+h.run("dnSyms('k').join()"));
+{const t=h.run('dnRadH()'),B=dug(t);for(const c of ['PEPE','SUI'])for(const s of [1,-1]){const b=B.find(x=>x.includes(`data-dnopen="${c}"`)&&x.includes(`data-sd="${s}"`));ok(b&&bas(b).join()===`aç ${c} ${s}`,'geniş liste elle açma '+c+s)}
+ ok(t.includes('bot açmaz, elle açabilirsin')&&t.includes('İşaretli 9 coinde'),'bot açmaz yazısı');ok(h.run("dnSp('SUI').lev")===10&&h.run("dnCoinLev('PEPE',DN_RD.v.PEPE)")<=20&&h.run("dnSp('BTC').lev")===50,'kaldıraç bottan gelen sınırı geçmez');
+ h.g.__K.length=0;h.run("__o('PEPE',-1)");ok(!h.g.__K.length&&h.els.qText.innerHTML.includes('en çok 20×'),'geniş listede onay penceresi')}
+// artımlı mum okuma: son 3 mum eskilerin üstüne yazılır, boşluk varsa baştan okunur
+(async()=>{const Q=9e5,T=Math.floor(Date.now()/Q)*Q,mum=(i,v)=>[String(T-i*Q),'1','2','0.5','1','1','1',String(v),'0'];let U=[];
+ h.g.__cev=(u)=>{if(!u.includes('AAA'))return new Promise(()=>{});U.push(u);const m=+u.match(/limit=(\d+)/)[1];return Promise.resolve({json:()=>({data:Array.from({length:m},(_,i)=>mum(i,U.length*1000+i))})})};h.run("tfetch=u=>__cev(u)");
+ await h.run("dnRow('AAA')");await h.run("dnRow('AAA')");const k=h.run("DN_RW.AAA.k");ok(U.length===2&&U[0].includes('limit=110')&&U[1].includes('limit=3'),'ikinci okuma yalnız 3 mum '+U.map(x=>x.slice(-9)));
+ ok(k.length===110&&k[109][4]===2000&&k[107][4]===2002&&k[106][4]===1003&&k.every((r,i)=>!i||r[0]-k[i-1][0]===Q),'mumlar eksiksiz ve sıralı');
+ h.run("DN_RW.AAA.k=DN_RW.AAA.k.slice(0,105)");await h.run("dnRow('AAA')");ok(U[U.length-1].includes('limit=110')&&h.run("DN_RW.AAA.k.length")===110,'boşluk varsa baştan okunur');
+console.log(JSON.stringify(out));process.exit()})();
 """
 r = subprocess.run(["node", "-e", JS, f"{R}/tools/ekran_dene.cjs", json.dumps(settings.DEFAULTS)], capture_output=True, text=True, timeout=120)
 assert r.returncode == 0 and r.stdout.strip(), r.stderr[-1500:]

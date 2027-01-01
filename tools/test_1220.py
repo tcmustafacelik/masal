@@ -268,7 +268,7 @@ with contextlib.redirect_stdout(out):
 js = open(os.path.join(KOK, "docs", "deneme.js"), encoding="utf-8").read()
 i = js.index("function dnRadNo(")
 fn = js[i:js.index("\n}", i) + 2]
-kod = js[js.index("const DN_HI = "):js.index("const dnSlS")].split("/** Radar")[0].split("const dnCoinLev")[0] + "const DN_LADLEV=10,DN_LV=[1,2,3];let AK=[],CR=true,S;const DN_SP={A:{ct:1,lot:1,min:1,lev:0}},dnSet=()=>({lev:1}),dnR=()=>({equity:1e6,positions:[]}),kmSt=()=>({}),banAll=()=>[],banKey=x=>x,DNX='k',DN_M={k:{ak:'atilim'}},hsShut=()=>false;" + fn + """
+kod = js[js.index("const DN_HI = "):js.index("const dnSlS")].split("/** Radar")[0].split("const dnCoinLev")[0] + "const DN_LADLEV=10,DN_LV=[1,2,3];let AK=[],CR=true,S;const DN_SP={A:{ct:1,lot:1,min:1,lev:0}},dnSp=c=>DN_SP[c],dnSet=()=>({lev:1}),dnR=()=>({equity:1e6,positions:[]}),kmSt=()=>({}),banAll=()=>[],banKey=x=>x,DNX='k',DN_M={k:{ak:'atilim'}},hsShut=()=>false;" + fn + """
 const x={px:1,atr:.001},f=(ak,cr,s)=>{AK=ak;CR=cr;S=s;return !!dnRadNo('A',-1,x)};const G={gspotr:{positions:[{sym:'A'}]}},T={strategies:{live:{positions:[{sym:'A'}]}}};
 console.log(JSON.stringify([f([],true,G),f(['global'],true,G),f(['spot'],true,G),f(['spot'],true,T),f(['atilim'],true,T),f([],false,T),f(['fut','simya'],true,G)]))"""
 r = subprocess.run(["node", "-e", kod], capture_output=True, text=True)

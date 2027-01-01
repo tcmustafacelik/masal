@@ -958,7 +958,7 @@ def _turn(state, S, N, t_start):
             live_events += [(ts, inst, i) for i, (ts, _) in enumerate(bars) if ts > seen]
 
     try:  # 2: haber yasağı (arka planda, 10 dk'da bir); yasaklar kayıtta durur, oturum değişince kaybolmaz
-        from . import deneme as _at, gspot as _gs
+        from . import deneme as _at, genis, gspot as _gs
         if not getattr(haber, "_LOADED", False):
             haber.load(state.get("haber_kayit"))
             haber._LOADED = True
@@ -966,7 +966,7 @@ def _turn(state, S, N, t_start):
         haber.MODE = "uyari" if S.get("haber_mode") == "uyari" else "yasak"
         haber.kick({i.split("-")[0] for i in live_series} | {i.split("-")[0] for i in (_gs._SNAP.get("uni") or [])}
                    | {i.split("-")[0] for i in ((state.get("gspotr") or {}).get("positions") or {})}
-                   | set(_at.COINS))  # Atılım'ın kripto listesi (eskiden silinen sinyal motorunun izleme listesinden geliyordu)
+                   | set(_at.COINS) | set(genis.coins("k")))  # Atılım'ın kripto listesi (eskiden silinen sinyal motorunun izleme listesinden geliyordu)
     except Exception as e:
         print("Haber kontrolü başlatılamadı:", e)
     try:

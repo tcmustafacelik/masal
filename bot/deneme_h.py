@@ -16,3 +16,4 @@ CL = "mslh"            # Atılım msld, eski Futures mslf
 TITLE = "Atılım · Hisse"
 KEY, SET, AKD, MVP = "denh", "denemeh", "ahis", "dh"
 STOCK = True
+GEN = "h"
