@@ -1,0 +1,133 @@
+{
+  "version": "1.237.3",
+  "date": "2027-01-01",
+  "notes": [
+    "Atılım ve Hisse masasında açık pozisyon sayısı ayarlanabilir (1-20, varsayılan 5). Ayarlar’da − / + butonları."
+  ],
+  "history": [
+    {
+      "version": "1.237.3",
+      "date": "2027-01-01",
+      "notes": [
+        "Atılım ve Hisse masasında açık pozisyon sayısı ayarlanabilir (1-20, varsayılan 5). Ayarlar’da − / + butonları."
+      ]
+    },
+    {
+      "version": "1.237.2",
+      "date": "2027-01-01",
+      "notes": [
+        "Mum kapanışında fiyat istekleri tek sırada: borsanın hız sınırına takılmaz, Atılım ve Hisse daha erken karar verir"
+      ]
+    },
+    {
+      "version": "1.237.1",
+      "date": "2027-01-01",
+      "notes": [
+        "Spot masası duraklatılmışken de Global'de elle alım yapılır; otomatik alım kuralı aynı"
+      ]
+    },
+    {
+      "version": "1.237.0",
+      "date": "2027-01-01",
+      "notes": [
+        "Tek sistem: Simya dışındaki bütün masalar 15 dakikada bir, mum kapanınca karar verir (Spot ve Global eskiden saat başında bakıyordu)",
+        "Atılım ve Hisse'de bot radardaki listenin tamamında (en çok 60) kendisi de işlem açar; hepsi elle de açılır",
+        "Ayarlar › Genel: Karar süresi ve Botun açtığı ek sembol",
+        "Global'in canlı fiyatı mum okunurken beklemez"
+      ]
+    },
+    {
+      "version": "1.236.1",
+      "date": "2027-01-01",
+      "notes": [
+        "Spot masası kapalıyken Global de alım yapmaz: Global ekranı artık bunu yazıyor",
+        "Masada para yokken radarda UZUN / KISA yerine sebebi yazar"
+      ]
+    },
+    {
+      "version": "1.236.0",
+      "date": "2027-01-01",
+      "notes": [
+        "Atılım ve Hisse radarında çok daha fazla coin ve hisse: sinyale yakınlığı görünür, UZUN / KISA ile elle açılır. Bot bunlarda kendiliğinden işlem açmaz",
+        "Elle açılan yeni coinde stop, hedef ve kademeyi bot yönetir; kaldıraç en çok 20×",
+        "Spot ve Global radarı izlenen bütün coinleri gösterir"
+      ]
+    },
+    {
+      "version": "1.235.1",
+      "date": "2027-01-01",
+      "notes": [
+        "Kaldıraç ya da VWAP değişince 'Kapat ve parayı geri al' düğmesi kilitli kalmıyor"
+      ]
+    },
+    {
+      "version": "1.235.0",
+      "date": "2027-01-01",
+      "notes": [
+        "Atılım ve Hisse radarında UZUN / KISA artık çalışıyor: önce onay penceresi açılır",
+        "Sinyal radarı bütün masalarda ince ve sade: solda sinyale yakınlık yüzdesi, az kalan üstte"
+      ]
+    },
+    {
+      "version": "1.234.0",
+      "date": "2026-12-31",
+      "notes": [
+        "Otomatik Simya payı 1 yerine 5 USDT birikince gönderilir; elle gönderim beklemez",
+        "Aktarımda TL ↔ USDT önce düşük ücretli limit emirle çevrilir (en çok 45 sn), dolmayan kısım piyasa emriyle tamamlanır",
+        "OKX TR'ye gelen paradan yalnız satışın TL'si Nakit'e geçer; Spot masasının TL'sine dokunulmaz"
+      ]
+    },
+    {
+      "version": "1.233.0",
+      "date": "2026-12-31",
+      "notes": [
+        "Kasalar göndermeden önce gerçek ücreti ve ulaşacak tutarı yazar; ücret OKX'ten canlı okunur",
+        "Simya → KASA aktarımı 1 kuruş farkla beklemede kalmıyor",
+        "KASA'ya gönderirken ayrılan pay 0,2 USDT yerine gerçek ağ ücreti + 0,1",
+        "KASA ve Simya yolları en ucuz ağda; ağlar değişmedi"
+      ]
+    },
+    {
+      "version": "1.232.0",
+      "date": "2026-12-31",
+      "notes": [
+        "Kasalar tek pencerede: para gönderme, geri alma, küçük bakiyeler ve aktarım adımları aynı ekranda açılır, alttan pencere çıkmaz. Aktarım kuralları aynı"
+      ]
+    },
+    {
+      "version": "1.231.1",
+      "date": "2026-12-31",
+      "notes": [
+        "Tek bir coinin haber yasağı artık masanın kapısı kapalı gibi görünmez; açık pozisyonlar ve radar bölümü kapatılabilir; küçük hizalama ve çeviri düzeltmeleri"
+      ]
+    },
+    {
+      "version": "1.231.0",
+      "date": "2026-12-31",
+      "notes": [
+        "Her masa aynı düzende: kart, açık pozisyonlar, alım kapıları, ajanlar, sinyal radarı, kural ve işlemler. Özet bütün masaları bir arada gösterir, Ayarlar'da her masanın kendi sekmesi var. Eski stratejiler silindi; alım satım kuralları aynı"
+      ]
+    },
+    {
+      "version": "1.230.0",
+      "date": "2026-12-31",
+      "notes": [
+        "Eski Futures sisteminin kalan kodu silindi; geçmiş sonucu toplamlarda durur. Hisse masasında OKX onayı gerekirse not Türkçe yazar"
+      ]
+    },
+    {
+      "version": "1.229.2",
+      "date": "2026-12-31",
+      "notes": [
+        "Atılım ve Hisse ekranı hizalandı: kapanan satır, kutular ve kart kenarları aynı ölçüde"
+      ]
+    },
+    {
+      "version": "1.229.1",
+      "date": "2026-12-31",
+      "notes": [
+        "Yeni yatırmanın Global spot masasına gittiği her yerde doğru yazılır; bot güncellemesi oturum bitmeden de alınabilir"
+      ]
+    }
+  ]
+}
