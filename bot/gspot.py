@@ -1222,7 +1222,8 @@ def manual_sell(state, inst):
 
 def manual_buy(state, S, inst, amt=None):
     """Uygulamadan elle al: tutar verilmezse sıradaki kademe tutarı. Masanın bütün güvenlik kuralları geçerli
-    (kara liste, futures kısa çakışması, nakit, kullanım payı, coin ve kademe sınırı, zarar durdurması)."""
+    (kara liste, futures kısa çakışması, nakit, kullanım payı, coin ve kademe sınırı, zarar durdurması, "Hepsini durdur").
+    Spot masasının duraklatılması (paused) yalnız otomatik alımı keser; elle alım Spot'ta da Global'de de sürer."""
     c = cfg_of(S)
     G = state.get("gspotr")
     ts = int(time.time() * 1000)
@@ -1237,8 +1238,6 @@ def manual_buy(state, S, inst, amt=None):
         return no("masa kapalı")
     if G.get("halt"):
         return no(G["halt"])
-    if S.get("paused"):
-        return no("bot beklemede")
     if port.stopped(state):
         return no(port.why(state))
     if config.banned("gspot", inst):

@@ -1,13 +1,17 @@
 {
-  "version": "1.237.0",
+  "version": "1.237.1",
   "date": "2027-01-01",
   "notes": [
-    "Tek sistem: Simya dışındaki bütün masalar 15 dakikada bir, mum kapanınca karar verir (Spot ve Global eskiden saat başında bakıyordu)",
-    "Atılım ve Hisse'de bot radardaki listenin tamamında (en çok 60) kendisi de işlem açar; hepsi elle de açılır",
-    "Ayarlar › Genel: Karar süresi ve Botun açtığı ek sembol",
-    "Global'in canlı fiyatı mum okunurken beklemez"
+    "Spot masası duraklatılmışken de Global'de elle alım yapılır; otomatik alım kuralı aynı"
   ],
   "history": [
+    {
+      "version": "1.237.1",
+      "date": "2027-01-01",
+      "notes": [
+        "Spot masası duraklatılmışken de Global'de elle alım yapılır; otomatik alım kuralı aynı"
+      ]
+    },
     {
       "version": "1.237.0",
       "date": "2027-01-01",
@@ -116,13 +120,6 @@
       "date": "2026-12-31",
       "notes": [
         "Eski Futures ve Hisse sisteminin kullanılmayan kodu silindi; açık kalan işlem aynı kurallarla yönetilir"
-      ]
-    },
-    {
-      "version": "1.228.1",
-      "date": "2026-12-31",
-      "notes": [
-        "Ayar yedeği Hisse masasını kendiliğinden açamaz; eski Futures'tan artan para Global Fon hesabına döner; Varsayılan düğmesi otomatik kaldıracı kapatmaz"
       ]
     }
   ]

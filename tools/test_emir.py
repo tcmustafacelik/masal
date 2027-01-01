@@ -121,6 +121,14 @@ Sg = json.loads(json.dumps(settings.DEFAULTS))
 Sg["gspot"].update(real=True, on=True, yen=False)
 gspot.manual_buy(G, Sg, "SOL-USDT")
 chk("durduruldu" in json.dumps(G["gspotr"]["log"], ensure_ascii=False), f"Global: durdurulunca elle alım yapılmaz {G['gspotr']['log']}")
+# Spot masası duraklatılmışken Global'de elle alım sürer (Mustafa, 1 Ocak 2027); otomatik alım kesik kalır (gspot.step `can`)
+_s2, _sent = gspot._send, []
+gspot._send = lambda R, acts: _sent.extend(acts)
+gspot._SNAP["ask"]["SOL-USDT"] = 100.0
+G2 = {"gspotr": gspot.new_state(100.0)}
+gspot.manual_buy(G2, {**Sg, "paused": True}, "SOL-USDT", 20)
+chk(_sent and _sent[0][:3] == ("buy", "SOL-USDT", 20), f"Global: Spot duraklatılmışken elle alınır {G2['gspotr']['log']}")
+gspot._send = _s2
 sw = []
 meme_gercek._swap = lambda *a: sw.append(1) or {}
 MR = {"dead": "", "pos": {}, "sol": 5.0, "solpx": 100.0, "log": [], "addr": "x"}
