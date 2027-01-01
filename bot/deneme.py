@@ -30,7 +30,7 @@ from concurrent.futures import ThreadPoolExecutor
 from . import config, genis, haber, httpcache, mum, transfer
 from . import kaldirac_gercek as K
 
-DEFAULT = {"on": False, "budget": 0.0, "lev": 3, "brk": True, "vwap": False, "fund": False, "stop_pct": 50, "start": 0, "lev_auto": True, "slots": 5}
+DEFAULT = {"on": False, "budget": 0.0, "lev": 3, "brk": True, "vwap": False, "fund": False, "stop_pct": 50, "start": 0, "lev_auto": True, "slots": 5, "fee_ok": True}
 LEVS = (1, 2, 3, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100)  # coin'in OKX sınırı daha düşükse o kullanılır (DOGE, HYPE 50x; ZEC 75x; 100x üstü yok)
 HI = 20                # bunun üstünde stop kaldıraca göre daralır (lad_sl): olağan stop tasfiyenin gerisinde kalırdı
 COINS = ("BTC", "ETH", "SOL", "HYPE", "XRP", "ZEC", "DOGE", "CL", "BZ")  # sınanan evren (CL, BZ: petrol)
@@ -162,7 +162,7 @@ def cfg_of(S):
         except (TypeError, ValueError):
             return float(DEFAULT[k])
         return min(hi, max(lo, v)) if math.isfinite(v) else float(DEFAULT[k])
-    c = {k: d.get(k, DEFAULT[k]) is True for k in ("brk", "vwap", "fund", "lev_auto")}
+    c = {k: d.get(k, DEFAULT[k]) is True for k in ("brk", "vwap", "fund", "lev_auto", "fee_ok")}
     c.update(budget=round(num("budget", 0, 100_000), 2), stop_pct=num("stop_pct", 10, 100), start=int(num("start", 0, 1e15)),
              lev=max(x for x in LEVS if x <= num("lev", 1, LEVS[-1])),
              slots=max(1, min(20, int(num("slots", 1, 20)))))
@@ -375,6 +375,11 @@ def _open(D, R, cfg, c, k, sg, live):
         gt = genis.tier(c)
     lev = lev_for(cfg, k["atr"] / k["c"] if k["c"] else 0, lmax)
     px, d = k["c"], S_ATR * k["atr"]
+    if cfg.get("fee_ok") and px and k.get("atr"):
+        atr_pct = k["atr"] / px
+        if atr_pct < 0.003:
+            _note(R, "risk", f"ENGEL {c} {name} ({RULE[rule]}): ücret ajanı — hareket çok küçük (ATR %{atr_pct*100:.2f})")
+            return False
     if cfg.get("ak"):
         cfg = {**cfg, "ak_sl": lad_sl(lev, float(cfg.get("ak_sl") or 0.022))}
     elif px and d > 0:
