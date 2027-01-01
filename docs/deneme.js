@@ -80,7 +80,7 @@ function dnDraw() {
         DN_B = +s.budget > 0 ? String(s.budget).replace('.', ',') : '';
     }
     morph(box, dnTopH(ed));
-    if (setH(form, ed ? dnFormH() : '')) {
+    if (setH(form, dnFormH())) {
         const i = document.getElementById('dnAmt');
         if (i) {
             i.value = DN_B;
@@ -415,8 +415,8 @@ function dnFormH() {
       <button type="button" class="btn" data-dnsl="1" style="min-width:44px;padding:8px 12px">${ic('i-plus') || '+'}</button>
     </div>
     <p class="dnn">Varsayılan 5. Azaltırsan her işleme daha çok teminat düşer; artırırsan aynı bütçe daha çok coine bölünür.</p>
-    <div class="kmb"><button type="button" class="btn" data-dn="save"${DN_BUSY ? ' disabled' : ''}>${ic('i-check')}Kaydet</button><button type="button" class="btn primary" data-dn="go"${DN_BUSY ? ' disabled' : ''}>${ic('i-power')}${st === 'DURDU' ? 'Yeniden aç' : 'Kaydet ve aç'}</button></div>
-    <p class="dnn">Kaydet masayı açmaz. ${st === 'DURDU' ? 'Yeniden aç' : 'Kaydet ve aç'}, bütçeyi hemen gerçek işleme ayırır.</p></div>`;
+    <div class="kmb"><button type="button" class="btn" data-dn="save"${DN_BUSY ? ' disabled' : ''}>${ic('i-check')}Kaydet</button>${['KAPALI', 'DURDU'].includes(st) ? `<button type="button" class="btn primary" data-dn="go"${DN_BUSY ? ' disabled' : ''}>${ic('i-power')}${st === 'DURDU' ? 'Yeniden aç' : 'Kaydet ve aç'}</button>` : ''}</div>
+    <p class="dnn">${['KAPALI', 'DURDU'].includes(st) ? `Kaydet masayı açmaz. ${st === 'DURDU' ? 'Yeniden aç' : 'Kaydet ve aç'}, bütçeyi hemen gerçek işleme ayırır.` : 'Kaydet, açık pozisyon sayısını hemen uygular. Masa çalışmaya devam eder.'}</p></div>`;
 }
 const DN_HI = 20, dnSl = (lev, base) => lev <= DN_HI ? base : Math.min(base, .7 * (1 / lev - (lev <= 50 ? .0065 : .004) - .001));
 const DN_LEVK = 3, dnLevFor = (s, atr, top, ak, base) => {
