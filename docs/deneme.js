@@ -1,3 +1,4 @@
+"use strict";
 const DN_DEF = { on: false, budget: 0, lev: 3, brk: true, vwap: false, fund: false, stop_pct: 50, start: 0, lev_auto: true, slots: 5 }, DN_MIN = 15;
 const dnMin = (lev) => Math.max(DN_MIN, Math.round(DN_MIN * 3 / Math.max(1, +(lev || 3)) * 100) / 100);
 const DN_LV = [1, 2, 3, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
