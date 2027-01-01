@@ -52,7 +52,7 @@ function mvTab(key, g) {
 }
 const MV_BARS = [
     ['.wkb i', () => [{ transform: 'scaleY(0)', transformOrigin: '50% 100%' }, { transform: 'none', transformOrigin: '50% 100%' }], 35],
-    ['.kvb i,.bar2 i,.rb i,.dnb u,.dnrb u', () => [{ transform: 'scaleX(0)', transformOrigin: '0 50%' }, { transform: 'none', transformOrigin: '0 50%' }], 25],
+    ['.kvb i,.bar2 i,.rb i,.dnb u,.dnrb u,.rdr>u', () => [{ transform: 'scaleX(0)', transformOrigin: '0 50%' }, { transform: 'none', transformOrigin: '0 50%' }], 25],
     ['.kvbar,.dbbar', () => [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], 0]
 ];
 function mvScan() {

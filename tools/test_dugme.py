@@ -1,0 +1,59 @@
+"""1.235.0: radardaki ve pozisyon satırlarındaki düğmeler gerçekten bir iş yapar (UZUN / KISA 1.209.0'dan beri basılınca hiçbir şey yapmıyordu:
+.ladd yakalayıcısı basışı durduruyor, işi yapacak dinleyici de düğmeyi tanımıyordu). Basış yalnız onay penceresini açar, istek yazmaz.
+Çalıştır: python3 tools/test_dugme.py"""
+import json, os, re, subprocess, sys
+R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, R)
+from bot import settings
+rd = lambda p: open(os.path.join(R, p), encoding="utf-8").read()
+JS = r"""
+const h=require(process.argv[1])(undefined,{masal_pw:'x'}),out=[],ok=(c,n)=>out.push([!!c,n]),DEF=JSON.parse(process.argv[2]),n=Date.now();
+const pos=(s)=>({sym:s,side:'UZUN',lev:20,entry:2,now:2.01,stop:1.9,tp:2.2,margin:5,pnl:.1,ts:n-1e6,why:'kırılım'});
+const ada=q=>['BTC','SOL','DOGE'].map((c,i)=>({i:c+q,p:5,g:-i,vr:.5,t:5.1,h:i===1?1:0,kw:i===2?'ters pozisyon var':''}));
+h.g.__S={updated:n,fx:46,settings:{...DEF,budget:2000,gspot:{...DEF.gspot,on:true,budget:50,max_loss:15},deneme:{...DEF.deneme,on:true,brk:true,budget:25,lev_auto:true,start:1},denemeh:{...DEF.denemeh,on:true,brk:true,budget:25,start:1}},
+ strategies:{live:{armed:true,cash:1200,equity:1200,start_cash:1000,positions:[{inst:'ETH-TRY',qty:1,avg:1,price:1,cost:1,since:n,lots:1}],recent:[],watch:{items:ada('-TRY')}}},gspot:{uni:60,warm:60,watch:ada('-USDT')},
+ gspotr:{phys:20,cash:20,positions:[{inst:'ETH-USDT',sym:'ETH',qty:1,avg:1,px:1,val:1,cost:1,pnl:0,ts:n,lots:1}],trades:[]},denr:{start:1,on:true,funded:25,equity:25,positions:[pos('XRP')],trades:[],sync:n},denh:{start:1,on:true,funded:25,equity:25,positions:[pos('AMD')],trades:[],sync:n},haber:{bans:[]},port:{hold:false}};
+h.g.J=x=>JSON.parse(JSON.stringify(x));h.run("S=__S;orig=J(S.settings);draft=null;token='t'");
+h.g.__K=[];h.run("cloudPatch=async()=>{__K.push('YAZDI');return true};hsShut=()=>false;const __o=openDnOpen;openDnOpen=(c,s)=>__K.push('aç '+c+' '+s);openDnAdd=c=>__K.push('ekle '+c);openAl=(k,i)=>__K.push('al '+k+' '+i)");
+// sahte öğe: yalnız bu düğmenin sınıfı ve data-* alanları; dinleyiciler tarayıcı sırasıyla (önce yakalama) çalışır
+const el=s=>{const at={},d={};for(const m of s.matchAll(/([\w-]+)="([^"]*)"/g))at[m[1]]=m[2];for(const k in at)if(k.startsWith('data-'))d[k.slice(5)]=at[k];
+  const e={dataset:d,disabled:/ disabled/.test(s),classList:{contains:c=>(at.class||'').split(' ').includes(c)},getAttribute:k=>at[k]??null,parentElement:null,textContent:'',
+    closest:q=>q.split(',').some(p=>{p=p.trim();if(/[\s>:#]/.test(p))return false;const t=p.match(/^[a-z]+/)?.[0],c=[...p.matchAll(/\.([\w-]+)/g)].map(x=>x[1]),a=[...p.matchAll(/\[([\w-]+)(?:="([^"]*)")?\]/g)];
+      return (!t||t==='button')&&(t||c.length||a.length)&&c.every(x=>e.classList.contains(x))&&a.every(x=>at[x[1]]!==undefined&&(x[2]===undefined||at[x[1]]===x[2]))})?e:null,matches:()=>false};return e};
+const bas=s=>{const t=el(s);h.g.__K.length=0;let dur=false;const ev={target:t,preventDefault(){},stopPropagation(){dur=true},stopImmediatePropagation(){dur=true},type:'click'},L=h.lis.click||[],c=L.cap||new Set();
+  for(const f of [...L.filter(x=>c.has(x)),null,...L.filter(x=>!c.has(x))]){if(f===null){if(dur)break;continue}try{f(ev)}catch(e){h.g.__K.push('HATA '+e.message)}}return h.g.__K.slice()};
+const dug=t=>[...t.matchAll(/<button[^>]*>/g)].map(m=>m[0]);
+for(const [v,k] of [['fut','k'],['viop','h']]){h.run(`showView('${v}');for(const c of DN_M.${k}.coins){DN_RD.v[c]={vr:1,up:.003,dn:.02,vw:0,turn:0,px:100,atr:.2};DN_SP[c]={ct:.001,lot:.01,min:.01,lev:50}}`);
+  const B=dug(h.run('dnRadH()')).filter(x=>x.includes('data-dnopen')),c0=h.run(`DN_M.${k}.coins.length`);ok(B.length===2*(c0-1),v+': açık olmayan her coinde UZUN ve KISA '+B.length);
+  for(const b of B){const c=b.match(/data-dnopen="(\w+)"/)[1],s=b.match(/data-sd="(-?1)"/)[1],r=bas(b);ok(r.join()===`aç ${c} ${s}`,`${v} ${c} ${s}: onay penceresi bir kez açılır → ${r.join()||'hiçbir şey'}`)}
+  const P=dug(h.run(`dnPosH(dnR('${k}').positions[0])`)).filter(x=>x.includes('data-dnadd'));ok(P.length===1&&bas(P[0])[0]?.startsWith('ekle '),v+': Ekle');
+  ok(!h.run('dnRadH()').match(new RegExp(`data-dnopen="${k==='k'?'XRP':'AMD'}"`)),v+': açık coinde UZUN / KISA yok')}
+for(const k of ['spot','global']){const B=dug(h.run(`msRadarH('${k}')`)).filter(x=>x.includes('ladd'));ok(B.length===3,k+' radarında Al');for(const b of B)ok(bas(b).join()===`al ${k} ${b.match(/data-in="([^"]+)"/)[1]}`,k+': Al '+b);
+  const P=dug(h.run(`msPosH('${k}',msPos('${k}')[0],'')`)).filter(x=>x.includes('ladd'));ok(P.length===1&&bas(P[0])[0]?.startsWith('al '),k+': Ekle')}
+// onay penceresi açılırken de istek yazılmaz
+h.g.__K.length=0;h.run("__o('BTC',1)");ok(!h.g.__K.length,'pencere açmak istek yazmaz');
+// yakın olan üstte, yüzde ve "az kaldı" doğru
+h.run("showView('fut');DN_RD.v.DOGE={vr:5.5,up:.001,dn:.05,vw:0,turn:0,px:100,atr:.2};DN_RD.v.SOL={vr:0,up:.03,dn:.05,vw:0,turn:0,px:100,atr:.2};DN_RD.v.CL={vr:6.5,up:-.001,dn:.05,vw:0,turn:0,px:100,atr:.2}");
+const t=h.run('dnRadH()'),ad=[...t.matchAll(/<div><b>([^<]+)</g)].map(x=>x[1]);ok(ad[0]==='Petrol (CL)'&&ad[1]==='DOGE'&&ad[ad.length-1]==='SOL','sıra: '+ad.join());ok(t.includes('%100')&&t.includes('şart tamam')&&t.includes('az kaldı')&&t.includes('2 yakın'),'yakınlık yazıları');
+console.log(JSON.stringify(out));process.exit()
+"""
+r = subprocess.run(["node", "-e", JS, f"{R}/tools/ekran_dene.cjs", json.dumps(settings.DEFAULTS)], capture_output=True, text=True, timeout=120)
+assert r.returncode == 0 and r.stdout.strip(), r.stderr[-1500:]
+o = json.loads(r.stdout.strip().split("\n")[-1])
+# her düğmenin data-* alanını dinleyen bir yer var mı (bütün ekranlar)
+src = {f: rd(f"src/{f}.ts") for f in ("app", "masa", "ayar", "deneme", "meme", "kurallar", "ofis", "hisse", "hareket")}
+hep = "\n".join(src.values())
+ladd = next(l for l in src["app"].split("\n") if "'.ladd'" in l)
+swb = "\n".join(l for l in src["app"].split("\n") if l.startswith("swipeBox("))
+for f, s in src.items():
+    for b in set(re.findall(r"<button\b[^>]*", s)):
+        ad = re.findall(r"\bdata-([a-z]+)", b)
+        if not ad or " id=" in b:
+            continue
+        cl = (re.search(r'class="([^"]*)', b) or ["", ""])[1]
+        yer = ladd if "ladd" in cl else hep
+        sec = any(re.search(rf"\[data-{a}[\]=]|dataset\.{a}\b", hep) for a in ad)
+        o.append([any(f"dataset.{a}" in yer for a in ad) if "ladd" in cl else sec or ("swb" in cl and any(f"dataset.{a}" in swb for a in ad)), f"{f}: düğmeyi dinleyen yok: {b[:110]}"])
+bad = [n for c, n in o if not c]
+print("KALDI: " + "\n  ".join(bad) if bad else f"{len(o)} kontrol geçti")
+sys.exit(1 if bad else 0)

@@ -1,4 +1,4 @@
-const APP_VERSION='1.234.0';
+const APP_VERSION='1.235.0';
 let S: Summary = null,sel = 'live' as StrategyKey;
 
 function localStore(k: string, v?: string): string | null {try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
@@ -1642,7 +1642,7 @@ swipeBox(document.getElementById('gspotBody'),()=>{}); // Global: "Sat" masa kom
 swipeBox(document.getElementById('memeBody'),b=>{if(b.dataset.sell)mmSell(b.dataset.sell)}); // Simya: sola kaydır → Sat
 // Satırdaki "Ekle" / "Al" düğmesi; satıra dokunmak grafiği açar
 document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest?.('.mset[data-ela]') as HTMLElement;if(b)openAl(b.dataset.ela as any,'')});
-document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest<HTMLElement>('.ladd');if(!b)return;e.preventDefault();e.stopPropagation();if(b.dataset.mm!=null){if(typeof mmBuy==='function')mmBuy(b.dataset.mm)}else if(b.dataset.ela)openAl(b.dataset.ela as any,b.dataset.in||'');else if(b.dataset.dnadd)openDnAdd(b.dataset.dnadd);else 0},true); // Hisse: Kapat masa komutu (data-desk), satırın kendi düğmesi
+document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest<HTMLElement>('.ladd');if(!b)return;e.preventDefault();e.stopPropagation();if(b.dataset.mm!=null){if(typeof mmBuy==='function')mmBuy(b.dataset.mm)}else if(b.dataset.ela)openAl(b.dataset.ela as any,b.dataset.in||'');else if(b.dataset.dnadd)openDnAdd(b.dataset.dnadd);else if(b.dataset.dnopen)openDnOpen(b.dataset.dnopen,+b.dataset.sd||1)},true); // her .ladd düğmesinin işi burada yazılı olmalı: basış başka dinleyiciye geçmez (test: tools/test_dugme.py)
 swipeBox(document.getElementById('denv'), b => {if (b.dataset.dnclose && typeof openDnClose === 'function') openDnClose(b.dataset.dnclose)}); // Atılım: Kapat önce onay sayfası
 swipeBox(document.getElementById('setForm'),b=>{const v=b.dataset.unban;if(v==null)return;banSet(draft,banKey(v),false);swOpen='';renderForm()});
 // Tek coini sat: ayarlar.json'a satış isteği yazılır, bot ~5 sn içinde piyasa fiyatından satar

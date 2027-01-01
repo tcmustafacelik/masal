@@ -102,13 +102,28 @@ function msTrades(k: MsK): {ts: number, sy: string, inst: string, side: string, 
   const a: any[] = k === 'spot' ? msX()?.recent || [] : k === 'global' ? (S as any)?.gspotr?.trades || [] : k === 'simya' ? (mmLocked() ? [] : mmR()?.trades || []) : dnR(akK(k))?.trades || [];
   return a.map((t: any) => ({ts: +t.ts, inst: t.inst || `${t.sym}-USDT`, sy: k === 'simya' ? mmSym(t.sym, t.mint) : sym(t.inst || String(t.sym || '')), side: t.side === 'AL' ? 'AL' : t.part ? 'KADEME' : 'SAT', pnl: +t.pnl || 0, amt: +(t.amount ?? t.usd) || 0}));
 }
-/** Radar: kırılıma en yakın coinler (botun taraması; bot: alkac_trade.adaylar) */
+/** Radar satırı, bütün masalarda aynı: [sinyale yakınlık %] [ad · durum] [elle aç düğmeleri]; alttaki ince çizgi yakınlığı çizer.
+ *  st: 'hot' şart tamam · 'near' az kaldı · 'open' elde / açık · 'no' alınamaz (düğme yerine sebep) · '' */
+type RdRow = {ad: string, ek?: string, say: string, pr: number, st: string, btn?: string, at?: string};
+const RD_NEAR = .7;
+const rdSt = (ok: boolean, pr: number): string => ok ? 'hot' : pr >= RD_NEAR ? 'near' : '';
+const rdRow = (r: RdRow): string => {const p = Math.round(Math.min(1, Math.max(0, r.pr)) * 100), tag = r.st === 'hot' ? 'şart tamam' : r.st === 'near' ? 'az kaldı' : r.st === 'open' ? 'açık' : '';
+  return `<div class="rdr${r.st ? ' r-' + r.st : ''}"><em>%${p}</em><div${r.at || ''}><b>${r.ad}${r.ek ? `<small>${r.ek}</small>` : ''}${tag ? `<i>${tag}</i>` : ''}</b><span>${r.say}</span></div>${r.btn ? `<p>${r.btn}</p>` : ''}<u style="width:${p}%"></u></div>`};
+/** Radar kartı: yakın olan üstte; ilk RD_TOP satır, kalanı düğmeyle */
+const RD_TOP = 12, RD_ALL: Record<string, boolean> = {};
+function rdCard(id: string, L: RdRow[], left: number, not: string, son = ''): string {
+  const n = L.filter(r => r.st === 'hot' || r.st === 'near').length, all = RD_ALL[id] || L.length <= RD_TOP + 2;
+  return `<h2 class="mh">${ic('i-target')}Sinyal radarı<span class="hsum">${n ? `<b class="rdn">${n} yakın</b> · ` : ''}karara ${left} dk</span></h2><div class="card rdc">${L.length ? (all ? L : L.slice(0, RD_TOP)).map(rdRow).join('') + (L.length > RD_TOP + 2 ? `<button type="button" class="btn rdm" data-rdm="${id}">${all ? 'Daha az göster' : `Tümünü göster (${L.length})`}</button>` : '') : not}${son}</div>`;
+}
+/** Kırılıma en yakın coinler (botun taraması; bot: alkac_trade.adaylar) */
 const msRadar = (k: 'spot' | 'global'): any[] => ((k === 'spot' ? msX()?.watch?.items : (S as any)?.gspot?.watch) || []).filter((w: any) => w && w.vr !== undefined && isFinite(+w.g));
 function msRadarH(k: 'spot' | 'global'): string {
-  const L = msRadar(k), left = Math.max(1, Math.ceil((36e5 - Date.now() % 36e5) / 6e4)), pf = k === 'spot' ? px : msPx;
-  return `<h2 class="mh">${ic('i-target')}Sinyal radarı<span class="hsum">karara ${left} dk</span></h2><div class="card dnrd msr">${L.length ? L.map(w => {const g = +w.g, vr = +w.vr || 0, ok = g >= 0 && vr >= 1.3, pr = Math.min(1, vr / 1.3) * .5 + (1 - Math.min(1, Math.max(0, -g) / 5)) * .5;
-    return `<div class="dnrr${ok && !w.h && !w.kw ? ' hot' : ''}${w.kw && !w.h ? ' no' : ''}"><b data-gr="${k}" data-in="${escH(w.i)}">${escH(sym(w.i))}</b><span>${w.h ? 'elde' : w.kw ? escH(w.kw) : ok ? 'saat kapanışı bekleniyor' : g >= 0 ? 'zirveyi aştı, hacim bekleniyor' : `zirveye %${nf(-g, 1)}`}</span><em>${w.vr == null ? '' : `${nf(vr, 1)} / 1,3 kat · `}${pf(+w.p)}</em><button type="button" class="ladd" data-ela="${k}" data-in="${escH(w.i)}">${ic('i-buy')}Al</button><i class="dnrb"><u style="width:${(pr * 100).toFixed(0)}%"></u></i></div>`}).join('') : skRows(4)}
-    <p class="dnn">Zirve: son ${hrs(akSaved(k, 'look'))} saatin en yüksek fiyatı. Bot saat kapanınca bakar: fiyat zirvenin üstünde ve hacim ortalamanın en az 1,3 katıysa alır. Grafik için coinin adına dokun.</p></div>`;
+  const pf = k === 'spot' ? px : msPx, L: RdRow[] = msRadar(k).map(w => {const g = +w.g, vr = +w.vr || 0, ok = g >= 0 && vr >= 1.3, pr = ok ? 1 : Math.min(.99, Math.min(1, vr / 1.3) * .5 + (1 - Math.min(1, Math.max(0, -g) / 5)) * .5), no = !w.h && w.kw;
+    return {ad: escH(sym(w.i)), ek: pf(+w.p), pr, st: w.h ? 'open' : no ? 'no' : rdSt(ok, pr), at: ` data-gr="${k}" data-in="${escH(w.i)}"`,
+      say: no ? escH(w.kw) : ok ? 'saat kapanışı bekleniyor' : `${g >= 0 ? 'zirveyi aştı' : `zirveye %${nf(-g, 1)}`}${w.vr == null ? '' : ` · hacim ${nf(vr, 1)}/1,3`}`,
+      btn: `<button type="button" class="ladd" data-ela="${k}" data-in="${escH(w.i)}">Al</button>`}}).sort((a, b) => b.pr - a.pr);
+  return rdCard(k, L, Math.max(1, Math.ceil((36e5 - Date.now() % 36e5) / 6e4)), skRows(4),
+    `<p class="dnn">Yüzde, sinyale yakınlıktır: son ${hrs(akSaved(k, 'look'))} saatin zirvesine uzaklık ve hacim. Bot saat kapanınca bakar; fiyat zirvenin üstünde, hacim ortalamanın en az 1,3 katıysa alır. Grafik için coinin adına dokun.</p>`);
 }
 /** Kural özeti ve ayarların yeri */
 const msRuleH = (k: MsK, x = ''): string => `<h2 class="mh">${ic('i-gear')}Kural ve ayarlar<button class="mset" type="button" data-sett="${MS[k][3]}">${ic('i-gear')}Değiştir</button></h2><div class="card">
@@ -165,6 +180,7 @@ function msDraw() {
   const h = !msX() ? lockCard() : VIEW === 'spot' ? msSpot() : msGlobal();
   if (!msX()) setH(b, h); else morph(b, h);
 }
+document.addEventListener('click', e => {const b = (e.target as HTMLElement).closest?.('[data-rdm]') as HTMLElement; if (!b) return; const id = b.dataset.rdm; RD_ALL[id] = !RD_ALL[id]; if (id === 'k' || id === 'h') dnDraw(); else msDraw()});
 document.addEventListener('click', async e => {
   const t = e.target as HTMLElement, lk = t.closest?.('.lkGo'), gr = t.closest?.('[data-gr]') as HTMLElement, b = t.closest?.('[data-ms]') as HTMLButtonElement;
   if (lk) {const v = (lk.parentElement.querySelector('.lkIn') as HTMLInputElement).value; if (!v) {toast('Şifreyi gir'); return}

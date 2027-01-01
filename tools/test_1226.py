@@ -13,14 +13,14 @@ def chk(c, n):
         bad.append(n)
 
 
-chk("o ? ` · ${op.lev}×`" in dn, "radar: açık coinde işlemin kendi kaldıracı")
+chk("const lv = op ? op.lev : " in dn, "radar: açık coinde işlemin kendi kaldıracı")
 chk("[[Date.now(), +r.equity]]" in dn, "bakiye seyri şimdiki bakiyeyle biter")
 chk(dn.count("+r.funded || +s.budget") >= 1, "Ayarlar'daki bütçe masadakiyle aynı")
 chk("OV_ALL=allNet()" in app and app.count("function allNet") == 1 and "const all=allNet();" in app, "Özet sekmesi Özet açılmadan da dolar, tek hesap")
 chk("üç masada ortak" not in app and "Spot, Global ve Futures yeni işlem açmaz" not in app, "kara liste bütün masalarda")
 bn = rd("bot/settings.py")
 chk('("spot", "lev", "gspot")' in bn and 'config.BAN["meme"]' in bn, "bot da kara listeyi her masaya uygular")
-chk(".dnman .ladd{flex:1;justify-content:center" in css, "UZUN / KISA yazısı ortada")
+chk(re.search(r"\.rdr \.ladd\{[^}]*justify-content:center", css), "UZUN / KISA yazısı ortada")
 chk("dnR(" in app[app.index("function tradeEvents"):][:2500], "Son hareketler Atılım'ı da sayar")
 i = app.index("const trNum = ")
 js = app[i:app.index("/** Akış satırları", i)].replace("(t: string): string", "(t)")

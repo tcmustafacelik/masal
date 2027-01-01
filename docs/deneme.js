@@ -68,6 +68,7 @@ function dnDraw() {
         return;
     if (!pw || S?.strategies?.live?.locked) {
         setH(box, lockCard());
+        box._m = null;
         setH(form, '');
         setH(more, '');
         return;
@@ -78,7 +79,7 @@ function dnDraw() {
         DN_D = { lev: s.lev, stop_pct: s.stop_pct, brk: s.brk, vwap: s.vwap, fund: s.fund, lev_auto: s.lev_auto };
         DN_B = +s.budget > 0 ? String(s.budget).replace('.', ',') : '';
     }
-    setH(box, dnTopH(ed));
+    morph(box, dnTopH(ed));
     if (setH(form, ed ? dnFormH() : '')) {
         const i = document.getElementById('dnAmt');
         if (i) {
@@ -91,8 +92,18 @@ function dnDraw() {
 }
 function dnTag() { const t = document.getElementById('dnTag'); if (t)
     t.hidden = !(dnEdit() && dnDirty()); }
+let DN_AT = 0;
+function dnAuto() {
+    if (!DN_ON)
+        return;
+    clearTimeout(DN_AT);
+    if (Date.now() - lvDownAt < 8000)
+        DN_AT = setTimeout(dnAuto, 250);
+    else
+        dnDraw();
+}
 function dnTick() { if (DN_ON) {
-    dnDraw();
+    dnAuto();
     dnCandles();
 } }
 let DN_C = '';
@@ -140,8 +151,7 @@ async function dnCandles() {
         if (!same || Date.now() - (DN_K.rows[DN_K.rows.length - 1]?.[0] || 0) > 1800_000)
             DN_K.rows = [];
     }
-    if (DN_ON)
-        dnDraw();
+    dnAuto();
 }
 const DN_CN = { CL: 'Petrol (CL)', BZ: 'Brent (BZ)' };
 const DN_SP = {};
@@ -167,11 +177,11 @@ function dnRadRow(x, s) {
     const pc = (v) => '%' + nf(Math.abs(v) * 100, 1), near = (d, w) => 1 - Math.min(1, Math.max(0, d) / w), out = [];
     if (s.brk) {
         const u = x.up <= x.dn, d = Math.min(x.up, x.dn);
-        out.push([Math.min(1, x.vr / 6) * .5 + near(d, .03) * .5, d < 0 ? `${u ? 'zirveyi' : 'dibi'} aştı` : `${u ? 'zirveye' : 'dibe'} ${pc(d)}`, `${nf(x.vr, 1)} / 6 kat`, d < 0 && x.vr >= 6, u ? 1 : -1]);
+        out.push([Math.min(1, x.vr / 6) * .5 + near(d, .03) * .5, d < 0 ? `${u ? 'zirveyi' : 'dibi'} aştı` : `${u ? 'zirveye' : 'dibe'} ${pc(d)}`, `${nf(x.vr, 1)}/6`, d < 0 && x.vr >= 6, u ? 1 : -1]);
     }
     if (s.vwap && x.turn) {
         const d = -x.turn * x.vw;
-        out.push([Math.min(1, x.vr / 2) * .5 + near(d, .015) * .5, d < 0 ? 'VWAP\'ı geçti' : `VWAP\'a ${pc(d)}`, `${nf(x.vr, 1)} / 2 kat`, d < 0 && x.vr >= 2, x.turn]);
+        out.push([Math.min(1, x.vr / 2) * .5 + near(d, .015) * .5, d < 0 ? 'VWAP\'ı geçti' : `VWAP\'a ${pc(d)}`, `${nf(x.vr, 1)}/2`, d < 0 && x.vr >= 2, x.turn]);
     }
     return out.sort((a, b) => +b[3] - +a[3] || b[0] - a[0])[0] || [0, 'şart oluşmadı', `${nf(x.vr, 1)} kat`, false, 0];
 }
@@ -199,14 +209,14 @@ function dnRadH() {
     const s = dnSet();
     if (!s.brk && !s.vwap)
         return '';
-    const P = dnR()?.positions || [], L = DN_M[DNX].coins.filter(c => DN_RD.v[c]).map(c => ({ c, r: dnRadRow(DN_RD.v[c], s) })).sort((a, b) => +b.r[3] - +a.r[3] || b.r[0] - a.r[0]);
-    const left = Math.max(1, Math.ceil((9e5 - Date.now() % 9e5) / 6e4)), can = s.brk || s.fund;
-    return `<h2 class="mh">${ic('i-target')}Sinyal radarı<span class="hsum">karara ${left} dk</span></h2><div class="card dnrd">${L.length ? L.map(({ c, r }) => {
-        const op = P.find(p => p.sym === c), o = !!op, no = o ? '' : dnRadNo(c, r[4], DN_RD.v[c]);
-        return `<div class="dnrr${r[3] && !o && !no ? ' hot' : ''}${no ? ' no' : ''}"><b>${DN_CN[c] || c}</b><span>${o ? 'işlem açık' : no || (r[3] ? 'şart tamam, kapanış bekleniyor' : r[1])}</span><em>${r[2]}${o ? ` · ${op.lev}×` : s.lev_auto && DN_SP[c]?.lev ? ` · ${dnCoinLev(c, DN_RD.v[c])}×` : ''}</em><i class="dnrb"><u style="width:${(r[0] * 100).toFixed(0)}%"></u></i>${o || no ? '' : `<span class="dnman"><button type="button" class="ladd" data-dnopen="${escH(c)}" data-sd="1">UZUN</button><button type="button" class="ladd" data-dnopen="${escH(c)}" data-sd="-1">KISA</button></span>`}</div>`;
-    }).join('') : DN_RD.t && !DN_RD.busy ? `<div class="empty">${ic('i-target')}<div>Fiyatlar alınamadı</div></div>` : skRows(4)}
-    <p class="dnn">Sağdaki sayı, son mumun hacminin normale göre katı; mum yeni açıldıysa düşük görünür. Bot 15 dakikada bir, mum kapanınca karar verir; çıkış anlık fiyatla: ${dnEnd(dnL(s))}. Elle açmak için satırdaki UZUN ya da KISA.</p>
-    ${s.vwap && !can ? '' : `<div class="dnvw"><span><b>${s.vwap ? 'VWAP açık' : 'VWAP kapalı'}</b><small>${s.vwap ? 'Fiyat günün hacimli ortalamasını geçince de girer; işlem sayısı artar' : 'Açılırsa fiyat günün hacimli ortalamasını geçince de girer; geçmişte kırılımdan daha çok kaybettirdi'}</small></span><button type="button" class="btn${DN_VARM ? ' kwarn' : ''}" data-dn="vwap"${DN_BUSY ? ' disabled' : ''}>${DN_VARM ? 'Onayla' : s.vwap ? 'VWAP\'ı kapat' : 'VWAP\'ı aç'}</button></div>`}</div>`;
+    const P = dnR()?.positions || [], can = s.brk || s.fund, L = DN_M[DNX].coins.filter(c => DN_RD.v[c]).map(c => {
+        const x = DN_RD.v[c], r = dnRadRow(x, s), op = P.find(p => p.sym === c), no = op ? '' : dnRadNo(c, r[4], x), pr = r[3] ? 1 : Math.min(.99, r[0]);
+        const lv = op ? op.lev : s.lev_auto && DN_SP[c]?.lev ? dnCoinLev(c, x) : 0;
+        return { ad: DN_CN[c] || c, ek: lv ? lv + '×' : '', pr, st: op ? 'open' : no ? 'no' : rdSt(r[3], pr), say: no || (r[3] ? 'mum kapanışı bekleniyor' : `${r[1]} · hacim ${r[2]}`),
+            btn: op || no ? '' : [1, -1].map(d => `<button type="button" class="ladd" data-dnopen="${escH(c)}" data-sd="${d}">${d > 0 ? 'UZUN' : 'KISA'}</button>`).join('') };
+    }).sort((a, b) => b.pr - a.pr);
+    return rdCard(DNX, L, Math.max(1, Math.ceil((9e5 - Date.now() % 9e5) / 6e4)), DN_RD.t && !DN_RD.busy ? `<div class="empty">${ic('i-target')}<div>Fiyatlar alınamadı</div></div>` : skRows(4), `<p class="dnn">Yüzde, sinyale yakınlıktır: fiyatın kırılıma uzaklığı ve hacim; yeni mumda hacim düşük başlar. Bot 15 dakikada bir, mum kapanınca karar verir; çıkış anlık fiyatladır. UZUN ya da KISA önce onay penceresini açar.</p>
+    ${s.vwap && !can ? '' : `<div class="dnvw"><span><b>${s.vwap ? 'VWAP açık' : 'VWAP kapalı'}</b><small>${s.vwap ? 'Fiyat günün hacimli ortalamasını geçince de girer; işlem sayısı artar' : 'Açılırsa fiyat günün hacimli ortalamasını geçince de girer; geçmişte kırılımdan daha çok kaybettirdi'}</small></span><button type="button" class="btn${DN_VARM ? ' kwarn' : ''}" data-dn="vwap"${DN_BUSY ? ' disabled' : ''}>${DN_VARM ? 'Onayla' : s.vwap ? 'VWAP\'ı kapat' : 'VWAP\'ı aç'}</button></div>`}`);
 }
 async function dnRadar() {
     const s = dnSet();
@@ -232,8 +242,7 @@ async function dnRadar() {
         return;
     DN_RD.t = Date.now();
     DN_RD.v = v;
-    if (DN_ON)
-        dnDraw();
+    dnAuto();
 }
 async function dnVwap() {
     const s = dnSet(), on = !s.vwap;
@@ -586,17 +595,9 @@ function dnBind() {
         const b = e.target.closest?.('[data-dn],[data-dnc],[data-dnr],[data-dnl],[data-dnlv],[data-dns]');
         if (!b || b.disabled)
             return;
-        const { dn, dnc, dnr, dnl, dnlv, dns, dnclose, dnopen, sd } = b.dataset;
+        const { dn, dnc, dnr, dnl, dnlv, dns } = b.dataset;
         if (dnlv) {
             dnLevSet(+dnlv, !!b.dataset.ok);
-            return;
-        }
-        if (dnclose) {
-            openDnClose(dnclose);
-            return;
-        }
-        if (dnopen) {
-            openDnOpen(dnopen, +sd || 1);
             return;
         }
         if (dnc) {

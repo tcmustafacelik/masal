@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.234.0';
+const APP_VERSION = '1.235.0';
 let S = null, sel = 'live';
 function localStore(k, v) { try {
     if (v === undefined)
@@ -2969,8 +2969,8 @@ else if (b.dataset.ela)
     openAl(b.dataset.ela, b.dataset.in || '');
 else if (b.dataset.dnadd)
     openDnAdd(b.dataset.dnadd);
-else
-    0; }, true);
+else if (b.dataset.dnopen)
+    openDnOpen(b.dataset.dnopen, +b.dataset.sd || 1); }, true);
 swipeBox(document.getElementById('denv'), b => { if (b.dataset.dnclose && typeof openDnClose === 'function')
     openDnClose(b.dataset.dnclose); });
 swipeBox(document.getElementById('setForm'), b => { const v = b.dataset.unban; if (v == null)

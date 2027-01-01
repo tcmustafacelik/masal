@@ -1,12 +1,19 @@
 {
-  "version": "1.234.0",
-  "date": "2026-12-31",
+  "version": "1.235.0",
+  "date": "2027-01-01",
   "notes": [
-    "Otomatik Simya payı 1 yerine 5 USDT birikince gönderilir; elle gönderim beklemez",
-    "Aktarımda TL ↔ USDT önce düşük ücretli limit emirle çevrilir (en çok 45 sn), dolmayan kısım piyasa emriyle tamamlanır",
-    "OKX TR'ye gelen paradan yalnız satışın TL'si Nakit'e geçer; Spot masasının TL'sine dokunulmaz"
+    "Atılım ve Hisse radarında UZUN / KISA artık çalışıyor: önce onay penceresi açılır",
+    "Sinyal radarı bütün masalarda ince ve sade: solda sinyale yakınlık yüzdesi, az kalan üstte"
   ],
   "history": [
+    {
+      "version": "1.235.0",
+      "date": "2027-01-01",
+      "notes": [
+        "Atılım ve Hisse radarında UZUN / KISA artık çalışıyor: önce onay penceresi açılır",
+        "Sinyal radarı bütün masalarda ince ve sade: solda sinyale yakınlık yüzdesi, az kalan üstte"
+      ]
+    },
     {
       "version": "1.234.0",
       "date": "2026-12-31",
@@ -108,13 +115,6 @@
       "date": "2026-12-31",
       "notes": [
         "Atılım formunda kaldıraçların altında artık zarar durdur uzaklığı ve yeni ölçüm yazar; eski testin sonucu karışıklık yaratıyordu."
-      ]
-    },
-    {
-      "version": "1.225.0",
-      "date": "2026-12-31",
-      "notes": [
-        "Atılım'da üç kademe daha geniş aralıklı: teminata göre +%40, +%70 ve +%100. Zarar durdur ikinci kademeden sonra kâra çekilir; erken çekme geçmiş sinyallerde sonucu bozuyordu. Kaldıraç kartındaki ölçüm 2.374 sinyalle yenilendi."
       ]
     }
   ]
