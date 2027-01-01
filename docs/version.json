@@ -1,10 +1,17 @@
 {
-  "version": "1.237.3",
+  "version": "1.237.4",
   "date": "2027-01-01",
   "notes": [
-    "Atılım ve Hisse masasında açık pozisyon sayısı ayarlanabilir (1-20, varsayılan 5). Ayarlar’da − / + butonları."
+    "Ayarlar formu masa çalışırken de görünür. Açık pozisyon sayısı − / + ile değiştirilebilir, Kaydet hemen uygular."
   ],
   "history": [
+    {
+      "version": "1.237.4",
+      "date": "2027-01-01",
+      "notes": [
+        "Ayarlar formu masa çalışırken de görünür. Açık pozisyon sayısı − / + ile değiştirilebilir, Kaydet hemen uygular."
+      ]
+    },
     {
       "version": "1.237.3",
       "date": "2027-01-01",
