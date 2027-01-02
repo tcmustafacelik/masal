@@ -121,7 +121,7 @@ const SECTIONS = [
         ] },
     { t: 'Giriş', tab: 'meme', g: 'para', i: 'i-wallet', c: 'amber', s: () => `Her girişte %${nf(+mmD().size_pct || 0, 0)} · en çok ${nf(+mmD().max_pos || 0, 0)} token`, f: [
             ['meme.size_pct', 'Giriş payı', 'Her girişte cüzdandaki boş paranın. Pay 1 USDT altındaysa ve boş SOL yetiyorsa 1 USDT alınır; 0,02 SOL ücret payı kalır', '%', 1, 1, 100, 0],
-            ['meme.max_pos', 'En fazla token', 'Aynı anda elde', 'adet', 1, 1, 20, 0],
+            ['meme.max_pos', 'En fazla açık pozisyon', 'Aynı anda elde tutulacak token sayısı', 'adet', 1, 1, 50, 0],
             ['meme.max_m5', 'Tepeden alma sınırı', 'Son 5 dk\'da bundan çok yükselmişse girmez', '%', 1, 1, 200, 0],
             ['meme.max_slip', 'Fiyat etkisi sınırı', 'Alımda bundan büyük fiyat etkisi varsa almaz', '%', .5, .5, 20, 1],
             ['meme.min_liq', 'En az likidite', '', 'USDT', 1000, 1000, 1e7, 0]
@@ -219,17 +219,17 @@ const QUOTES = [['USDT', '₮', 'Önerilen'], ['USDC', '$', 'Düşük fark'], ['
 function tile(on, key, icon, name, sub) { return `<button class="tile ${on ? 'on' : ''}" data-t="${key}"><span class="ic">${ic(icon)}</span><span class="nm">${name}</span>${sub ? `<span class="pc" style="color:var(--muted);font-weight:500">${sub}</span>` : ''}</button>`; }
 const AK_DEF = {
     spot: { tp: 2.2, sl: 1.6, hold: 8, look: 16, coins: 3 }, global: { tp: 2.2, sl: 1.6, hold: 8, look: 16, coins: 3 },
-    atilim: { tp: 3.5, sl: 2.2, hold: 16 }, ahis: { tp: 3.5, sl: 2.2, hold: 16 }, simya: { tp: 12, sl: 8, hold: 2, part: 50, rest: 24 }
+    atilim: { tp: 3.5, sl: 2.2, hold: 16, coins: 5 }, ahis: { tp: 3.5, sl: 2.2, hold: 16, coins: 5 }, simya: { tp: 12, sl: 8, hold: 2, part: 50, rest: 24 }
 };
 const AK_F = {
     tp: ['Kâr al', 'Bu kârda satılır', '%', .1, .3, 50, 1], sl: ['Zarar kes', 'Bu zararda satılır; borsadaki stop da buna göre taşınır', '%', .1, .3, 30, 1],
     hold: ['En uzun süre', 'Kâr da zarar da gelmezse satılır', 'saat', .5, .25, 72, 2], look: ['Kırılım', 'Fiyat son kaç saatin en yükseğini aşınca alınır', 'saat', 1, 2, 48, 0],
     rest: ['Kalanın süresi', 'Satılmayan kısım en çok bu kadar tutulur', 'saat', 1, .5, 720, 1],
-    coins: ['En çok coin', 'Aynı anda elde tutulan', 'coin', 1, 1, 6, 0], part: ['Kârda satılan', 'Kalanı zirveden dönünce satılır; %100 yazarsan hepsi satılır', '%', 10, 10, 100, 0]
+    coins: ['En çok açık pozisyon', 'Aynı anda elde tutulacak coin sayısı', 'coin', 1, 1, 50, 0], part: ['Kârda satılan', 'Kalanı zirveden dönünce satılır; %100 yazarsan hepsi satılır', '%', 10, 10, 100, 0]
 };
 const AK_ORT = { 'alkac.dk': 15, 'alkac.ek': 51 };
 const akDk = () => { const v = +(S?.alkac?.dk ?? PV(orig || S?.settings || {}, 'alkac.dk')); return v === 5 ? 5 : 15; };
-const akLeft = () => Math.max(1, Math.ceil((akDk() * 6e4 - Date.now() % (akDk() * 6e4)) / 6e4));
+const akLeft = () => { const ms = akDk() * 6e4, sec = Math.max(0, Math.ceil((ms - Date.now() % ms) / 1000)); return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`; };
 function PV(o, k) { const v = P(o, k); if (v != null)
     return v; if (k in AK_ORT)
     return AK_ORT[k]; if (!k.startsWith('alkac.r.'))
