@@ -520,7 +520,7 @@ function renderMasa() {
         <span class="awDeskIcon d-\${k}">\${ic(i)}</span>
         <span class="awDeskName"><b>\${n}</b><small>\${no.length && msOn(k) ? \`kapalı kapı: \${no.map(g => g[0]).join(', ')}\` : msOn(k) ? 'alım kapıları açık' : 'masa kapalı'}</small></span>
         <em class="kst s-\${c}"><i></i>\${st}</em>
-        <span class="awGo">\${ic('i-chevron-right')}</span>
+        <span class="awGo">\${ic('i-chev')}</span>
       </button>
       <div class="awAgents">\${msAgents(k).map(([ai, a, , s, on]) => \`<div class="awAgent"><span class="awAgentIcon">\${ic(ai)}</span><b>\${a}</b><span class="awAgentNow"><i class="\${on ? 'on' : ''}"></i>\${s}</span></div>\`).join('')}</div>
     </article>\`;
