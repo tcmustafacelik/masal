@@ -18,7 +18,7 @@ kur(s=>s.strategies.live.cash=16);ok(st('spot')==='PARA YETERSİZ'&&kap('spot')=
 kur(s=>s.strategies.live.cash=50);ok(kap('spot')==='','50 TL yeter');
 kur(s=>s.strategies.live.cash=0);ok(st('spot')==='PARA YOK','0 TL');
 kur(s=>{s.gspotr.phys=4.9});ok(kap('global')==='Para'&&st('global')==='PARA YETERSİZ','Global 5 altı');
-kur(s=>s.strategies.live.paused=true);ok(kap('spot')==='Masa'&&st('spot')==='BEKLEMEDE','beklemede');
+kur(s=>s.strategies.live.paused=true);ok(kap('spot')==='Masa'&&st('spot')==='KAPALI','Spot kapalı');
 kur(s=>Object.assign(s.strategies.live,{halted:true,halt_reason:'x'}));ok(kap('spot').includes('Zarar sınırı')&&st('spot')==='DURDU','acil fren');
 kur(s=>s.strategies.live.blocked_today=true);ok(st('spot')==='BUGÜN DURDU','günlük sınır');
 kur(s=>s.port={hold:true,why:'x'});for(const k of [...K,'atilim'])ok(kap(k).includes('Ortak sınırlar')&&st(k)!=='ÇALIŞIYOR',k+': portföy freni her masada görünür '+st(k));
