@@ -1503,6 +1503,25 @@ def _lad_pub(p):
             "got": round(max(0.0, 1 - p["contracts"] / c0), 3) if c0 else 0, "tr": bool(p.get("trailed"))}
 
 
+
+def _rule_stats(trades):
+    """Son 300 kapanışta giriş kuralı bazında net sonuç; yalnız raporlama, emir kararında kullanılmaz."""
+    names = ("kırılım", "VWAP", "fonlama dönüşü")
+    out = []
+    for name in names:
+        rows = [t for t in trades if not t.get("part") and t.get("rule") == name]
+        if not rows:
+            out.append({"rule": name, "closed": 0, "wins": 0, "win_rate": None, "pnl": 0.0, "avg": 0.0})
+            continue
+        values = [float(t.get("all", t.get("pnl")) or 0) for t in rows]
+        wins = sum(v > 0 for v in values)
+        pnl = round(sum(values), 2)
+        out.append({"rule": name, "closed": len(values), "wins": wins,
+                    "win_rate": round(wins / len(values) * 100), "pnl": pnl,
+                    "avg": round(pnl / len(values), 2)})
+    return out
+
+
 def public(state):
     from . import alkac
     R = state.get(KEY)
@@ -1519,6 +1538,6 @@ def public(state):
                            **_levels(state, p), **_lad_pub(p),
                            "liq": p["liq"], "margin": round(p["margin"], 4), "pnl": round(p.get("upl", 0), 4),
                            "why": p["why"], "lev": p["lev"], "closing": bool(p.get("closing"))} for c, p in R["pos"].items()],
-            "trades": done[-40:][::-1], "log": R["log"][-40:][::-1], "equity_series": R["equity"][-200:], "closed": n,
+            "trades": done[-40:][::-1], "rule_stats": _rule_stats(done[-300:]), "log": R["log"][-40:][::-1], "equity_series": R["equity"][-200:], "closed": n,
             "total": round(sum(t["pnl"] for t in done) + q["pnl"], 2), "win_rate": round(win / n * 100) if n else None, "fee": R.get("fee"), "dk": alkac.dk(),
             "wide": genis.view(GEN, COINS, alkac.rule(AKD)["sl"]) if R.get("on") else []}
