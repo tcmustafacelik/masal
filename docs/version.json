@@ -1,11 +1,19 @@
 {
-  "version": "1.253.0",
+  "version": "1.254.0",
   "date": "2027-01-02",
   "notes": [
-    "Ayarlar içinde masa ve bölüm adına göre arama eklendi. Sonuca dokununca ilgili bölüm açılır.",
-    "Telefonda yedi sekme iki sırada görünür. Genel ve Kasalar etiketleri düzeltildi."
+    "Misafir ekranında Atılım ve Hisse durumu gizli olarak gösterilir. Spot ve Global açıklamaları düzeltildi.",
+    "Üst menü, saat ve özet kartları yenilendi. Kullanılmayan eski kart stilleri ve animasyonları kaldırıldı."
   ],
   "history": [
+    {
+      "version": "1.254.0",
+      "date": "2027-01-02",
+      "notes": [
+        "Misafir ekranında Atılım ve Hisse durumu gizli olarak gösterilir. Spot ve Global açıklamaları düzeltildi.",
+        "Üst menü, saat ve özet kartları yenilendi. Kullanılmayan eski kart stilleri ve animasyonları kaldırıldı."
+      ]
+    },
     {
       "version": "1.253.0",
       "date": "2027-01-02",
@@ -125,15 +133,6 @@
         "Sinyal radarı başlığındaki karar sayacı ayrı etiket ve zaman alanı olarak hizalandı; mobilde taşma ve bitişme önlendi.",
         "Yazı ölçüleri, satır aralığı ve sayısal gösterim için daha tutarlı görünüm düzeltmeleri yapıldı.",
         "Strateji, emir, pozisyon ve risk motorunda değişiklik yapılmadı."
-      ]
-    },
-    {
-      "version": "1.238.0",
-      "date": "2027-01-02",
-      "notes": [
-        "Atılım, Hisse, Spot, Global ve Simya'da açık pozisyon/coin sınırı masa başına 1–50 arasında ayarlanabilir; mevcut pozisyonlar ayar değişince kapatılmaz.",
-        "Sinyal radarında karar süresi mm:ss biçiminde saniye saniye geri sayar.",
-        "Üst canlı saat, borsa veri zaman damgası yerine cihazın yerel saatini saniyede bir gösterir."
       ]
     }
   ]

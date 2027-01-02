@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.253.0';
+const APP_VERSION = '1.254.0';
 let S = null, sel = 'live';
 function localStore(k, v) { try {
     if (v === undefined)
@@ -609,13 +609,13 @@ function renderGuest() {
     const spotOn_ = !!lp.armed && !lp.paused && !st.paused, gsOn = st.gspot?.on !== false, mmOn = st.meme?.on !== false;
     const desks = [
         ['spot', 'i-coins', 'Spot', !spotOn_ ? 'off' : 'on', !spotOn_ ? (lp.paused || st.paused ? 'Bot beklemede: yeni alım yok' : 'Masa kapalı')
-                : 'Saatlik kırılımda alır'],
-        ['gspot', 'i-globe', 'Global', !gsOn ? 'off' : 'on', !gsOn ? 'Masa kapalı' : 'Saatlik kırılımda alır'],
-        ['fut', 'i-flag', 'Atılım', 'wait', '<span>Kripto vadelisi · ayrı bütçe</span><span> · OKX Global</span>'],
-        ['viop', 'i-trend', 'Hisse', 'wait', '<span>Hisse vadelisi · ayrı bütçe</span><span> · OKX Global</span>'],
+                : 'Kırılım sinyallerini izler'],
+        ['gspot', 'i-globe', 'Global', !gsOn ? 'off' : 'on', !gsOn ? 'Masa kapalı' : 'Kırılım sinyallerini izler'],
+        ['fut', 'i-flag', 'Atılım', 'private', '<span>Kripto vadelisi · ayrı bütçe</span><span> · OKX Global</span>'],
+        ['viop', 'i-trend', 'Hisse', 'private', '<span>Hisse vadelisi · ayrı bütçe</span><span> · OKX Global</span>'],
         ['meme', 'i-bolt', 'Simya', !mmOn ? 'off' : (lp.simya === 'bağlı') ? 'on' : 'wait', !mmOn ? 'Masa kapalı' : (lp.simya === 'bağlı' ? '<span>Solana</span><span> · cüzdan bağlı</span>' : 'Cüzdan bağlı değil')],
     ];
-    const lbl = { on: 'AÇIK', wait: 'BEKLİYOR', off: 'KAPALI' }, dk = { on: 'açık', wait: 'bekler', off: 'kapalı' };
+    const lbl = { on: 'AÇIK', wait: 'BEKLİYOR', off: 'KAPALI', private: 'GİZLİ' }, dk = { on: 'açık', wait: 'bekler', off: 'kapalı', private: 'gizli' };
     const set = (id, t) => { t = dkTxt(t); const e = document.getElementById(id); if (e && e._t !== t) {
         e.textContent = t;
         e._t = t;
@@ -643,7 +643,7 @@ function renderGuest() {
         live.push(`<div class="gvr"><span class="gvn">${ic('i-bolt')}<b>Simya taraması</b></span>
       <small><span>${cnt(ms.scanned)} token tarandı</span><span> · ${cnt(ms.entered)} alım</span><span> · ${cnt(ms.blocked)} engel</span></small></div>`);
     const html = `<div class="card gvi"><span class="gvic">${ic('i-eye')}</span><div><b>Salt okunur görünüm</b>
-      <p>Herkese açık özet. Bakiye ve işlemler şifreli; buradan işlem yapılamaz.</p></div></div>
+      <p>Bakiye, işlemler ve vadeli masaların durumu için giriş yap. Bu ekrandan işlem yapılamaz.</p></div></div>
     <h2>${ic('i-pnl')}Bot</h2>
     <div class="card gvl"><div class="gvr"><span class="gvn">${ic('i-power')}<b>Durum</b></span><em class="gvb ${alive ? 'on' : 'off'}">${alive ? 'ÇALIŞIYOR' : 'SESSİZ'}</em>
         <small><span>${S.updated ? 'Son tur ' + (alive ? Math.max(0, Math.round((Date.now() - S.updated) / 1000)) + ' sn önce' : ago(S.updated)) : 'Bot henüz çalışmadı'}</span>${A.bot_ver ? `<span> · sürüm ${escH(A.bot_ver)}</span>` : ''}</small></div>

@@ -1,11 +1,12 @@
 # Masal · Devir notu
 
-Son güncelleme: 02.01.2027 · sürüm 1.253.0 (PR #55 birleşti, CI ve Pages başarılı). İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
+Son güncelleme: 02.01.2027 · sürüm 1.254.0 (denetim bekleniyor). İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
 Depo https://github.com/tcmustafacelik/masal · Uygulama https://tcmustafacelik.github.io/masal/
 PR #55 → main 67a8d0eed99f2cfb175811c3bc23f212d59d91ab. PR 53283366129, main 53283523385 ve Pages 53283524214 başarılı. Dağıtılan sürüm dosyaları doğrulandı. Atılım kaldıraç ve Simya Bekçi aramaları örnek verilerle sınandı. Girişli mobil görünüm ile canlı botun sürüm geçişi ayrıca doğrulanmalı. Sonraki adım eski ekranları incelemek.
 Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 
 ## İş günlüğü (en yeni üstte; her iş biter bitmez yazılır, son 20 kayıt kalır)
+- 02.01 · 1.254.0 · Misafir görünümünde vadeli masaların durumu gizli, Spot ve Global açıklamaları düzeltildi. Üst menü ve özet kartları yenilendi. Eski Bento stilleri ile kullanılmayan hareket seçicileri temizlendi. Ortak dbr/dbp korundu. Emir, risk ve pozisyon mantığı değişmedi.
 - 02.01 · 1.253.0 · Ayar bölümlerinde Türkçe arama, doğrudan açma ve iki sıralı mobil sekmeler. Emir, risk, kayıt ve pozisyon mantığı korunur. Girişli cihaz testi ve eski ekran incelemesi sırada.
 - 02.01 · 1.252.0 · Ajan Merkezi, Atılım son sinyal taraması ve kural sonuçları, Simya akış ve satış ayrımı, veri uyarısı ve masa ayar kısayolları. Son alım araması tekilleşti. Kurallar ve pozisyon korumaları aynı. Ajan bazında kâr ataması yok. Cihaz testi bekliyor.
 - 02.01 · 1.251.0 · Atılım sıralı mum işleme ile indirmeyi örtüştürür. Hisse toplu yolu korur. Simya trend yenilemesi ile Dex adaylarını birlikte alır. Sonuç sırası, istek limitleri, RugCheck, karar, emir, risk ve açık pozisyon korumaları korunur. tools/test_scan_overlap.py eklendi. 10 sentetik denemede aynı sonuç ve aynı istek sayısı. Canlı süreler şifreli, gerçek kazanç henüz ölçülmedi. Sırada eşdeğer taramaları karşılaştırmak var.
