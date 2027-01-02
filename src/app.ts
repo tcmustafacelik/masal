@@ -1,4 +1,4 @@
-const APP_VERSION='1.237.2';
+const APP_VERSION='1.237.3';
 let S: Summary = null,sel = 'live' as StrategyKey;
 
 function localStore(k: string, v?: string): string | null {try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
