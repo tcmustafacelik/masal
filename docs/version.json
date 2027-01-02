@@ -1,12 +1,21 @@
 {
-  "version": "1.245.0",
+  "version": "1.246.0",
   "date": "2027-01-02",
   "notes": [
-    "Güncelle düğmesi artık Service Worker'ın yeni sürümünü kurup etkinleşmesini bekler; eski/yeni önbellekleri gelişigüzel silmez.",
-    "Yenileme URL'sine sürüm ve benzersiz önbellek kırıcı eklenir; yeni kontrolcü etkinleşince sayfa yeniden yüklenir.",
-    "Atılım performans kartı ve Simya Bekçi regresyonları 1.244.0 sürümünden korunur. Gerçek emir, strateji, bakiye, kaldıraç, açık pozisyon ve risk korumaları değiştirilmedi."
+    "Ajan masası baştan düzenlendi: Atılım ve Simya öncelikli, diğer masalar ayrı bölümde gösterilir.",
+    "Masa kartları sadeleştirildi; ajanların adı ve gerçek anlık durumu tek satırda, masa durumu ve kapalı kapılar üst bölümde görünür.",
+    "Günlük ve bot notları korunur; yalnız arayüz, sıralama ve hareket düzeni değişti. Emir, strateji, bütçe, kaldıraç, açık pozisyon ve risk motoru değiştirilmedi."
   ],
   "history": [
+    {
+      "version": "1.246.0",
+      "date": "2027-01-02",
+      "notes": [
+        "Ajan masası baştan düzenlendi: Atılım ve Simya öncelikli, diğer masalar ayrı bölümde gösterilir.",
+        "Masa kartları sadeleştirildi; ajanların adı ve gerçek anlık durumu tek satırda, masa durumu ve kapalı kapılar üst bölümde görünür.",
+        "Günlük ve bot notları korunur; yalnız arayüz, sıralama ve hareket düzeni değişti. Emir, strateji, bütçe, kaldıraç, açık pozisyon ve risk motoru değiştirilmedi."
+      ]
+    },
     {
       "version": "1.245.0",
       "date": "2027-01-02",
