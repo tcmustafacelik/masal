@@ -1,4 +1,4 @@
-const APP_VERSION='1.237.3';
+const APP_VERSION='1.238.0';
 let S: Summary = null,sel = 'live' as StrategyKey;
 
 function localStore(k: string, v?: string): string | null {try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
@@ -774,8 +774,9 @@ document.getElementById('qsh').onclick=e=>{if(e.target===e.currentTarget)(e.curr
 /* ---------- "Bot şimdi ne yapıyor" ---------- */
 
 function updLine(){
-  const p=(n,l=2)=>String(n).padStart(l,'0');
-  const lt=Math.max(lastTick,lvTick,+((()=>{try{return localStorage.getItem('masal_live')||0}catch(e){return 0}})())),live=lt?(()=>{const d=new Date(lt);try{localStorage.setItem('masal_live',String(lt))}catch(e){}return `<b class="up">● Canlı ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}</b> · `})():'<b class="up">● Canlı --:--:--</b> · ';
+  const p=(n,l=2)=>String(n).padStart(l,'0'),d=new Date();
+  try{localStorage.setItem('masal_live',String(d.getTime()))}catch(e){}
+  const live=`<b class="up">● Canlı ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}</b> · `;
   let bot='Bot henüz çalışmadı';
   if(S?.updated){const sec=Math.max(0,Math.round((Date.now()-S.updated)/1000));
     bot=sec<=180?`Bot çalışıyor · son tur ${sec<60?sec+' sn':Math.round(sec/60)+' dk'} önce`
@@ -2329,6 +2330,7 @@ async function applyUpdate(){
 setInterval(()=>{if(!document.hidden)checkVersion()},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
 checkVersion();
+setInterval(()=>{if(!document.hidden)updLine()},1000);
 
 /* ---------- açılış, logo, çevrimdışı ---------- */
 let splashT0=Date.now();
