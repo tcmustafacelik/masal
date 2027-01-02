@@ -1,9 +1,10 @@
 # Masal · Devir notu
 
-Son güncelleme: 01.01.2027 · sürüm 1.237.2. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
+Son güncelleme: 02.01.2027 · sürüm 1.240.0. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
 Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 
 ## İş günlüğü (en yeni üstte; her iş biter bitmez yazılır, son 20 kayıt kalır)
+- 02.01 11:06 · YAYINDA · 1.240.0 (PR #42, Masal geliştirme oturumu): Ayarlar ekranında bölüm kapsamı açıklaması ve erişilebilir/yatay kaydırılabilir sekmeler; her masaya ayrı ajan ekibi kartları; sinyal radarı `Karara` etiketi ile geri sayımın ayrılması ve mobil hizalama/yazı düzeni düzeltmeleri. `src/` ve `docs/` eşlendi; `bot/report.py`, `docs/sw.js`, `docs/version.json` ve varlık sürüm sorguları 1.240.0 oldu. PR #42 birleştirildi; merge commit `061b728067670c21d48266d5305d380225a8af85`. PR başındaki CI: TypeScript/derleme kontrolü başarılı, Bot testleri başarılı. Aynı commit için Pages build/deployment `53269976801` başarılı. `docs/version.json` main'de 1.240.0 doğrulandı. Ayrı `Uygulama denetimi` workflow `53269977963` son kontrolde sürüyor; tamamlanınca sonucunu kontrol et. Strateji, emir, pozisyon ve risk motoru değiştirilmedi.
 - 01.01 15:19 · YAYINDA · 1.237.2 (masal Duet sohbeti): 1.237.0 / 1.237.1 oturumunun günlüğü okundu (14:24-15:16): kod hatası yok; ek listeden ilk OTOMATİK giriş görüldü (FARTCOIN, 14:45, 20x, stop ve hedef kuruldu), ETH kademelerle kârda kapandı. Bulunan sorun: her mum kapanışında birkaç coinin mumu OKX'in hız sınırına (429) takılıp 5-10 sn geç geliyordu; OKX TR ile Global aynı sınırı paylaşıyor. Düzeltme: bütün mum istekleri tek sırada, Spot aynı mumu iki kez istemez, Atılım ve Hisse öne geçer. Sahte ağda ölçüm: 2 sn'de en çok 58 istek yerine 29 (sınır 40), vadeli masalar 12,7 yerine 8,9 sn'de hazır. Alım satım kuralı değişmedi. Ayrıca günlükte OKX TR fiyat listesi iki kez 3-5 sn gecikti (15:02, 15:11; mum kapanışı dışında, kendiliğinden düzeldi). Test `tools/test_mum.py`.
 - 01.01 14:36 · YAYINDA · 1.237.1 (masal Duet sohbeti; Mustafa 14:24: öbür masalarda da hepsi elle açılabilsin): Spot masası duraklatılmışken Global'de elle alım reddediliyordu, artık alınır (Spot'ta zaten alınıyordu). Otomatik alım kuralı DEĞİŞMEDİ: Spot duraklatılmışken Global kendiliğinden almaz; ayırmak Mustafa'nın kararı. "Hepsini durdur" ve zarar sınırı elle alımı da keser. 1.237.0 canlıda 14:35'te yüklendi. Test `tools/test_emir.py`.
 - 01.01 14:33 · YAYINDA · 1.237.0 (öbür hesapta başladı, masal Duet sohbetinde bitti; Mustafa 14:18: "Evet, buradan sürdür", "Ne gerekliyse yap düzelt hepsini yayınla"; 14:24: "Hepsi 15 dakika olsun", "60 coinde işlem otomatik açılabilsin", "Diğer leride hepsi elle acilabilsin", ayarlarına dokunulmasın). Tek sistem: Simya dışındaki bütün masalar 15 dakikada bir, aynı mum kapanışında karar verir (Spot ve Global eskiden saat başında). Bot Atılım ve Hisse'de radardaki listenin tamamında (en çok 60) kendisi de işlem açar; masanın kendi listesi önce girer, yer yine 5, ekte kaldıraç en çok 20x. İki ortak ayar Ayarlar › Genel'de: Karar süresi (5 / 15), Botun açtığı ek sembol (0-51). Elle açma: Atılım ve Hisse'de radarın tamamı, Spot ve Global'de radardaki her coin ya da yazılan coin (zaten vardı, doğrulandı). ÖLÇÜM (180 gün, ayrı 30 günlerin ortalaması, otomatik kaldıraç, masrafla): Atılım 15 dk −%44, 5 dk −%77; Hisse −%32 / −%73; Spot ve Global kuralı saatlik −%11, 15 dk −%15, 5 dk −%19. Liste 60'a çıkınca Atılım −%37, Hisse +%31, ama ikisi de tek bir aya dayanıyor (20 / 30 / 45 coinde Atılım −%70 ile −%81): açık fayda yok, Mustafa'ya söylendi, yine de istedi. Aynı veriyle yeniden arama yapma. DENETİM (bağımsız; Fable kullanım sınırına takıldı, başka modelle yapıldı): kritik yok, 2 önemli + 7 küçük bulgu; biri dışında hepsi giderildi (Global'in canlı fiyatı mum okurken 10-17 sn donuyordu; gelmeyen mum sınırsız soruluyordu; hız sınırında ara; eski mumla elle açma; süre değişince aynı kapanışa ikinci giriş; iki ekran bulgusu). Giderilmeyen: Spot / Global sinyali sonraki mum kapanana kadar (en çok 15 dk) geçerli, eskiden 60 dk idi. Düzeltmeler testlerle doğrulandı, ikinci kez denetlenmedi. Kâr, zarar, süre, kaldıraç, bütçe, fren ayarları 3.000 rastgele kayıtta 1.236.1 ile aynı okundu. DENENMEYEN: gerçek parayla ek listeden otomatik giriş, gerçek telefon. BİLİNEN: Hisse listesinde ABD dışı hisseler (Samsung, SK Hynix, Çin) ve kaldıraçlı / ters fonlar (SOXL, SQQQ, UVXY) da var; bot hepsini yalnız ABD borsası açıkken açar. Her oturumun ilk dakikasında ek liste henüz okunmamış olabilir; o mumda yalnız masanın kendi listesi işler.
@@ -26,7 +27,7 @@ Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 - 31.12 15:40 · BİTTİ · 1.227.0 (Claude hesabı; Mustafa'nın 25 sn'lik Özet + Ofis + Atılım videosu): "Bugün saat saat" 0 işlem yazıyordu, artık Atılım ve Simya da sayılır (işlem kartı da), Hisse açılışı uzun not listesinde kaybolmaz. Atılım'da borsanın kapattığı işlemin sebebi net: zarar durdur / iz süren stop / hedefe ulaştı (yalnız yazı, bundan sonraki kapanışlar). Simya'nın durumu Özet, Ofis ve dikkat kartında aynı söz (para yetersiz). Kalan risk sınırı aşınca "sınır + kâr" yazar; "−0,00" kalktı; Son işlemler "işlem · kademe" ayrı sayar; Kaldıraç notu ölçümün 16 saatle yapıldığını, ayardaki süre farklıysa yazar; Hisse payı doluysa Ofis bunu söyler; İngilizcede UZUN kademe SHORT yazılıyordu. Emir, risk ve aktarım kuralı değişmedi. Gözlem: kademeli kâr canlı hesapta çalıştı (dört coinde 1. kademe; birinde 2. kademe ve ardından iz süren stopla kapanış), eski "henüz görülmedi" notları geçersiz. Test `tools/test_1227.py`
 
 ## Nerede kaldık
-- Canlı sürüm 1.237.2 (01.01.2027). Mustafa'nın kararı: hızlı al-kaç sürer, hiçbir masa kapatılmaz, masaları ve kuralı kendisi ekrandan yönetir; para kaybını kabul ediyor.
+- Canlı sürüm 1.240.0 (02.01.2027); aynı merge commit için GitHub Pages dağıtımı başarılı. Mustafa'nın kararı: hızlı al-kaç sürer, hiçbir masa kapatılmaz, masaları ve kuralı kendisi ekrandan yönetir; para kaybını kabul ediyor.
 - Al-kaç kuralı masa masa Ayarlar'dan değişir (kâr, zarar, süre, kırılım). 1.231.0'dan beri her masada tek kural var, Al-kaç'ın ayrı aç / kapa anahtarı ve dönülecek eski kural yok; masayı durdurmak masanın kendi düğmesiyle.
 - Simya: %12 kârda yarısı satılır, kalan zirveden %8 dönünce; ya da en çok 24 saatte (rest). Geçmişle ölçülemedi.
 - Ucuz giriş (kuyruk emri) varsayılan AÇIK ve doğrudan gerçek parada; planlanan 30 günlük parasız deneme yapılmadı. Yalnız Futures, Hisse, Atılım; Spot ve Global'de yok.
@@ -56,13 +57,13 @@ Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 - Alım satım, aktarım ve risk kodu değişmedi.
 
 ## Sıradaki iş
-0. Ölçüm bitti (1.237.0 kaydı). İlk oturumlarda ek listeden otomatik girişi günlükte izle: `ENGEL`, `Mum okunamadı`, `sinyal gecikti` satırları.
-1. Bekleyen sürüm yok. Gerçek telefonda Kasalar'a bir kez bakılmalı (Tutar gir, geri alma, küçük bakiyeler).
-2. Al-kaç kuralı kendiliğinden değişmez; değişiklik Mustafa'nın ayarından.
-3. İlk Futures / Atılım açılışından sonra kuyruk emrini doğrula (oturum günlüğü, Atılım / Futures notları). Simya için uzun mum geçmişi yok.
-4. Eğilim izleme yalnız bilgi; 5 yıllık testte kaldı, gerçek paraya geçirme.
-5. APK sonraya bırakıldı. İmza anahtarı depoda yok, Mustafa'da olmalı.
-6. (1.220.0'da yapıldı) Ters pozisyon izni ilgili iki masanın Al-kaç anahtarına bağlı.
+0. `Uygulama denetimi` workflow `53269977963` tamamlanınca sonucu kontrol et; başarısızsa logları incele.
+1. v1.240.0 canlı Pages dağıtımı aynı commit için başarılı; uygulamayı açıp sürüm/arayüzü gerçek telefonda gözle kontrol et.
+2. Gerçek telefonda Kasalar'a bir kez bakılmalı (Tutar gir, geri alma, küçük bakiyeler).
+3. İlk oturumlarda ek listeden otomatik girişi günlükte izle: `ENGEL`, `Mum okunamadı`, `sinyal gecikti` satırları.
+4. İlk Atılım açılışından sonra kuyruk emrini doğrula (oturum günlüğü); Simya için uzun mum geçmişi yok.
+5. Al-kaç kuralı kendiliğinden değişmez; değişiklik Mustafa'nın ayarından. Eğilim izleme yalnız bilgi; gerçek paraya geçirme.
+6. APK sonraya bırakıldı. İmza anahtarı depoda yok, Mustafa'da olmalı.
 
 ## Bilinen sınırlar
 - Spot'un defter tutulmadan önceki sonucu kayıtta yok; Spot toplamına girmez. Global'in eski satışları masa toplamında durur.
