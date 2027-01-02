@@ -27,6 +27,7 @@ import time
 
 from concurrent.futures import ThreadPoolExecutor
 
+from . import desk_time
 from . import config, genis, haber, httpcache, mum, transfer
 from . import kaldirac_gercek as K
 
@@ -415,7 +416,12 @@ def _open(D, R, cfg, c, k, sg, live):
          **({} if c in COINS else {"mmr": gt[0], "tmax": gt[1]})}
     R["opening"][c] = w  # kimlik gönderimden önce kayda geçer: yanıt kaybolsa da emir bununla bulunur
     try:
-        avg, filled = D.open(c, side, n, stop, tp, lev, cl, maker=bool(cfg.get("maker")))
+        order_start = time.monotonic()
+        try:
+            avg, filled = D.open(c, side, n, stop, tp, lev, cl, maker=bool(cfg.get("maker")))
+        finally:
+            if not STOCK:
+                desk_time.record("ftOpen", time.monotonic() - order_start)
     except Exception as e:
         if K._rejected(e):
             del R["opening"][c]
@@ -872,6 +878,7 @@ def fetch(R, cfg):
     if R["bar"] >= t0 or age < 3 or now - _W["try"] < 5:
         return None
     _W["try"] = now
+    scan_start = time.monotonic()
     entry = cfg["on"] and not R["dead"] and not (STOCK and K.stock_closed())  # ABD borsası kapalıyken hissede giriş aranmaz
     wide = genis.auto(GEN, COINS) if entry else ()
     want = tuple(dict.fromkeys((*(COINS if entry else ()), *R["pos"], *wide)))
@@ -897,6 +904,8 @@ def fetch(R, cfg):
             R["err"] = f"{c} mumu alınamadı: {e}"[:200]
     if miss and age < 45 or late and age < 10:
         return None  # borsa mumu henüz kapatmamış olabilir: birkaç saniye sonra yeniden
+    if not STOCK:
+        desk_time.record("ftScan", time.monotonic() - scan_start)
     return t0, out
 
 
@@ -923,6 +932,8 @@ def decide(D, R, cfg, bar, live):
     """Kapanan mumla karar: önce çıkışlar, sonra (hacim oranı yüksek olandan başlayarak) girişler. K._LOCK altında."""
     t0, ks = bar
     q = _dk() * 60_000
+    if not STOCK:
+        desk_time.record("ftWait", time.time() - (t0 + q) / 1000)
     R["bar"] = t0
     for c, p in list(R["pos"].items()):
         k = ks.get(c)
@@ -1284,7 +1295,12 @@ def turn(D, R, cfg):
         elif not cfg.get("ak"):
             K.ak_off(R)
         if bar:
-            decide(D, R, cfg, bar, live)
+            decision_start = time.monotonic()
+            try:
+                decide(D, R, cfg, bar, live)
+            finally:
+                if not STOCK:
+                    desk_time.record("ftDecision", time.monotonic() - decision_start)
 
 
 def _fee(D, R):

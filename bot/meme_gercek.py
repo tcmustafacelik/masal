@@ -37,6 +37,7 @@ import urllib.request
 
 from cryptography.hazmat.primitives import serialization
 
+from . import desk_time
 from . import akis, alkac, config
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
@@ -429,6 +430,7 @@ def _sim_guard(signed, addr, o):
     return loss
 
 
+@desk_time.timed("mmExecute")
 def _execute(key, o):
     signed = sign_tx(o["transaction"], key)
     _sim_guard(signed, b58e(_pub(key)), o)

@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.249.0';
+const APP_VERSION = '1.250.0';
 let S = null, sel = 'live';
 function localStore(k, v) { try {
     if (v === undefined)
@@ -350,6 +350,7 @@ function applyBox(s, o) {
     s.gspotr = o.gspotr;
     s.memer = o.memer;
     s.denr = o.denr;
+    s.deskTime = o.deskTime;
     s.denh = o.denh;
     s.kiyas = o.kiyas;
     if (o.pnl)
@@ -1408,7 +1409,39 @@ new MutationObserver(() => { const q = document.getElementById('qsh'); if (!q.hi
     q.firstElementChild.scrollTop = 0; }).observe(document.getElementById('qsh'), { attributes: true, attributeFilter: ['hidden'] });
 document.getElementById('qsh').onclick = e => { if (e.target === e.currentTarget)
     e.currentTarget.hidden = true; };
+function deskTimings() {
+    const data = S?.strategies?.live && !S.strategies.live.locked ? S?.deskTime : null;
+    for (const id of ['ft', 'mm']) {
+        const panel = document.getElementById(id + 'Timing');
+        if (!panel)
+            continue;
+        const hide = !data || VIEW !== (id === 'ft' ? 'fut' : 'meme');
+        if (panel.hidden !== hide)
+            panel.hidden = hide;
+        const body = panel.querySelector('div');
+        if (hide) {
+            if (body.childElementCount)
+                setH(body, '');
+            continue;
+        }
+        if (!panel.hasAttribute('open') || body._sample === data && body.childElementCount)
+            continue;
+        body._sample = data;
+        const rows = id === 'ft' ? [['ftWait', 'Kapanış → karar'], ['ftScan', 'Son mum taraması'], ['ftDecision', 'Karar ve işlemler'], ['ftOpen', 'Pozisyon açma']] : [['mmScan', 'Token taraması'], ['mmRisk', 'RugCheck aşaması'], ['mmAge', 'Fiyat yaşı'], ['mmExecute', 'Takas yürütme']];
+        const fmt = (v) => v < 1000 ? v + ' ms' : (v / 1000).toFixed(2).replace('.', ',') + ' sn';
+        let html = '<div class="latGrid latLabels"><span>Aşama</span><span>Son</span><span>Ort.</span><span>En uzun</span></div>';
+        for (const [key, label] of rows) {
+            const a = data[key];
+            const valid = Array.isArray(a) && a.length === 5 && a.every(Number.isFinite);
+            const sub = valid ? masaClock(a[4]) + ' · ' + a[3] + ' ölçüm' : 'Ölçüm bekleniyor';
+            html += `<div class="latGrid"><span>${label}<small>${sub}</small></span><b>${valid ? fmt(a[0]) : '—'}</b><span>${valid ? fmt(a[1]) : '—'}</span><span>${valid ? fmt(a[2]) : '—'}</span></div>`;
+        }
+        const note = id === 'ft' ? 'Kapanıştan karar başlangıcına kadar bekleme ve tarama dahildir. Karar süresi açma çağrısını da içerebilir.' : 'Tarama RugCheck aşamasını içerir. Fiyat yaşı, verinin değerlendirmeye alındığı anda ölçülür. Takas süresine ön kontrol ve tekrarlar dahildir.';
+        setH(body, html + '<p>' + note + ' Süreler toplanmaz. Son 30 örnek, başarısız çağrılar dahil. Bot yeniden başladığında sıfırlanır.</p>');
+    }
+}
 function updLine() {
+    deskTimings();
     const ftAge = document.getElementById('ftAge'), mmAge = document.getElementById('mmAge');
     if (ftAge && mmAge) {
         ftAge.hidden = VIEW !== 'fut';
