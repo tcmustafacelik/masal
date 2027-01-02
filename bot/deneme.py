@@ -304,7 +304,7 @@ def _recon(D, R, cfg):
     key = [cfg["budget"], cfg["start"]]
     R["ext"] = {"key": key, "amt": round((float(R["ext"]["amt"]) if (R.get("ext") or {}).get("key") == key else 0.0) + cut, 4)}
     _refresh(R)
-    _note(R, "info", f"Kayıt borsaya göre düzeltildi: {config.usdt(d)} İşlem hesabında yok (OKX'ten elle çekilmiş); zarar sayılmaz, masa kalan parayla sürer")
+    _note(R, "info", f"Kayıt borsaya göre düzeltildi: {config.usdt(d)} İşlem hesabında yok (OKX'ten elle çekilmiş olabilir); zarar sayılmaz, masa kalan parayla sürer")
 
 
 def _others():
