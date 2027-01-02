@@ -812,7 +812,7 @@ function deskLack(k: DeskK): [string,string,string]|null{const s: any=S||{},no=(
 /** Masanın kısa durumu ('' = çalışıyor); sekme ve Özet kutusu aynı sözü yazar. Sıra: tam duruş → bütün masaları durduran fren → günlük sınır → test kapısı → para */
 function deskShort(k: DeskK): string{const s: any=S||{},x=s.strategies?.live;
   if(k==='atilim'||k==='ahis'){const d=dnSt(k==='ahis'?'h':'k')[0];return d==='ÇALIŞIYOR'?(allWhy()?'alım durduruldu':k==='ahis'&&hsShut()?'borsa kapalı':''):d==='PARA BEKLİYOR'?'para bekliyor':d.toLocaleLowerCase('tr')}
-  if(k==='spot'&&x?.halted||k==='global'&&s.gspotr?.halt)return 'durdu';if(k==='spot'&&x?.paused||k==='global'&&kmSt().paused)return 'beklemede'; // bot: gspot.step can — Spot beklemedeyken Global de almaz
+  if(k==='spot'&&x?.halted||k==='global'&&s.gspotr?.halt)return 'durdu';if(k==='spot'&&x?.paused)return 'kapalı';if(k==='global'&&kmSt().paused)return 'beklemede'; // Spot masası kapalıyken Global yeni alım yapmaz
  
   if(allWhy())return 'alım durduruldu';if(k==='spot'&&x?.blocked_today&&!spotEmpty(x))return 'bugün durdu';
   return deskLack(k)?.[0]||''}
