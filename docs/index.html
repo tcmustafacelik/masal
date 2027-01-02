@@ -9,15 +9,15 @@
 <script>(function(){var m;try{m=localStorage.getItem('masal-tema')}catch(e){}m=m||'auto';var d=m==='dark'||(m==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';})()</script>
 <title>Masal</title>
 <link rel="preload" href="geist-a.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="hisse.js?v=1.246.0" as="script">
-<link rel="preload" href="meme.js?v=1.246.0" as="script">
-<link rel="preload" href="kurallar.js?v=1.246.0" as="script">
-<link rel="preload" href="deneme.js?v=1.246.0" as="script">
-<link rel="preload" href="ofis.js?v=1.246.0" as="script">
-<link rel="preload" href="ayar.js?v=1.246.0" as="script">
-<link rel="preload" href="masa.js?v=1.246.0" as="script">
-<link rel="preload" href="hareket.js?v=1.246.0" as="script">
-<link rel="preload" href="app.js?v=1.246.0" as="script">
+<link rel="preload" href="hisse.js?v=1.248.0" as="script">
+<link rel="preload" href="meme.js?v=1.248.0" as="script">
+<link rel="preload" href="kurallar.js?v=1.248.0" as="script">
+<link rel="preload" href="deneme.js?v=1.248.0" as="script">
+<link rel="preload" href="ofis.js?v=1.248.0" as="script">
+<link rel="preload" href="ayar.js?v=1.248.0" as="script">
+<link rel="preload" href="masa.js?v=1.248.0" as="script">
+<link rel="preload" href="hareket.js?v=1.248.0" as="script">
+<link rel="preload" href="app.js?v=1.248.0" as="script">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.svg?v=5" type="image/svg+xml">
 <link rel="apple-touch-icon" href="logo-192.png?v=2">
@@ -1918,6 +1918,41 @@ main .card>.empty{padding:16px 12px}.kby.man{color:color-mix(in srgb,var(--amber
 .lvt.lv4{grid-template-columns:repeat(4,minmax(0,1fr))}.lvt.dim{opacity:.6}
 .dnau{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;margin-bottom:8px;padding:8px 12px;text-align:left;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text);font:inherit;cursor:pointer}.dnau i svg{width:20px;height:20px;display:block;color:var(--acc)}.dnau span{flex:1;min-width:0}.dnau b{display:block;font-size:14px}.dnau small{display:block;font-size:11.5px;line-height:1.35;color:var(--muted)}.dnau>svg{width:18px;height:18px;flex:none}.dnau.on{background:var(--acc-bg);border-color:var(--acc-line);color:var(--acc-ink)}
 .dnkx .dnlgo{width:100%;margin-top:8px}.dnkx .kmn{margin-top:8px}
+
+/* v1.248.0 · Kaldıraç seçici: renkli risk kademeleri, hafif kartlar ve kısa seçim animasyonu */
+.dnlev-panel{padding:14px;background:linear-gradient(155deg,color-mix(in srgb,var(--teal-bg) 28%,var(--surface)),var(--surface) 42%);border-color:color-mix(in srgb,var(--teal) 18%,var(--line))}
+.dnlev-auto-wrap{margin-bottom:14px}
+.dnlev-auto.dnau{min-height:70px;margin:0;padding:11px 13px;border-radius:15px;background:linear-gradient(115deg,color-mix(in srgb,var(--teal-bg) 72%,var(--surface)),var(--surface));border-color:color-mix(in srgb,var(--teal) 24%,var(--line));box-shadow:inset 3px 0 0 var(--teal);transition:background .2s,border-color .2s,transform .16s,box-shadow .2s}
+.dnlev-auto.dnau i{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:var(--teal);color:#fff;flex:none}
+.dnlev-auto.dnau i svg{width:19px;height:19px;color:inherit}
+.dnlev-auto.dnau b{font-size:15px;letter-spacing:-.2px}
+.dnlev-auto.dnau small{font-size:11.5px;line-height:1.42;margin-top:2px}
+.dnlev-auto.dnau.on{background:linear-gradient(115deg,color-mix(in srgb,var(--teal-bg) 90%,var(--surface)),var(--surface));border-color:color-mix(in srgb,var(--teal) 48%,var(--line));box-shadow:inset 3px 0 0 var(--teal),0 3px 12px color-mix(in srgb,var(--teal) 9%,transparent)}
+.dnlev-label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 2px 8px}
+.dnlev-label>span{font-size:10px;font-weight:850;letter-spacing:.09em;color:var(--muted)}
+.dnlev-label small{font-size:10.5px;color:var(--muted);text-align:right}
+.dnlev-grid{gap:8px}
+.dnlev-grid .dnlev-opt{position:relative;overflow:hidden;min-height:64px;padding:8px 4px 7px;gap:3px;border-radius:13px;border-color:color-mix(in srgb,var(--levc) 20%,var(--line));background:color-mix(in srgb,var(--levbg) 24%,var(--surface));color:var(--text);transition:transform .16s,border-color .2s,background .2s,box-shadow .2s;animation:dnlev-in .32s both}
+.dnlev-grid .dnlev-opt:nth-child(2){animation-delay:20ms}.dnlev-grid .dnlev-opt:nth-child(3){animation-delay:40ms}.dnlev-grid .dnlev-opt:nth-child(4){animation-delay:60ms}
+.dnlev-opt.low{--levc:var(--teal);--levbg:var(--teal-bg)}
+.dnlev-opt.mid{--levc:var(--blue);--levbg:var(--blue-bg)}
+.dnlev-opt.high{--levc:var(--amber);--levbg:var(--amber-bg)}
+.dnlev-opt.max{--levc:var(--red);--levbg:var(--red-bg)}
+.dnlev-grid .dnlev-opt b{font-size:17px;font-weight:800;letter-spacing:-.45px}
+.dnlev-grid .dnlev-opt small{font-size:10.5px;color:var(--muted)}
+.dnlev-grid .dnlev-opt::before{content:'';position:absolute;left:0;right:0;top:0;height:2px;background:var(--levc);opacity:.58}
+.dnlev-grid .dnlev-opt.on{background:var(--levbg);border-color:var(--levc);color:var(--levc);box-shadow:0 3px 10px color-mix(in srgb,var(--levc) 12%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--levc) 18%,transparent);transform:translateY(-1px)}
+.dnlev-grid .dnlev-opt.on small{color:var(--levc);opacity:.86;font-weight:650}
+.dnlev-grid .dnlev-opt:active{transform:scale(.96)}
+.dnlev-grid .dnlev-opt:disabled{opacity:.55}
+.dnlev-warning .kmn{display:flex;align-items:flex-start;gap:8px;padding:10px 11px;margin:10px 0 0;border-radius:12px;font-size:11.5px;line-height:1.45}
+.dnlev-warning .kmn svg{width:16px;height:16px;flex:none}
+.dnlev-risk{margin-top:10px}.dnlev-risk:empty{display:none}
+.dnlev-foot{margin:11px 1px 0;padding:10px 11px;border-radius:11px;background:var(--line2);font-size:11.5px;line-height:1.5;color:var(--muted)}
+@keyframes dnlev-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:380px){.dnlev-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.dnlev-grid .dnlev-opt{min-height:60px}}
+@media(prefers-reduced-motion:reduce){.dnlev-grid .dnlev-opt{animation:none;transition:none}.dnlev-auto.dnau{transition:none}}
+
 .rngl{flex-wrap:wrap;row-gap:1px}.rngl em{overflow:visible}.rngl em.up{margin-left:auto}
 .row.pos .mid b{flex-wrap:wrap;row-gap:3px}.row.pos .mid b .sy{flex:none;max-width:100%}
 .wgrid .wr>div:first-child{flex-wrap:wrap;row-gap:2px}.wgrid .wr>div:first-child em:last-child{margin-left:auto}
@@ -2308,7 +2343,7 @@ button.acch:active:not(:disabled){transform:none}
 .rdr.r-open>em,.rdr.r-open b i{color:var(--acc)}.rdr.r-open b i{background:var(--acc-bg)}.rdr.r-no :is(em,b,span){opacity:.66}
 .rdm{width:100%;margin-top:10px}.rdr b small svg{width:11px;height:11px;margin-left:4px;vertical-align:-1px;color:var(--acc)}.rdc>.dnn>svg{width:13px;height:13px;margin-right:5px;vertical-align:-2px;color:var(--acc)}
 .ozl{display:grid;gap:8px;margin-top:14px}.ozl .btn{width:100%}
-/* v1.246.0 · Ajan merkezi: öncelik, sade kartlar ve net durum hiyerarşisi */
+/* v1.248.0 · Ajan merkezi: öncelik, sade kartlar ve net durum hiyerarşisi */
 .awWorkspace{display:grid;gap:10px;margin:0 0 14px}
 .awIntro{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px;border-radius:18px;background:linear-gradient(135deg,var(--surface),var(--line2));border:1px solid var(--line2)}
 .awIntro>div{min-width:0}.awIntro>div>small{display:block;color:var(--acc);font-size:9px;letter-spacing:.12em;font-weight:850}
@@ -2341,13 +2376,31 @@ button.acch:active:not(:disabled){transform:none}
 /* 1.233.0 · Kasalar: gerçek ücret ve ulaşacak tutar */
 .xfs .xinfo .xfee{display:block;padding:0;min-height:0}.xfs .xinfo b small{display:block;font-size:11px;font-weight:500;color:var(--muted);margin-top:1px}.xfs .xinfo b small span{white-space:normal}
 .kvfee .xinfo{margin-top:0}.kvfee .xinfo b{font-variant-numeric:tabular-nums}
-/* v1.246.0 · Atılım performans kartı ve Simya güvenlik regresyonları */
+/* v1.248.0 · Atılım performans kartı ve Simya güvenlik regresyonları */
 .setIntro{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 0 10px;padding:13px 14px;border:1px solid var(--line);border-radius:15px;background:linear-gradient(135deg,var(--surface),var(--line2))}
 .setIntro>div{display:grid;gap:3px;min-width:0}.setIntro small{font-size:9px;letter-spacing:.09em;font-weight:800;color:var(--muted)}.setIntro b{font-size:17px;letter-spacing:-.02em}.setIntro span{font-size:11px;line-height:1.35;color:var(--muted)}.setIntro em{flex:none;font-size:9px;font-style:normal;font-weight:750;padding:5px 8px;border-radius:8px;background:var(--acc-bg);color:var(--acc)}
 .stabs{display:flex;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;gap:5px;padding:4px;margin:2px 0 13px}.stabs::-webkit-scrollbar{display:none}.stb{flex:0 0 66px;min-height:66px}.stb .nm{font-size:10px}
 .agentHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0 8px}.agentHead .mh{margin:0}.agentHead p{margin:3px 0 0 25px;font-size:11px;color:var(--muted)}.agentCount{display:flex;align-items:baseline;gap:3px;padding:7px 10px;border:1px solid var(--line);border-radius:11px;background:var(--surface);font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}.agentCount small{font-size:10px;color:var(--muted);font-weight:650}
 .agentGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.agentCard{min-width:0;padding:11px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 2px 8px rgba(20,24,40,.035)}.agentTop{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:9px}.agentIcon{display:grid;place-items:center;width:31px;height:31px;border-radius:10px;background:var(--acc-bg);color:var(--acc)}.agentIcon svg{width:17px;height:17px}.agentState{display:flex;align-items:center;gap:5px;font-size:9px;font-weight:800;color:var(--muted)}.agentState i{width:6px;height:6px;border-radius:50%;background:var(--muted)}.agentCard.isOn .agentState{color:var(--green)}.agentCard.isOn .agentState i{background:var(--green);box-shadow:0 0 0 3px var(--green-bg)}.agentName{display:block;font-size:13px}.agentRole{min-height:31px;margin:3px 0 9px;font-size:10.5px;line-height:1.35;color:var(--muted)}.agentNow{padding:7px 8px;border-radius:9px;background:var(--line2)}.agentNow small{display:block;font-size:8px;letter-spacing:.08em;font-weight:800;color:var(--muted)}.agentNow span{display:block;margin-top:2px;font-size:10px;line-height:1.35;font-weight:650;overflow-wrap:anywhere}
 @media(min-width:700px){.agentGrid{grid-template-columns:repeat(3,minmax(0,1fr))}.setIntro{padding:16px 18px}}
+
+/* v1.248.0 · Tiny interaction language: responsive feedback without blocking data work */
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .agentCard,.awDesk,.dnlev-panel,.card{transition:transform .18s ease,border-color .2s ease,box-shadow .2s ease}
+  .agentCard:hover,.awDesk:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--acc) 32%,var(--line));box-shadow:0 7px 20px color-mix(in srgb,var(--text) 7%,transparent)}
+  .awDeskHead:hover{background:color-mix(in srgb,var(--acc-bg) 42%,transparent)}
+}
+button:not(:disabled){-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.agentCard,.awDesk,.dnlev-grid .dnlev-opt,.stb,.awGo{transform-origin:center;transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .16s ease}
+.agentCard:active,.stb:active,.awGo:active{transform:scale(.975)}
+.agentCard.isOn .agentState i,.awAgentNow i.on{animation:masalPulse 2.2s ease-in-out infinite}
+@keyframes masalPulse{0%,100%{box-shadow:0 0 0 2px color-mix(in srgb,var(--green) 12%,transparent)}50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--green) 8%,transparent)}}
+@media(prefers-reduced-motion:reduce){
+  .agentCard,.awDesk,.dnlev-grid .dnlev-opt,.stb,.awGo,.card{transition:none!important;animation:none!important}
+  .agentCard:active,.stb:active,.awGo:active{transform:none}
+}
+
 </style>
 </head>
 <body>
@@ -2521,14 +2574,14 @@ button.acch:active:not(:disabled){transform:none}
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script defer src="hisse.js?v=1.246.0"></script>
-<script defer src="meme.js?v=1.246.0"></script>
-<script defer src="kurallar.js?v=1.246.0"></script>
-<script defer src="deneme.js?v=1.246.0"></script>
-<script defer src="ofis.js?v=1.246.0"></script>
-<script defer src="ayar.js?v=1.246.0"></script>
-<script defer src="masa.js?v=1.246.0"></script>
-<script defer src="hareket.js?v=1.246.0"></script>
-<script defer src="app.js?v=1.246.0"></script>
+<script defer src="hisse.js?v=1.248.0"></script>
+<script defer src="meme.js?v=1.248.0"></script>
+<script defer src="kurallar.js?v=1.248.0"></script>
+<script defer src="deneme.js?v=1.248.0"></script>
+<script defer src="ofis.js?v=1.248.0"></script>
+<script defer src="ayar.js?v=1.248.0"></script>
+<script defer src="masa.js?v=1.248.0"></script>
+<script defer src="hareket.js?v=1.248.0"></script>
+<script defer src="app.js?v=1.248.0"></script>
 </body>
 </html>

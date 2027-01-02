@@ -205,15 +205,18 @@ const dnHiH = (lev: number): string => `<p class="kmn bad">${ic('i-info')}<span>
 /** Seçilebilen kaldıraçlar: hisselerde OKX sınırı en çok 50× (çoğunda 20×) */
 const dnLvs = (): number[] => DNX === 'h' ? DN_LV.filter(v => v <= 50) : DN_LV;
 /** Otomatik kaldıraç düğmesi (formda ve çalışan masada aynı) */
-const dnAutoB = (on: boolean, at: string): string => `<button type="button" ${at} class="dnau${on ? ' on' : ''}"${DN_BUSY ? ' disabled' : ''}><i>${ic('i-spark')}</i><span><b>Otomatik</b><small>${DNX === 'h' ? 'Bot her hisseye uygun kaldıracı seçer; hissenin OKX sınırı geçilmez <span class="nw1">(çoğu 20×, bazıları 50×)</span>' : 'Bot her coine uygun kaldıracı seçer: sakin coin yüksek, oynak coin düşük <span class="nw1">(10× – 100×)</span>'}</small></span>${on ? ic('i-check') : ''}</button>`;
+const dnAutoB = (on: boolean, at: string): string => `<button type="button" ${at} class="dnau dnlev-auto${on ? ' on' : ''}"${DN_BUSY ? ' disabled' : ''}><i>${ic('i-spark')}</i><span><b>Otomatik</b><small>${DNX === 'h' ? 'Bot her hisseye uygun kaldıracı seçer; hissenin OKX sınırı geçilmez <span class="nw1">(çoğu 20×, bazıları 50×)</span>' : 'Bot her coine uygun kaldıracı seçer: sakin coin yüksek, oynak coin düşük <span class="nw1">(10× – 100×)</span>'}</small></span>${on ? ic('i-check') : ''}</button>`;
 /** Masa çalışırken kaldıraç: yalnız bundan sonra açılacak işlemler; açık işlemlere dokunmaz. 0 = otomatik, -1 = seçim yok */
 let DN_LARM = -1, DN_LT: any = 0;
 function dnLevH(s: any): string {
   const arm = DN_LARM >= 0, cur = dnL(s), a = arm ? DN_LARM : cur, ad = (v: number) => v ? v + '×' : 'otomatik';
-  return `<h2 class="mh">${ic('i-bolt')}Kaldıraç<span class="hsum">yeni işlemler ${ad(cur)}</span></h2><div class="card dnkx">${dnAutoB(!a, 'data-dnlv="0"')}<div class="lvt lv${DNX === 'h' ? 3 : 4}">${dnLvs().map(v => `<button type="button" data-dnlv="${v}" class="${v === a ? 'on' : ''}${v > 3 ? ' hi' : ''}"${DN_BUSY ? ' disabled' : ''}><b>${v}×</b><small>stop %${dnSlS(v)}</small></button>`).join('')}</div>
-    ${a > DN_HI ? dnHiH(a) : ''}${arm ? `<button type="button" class="btn kwarn dnlgo" data-dnlv="${a}" data-ok="1">${ic('i-check')}Yeni işlemler ${ad(a)} olsun</button>` : ''}
-    ${dnRiskH()}
-    <p class="dnn">Yalnız bundan sonra açılacak işlemlere uygulanır; açık işlemler kendi kaldıracıyla sürer.${a ? '' : ' Bir sayıya dokunursan otomatik kapanır ve hep o kaldıraç kullanılır.'}</p></div>`;
+  return `<h2 class="mh">${ic('i-bolt')}Kaldıraç<span class="hsum">yeni işlemler ${ad(cur)}</span></h2><div class="card dnkx dnlev-panel">
+    <div class="dnlev-auto-wrap">${dnAutoB(!a, 'data-dnlv="0"')}</div>
+    <div class="dnlev-label"><span>MANUEL KALDIRAÇ</span><small>${arm ? 'Değişikliği onaylamak için tekrar dokun' : 'Bir değer seçerek yeni işlemleri sınırla'}</small></div>
+    <div class="lvt lv${DNX === 'h' ? 3 : 4} dnlev-grid">${dnLvs().map(v => {const tier = v <= 5 ? 'low' : v <= 30 ? 'mid' : v <= 70 ? 'high' : 'max'; return `<button type="button" data-dnlv="${v}" class="dnlev-opt ${tier}${v === a ? ' on' : ''}"${DN_BUSY ? ' disabled' : ''}><b>${v}×</b><small>stop %${dnSlS(v)}</small></button>`}).join('')}</div>
+    ${a > DN_HI ? `<div class="dnlev-warning">${dnHiH(a)}</div>` : ''}${arm ? `<button type="button" class="btn kwarn dnlgo" data-dnlv="${a}" data-ok="1">${ic('i-check')}Yeni işlemler ${ad(a)} olsun</button>` : ''}
+    <div class="dnlev-risk">${dnRiskH()}</div>
+    <p class="dnn dnlev-foot">${a ? 'Bu seçim yalnız yeni açılacak işlemlere uygulanır. Açık pozisyonlar kendi kaldıraçlarıyla devam eder.' : 'Otomatik seçim açık. Bir sayı seçersen otomatik mod kapanır ve yeni işlemlerde seçtiğin kaldıraç kullanılır.'}</p></div>`;
 }
 async function dnLevSet(v: number, go: boolean) {
   const s = dnSet(); if (DN_BUSY || !s.on || v && !DN_LV.includes(v)) return; clearTimeout(DN_LT);
