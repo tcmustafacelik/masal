@@ -1,11 +1,12 @@
 # Masal · Devir notu
 
-Son güncelleme: 02.01.2027 · sürüm 1.251.0 (PR #53 birleşti, CI ve Pages başarılı). İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
+Son güncelleme: 02.01.2027 · sürüm 1.252.0 (kontrol bekleniyor). İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
 Depo https://github.com/tcmustafacelik/masal · Uygulama https://tcmustafacelik.github.io/masal/
 PR #53 → main 4faf63f6e42af1f31d177d91a93d13133d9cd478. PR 53280388536, main 53280523944 ve Pages 53280522834 başarılı. Canlı bot ve uygulama sürümü 1.251.0 doğrulandı. Sentetik beklemeli 10 tekrarın medyanı Atılım için 93,8 → 81,0 ms (fonlamalı örnek), Simya için 105,9 → 61,3 ms (trend yenilemeli örnek). Bunlar canlı işlem süreleri değildir.
 Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 
 ## İş günlüğü (en yeni üstte; her iş biter bitmez yazılır, son 20 kayıt kalır)
+- 02.01 · 1.252.0 · Ajan Merkezi, Atılım son sinyal taraması ve kural sonuçları, Simya akış ve satış ayrımı, veri uyarısı ve masa ayar kısayolları. Son alım araması tekilleşti. Kurallar ve pozisyon korumaları aynı. Ajan bazında kâr ataması yok. Cihaz testi bekliyor.
 - 02.01 · 1.251.0 · Atılım sıralı mum işleme ile indirmeyi örtüştürür. Hisse toplu yolu korur. Simya trend yenilemesi ile Dex adaylarını birlikte alır. Sonuç sırası, istek limitleri, RugCheck, karar, emir, risk ve açık pozisyon korumaları korunur. tools/test_scan_overlap.py eklendi. 10 sentetik denemede aynı sonuç ve aynı istek sayısı. Canlı süreler şifreli, gerçek kazanç henüz ölçülmedi. Sırada eşdeğer taramaları karşılaştırmak var.
 - 02.01 · 1.250.0 · Atılım ve Simya → Süreler. bot/desk_time.py süreç başına son 30 örneği bellekte tutar. Sadece şifreli live_z içinde deskTime. Giriş, risk ve pozisyon kuralları korunur. Sırada yeterli örnekle darboğaz incelemesi ve telefonda kontrol var.
 - 02.01 · 1.249.0 · Atılım ve Simya özetleri, mobil metrikler, son bot güncellemesinin yaşı (S.updated, ortak rapor zamanı, emir gecikmesi değildir). Alım satım, risk ve pozisyon korumaları aynı. Sırada masa bazlı gecikme ölçümü ve cihaz kontrolü.

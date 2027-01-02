@@ -1,11 +1,19 @@
 {
-  "version": "1.251.0",
+  "version": "1.252.0",
   "date": "2027-01-02",
   "notes": [
-    "Atılım hazır mumları sırayla işlerken diğer mumlar indirilmeye devam eder.",
-    "Simya trend yenilemesi gerektiğinde GeckoTerminal ile DexScreener adaylarını aynı anda okur. İstek sınırları ve güvenlik kontrolleri korunur."
+    "Ajan Merkezi’nde Atılım sinyalleri, kapasite ve gecikme engelleri ile kural sonuçları gösterilir.",
+    "Simya sinyal akışı ve satış dökümü, eski veri uyarısı ve her masaya doğrudan ayar bağlantısı eklendi."
   ],
   "history": [
+    {
+      "version": "1.252.0",
+      "date": "2027-01-02",
+      "notes": [
+        "Ajan Merkezi’nde Atılım sinyalleri, kapasite ve gecikme engelleri ile kural sonuçları gösterilir.",
+        "Simya sinyal akışı ve satış dökümü, eski veri uyarısı ve her masaya doğrudan ayar bağlantısı eklendi."
+      ]
+    },
     {
       "version": "1.251.0",
       "date": "2027-01-02",
@@ -126,13 +134,6 @@
       "notes": [
         "Atılım masası: kapanan işlemlerin net sonucu, açık pozisyon K/Z'si, işlem sayısı ve kazanma oranı tek performans kartında ayrı gösterilir.",
         "Sürüm numarası ve önbellek dosyaları birlikte güncellendi."
-      ]
-    },
-    {
-      "version": "1.237.2",
-      "date": "2027-01-01",
-      "notes": [
-        "Mum kapanışında fiyat istekleri tek sırada: borsanın hız sınırına takılmaz, Atılım ve Hisse daha erken karar verir"
       ]
     }
   ]
