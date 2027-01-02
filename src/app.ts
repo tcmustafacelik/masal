@@ -1,4 +1,4 @@
-const APP_VERSION='1.248.0';
+const APP_VERSION='1.249.0';
 let S: Summary = null,sel = 'live' as StrategyKey;
 
 function localStore(k: string, v?: string): string | null {try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
@@ -774,6 +774,20 @@ document.getElementById('qsh').onclick=e=>{if(e.target===e.currentTarget)(e.curr
 /* ---------- "Bot şimdi ne yapıyor" ---------- */
 
 function updLine(){
+    const ftAge = document.getElementById('ftAge'), mmAge = document.getElementById('mmAge');
+    if (ftAge && mmAge) {
+        ftAge.hidden = VIEW !== 'fut';
+        mmAge.hidden = VIEW !== 'meme';
+        const row = VIEW === 'fut' ? ftAge : VIEW === 'meme' ? mmAge : null;
+        if (row) {
+            const age = S?.updated > 0 ? Math.floor((Date.now() - S.updated) / 1000) : NaN;
+            const value = !(age >= 0) ? '—' : age >= 3600 ? Math.floor(age / 3600) + ' sa ' + Math.floor(age / 60) % 60 + ' dk' : Math.floor(age / 60) + ' dk ' + String(age % 60).padStart(2, '0') + ' sn';
+            row.classList.toggle('late', age > 180);
+            const out = row.querySelector('b');
+            if (out && out.textContent !== value)
+                out.textContent = value;
+        }
+    }
   const p=(n,l=2)=>String(n).padStart(l,'0'),d=new Date();
   try{localStorage.setItem('masal_live',String(d.getTime()))}catch(e){}
   const live=`<b class="up">● Canlı ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}</b> · `;
