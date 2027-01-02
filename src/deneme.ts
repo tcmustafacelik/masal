@@ -205,7 +205,7 @@ const dnHiH = (lev: number): string => `<p class="kmn bad">${ic('i-info')}<span>
 /** Seçilebilen kaldıraçlar: hisselerde OKX sınırı en çok 50× (çoğunda 20×) */
 const dnLvs = (): number[] => DNX === 'h' ? DN_LV.filter(v => v <= 50) : DN_LV;
 /** Otomatik kaldıraç düğmesi (formda ve çalışan masada aynı) */
-const dnAutoB = (on: boolean, at: string): string => `<button type="button" ${at} class="dnau${on ? ' on' : ''}"${DN_BUSY ? ' disabled' : ''}><i>${ic('i-spark')}</i><span><b>Otomatik</b><small>${DNX === 'h' ? 'Bot her hisseye uygun kaldıracı seçer; hissenin OKX sınırı geçilmez <span class="nw1">(çoğu 20×, bazıları 50×)</span>' : 'Bot her coine uygun kaldıracı seçer: sakin coin yüksek, oynak coin düşük <span class="nw1">(10× – 100×)</span>'}</small></span>${on ? ic('i-check') : ''}</button>`;
+const dnAutoB = (on: boolean, at: string): string => `<button type="button" ${at} class="dnau dnlev-auto${on ? ' on' : ''}"${DN_BUSY ? ' disabled' : ''}><i>${ic('i-spark')}</i><span><b>Otomatik</b><small>${DNX === 'h' ? 'Bot her hisseye uygun kaldıracı seçer; hissenin OKX sınırı geçilmez <span class="nw1">(çoğu 20×, bazıları 50×)</span>' : 'Bot her coine uygun kaldıracı seçer: sakin coin yüksek, oynak coin düşük <span class="nw1">(10× – 100×)</span>'}</small></span>${on ? ic('i-check') : ''}</button>`;
 /** Masa çalışırken kaldıraç: yalnız bundan sonra açılacak işlemler; açık işlemlere dokunmaz. 0 = otomatik, -1 = seçim yok */
 let DN_LARM = -1, DN_LT: any = 0;
 function dnLevH(s: any): string {
