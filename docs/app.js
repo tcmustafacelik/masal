@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.244.0';
+const APP_VERSION = '1.245.0';
 let S = null, sel = 'live';
 function localStore(k, v) { try {
     if (v === undefined)
@@ -4427,16 +4427,51 @@ function showNews() {
     q.hidden = false;
 }
 async function applyUpdate() {
-    try {
-        const regs = await navigator.serviceWorker?.getRegistrations?.() || [];
-        for (const r of regs)
-            await r.update();
-        const ks = await caches?.keys?.() || [];
-        for (const k of ks)
-            await caches.delete(k);
+    const btn = document.getElementById('upBtn');
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Yükleniyor…';
     }
-    catch (e) { }
-    location.replace(location.pathname + '?v=' + (remoteVer?.version || Date.now()));
+    try {
+        if ('serviceWorker' in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            const previous = navigator.serviceWorker.controller;
+            for (const reg of regs) {
+                await reg.update();
+                const worker = reg.installing;
+                if (worker)
+                    await new Promise(resolve => {
+                        if (['installed', 'activated', 'redundant'].includes(worker.state)) {
+                            resolve();
+                            return;
+                        }
+                        const done = () => {
+                            if (['installed', 'activated', 'redundant'].includes(worker.state)) {
+                                worker.removeEventListener('statechange', done);
+                                resolve();
+                            }
+                        };
+                        worker.addEventListener('statechange', done);
+                        setTimeout(() => {
+                            worker.removeEventListener('statechange', done);
+                            resolve();
+                        }, 15000);
+                    });
+                if (reg.waiting)
+                    reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+            }
+            if (previous)
+                await Promise.race([
+                    new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), { once: true })),
+                    new Promise(resolve => setTimeout(resolve, 4000))
+                ]);
+        }
+    }
+    catch (e) { /* Ağ veya SW sorunu varsa ağdan yenileme yine denenir */ }
+    const u = new URL(location.href);
+    u.searchParams.set('v', remoteVer?.version || String(Date.now()));
+    u.searchParams.set('refresh', String(Date.now()));
+    location.replace(u.toString());
 }
 setInterval(() => { if (!document.hidden)
     checkVersion(); }, 60000);
