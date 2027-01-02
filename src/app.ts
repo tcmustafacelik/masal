@@ -1,4 +1,4 @@
-const APP_VERSION='1.241.0';
+const APP_VERSION='1.242.0';
 let S: Summary = null,sel = 'live' as StrategyKey;
 
 function localStore(k: string, v?: string): string | null {try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
@@ -245,7 +245,7 @@ async function setStopAll(v: boolean){
 function openModes(){
   const q=document.getElementById('qsh');q.dataset.n='';qHead('i-coins','Kapat');
   document.getElementById('qTitle').textContent='Masaların durumu';
-  document.getElementById('qText').innerHTML=`<div class="mdl">${MS_ALL.map(k=>{const [n,i,v,,pl]=MS[k],[t,c]=msState(k);return `<button type="button" class="mdr" data-mv="${v}"><span class="mdi">${ic(i)}</span><span class="mdt"><b>${n}</b><small>${pl}</small></span><em class="kst s-${c}"><i></i>${t}</em></button>`}).join('')}</div>
+  document.getElementById('qText').innerHTML=`<div class="mdl">${MS_ALL.map(k=>{const [n,i,v,,pl]=MS[k],[t,c]=msState(k);return `<button type="button" class="mdr m-${c}" data-mv="${v}"><span class="mdi">${ic(i)}</span><span class="mdt"><b>${n}</b><small>${pl}</small></span><em class="kst s-${c}"><i></i>${t}</em></button>`}).join('')}</div>
     <button type="button" class="stpall${stopAll()?' go':''}" id="mdStop">${ic(stopAll()?'i-power':'i-pause')}<span><b>${stopAll()?'Hepsini devam ettir':'Hepsini durdur'}</b><small>${stopAll()?'Masalar kendi kurallarıyla yeniden işlem açar':'Hiçbir masa yeni işlem açmaz · eldekiler kâr al ve zarar durdurla korunur'}</small></span></button>
     <button type="button" class="more" id="mdSet">${ic('i-gear')}Ayarlarda değiştir</button>`;
   q.querySelectorAll<HTMLElement>('[data-mv]').forEach(b=>b.onclick=()=>{q.hidden=true;showView(b.dataset.mv)});
