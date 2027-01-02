@@ -584,10 +584,28 @@ def _held(j):
     return bool(j.get("hold") or j.get("desk") and j["stage"] == "new" and "pull" not in j)
 
 
+DESK_LATE = 900  # sn: masadan alınan para Fon'da en çok bu kadar bekler; gönderilemezse iş düşer, para masaya döner
+
+
+def desk_late(j, now=None):
+    """Masadan gönderim: para Fon'da ve hiçbir şey başlamamışken süre doldu mu? (Başlamış iş kendi yolundan biter.)"""
+    return bool(j.get("desk") and "pull" in j and j["stage"] == "new" and (now or time.time()) - float(j.get("pull_ts") or float(j["ts"]) / 1000) > DESK_LATE
+                and not any(j.get(k) for k in ("moved", "bought", "ordId", "clOrd", "mv", "wd_ts", "net_ts", "txId")))
+
+
+def _desk_held(X, j):
+    """Fon'da duran ama başka gönderimleri bekleyen para: masadan gönderim bu tutarı kullanmaz."""
+    return sum(1e9 if pct_of(q) and not q.get("pct_ok") else float(q.get("amt") or 0) for q in X["jobs"]
+               if q is not j and q["stage"] == "new" and q["dir"] in ("g2m", "g2tr", "g2k") and q.get("src") != "pay" and not q.get("link")
+               and not q.get("moved") and q.get("via") not in ("tr", "k") and not (q.get("desk") and "pull" not in q))
+
+
 def _desk_step(X, cfg, N, now):
     """Masanın boş parasından gönderim: masa payını Fon'a çıkarana kadar iş bekler (hold: iş parçacığına verilmez). Sonra tutarı belli,
-    olağan bir Global çıkışıdır. Hiçbir şey harcamadan düşerse masadan alınan pay masaya geri döner."""
+    olağan bir Global çıkışıdır. Hiçbir şey harcamadan düşerse masadan alınan pay masaya geri döner. Aynı anda tek gönderim: biri
+    bitmeden ikincisi masadan para almaz (Fon'da bekleyen para yanlış gönderime gitmesin)."""
     from . import atilim
+    busy = any(j.get("desk") and j["stage"] == "new" and "pull" in j for j in X["jobs"])
     for j in X["jobs"]:
         m = atilim.PULL.get(j.get("desk"))
         if not m:
@@ -598,18 +616,34 @@ def _desk_step(X, cfg, N, now):
         if j["stage"] != "new" or "pull" in j:
             continue
         j["hold"] = 1
-        cap = round(float(cfg["daily_max"]) - float(X.get("day_sum", 0)), 2)
-        r = {"no": "günlük sınır doldu; yarın yeniden gönder"} if cap < 1 or not pct_of(j) and j["amt"] > cap else m.pull({"id": j["id"], "dir": j["dir"], "amt": j["amt"], "pct": pct_of(j), "cap": cap})
-        if r is None:
-            if now * 1000 - float(j["ts"]) < DESK_WAIT * 1000 or not m.pull_stop(j["id"], "masa meşgul"):
+        why, r = "", None
+        if busy:
+            if now * 1000 - float(j["ts"]) < DESK_LATE * 1000 or "ask0" in j:
+                j["msg"] = "önceki gönderim bitince başlar"
                 continue
-            r = {"no": f"{DESKN[j['desk']]} masasında işlem sürdüğü için boş parası alınamadı; biraz sonra yeniden dene"}
-        if r.get("no"):
-            j.update(stage="failed", msg=f"{r['no']} · masaya ve açık işlemlere dokunulmadı")
+            why = "önceki gönderim bitmediği için başlatılmadı; biraz sonra yeniden dene"
+        else:
+            busy = True
+            if "ask0" not in j:  # günlük sınır yalnız başta sorulur: sonradan dolarsa masadan çıkmış para sahipsiz kalmaz, iş süresi dolunca geri döner
+                cap = round(float(cfg["daily_max"]) - float(X.get("day_sum", 0)), 2)
+                if cap < 1 or not pct_of(j) and j["amt"] > cap:
+                    why = "günlük sınır doldu; yarın yeniden gönder"
+                else:
+                    j.update(cap=cap, ask0=now)
+            if not why:
+                r = m.pull({"id": j["id"], "dir": j["dir"], "amt": j["amt"], "pct": pct_of(j), "cap": j["cap"], "held": _desk_held(X, j)})
+                if r is None:
+                    if now - float(j["ask0"]) < DESK_WAIT or not m.pull_stop(j["id"], "masa meşgul"):
+                        continue
+                    why = f"{DESKN[j['desk']]} masasında işlem sürdüğü için boş parası alınamadı; biraz sonra yeniden dene"
+                else:
+                    why = r.get("no") or ""
+        if why:
+            j.update(stage="failed", msg=f"{why} · masaya ve açık işlemlere dokunulmadı")
             _note(X, f"HATA Aktarım yapılamadı: {j['msg']}")
             N.add("alerts", "Aktarım yapılamadı", j["msg"], 4, ["warning"])
             continue
-        j["pull"] = r["amt"]
+        j["pull"], j["pull_ts"] = r["amt"], now
         if r.get("tot"):
             j.update(amt=r["tot"], msg="sırada")
             if pct_of(j):
@@ -1234,6 +1268,11 @@ def _run_jobs(X, C, cfg, state, N, now):
     for job in X["jobs"]:
         if job["stage"] in ("done", "failed"):
             continue
+        if desk_late(job, now):
+            job.update(stage="failed", msg=f"15 dakikada gönderilemedi, para {'masaya dönüyor' if job.get('pull') else 'Global fon hesabında'} · son durum: {str(job.get('msg') or '')[:160]}")
+            _note(X, f"Aktarım başarısız: {job['msg']}")
+            N.add("money", "Aktarım başarısız", job["msg"][:200], 4, ["warning"])
+            continue
         if job["dir"] in MEME_DIRS:
             try:
                 from . import meme_aktar
@@ -1366,7 +1405,7 @@ def _run_jobs(X, C, cfg, state, N, now):
                 if not _prepare(ex, src, need, job, X, state):
                     if pct and src == "g" and not job.get("mv") and not job.get("locked") and not job.get("pull"):
                         job.pop("pct_ok", None)  # boş tutar arada azaldı (para taşınmadı): %'li tutar canlı bakiyeden yeniden hesaplanır
-                    if now * 1000 - job["ts"] > (7 * 86400_000 if job.get("locked") else 900_000 if job.get("desk") else 86400_000):
+                    if now * 1000 - job["ts"] > (7 * 86400_000 if job.get("locked") else (float(job["pull_ts"]) * 1000 - job["ts"] if job.get("pull_ts") else 0) + DESK_LATE * 1000 if job.get("desk") else 86400_000):
                         raise RuntimeError(job["msg"])  # masadan gönderimde para Fon'da bekletilmez: 15 dk'da gidemezse masaya döner
                     continue
                 _send(ex, src, addr, dest, job["amt"], job, X)
@@ -1790,10 +1829,14 @@ def reserve(state):
         jobs = [j for j in X.get("jobs", []) if j.get("dir") in ("g2m", "g2tr", "g2k") and j.get("src") != "pay" and not j.get("link")]
         for j in jobs:
             ts, amt = float(j.get("ts") or 0), max(0.0, float(j.get("amt") or 0))
-            if j.get("stage") == "new" and not j.get("moved") and j.get("via") not in ("tr", "k") and now - ts < 900_000:
+            pulled = j.get("desk") and "pull" in j  # masadan alınmış para: iş bitene / geri dönene kadar başka masa almaz
+            if pulled and j.get("stage") == "failed" and j["pull"] and j.get("gb") is None:
+                out.append((ts, float(j["pull"]), True))
+            if j.get("stage") == "new" and not j.get("moved") and j.get("via") not in ("tr", "k") and (pulled or now - ts < 900_000):
                 out.append((ts, 1e9 if pct_of(j) and not j.get("pct_ok") else amt, True))  # "Hepsi": tutar belli olana kadar Fon'a dokunulmaz
         fail = [j for j in jobs if j.get("dir") == "g2m" and j.get("stage") == "failed" and now - float(j.get("ts") or 0) < 86400_000
-                and not (j.get("bought") or j.get("ordId")) and not str(j.get("msg") or "").startswith("iptal")]
+                and not (j.get("bought") or j.get("ordId")) and not str(j.get("msg") or "").startswith("iptal")
+                and not (j.get("desk") and j.get("pull") and j.get("gb") is None)]
         if fail:
             j = max(fail, key=lambda q: float(q.get("ts") or 0))  # yalnız sonuncusu: aynı para yeniden denenmiş olabilir
             if not any(float(q.get("ts") or 0) > float(j.get("ts") or 0) for q in jobs):

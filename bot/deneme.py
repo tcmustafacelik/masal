@@ -299,13 +299,25 @@ def _cek(R, cfg, d, stay=False):
         R["funded"], R["realized"] = round(R["funded"] - cut, 4), round(R["realized"] - d + cut, 6)
     old = float(R["ext"]["amt"]) if (R.get("ext") or {}).get("key") == key else 0.0
     R["ext"] = {"key": key, "amt": round(max(old + cut, cfg["budget"] - R["funded"] if stay else 0.0), 4)}
-    R.pop("lim_x", None)
+    R.pop("lim_x", None), R.pop("lim_p", None)
     if R["pos"]:
         x = room - (_lim(R, cfg) - (R["funded"] - money(R)[0]))
         if x > 0.005:
-            R["lim_x"] = round(x, 4)
+            R["lim_x"], R["lim_p"] = round(x, 4), [_pid(c, p) for c, p in R["pos"].items()]
     _refresh(R)
-    return {"cut": round(cut, 4), "rl": round(rl0 - R["realized"], 6), "ext": old, "key": key}
+    return {"cut": round(cut, 4), "rl": round(rl0 - R["realized"], 6), "dx": round(R["ext"]["amt"] - old, 4), "ext": old, "key": key}
+
+
+def _pid(c, p):
+    return f"{c}:{int(p.get('ts') or 0)}"
+
+
+def _lim_end(R, cfg):
+    """Ek zarar payı yalnız para çıkarken açık olan işlemler içindir: hepsi bitince, kayıp olağan sınırın altındaysa kalkar
+    (sınır aşılmışsa yeni işlemler o yüzden birden kapanmasın diye masa boşalınca kalkar)."""
+    if R.get("lim_x") and (not R["pos"] or not {_pid(c, p) for c, p in R["pos"].items()} & set(R.get("lim_p") or [_pid(c, p) for c, p in R["pos"].items()])
+                           and R["funded"] - R["eq"] < R["funded"] * cfg["stop_pct"] / 100):
+        R.pop("lim_x"), R.pop("lim_p", None)
 
 
 RECON = 300  # sn: kayıt ile borsa arasındaki fark en az bu kadar ve en az üç okumada sürerse kayıt düzeltilir
@@ -411,20 +423,51 @@ def pull_back(jid):
         return None
     try:
         cfg = _W.get("cfg") or {}
-        r["back"] = 1 if cfg.get("on") and not R["dead"] and r.get("key") == [cfg["budget"], cfg["start"]] and R["start"] == cfg["start"] and not R.get("give") else 2
+        r["back"] = 1 if cfg.get("on") and not R["dead"] and r.get("key") == [cfg["budget"], cfg["start"]] and R["start"] == cfg["start"] else 2
         if r["back"] == 1:
-            R["give"] = {**{k: r[k] for k in ("amt", "cut", "rl", "ext", "key")}, "ts": time.time()}
+            g = R.get("give") if (R.get("give") or {}).get("key") == r["key"] else None
+            R["give"] = {**{k: round(float(r.get(k) or 0) + float((g or {}).get(k) or 0), 6) for k in ("amt", "cut", "rl", "dx")}, "key": r["key"], "ts": time.time()}
+        elif not cfg.get("on") or R["dead"]:
+            _stay(R, r["amt"])
         return r["back"] == 1
     finally:
         K._LOCK.release()
 
 
+def _stay(R, amt):
+    """Gönderilemeyen para kapanmış masaya dönmez: Fon'da bu masanın parası olarak bekler, öteki masa onu bütçesine almaz."""
+    R.update(back=round(float(R.get("back") or 0.0) + amt, 2), back_ts=time.time())
+    _note(R, "info", f"{config.usdt(amt)} gönderilemedi; masa kapalı olduğu için Global fon hesabında bekliyor")
+
+
+def _take_give(R, u):
+    """Önceki gönderimden geri dönecek para yeni gönderimde kullanıldı: o kadarı yeni gönderimin olur, kalanı masaya dönmeye devam eder."""
+    g = R.get("give")
+    if not g or u < 0.005:
+        return {}
+    f = min(1.0, u / g["amt"])
+    w = {k: round(float(g.get(k) or 0) * f, 6) for k in ("amt", "cut", "rl", "dx")}
+    if g["amt"] - w["amt"] < 0.01:
+        R.pop("give")
+    else:
+        g.update({k: round(float(g.get(k) or 0) - w[k], 6) for k in w})
+    return {**w, "key": g["key"]}
+
+
 def _pull_plan(D, R, cfg, q):
-    """Kasalar gönderimi: önce Global'de zaten boşta olan para, yetmezse eksiği masanın boş parasından. Tutar canlı bakiyeden hesaplanır."""
-    R.pop("give", None)  # önceki gönderimin geri dönecek parası hâlâ Fon'da: bu gönderim onu kullanır
+    """Kasalar gönderimi: önce Global'de zaten boşta olan para, yetmezse eksiği masanın boş parasından. Tutar canlı bakiyeden hesaplanır.
+    held: Fon'da başka gönderimleri bekleyen para; bu gönderim ona dokunmaz."""
     ex, idle = D.ex, _idle(D, R) if cfg["on"] and not R["dead"] or R["pos"] else 0.0
-    fund, tr = transfer.g_fund_free(ex), transfer.g_trade_free(ex)
-    fee = float(ex.chain()[1]) if q["dir"] == "g2k" else 0.0
+    fund, tr, fee = max(0.0, transfer.g_fund_free(ex) - float(q.get("held") or 0)), transfer.g_trade_free(ex), 0.0
+    if q["dir"] == "g2k":
+        try:
+            fee = float(ex.chain()[1])
+        except RuntimeError as e:
+            if str(e)[:1].isdigit():
+                raise  # borsa meşgul: sonraki turda yeniden sorulur
+            _W["pull"] = None  # ağda çekim kapalı: para masadan hiç çıkmaz
+            _pulls(R, q["id"], no=str(e)[:120])
+            return
     have = math.floor(fund * 100 + 1e-6) / 100 + math.floor(tr * 100 + 1e-6) / 100 + idle - fee
     pct = transfer.pct_of(q)
     tot = transfer.pct_amt(have, pct, q.get("cap")) if pct else round(float(q["amt"]), 2)
@@ -432,10 +475,12 @@ def _pull_plan(D, R, cfg, q):
         _pulls(R, q["id"], no=f"boşta gönderilecek para yetmiyor ({config.usdt(max(0.0, have))})")
     else:
         amt = round(min(idle, max(0.0, math.ceil((tot + fee - fund - tr) * 100 - 1e-6) / 100)), 2)
-        if amt < 0.01:
-            _pulls(R, q["id"], amt=0.0, tot=tot)
+        amt, back = amt if amt >= 0.01 else 0.0, float((R.get("give") or {}).get("amt") or 0)
+        u = round(min(fund, back, max(0.0, tot + fee - amt - max(0.0, fund - back))), 2)  # geri dönecek paradan kullanılan
+        if not amt:
+            _pulls(R, q["id"], **{"amt": 0.0, **_take_give(R, u), "tot": tot})
         else:
-            _plan(R, "out", amt, part=1, jid=q["id"], tot=tot)
+            _plan(R, "out", amt, part=1, jid=q["id"], tot=tot, u=u)
             return
     _W["pull"] = None
 
@@ -446,7 +491,7 @@ def _renew(R, cfg):
     cash = R["funded"] + R["realized"]
     base = money(R)[0] if R["pos"] else max(0.0, cash)
     R.update(start=cfg["start"], dead="", funded=round(base, 4), realized=round(cash - base, 6) if R["pos"] else 0.0, filled=False, told="")
-    for k in ("give", "lim_x"):
+    for k in ("give", "lim_x", "lim_p"):
         R.pop(k, None)
     _refresh(R)
 
@@ -456,14 +501,17 @@ def _moved(R, cfg):
     if m.get("give"):
         r = m["give"]
         R["funded"], R["realized"] = round(R["funded"] + r["cut"], 4), round(R["realized"] + r["rl"], 6)
-        R["ext"] = {"key": r["key"], "amt": r["ext"]}
-        R.pop("give", None), R.pop("lim_x", None)
+        now = float(R["ext"]["amt"]) if (R.get("ext") or {}).get("key") == r["key"] else 0.0
+        R["ext"] = {"key": r["key"], "amt": round(max(0.0, now - r["dx"]), 4) if "dx" in r else r["ext"]}  # arada başka gönderim gittiyse onun payı durur
+        R.pop("give", None), R.pop("lim_x", None), R.pop("lim_p", None)
         _note(R, "info", f"{config.usdt(m['amt'])} gönderilemediği için {TITLE} masasına geri döndü; bütçe eski hâlinde")
     elif m.get("part"):
         w = _cek(R, cfg, m["amt"], stay=bool(m.get("jid")))
         if m.get("jid"):
             _W["pull"] = None
-            _pulls(R, m["jid"], amt=m["amt"], tot=m["tot"], **w)
+            g = _take_give(R, float(m.get("u") or 0))
+            _pulls(R, m["jid"], tot=m["tot"], key=w["key"], **{k: round(float(w.get(k) or 0) + float(g.get(k) or 0), 6) for k in ("cut", "rl", "dx")},
+                   amt=round(m["amt"] + float(g.get("amt") or 0), 2))
             _note(R, "info", f"{config.usdt(m['amt'])} masanın boş parasından gönderime geçti; bütçe {config.usdt(R['funded'])}, açık işlemler aynı")
         else:
             R.update(back=round(float(R.get("back") or 0.0) + m["amt"], 2), back_ts=time.time())
@@ -516,7 +564,9 @@ def _transfer(D, R, cfg):
         R["mv"] = None  # yapılmamış: koşul sürüyorsa yeni kimlikle yeniden planlanır
         _refresh(R)
     elif time.time() - m["ts"] > 600:
-        if m["way"] == "in":
+        if m["way"] == "in" and R["pos"]:
+            _once(R, "mvwait", "risk", "Masaya dönen paranın sonucu okunamadı; açık işlemler kurallarıyla sürüyor, OKX'e sorulmaya devam ediliyor")
+        elif m["way"] == "in":
             R["mv"], R["dead"] = None, "bütçe aktarımının sonucu öğrenilemedi; OKX'te Fon ve İşlem bakiyene bak"
             _refresh(R)
             _note(R, "risk", "MASA DURDU: " + R["dead"])
@@ -941,6 +991,54 @@ def _orphans(D, R, live):
             D.close(c, side)
 
 
+def _money_step(D, R, cfg, flat, renew, ask):
+    """Masanın para hareketi: her turda en çok bir adım (yoldaki aktarım, yeniden açma, Kasalar gönderimi, bütçe)."""
+    if R["mv"]:
+        _transfer(D, R, cfg)
+    elif time.time() >= R.get("mv_wait", 0):
+        cash, calm = R["funded"] + R["realized"], flat or _calm()
+        if renew and (flat or calm and not R["dead"] and R["eq"] > 0.01):
+            _renew(R, cfg)
+        elif renew:
+            pass  # kapanan / sonucu beklenen işlem var: yeni çalışma o bitince başlar
+        elif ask and not (flat and (not cfg["on"] or R["dead"])) and _calm():  # kapalı ve boş masa: para zaten Fon'a dönüyor
+            _pull_plan(D, R, cfg, ask)
+        elif R.get("give") and calm:
+            g = R["give"]
+            if not cfg["on"] or R["dead"]:
+                _stay(R, R.pop("give")["amt"])
+            elif time.time() - g["ts"] > 1800:
+                R.pop("give")  # para Fon'da bulunamadı (kullanıcı başka yere aktarmış)
+            elif _fund_free(D) + 0.005 >= g["amt"]:
+                _plan(R, "in", g["amt"], give=g)
+        elif R["pos"] and not cfg["on"] and not R["dead"]:
+            if calm and (amt := _idle(D, R)) >= 1:
+                _plan(R, "out", amt, part=1)  # kapatılan masa: boşalan para işlemler sürerken döner, kalanı son işlem bitince
+        elif not flat and (R["dead"] or R["filled"] or not calm):
+            pass
+        elif (not cfg["on"] or R["dead"]) and R["funded"] > 0:
+            amt = math.floor(min(cash, D.ex.trading("USDT") - _others()) * 100) / 100  # öbür masaların İşlem'deki parası alınmaz
+            if amt >= 0.01:
+                _plan(R, "out", amt)
+            elif cash < 0.01:
+                R.update(funded=0.0, realized=0.0, filled=False)
+                _refresh(R)
+            else:
+                _once(R, "noout", "risk", "Kalan para İşlem hesabında bulunamadı (elle çekilmiş olabilir); OKX'te Fon ve İşlem bakiyene bak")
+        elif cfg["on"] and not R["dead"] and (not R["filled"] or R["funded"] + 0.5 < _bud(R, cfg)):
+            need = _bud(R, cfg) - R["funded"]
+            amt = math.floor(min(need, _fund_free(D)) * 100) / 100 if need >= 0.01 else 0.0
+            mb = min_budget(3 if cfg.get("lev_auto") else cfg.get("lev"))
+            if R["funded"] + amt >= mb and amt >= 0.01:
+                _plan(R, "in", amt)
+            elif R["funded"] >= mb:
+                R["filled"] = True
+            else:
+                _once(R, "nofund", "risk", f"Global fon hesabında boş USDT yetersiz: en az {mb:g} USDT gerekli. Para gelince kendiliğinden başlar")
+                if R["pos"]:
+                    R["filled"] = True  # açık işlemlerle yeniden açıldı, Fon boş: elindekiyle sürer, işlemler bitince tamamlanır
+
+
 def sync(D, R, cfg):
     """Borsayla eşitleme + para aktarımı. K._LOCK altında çağrılır. Dönen: borsadaki bütün pozisyonlar."""
     R["err"] = ""
@@ -1002,8 +1100,7 @@ def sync(D, R, cfg):
         _recon(D, R, cfg)
     except Exception as e:
         print(f"[{SET}] bakiye eşitlemesi okunamadı: {type(e).__name__}")  # eşitleme olmazsa masa eskisi gibi sürer
-    if not R["pos"]:
-        R.pop("lim_x", None)
+    _lim_end(R, cfg)
     if R["funded"] > 0 and not R["dead"]:
         lost, lim = R["funded"] - R["eq"], _lim(R, cfg)
         if lost >= lim:
@@ -1015,48 +1112,12 @@ def sync(D, R, cfg):
     ask = _W.get("pull")
     if ask and (ask["id"] in (R.get("pulls") or {}) or time.time() - ask["at"] >= 30):
         ask = _W["pull"] = None  # sonucu zaten yazıldı ya da aktarım artık istemiyor
-    if R["mv"]:
-        _transfer(D, R, cfg)
-    elif time.time() >= R.get("mv_wait", 0):
-        cash, calm = R["funded"] + R["realized"], flat or _calm()
-        if renew and (flat or calm and not R["dead"] and R["eq"] > 0.01):
-            _renew(R, cfg)
-        elif renew:
-            pass  # kapanan / sonucu beklenen işlem var: yeni çalışma o bitince başlar
-        elif ask and not (flat and (not cfg["on"] or R["dead"])) and _calm():  # kapalı ve boş masa: para zaten Fon'a dönüyor
-            _pull_plan(D, R, cfg, ask)
-        elif R.get("give") and calm:
-            g = R["give"]
-            if not cfg["on"] or R["dead"] or time.time() - g["ts"] > 1800:
-                R.pop("give")  # masa kapanmış ya da para Fon'da bulunamadı: Fon'da kalır
-            elif _fund_free(D) + 0.005 >= g["amt"]:
-                _plan(R, "in", g["amt"], give=g)
-        elif R["pos"] and not cfg["on"] and not R["dead"]:
-            if calm and (amt := _idle(D, R)) >= 1:
-                _plan(R, "out", amt, part=1)  # kapatılan masa: boşalan para işlemler sürerken döner, kalanı son işlem bitince
-        elif not flat and (R["dead"] or R["filled"] or not calm):
-            pass
-        elif (not cfg["on"] or R["dead"]) and R["funded"] > 0:
-            amt = math.floor(min(cash, D.ex.trading("USDT") - _others()) * 100) / 100  # öbür masaların İşlem'deki parası alınmaz
-            if amt >= 0.01:
-                _plan(R, "out", amt)
-            elif cash < 0.01:
-                R.update(funded=0.0, realized=0.0, filled=False)
-                _refresh(R)
-            else:
-                _once(R, "noout", "risk", "Kalan para İşlem hesabında bulunamadı (elle çekilmiş olabilir); OKX'te Fon ve İşlem bakiyene bak")
-        elif cfg["on"] and not R["dead"] and (not R["filled"] or R["funded"] + 0.5 < _bud(R, cfg)):
-            need = _bud(R, cfg) - R["funded"]
-            amt = math.floor(min(need, _fund_free(D)) * 100) / 100 if need >= 0.01 else 0.0
-            mb = min_budget(3 if cfg.get("lev_auto") else cfg.get("lev"))
-            if R["funded"] + amt >= mb and amt >= 0.01:
-                _plan(R, "in", amt)
-            elif R["funded"] >= mb:
-                R["filled"] = True
-            else:
-                _once(R, "nofund", "risk", f"Global fon hesabında boş USDT yetersiz: en az {mb:g} USDT gerekli. Para gelince kendiliğinden başlar")
-                if R["pos"]:
-                    R["filled"] = True  # açık işlemlerle yeniden açıldı, Fon boş: elindekiyle sürer, işlemler bitince tamamlanır
+    try:
+        _money_step(D, R, cfg, flat, renew, ask)
+    except Exception as e:
+        if not R["pos"]:
+            raise
+        R["err"] = f"para adımı okunamadı, yeniden denenecek: {e}"[:200]  # kademe, stop ve elle kapatma aynı turda sürer
     _orphans(D, R, live)
     now = int(time.time() * 1000)
     if R["funded"] > 0 and (not R["equity"] or now - R["equity"][-1][0] >= Q):
