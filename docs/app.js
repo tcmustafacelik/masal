@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.237.3';
+const APP_VERSION = '1.238.0';
 let S = null, sel = 'live';
 function localStore(k, v) { try {
     if (v === undefined)
@@ -1409,16 +1409,12 @@ new MutationObserver(() => { const q = document.getElementById('qsh'); if (!q.hi
 document.getElementById('qsh').onclick = e => { if (e.target === e.currentTarget)
     e.currentTarget.hidden = true; };
 function updLine() {
-    const p = (n, l = 2) => String(n).padStart(l, '0');
-    const lt = Math.max(lastTick, lvTick, +((() => { try {
-        return localStorage.getItem('masal_live') || 0;
+    const p = (n, l = 2) => String(n).padStart(l, '0'), d = new Date();
+    try {
+        localStorage.setItem('masal_live', String(d.getTime()));
     }
-    catch (e) {
-        return 0;
-    } })())), live = lt ? (() => { const d = new Date(lt); try {
-        localStorage.setItem('masal_live', String(lt));
-    }
-    catch (e) { } return `<b class="up">● Canlı ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}</b> · `; })() : '<b class="up">● Canlı --:--:--</b> · ';
+    catch (e) { }
+    const live = `<b class="up">● Canlı ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}</b> · `;
     let bot = 'Bot henüz çalışmadı';
     if (S?.updated) {
         const sec = Math.max(0, Math.round((Date.now() - S.updated) / 1000));
@@ -4445,6 +4441,8 @@ setInterval(() => { if (!document.hidden)
 document.addEventListener('visibilitychange', () => { if (!document.hidden)
     checkVersion(); });
 checkVersion();
+setInterval(() => { if (!document.hidden)
+    updLine(); }, 1000);
 let splashT0 = Date.now();
 function hideSplash() {
     const sp = document.getElementById('splash');
