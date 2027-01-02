@@ -408,6 +408,15 @@ def _free_tr(ex, state):
 HOLD = {"v": 0.0}  # Global fon hesabına gelmesi beklenen zincirleme aktarım parası (TR → Global → KASA/Simya): Futures almaz
 
 
+WAY = []  # [(istek anı ms, tutar, sürüyor mu)]: elle istenen Global çıkışlarının Fon'daki parası (reserve kurar)
+
+
+def way(start=0):
+    """Atılım / Hisse'nin Fon'dan bütçe tamamlarken dokunmayacağı para: süren elle gönderimler ve son 24 saatte düşmüş Simya
+    gönderimi. Kullanıcı masayı o istekten SONRA açtıysa / bütçesini yazdıysa düşmüş gönderimin parası serbesttir."""
+    return sum(a for ts, a, live in WAY if live or ts > float(start or 0))
+
+
 _ASK = {}  # sınır -> son okuma durumu (günlüğe yalnız durum değişince yazılır; tutar yazılmaz)
 
 
@@ -1733,6 +1742,19 @@ def reserve(state):
             elif j.get("dir") == "g2m" and j.get("wait") and j.get("via") in ("tr", "k") and not j.get("moved"):
                 h += float(j.get("amt") or 0)
         HOLD["v"] = round(max(0.0, h), 2)
+        now, out = time.time() * 1000, []
+        jobs = [j for j in X.get("jobs", []) if j.get("dir") in ("g2m", "g2tr", "g2k") and j.get("src") != "pay" and not j.get("link")]
+        for j in jobs:
+            ts, amt = float(j.get("ts") or 0), max(0.0, float(j.get("amt") or 0))
+            if j.get("stage") == "new" and not j.get("moved") and j.get("via") not in ("tr", "k") and now - ts < 900_000:
+                out.append((ts, 1e9 if pct_of(j) and not j.get("pct_ok") else amt, True))  # "Hepsi": tutar belli olana kadar Fon'a dokunulmaz
+        fail = [j for j in jobs if j.get("dir") == "g2m" and j.get("stage") == "failed" and now - float(j.get("ts") or 0) < 86400_000
+                and not (j.get("bought") or j.get("ordId")) and not str(j.get("msg") or "").startswith("iptal")]
+        if fail:
+            j = max(fail, key=lambda q: float(q.get("ts") or 0))  # yalnız sonuncusu: aynı para yeniden denenmiş olabilir
+            if not any(float(q.get("ts") or 0) > float(j.get("ts") or 0) for q in jobs):
+                out.append((float(j.get("ts") or 0), max(0.0, float(j.get("amt") or 0)), False))
+        WAY[:] = out
     except (TypeError, ValueError, AttributeError):
         pass  # okunamadıysa son bilinen değer kalır (ayrılan para serbest bırakılmaz)
     return MRES["v"]
