@@ -450,6 +450,18 @@ function dnTradesH() {
     const r = dnR(), n = (r?.trades || []).length, log = (r?.log || []).filter((l) => l[1] !== 'buy' && l[1] !== 'exit'), f = log.length ? noteFeed(log, /^$/, 'dnn') : '';
     return (n ? deskTrades('dnt', r.trades, 'lev', '', true) : '') + (f ? `<h2 class="mh">${ic('i-info')}Bot notları<span class="hsum">engel · bilgi · uyarı</span></h2><div class="card mfeed">${f}</div>` : '');
 }
+function dnPerfH(r) {
+    const total = +r?.total || 0, floating = +r?.upl || 0, n = Math.max(0, +r?.closed || 0);
+    if (!n && !Math.abs(total) && !Math.abs(floating) && !(r?.positions || []).length)
+        return '';
+    const rate = r?.win_rate == null ? '—' : '%' + nf(+r.win_rate, 0);
+    return '<h2 class="mh">' + ic('i-chart') + 'Sonuç özeti<span class="hsum">gerçekleşen · açık</span></h2>' +
+        '<div class="card"><div class="kmd"><span>Kapanan işlemler neti</span><b class="' + cls(total) + '">' + sgnU(total) + (typeof pTL === 'function' ? pTL(total) : '') + '</b></div>' +
+        '<div class="kmd"><span>Açık işlemler K/Z</span><b class="' + cls(floating) + '">' + sgnU(floating) + (typeof pTL === 'function' ? pTL(floating) : '') + '</b></div>' +
+        '<div class="kmd"><span>Kapanan işlem</span><b>' + n + '</b></div>' +
+        '<div class="kmd dnlast"><span>Kazanma oranı</span><b>' + rate + '</b></div>' +
+        '<p class="dnn">Kapanan işlemlerin sonucu ile henüz açık pozisyonların anlık kâr/zararı ayrı gösterilir.</p></div>';
+}
 function dnLiveH() {
     const s = dnSet(), r = dnR() || {}, P = r.positions || [], rl = DN_RULE.filter(x => s[x[0]]).map(x => x[1]).join(' · ');
     const upl = +r.upl || 0;
@@ -458,7 +470,7 @@ function dnLiveH() {
     <p class="hint" style="margin:6px 2px 0">Kapatmak için satırı sola kaydır; grafiği görmek için dokun. Ekle aynı yön ve kaldıraçla yapılır.</p>
     ${msGateH(DN_M[DNX].ak)}${msAgentH(DN_M[DNX].ak)}
     ${dnLevH(s)}
-    ${eqCard([...(r.equity_series || []), ...(+r.equity > 0 ? [[Date.now(), +r.equity]] : [])], +r.funded || 0)}${dnTradesH()}
+    ${eqCard([...(r.equity_series || []), ...(+r.equity > 0 ? [[Date.now(), +r.equity]] : [])], +r.funded || 0)}${dnPerfH(r)}${dnTradesH()}
     <h2 class="mh">${ic('i-gear')}Kural ve ayarlar<button class="mset" type="button" data-sett="${DN_M[DNX].v}">${ic('i-gear')}Çıkış kuralı</button></h2>
     <div class="card"><div class="kmd"><span>Bütçe</span><b>${U(+r.funded || +s.budget || 0, 2)}${usdTL(+r.funded || +s.budget || 0) ? ' · ' + usdTL(+r.funded || +s.budget || 0) : ''}</b></div><div class="kmd"><span>Giriş kuralları</span><b>${rl}</b></div>${`<div class="kmd"><span>Çıkış</span><b>${dnEnd(dnL(s))}</b></div>`}${r.fee != null ? `<div class="kmd"><span>OKX'in senden aldığı ücret</span><b>%${nf(+r.fee, 3)}</b></div>` : ''}<div class="kmd dnlast"><span>Zarar sınırı</span><b>%${s.stop_pct}</b></div><p class="dnn">Bütçeyi ve giriş kurallarını değiştirmek için masayı kapat.</p>${dnRiskH()}</div>`;
 }
