@@ -1,8 +1,8 @@
 # Masal · Devir notu
 
-Son güncelleme: 02.01.2027 · sürüm 1.252.0 (kontrol bekleniyor). İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
+Son güncelleme: 02.01.2027 · sürüm 1.252.0 (PR #54 birleşti, CI ve Pages başarılı). İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
 Depo https://github.com/tcmustafacelik/masal · Uygulama https://tcmustafacelik.github.io/masal/
-PR #53 → main 4faf63f6e42af1f31d177d91a93d13133d9cd478. PR 53280388536, main 53280523944 ve Pages 53280522834 başarılı. Canlı bot ve uygulama sürümü 1.251.0 doğrulandı. Sentetik beklemeli 10 tekrarın medyanı Atılım için 93,8 → 81,0 ms (fonlamalı örnek), Simya için 105,9 → 61,3 ms (trend yenilemeli örnek). Bunlar canlı işlem süreleri değildir.
+PR #54 → main 4b985c59d805642bcd0e2548a364f1dcc246e73e. PR 53282618058, main 53282747754, Pages 53282746641 başarılı. Canlı bot 1.252.0. Örnek verilerle kilit ve rapor testi geçti. Girişli mobil ekran doğrulanmadı. Sonraki işler: mükerrer ayarların ve eski ekranların tam incelemesi, genel tasarım ve performans kontrolü.
 Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 
 ## İş günlüğü (en yeni üstte; her iş biter bitmez yazılır, son 20 kayıt kalır)
