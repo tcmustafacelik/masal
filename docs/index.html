@@ -9,15 +9,15 @@
 <script>(function(){var m;try{m=localStorage.getItem('masal-tema')}catch(e){}m=m||'auto';var d=m==='dark'||(m==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';})()</script>
 <title>Masal</title>
 <link rel="preload" href="geist-a.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="hisse.js?v=1.245.0" as="script">
-<link rel="preload" href="meme.js?v=1.245.0" as="script">
-<link rel="preload" href="kurallar.js?v=1.245.0" as="script">
-<link rel="preload" href="deneme.js?v=1.245.0" as="script">
-<link rel="preload" href="ofis.js?v=1.245.0" as="script">
-<link rel="preload" href="ayar.js?v=1.245.0" as="script">
-<link rel="preload" href="masa.js?v=1.245.0" as="script">
-<link rel="preload" href="hareket.js?v=1.245.0" as="script">
-<link rel="preload" href="app.js?v=1.245.0" as="script">
+<link rel="preload" href="hisse.js?v=1.246.0" as="script">
+<link rel="preload" href="meme.js?v=1.246.0" as="script">
+<link rel="preload" href="kurallar.js?v=1.246.0" as="script">
+<link rel="preload" href="deneme.js?v=1.246.0" as="script">
+<link rel="preload" href="ofis.js?v=1.246.0" as="script">
+<link rel="preload" href="ayar.js?v=1.246.0" as="script">
+<link rel="preload" href="masa.js?v=1.246.0" as="script">
+<link rel="preload" href="hareket.js?v=1.246.0" as="script">
+<link rel="preload" href="app.js?v=1.246.0" as="script">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.svg?v=5" type="image/svg+xml">
 <link rel="apple-touch-icon" href="logo-192.png?v=2">
@@ -2308,11 +2308,40 @@ button.acch:active:not(:disabled){transform:none}
 .rdr.r-open>em,.rdr.r-open b i{color:var(--acc)}.rdr.r-open b i{background:var(--acc-bg)}.rdr.r-no :is(em,b,span){opacity:.66}
 .rdm{width:100%;margin-top:10px}.rdr b small svg{width:11px;height:11px;margin-left:4px;vertical-align:-1px;color:var(--acc)}.rdc>.dnn>svg{width:13px;height:13px;margin-right:5px;vertical-align:-2px;color:var(--acc)}
 .ozl{display:grid;gap:8px;margin-top:14px}.ozl .btn{width:100%}
-.ozk{margin-bottom:10px;padding:4px 14px 10px}.ozk .ozr{border-top:0}.ozag{display:grid;grid-template-columns:8px 16px minmax(72px,auto) 1fr;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line2);font-size:12px}.ozag svg{width:15px;height:15px;color:var(--muted)}.ozag b{font-weight:650}.ozag span{color:var(--muted);text-align:right}.ozag .msd{margin:0}
+/* v1.246.0 · Ajan merkezi: öncelik, sade kartlar ve net durum hiyerarşisi */
+.awWorkspace{display:grid;gap:10px;margin:0 0 14px}
+.awIntro{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px;border-radius:18px;background:linear-gradient(135deg,var(--surface),var(--line2));border:1px solid var(--line2)}
+.awIntro>div{min-width:0}.awIntro>div>small{display:block;color:var(--acc);font-size:9px;letter-spacing:.12em;font-weight:850}
+.awIntro h2{margin:4px 0 3px;font-size:19px;line-height:1.2;letter-spacing:-.025em}
+.awIntro p{margin:0;color:var(--muted);font-size:11px;line-height:1.45}
+.awCount{display:grid;place-items:center;flex:none;min-width:54px;padding:7px 9px;border-radius:13px;background:var(--surface);border:1px solid var(--line)}
+.awCount b{font-size:21px;line-height:1.1;font-variant-numeric:tabular-nums}.awCount small{font-size:9px;color:var(--muted);font-weight:700}
+.awLabel{margin:5px 2px 0;font-size:10px;letter-spacing:.1em;color:var(--muted);font-weight:850}
+.awGrid{display:grid;grid-template-columns:1fr;gap:9px}
+.awDesk{min-width:0;overflow:hidden;border:1px solid var(--line2);border-radius:16px;background:var(--surface);box-shadow:var(--soft);animation:awEnter .32s ease both}
+.awDesk:nth-child(2){animation-delay:.04s}.awDesk:nth-child(3){animation-delay:.08s}
+.awPriority{border-color:color-mix(in srgb,var(--acc) 32%,var(--line2));box-shadow:0 3px 14px color-mix(in srgb,var(--acc) 7%,transparent)}
+.awDeskHead{display:flex;width:100%;align-items:center;gap:10px;padding:12px 13px;border:0;border-bottom:1px solid var(--line2);border-radius:0;background:transparent;text-align:left;color:var(--text)}
+.awDeskIcon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:11px;background:var(--line2);color:var(--muted)}
+.awDeskIcon svg{width:19px;height:19px}.awPriority .awDeskIcon{background:var(--acc-bg);color:var(--acc)}
+.awDeskName{display:grid;gap:2px;flex:1;min-width:0}.awDeskName b{font-size:15px;line-height:1.2}.awDeskName small{font-size:10px;line-height:1.3;color:var(--muted);overflow-wrap:anywhere}
+.awDeskHead .kst{flex:none;font-size:9px}.awGo{display:grid;place-items:center;flex:none;width:23px;height:23px;border-radius:8px;background:var(--line2);color:var(--muted)}
+.awGo svg{width:13px;height:13px}
+.awAgents{padding:2px 13px 5px}
+.awAgent{display:grid;grid-template-columns:17px minmax(72px,.7fr) minmax(0,1.3fr);align-items:center;gap:8px;min-height:36px;border-bottom:1px solid var(--line2)}
+.awAgent:last-child{border-bottom:0}.awAgentIcon{display:grid;place-items:center;color:var(--muted)}.awAgentIcon svg{width:15px;height:15px}
+.awAgent>b{font-size:11px;font-weight:750}.awAgentNow{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;color:var(--muted);font-size:10px;line-height:1.3;text-align:right;overflow-wrap:anywhere}
+.awAgentNow i{width:6px;height:6px;flex:none;border-radius:50%;background:var(--muted)}.awAgentNow i.on{background:var(--green);box-shadow:0 0 0 3px var(--green-bg)}
+.awDeskHead:active{background:var(--line2)}
+@keyframes awEnter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(min-width:700px){.awGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.awIntro{padding:18px 20px}}
+@media(max-width:380px){.awDeskHead{gap:7px;padding:10px}.awAgents{padding-left:10px;padding-right:10px}.awAgent{grid-template-columns:16px minmax(65px,.65fr) minmax(0,1.35fr);gap:6px}.awAgentNow{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.awDesk{animation:none}}
+
 /* 1.233.0 · Kasalar: gerçek ücret ve ulaşacak tutar */
 .xfs .xinfo .xfee{display:block;padding:0;min-height:0}.xfs .xinfo b small{display:block;font-size:11px;font-weight:500;color:var(--muted);margin-top:1px}.xfs .xinfo b small span{white-space:normal}
 .kvfee .xinfo{margin-top:0}.kvfee .xinfo b{font-variant-numeric:tabular-nums}
-/* v1.245.0 · Atılım performans kartı ve Simya güvenlik regresyonları */
+/* v1.246.0 · Atılım performans kartı ve Simya güvenlik regresyonları */
 .setIntro{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 0 10px;padding:13px 14px;border:1px solid var(--line);border-radius:15px;background:linear-gradient(135deg,var(--surface),var(--line2))}
 .setIntro>div{display:grid;gap:3px;min-width:0}.setIntro small{font-size:9px;letter-spacing:.09em;font-weight:800;color:var(--muted)}.setIntro b{font-size:17px;letter-spacing:-.02em}.setIntro span{font-size:11px;line-height:1.35;color:var(--muted)}.setIntro em{flex:none;font-size:9px;font-style:normal;font-weight:750;padding:5px 8px;border-radius:8px;background:var(--acc-bg);color:var(--acc)}
 .stabs{display:flex;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;gap:5px;padding:4px;margin:2px 0 13px}.stabs::-webkit-scrollbar{display:none}.stb{flex:0 0 66px;min-height:66px}.stb .nm{font-size:10px}
@@ -2492,14 +2521,14 @@ button.acch:active:not(:disabled){transform:none}
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script defer src="hisse.js?v=1.245.0"></script>
-<script defer src="meme.js?v=1.245.0"></script>
-<script defer src="kurallar.js?v=1.245.0"></script>
-<script defer src="deneme.js?v=1.245.0"></script>
-<script defer src="ofis.js?v=1.245.0"></script>
-<script defer src="ayar.js?v=1.245.0"></script>
-<script defer src="masa.js?v=1.245.0"></script>
-<script defer src="hareket.js?v=1.245.0"></script>
-<script defer src="app.js?v=1.245.0"></script>
+<script defer src="hisse.js?v=1.246.0"></script>
+<script defer src="meme.js?v=1.246.0"></script>
+<script defer src="kurallar.js?v=1.246.0"></script>
+<script defer src="deneme.js?v=1.246.0"></script>
+<script defer src="ofis.js?v=1.246.0"></script>
+<script defer src="ayar.js?v=1.246.0"></script>
+<script defer src="masa.js?v=1.246.0"></script>
+<script defer src="hareket.js?v=1.246.0"></script>
+<script defer src="app.js?v=1.246.0"></script>
 </body>
 </html>
