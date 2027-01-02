@@ -511,7 +511,7 @@ function renderMasa() {
     if (!mmLocked())
         nt('Simya', (mmR()?.log || []).map((l) => [l[0], l[1], mmNote(l[2])]), 2);
     notes.sort((a, b) => b[0] - a[0]);
-      const order = ['atilim', 'simya', 'global', 'spot', 'ahis'];
+    const order = ['atilim', 'simya', 'global', 'spot', 'ahis'];
     const active = order.filter(k => msState(k)[1] === 'ok').length;
     const deskCard = (k, priority = false) => {
         const [n, i, go] = MS[k], [st, c] = msState(k), no = msGates(k).filter(g => !g[1] && g[0] !== 'Haber');
