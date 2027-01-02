@@ -123,8 +123,8 @@ function msAgents(k) {
         ['i-shield', 'Bekçi', 'Zarar kes emrini borsada tutar', P.length ? `${P.length} coini koruyor` : 'elde coin yok', P.length > 0]];
 }
 function msAgentH(k) {
-    const L = msAgents(k), n = L.filter(a => a[4]).length;
-    return `<h2 class="mh">${ic('i-spark')}Ajanlar<span class="hsum">${n} / ${L.length} çalışıyor</span></h2><div class="card nbt msa">${L.map(([i, a, r, s, on]) => `<div class="nb"><span class="nbi ${on ? 'ok' : ''}">${ic(i)}</span><div><b>${a}</b><small>${r}</small><small class="mss">${s}</small></div><i class="msd${on ? ' on' : ''}"></i></div>`).join('')}</div>`;
+    const L = msAgents(k), n = L.filter(a => a[4]).length, name = MS[k][0];
+    return `<div class="agentHead"><div><h2 class="mh">${ic('i-spark')}${name} ajan ekibi</h2><p>Bu masanın görevleri ve anlık çalışma durumu</p></div><span class="agentCount">${n}<small>/ ${L.length} aktif</small></span></div><div class="agentGrid">${L.map(([i, a, r, s, on]) => `<article class="agentCard ${on ? 'isOn' : 'isWait'}"><div class="agentTop"><span class="agentIcon">${ic(i)}</span><span class="agentState"><i></i>${on ? 'Aktif' : 'Bekliyor'}</span></div><b class="agentName">${a}</b><p class="agentRole">${r}</p><div class="agentNow"><small>ŞU AN</small><span>${s}</span></div></article>`).join('')}</div>`;
 }
 function msTrades(k) {
     const a = k === 'spot' ? msX()?.recent || [] : k === 'global' ? S?.gspotr?.trades || [] : k === 'simya' ? (mmLocked() ? [] : mmR()?.trades || []) : dnR(akK(k))?.trades || [];
