@@ -1,4 +1,4 @@
-const APP_VERSION='1.253.0';
+const APP_VERSION='1.254.0';
 let S: Summary = null,sel = 'live' as StrategyKey;
 
 function localStore(k: string, v?: string): string | null {try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
@@ -271,16 +271,16 @@ function renderGuest() {
   const A: any = S, st: any = A.settings || {}, lp: any = A.live_public || {}, py: any = A.piyasa || {}, hb: any = A.haber || {};
   const alive = !!S.updated && Date.now() - S.updated <= 180000;
   const spotOn_ = !!lp.armed && !lp.paused && !st.paused, gsOn = st.gspot?.on !== false, mmOn = st.meme?.on !== false;
-  // [sekme, simge, ad, durum (on / wait / off), not]
+  // [sekme, simge, ad, durum (on / wait / off / private), not]
   const desks: [string, string, string, string, string][] = [
     ['spot', 'i-coins', 'Spot', !spotOn_ ? 'off' : 'on', !spotOn_ ? (lp.paused || st.paused ? 'Bot beklemede: yeni alım yok' : 'Masa kapalı')
-      : 'Saatlik kırılımda alır'],
-    ['gspot', 'i-globe', 'Global', !gsOn ? 'off' : 'on', !gsOn ? 'Masa kapalı' : 'Saatlik kırılımda alır'],
-    ['fut', 'i-flag', 'Atılım', 'wait', '<span>Kripto vadelisi · ayrı bütçe</span><span> · OKX Global</span>'],
-    ['viop', 'i-trend', 'Hisse', 'wait', '<span>Hisse vadelisi · ayrı bütçe</span><span> · OKX Global</span>'],
+      : 'Kırılım sinyallerini izler'],
+    ['gspot', 'i-globe', 'Global', !gsOn ? 'off' : 'on', !gsOn ? 'Masa kapalı' : 'Kırılım sinyallerini izler'],
+    ['fut', 'i-flag', 'Atılım', 'private', '<span>Kripto vadelisi · ayrı bütçe</span><span> · OKX Global</span>'],
+    ['viop', 'i-trend', 'Hisse', 'private', '<span>Hisse vadelisi · ayrı bütçe</span><span> · OKX Global</span>'],
     ['meme', 'i-bolt', 'Simya', !mmOn ? 'off' : (lp.simya === 'bağlı') ? 'on' : 'wait', !mmOn ? 'Masa kapalı' : (lp.simya === 'bağlı' ? '<span>Solana</span><span> · cüzdan bağlı</span>' : 'Cüzdan bağlı değil')],
   ];
-  const lbl: Record<string, string> = {on: 'AÇIK', wait: 'BEKLİYOR', off: 'KAPALI'}, dk: Record<string, string> = {on: 'açık', wait: 'bekler', off: 'kapalı'};
+  const lbl: Record<string, string> = {on: 'AÇIK', wait: 'BEKLİYOR', off: 'KAPALI', private: 'GİZLİ'}, dk: Record<string, string> = {on: 'açık', wait: 'bekler', off: 'kapalı', private: 'gizli'};
   const set = (id: string, t: string) => { t = dkTxt(t); const e = document.getElementById(id) as any; if (e && e._t !== t) { e.textContent = t; e._t = t } };
   set('dkHome', alive ? 'canlı' : 'sessiz'); set('dkKasa', 'gizli');
   for (const [k, , , s2] of desks) set(({spot: 'dkSpot', gspot: 'dkG', fut: 'dkFut', viop: 'dkViop', meme: 'dkMeme'} as Record<string, string>)[k], dk[s2]);
@@ -296,7 +296,7 @@ function renderGuest() {
   if (ms.scanned) live.push(`<div class="gvr"><span class="gvn">${ic('i-bolt')}<b>Simya taraması</b></span>
       <small><span>${cnt(ms.scanned)} token tarandı</span><span> · ${cnt(ms.entered)} alım</span><span> · ${cnt(ms.blocked)} engel</span></small></div>`);
   const html = `<div class="card gvi"><span class="gvic">${ic('i-eye')}</span><div><b>Salt okunur görünüm</b>
-      <p>Herkese açık özet. Bakiye ve işlemler şifreli; buradan işlem yapılamaz.</p></div></div>
+      <p>Bakiye, işlemler ve vadeli masaların durumu için giriş yap. Bu ekrandan işlem yapılamaz.</p></div></div>
     <h2>${ic('i-pnl')}Bot</h2>
     <div class="card gvl"><div class="gvr"><span class="gvn">${ic('i-power')}<b>Durum</b></span><em class="gvb ${alive ? 'on' : 'off'}">${alive ? 'ÇALIŞIYOR' : 'SESSİZ'}</em>
         <small><span>${S.updated ? 'Son tur ' + (alive ? Math.max(0, Math.round((Date.now() - S.updated) / 1000)) + ' sn önce' : ago(S.updated)) : 'Bot henüz çalışmadı'}</span>${A.bot_ver ? `<span> · sürüm ${escH(A.bot_ver)}</span>` : ''}</small></div>
