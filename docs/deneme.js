@@ -325,7 +325,7 @@ async function dnVwap() {
 }
 const dnHiH = (lev) => `<p class="kmn bad">${ic('i-info')}<span>${lev}×: fiyat yaklaşık %${nf((1 / lev - (lev <= 50 ? .0065 : .004)) * 100, 1)} ters giderse borsa pozisyonu siler. Zarar durdur bu yüzden %${dnSlS(lev)} uzağa kurulur; küçük dalgalanmada sık çalışır.</span></p>${lev > 50 ? `<p class="dnn">OKX sınırı daha düşük olan coin kendi sınırıyla açılır: DOGE ve HYPE 50×, ZEC 70×.</p>` : ''}`;
 const dnLvs = () => DNX === 'h' ? DN_LV.filter(v => v <= 50) : DN_LV;
-const dnAutoB = (on, at) => `<button type="button" ${at} class="dnau${on ? ' on' : ''}"${DN_BUSY ? ' disabled' : ''}><i>${ic('i-spark')}</i><span><b>Otomatik</b><small>${DNX === 'h' ? 'Bot her hisseye uygun kaldıracı seçer; hissenin OKX sınırı geçilmez <span class="nw1">(çoğu 20×, bazıları 50×)</span>' : 'Bot her coine uygun kaldıracı seçer: sakin coin yüksek, oynak coin düşük <span class="nw1">(10× – 100×)</span>'}</small></span>${on ? ic('i-check') : ''}</button>`;
+const dnAutoB = (on, at) => `<button type="button" ${at} class="dnau dnlev-auto${on ? ' on' : ''}"${DN_BUSY ? ' disabled' : ''}><i>${ic('i-spark')}</i><span><b>Otomatik</b><small>${DNX === 'h' ? 'Bot her hisseye uygun kaldıracı seçer; hissenin OKX sınırı geçilmez <span class="nw1">(çoğu 20×, bazıları 50×)</span>' : 'Bot her coine uygun kaldıracı seçer: sakin coin yüksek, oynak coin düşük <span class="nw1">(10× – 100×)</span>'}</small></span>${on ? ic('i-check') : ''}</button>`;
 let DN_LARM = -1, DN_LT = 0;
 function dnLevH(s) {
     const arm = DN_LARM >= 0, cur = dnL(s), a = arm ? DN_LARM : cur, ad = (v) => v ? v + '×' : 'otomatik';
