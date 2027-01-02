@@ -1,12 +1,19 @@
 {
-  "version": "1.240.0",
+  "version": "1.241.0",
   "date": "2027-01-02",
   "notes": [
-    "Sinyal radarı başlığındaki karar sayacı ayrı etiket ve zaman alanı olarak hizalandı; mobilde taşma ve bitişme önlendi.",
-    "Yazı ölçüleri, satır aralığı ve sayısal gösterim için daha tutarlı görünüm düzeltmeleri yapıldı.",
-    "Strateji, emir, pozisyon ve risk motorunda değişiklik yapılmadı."
+    "Spot masası kapalıyken üst durum paneli, masa başlığı ve alım kapıları da KAPALI gösterir; Global'in ortak bekleme durumu ayrı tutulur.",
+    "Spot durum tutarlılığı için regresyon testi eklendi; strateji, emir, pozisyon ve risk motoru değişmedi."
   ],
   "history": [
+    {
+      "version": "1.241.0",
+      "date": "2027-01-02",
+      "notes": [
+        "Spot masası kapalıyken üst durum paneli, masa başlığı ve alım kapıları da KAPALI gösterir; Global'in ortak bekleme durumu ayrı tutulur.",
+        "Spot durum tutarlılığı için regresyon testi eklendi; strateji, emir, pozisyon ve risk motoru değişmedi."
+      ]
+    },
     {
       "version": "1.240.0",
       "date": "2027-01-02",
