@@ -334,24 +334,24 @@ function renderMasa() {
   const active = order.filter(k => msState(k)[1] === 'ok').length;
   const deskCard = (k: MsK, priority = false) => {
     const [n, i, go] = MS[k], [st, c] = msState(k), no = msGates(k).filter(g => !g[1] && g[0] !== 'Haber');
-    return \`<article class="awDesk \${priority ? 'awPriority' : ''}">
-      <button type="button" class="awDeskHead" data-mgo="\${go}" aria-label="\${n} masasını aç">
-        <span class="awDeskIcon d-\${k}">\${ic(i)}</span>
-        <span class="awDeskName"><b>\${n}</b><small>\${no.length && msOn(k) ? \`kapalı kapı: \${no.map(g => g[0]).join(', ')}\` : msOn(k) ? 'alım kapıları açık' : 'masa kapalı'}</small></span>
-        <em class="kst s-\${c}"><i></i>\${st}</em>
-        <span class="awGo">\${ic('i-chev')}</span>
+    return `<article class="awDesk ${priority ? 'awPriority' : ''}">
+      <button type="button" class="awDeskHead" data-mgo="${go}" aria-label="${n} masasını aç">
+        <span class="awDeskIcon d-${k}">${ic(i)}</span>
+        <span class="awDeskName"><b>${n}</b><small>${no.length && msOn(k) ? `kapalı kapı: ${no.map(g => g[0]).join(', ')}` : msOn(k) ? 'alım kapıları açık' : 'masa kapalı'}</small></span>
+        <em class="kst s-${c}"><i></i>${st}</em>
+        <span class="awGo">${ic('i-chev')}</span>
       </button>
-      <div class="awAgents">\${msAgents(k).map(([ai, a, , s, on]) => \`<div class="awAgent"><span class="awAgentIcon">\${ic(ai)}</span><b>\${a}</b><span class="awAgentNow"><i class="\${on ? 'on' : ''}"></i>\${s}</span></div>\`).join('')}</div>
-    </article>\`;
+      <div class="awAgents">${msAgents(k).map(([ai, a, , s, on]) => `<div class="awAgent"><span class="awAgentIcon">${ic(ai)}</span><b>${a}</b><span class="awAgentNow"><i class="${on ? 'on' : ''}"></i>${s}</span></div>`).join('')}</div>
+    </article>`;
   };
-  setH(box, \`\${f0 ? \`<div class="mlast"><span class="mlp"><i></i></span><div><small>Son işlem · \${masaClock(f0.ts)}</small><div class="mlt"><b>\${escH(f0.dk)}</b> \${escH(f0.t)}\${f0.v ? ' · ' + escH(f0.v) : ''}</div></div></div>\` : ''}
+  setH(box, `${f0 ? `<div class="mlast"><span class="mlp"><i></i></span><div><small>Son işlem · ${masaClock(f0.ts)}</small><div class="mlt"><b>${escH(f0.dk)}</b> ${escH(f0.t)}${f0.v ? ' · ' + escH(f0.v) : ''}</div></div></div>` : ''}
     <section class="awWorkspace">
-      <header class="awIntro"><div><small>MASAL · AJAN MERKEZİ</small><h2>Masaların çalışma durumu</h2><p>Atılım ve Simya öncelikli. Bir masaya dokunarak ayrıntılarına geçebilirsin.</p></div><span class="awCount"><b>\${active}</b><small>/ 5 aktif</small></span></header>
-      <h3 class="awLabel">ÖNCELİKLİ MASALAR</h3><div class="awGrid awFocus">\${deskCard('atilim', true)}\${deskCard('simya', true)}</div>
-      <h3 class="awLabel">DİĞER MASALAR</h3><div class="awGrid">\${deskCard('global')}\${deskCard('spot')}\${deskCard('ahis')}</div>
+      <header class="awIntro"><div><small>MASAL · AJAN MERKEZİ</small><h2>Masaların çalışma durumu</h2><p>Atılım ve Simya öncelikli. Bir masaya dokunarak ayrıntılarına geçebilirsin.</p></div><span class="awCount"><b>${active}</b><small>/ 5 aktif</small></span></header>
+      <h3 class="awLabel">ÖNCELİKLİ MASALAR</h3><div class="awGrid awFocus">${deskCard('atilim', true)}${deskCard('simya', true)}</div>
+      <h3 class="awLabel">DİĞER MASALAR</h3><div class="awGrid">${deskCard('global')}${deskCard('spot')}${deskCard('ahis')}</div>
     </section>
-    <button type="button" class="more mask" id="masaAsk">\${ic('i-spark')}Asistana sor: bot neden aldı, neden almadı</button>
-    \${journalH(msX())}
-    <h2 class="mh">\${ic('i-info')}Bot notları<span class="hsum">bütün masalar</span></h2><div class="card mfeed">\${notes.length ? nBar('msf', notes.length) + feedRows(notes, nOf('msf') || 60) : \`<div class="empty">\${ic('i-list')}<div>Henüz kayıt yok</div></div>\`}</div>\`);
+    <button type="button" class="more mask" id="masaAsk">${ic('i-spark')}Asistana sor: bot neden aldı, neden almadı</button>
+    ${journalH(msX())}
+    <h2 class="mh">${ic('i-info')}Bot notları<span class="hsum">bütün masalar</span></h2><div class="card mfeed">${notes.length ? nBar('msf', notes.length) + feedRows(notes, nOf('msf') || 60) : `<div class="empty">${ic('i-list')}<div>Henüz kayıt yok</div></div>`}</div>`);
 }
 document.addEventListener('click', e => {const b = (e.target as HTMLElement).closest?.('[data-mgo]') as HTMLElement; if (b) {showMasa(false); showView(b.dataset.mgo)}});
