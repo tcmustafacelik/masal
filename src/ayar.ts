@@ -169,7 +169,7 @@ const AK_F: Record<string, [string, string, string, number, number, number, numb
   tp: ['Kâr al', 'Bu kârda satılır', '%', .1, .3, 50, 1], sl: ['Zarar kes', 'Bu zararda satılır; borsadaki stop da buna göre taşınır', '%', .1, .3, 30, 1],
   hold: ['En uzun süre', 'Kâr da zarar da gelmezse satılır', 'saat', .5, .25, 72, 2], look: ['Kırılım', 'Fiyat son kaç saatin en yükseğini aşınca alınır', 'saat', 1, 2, 48, 0],
   rest: ['Kalanın süresi', 'Satılmayan kısım en çok bu kadar tutulur', 'saat', 1, .5, 720, 1],
-  coins: ['En çok açık pozisyon', 'Aynı anda elde tutulacak coin sayısı', 'coin', 1, 1, 50, 0], part: ['Kârda satılan', 'Kalanı zirveden dönünce satılır; %100 yazarsan hepsi satılır', '%', 10, 10, 100, 0]};
+  coins: ['En fazla açık pozisyon', 'Aynı anda elde tutulacak coin veya hisse', 'adet', 1, 1, 50, 0], part: ['Kârda satılan', 'Kalanı zirveden dönünce satılır; %100 yazarsan hepsi satılır', '%', 10, 10, 100, 0]};
 /** Ayar değeri: Al-kaç kuralında boşsa kodun değeri */
 /** Bütün masaların ortak girişi (bot: alkac.DEF): karar süresi (dakika) ve Atılım / Hisse'de botun açtığı ek sembol sayısı */
 const AK_ORT: Record<string, number> = {'alkac.dk': 15, 'alkac.ek': 51};
