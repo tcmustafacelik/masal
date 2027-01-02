@@ -16,6 +16,7 @@ Elle alım / ekleme (uygulamadan): manual_buy isteği sıraya alır, veri arka p
 Veri çekme arka planda yapılır; OKX turunu bekletmez.
 """
 import math
+from concurrent.futures import ThreadPoolExecutor
 import threading
 import time
 import urllib.parse
@@ -90,6 +91,10 @@ def _trend(now):
             _TREND["pages"][q] = (now, out)
         except Exception:
             pass
+    return _trend_cached(now)
+
+
+def _trend_cached(now):
     out = []
     for ts, L in list(_TREND["pages"].values()):
         if now - ts < TREND_KEEP:
@@ -201,22 +206,42 @@ def _man_fetch(req, pairs, rug, now):
     return {"mint": m}
 
 
+def _dex_candidates():
+    mints = []
+    for path in ("/token-boosts/latest/v1", "/token-boosts/top/v1", "/token-profiles/latest/v1"):
+        try:
+            for x in _get(DS + path) or []:
+                if x.get("chainId") == "solana" and x.get("tokenAddress") not in mints:
+                    mints.append(x["tokenAddress"])
+        except Exception as e:
+            _SNAP["err"] = f"{path}: {e}"
+    return mints
+
+
+def _candidates():
+    # Ayrı kaynaklar. DexScreener istekleri kendi aralarında sıralı kalır.
+    now = time.time()
+    if now - _TREND["last"] >= TREND_EVERY:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            trend = pool.submit(_trend, now)
+            mints = _dex_candidates()
+            trend.result()
+        extra = _trend_cached(time.time())  # beklerken süresi dolan sayfayı alma
+    else:
+        mints = _dex_candidates()
+        extra = _trend(time.time())
+    rek = set(mints)
+    mints.extend(m for m in extra if m not in rek)
+    return mints, rek
+
+
 @desk_time.timed("mmScan")
 def _fetch(held, man=()):
     """Arka plan: aday tokenler + tutulanların güncel havuz verisi + yeni adayların RugCheck raporu
     (+ uygulamadan gelen elle alım isteklerinin verisi)."""
     _SNAP["err"] = ""  # eski hata yazısı başarılı turdan sonra kalmasın; bu turdaki hata yeniden yazılır
     try:
-        mints = []
-        for path in ("/token-boosts/latest/v1", "/token-boosts/top/v1", "/token-profiles/latest/v1"):
-            try:
-                for x in _get(DS + path) or []:
-                    if x.get("chainId") == "solana" and x.get("tokenAddress") not in mints:
-                        mints.append(x["tokenAddress"])
-            except Exception as e:
-                _SNAP["err"] = f"{path}: {e}"
-        rek = set(mints)
-        mints += [m for m in _trend(time.time()) if m not in rek]
+        mints, rek = _candidates()
         want = list(dict.fromkeys(list(held) + [r["q"] for r in man if is_mint(r.get("q"))] + mints))[:170]
         pairs, asked = {}, set()  # asked: borsa verisi yanıt verdi (listede olup çifti gelmeyen token artık yok demektir)
         for i in range(0, len(want), 30):

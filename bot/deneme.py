@@ -850,16 +850,18 @@ def _candles(c, dk=15):
 
 
 def _topla(want, dk):
-    """Bütün sembollerin mumları aynı anda: {sembol: mumlar ya da hata}. İstek hızını mum.gate tutar."""
+    """Mumları istek sırasıyla teslim et. Eşzamanlılık ve mum.gate sınırı değişmez."""
     def one(c):
         try:
             return _candles(c, dk)
         except Exception as e:
             return e
     if not want:
-        return {}
+        return
     with ThreadPoolExecutor(min(mum.WORK, len(want))) as p:
-        return dict(zip(want, p.map(one, want)))
+        pairs = zip(want, p.map(one, want))
+        # Hisse eski toplu yolu korur. Atılım hazır mumları işlerken diğerleri indirilir.
+        yield from (list(pairs) if STOCK else pairs)
 
 
 def _rates(c):
@@ -882,10 +884,9 @@ def fetch(R, cfg):
     entry = cfg["on"] and not R["dead"] and not (STOCK and K.stock_closed())  # ABD borsası kapalıyken hissede giriş aranmaz
     wide = genis.auto(GEN, COINS) if entry else ()
     want = tuple(dict.fromkeys((*(COINS if entry else ()), *R["pos"], *wide)))
-    out, miss, late, got = {}, 0, 0, _topla(want, dk)
-    for c in want:
+    out, miss, late = {}, 0, 0
+    for c, rows in _topla(want, dk):
         try:
-            rows = got[c]
             if isinstance(rows, Exception):
                 raise rows
             k = calc(rows, dk) if rows and rows[-1][0] == t0 else None
