@@ -1,21 +1,39 @@
 # Masal
 
-Kişisel otomasyon sistemi. İlk modül: **OKX TR kripto botu**.
+Kişisel otomasyon ve işlem sistemi. Web paneli GitHub Pages üzerinden, bot motoru GitHub Actions üzerinden çalışır.
 
-- `bot/` — bot motoru (Python; stratejiler, risk kuralları, gerçek emir modülü)
-- `src/` — uygulamanın TypeScript kaynağı; `npm run build` ile `docs/app.js` üretilir
-- `docs/` — telefondan açılan uygulama (panel + Ayarlar ekranı)
-- `docs/ayarlar.json` — uygulamadaki Ayarlar ekranının kaydettiği ayarlar
-- `data` dalı — botun ürettiği veriler (özet, işlem geçmişi, geçmiş test)
-- `.github/workflows/bot.yml` — botu kesintisiz çalıştırır (~10 sn'de bir tur, 50 dk'lık oturumlar zincir hâlinde; yedek zamanlayıcı 5 dk)
-- `.github/workflows/denetim.yml` — uygulama kodunun tür denetimi ve derlemenin güncel olduğunu kontrol eder
-- `tools/surum.py` — yeni sürüm yayınlama
+## Proje yapısı
 
-## Tek seferlik kurulum
+| Yol | Amaç |
+|---|---|
+| `bot/` | Python bot motoru, stratejiler, borsa bağlantıları ve risk kontrolleri |
+| `src/` | Web uygulamasının TypeScript kaynak kodu |
+| `docs/` | GitHub Pages uygulaması; `app.js` derleme çıktısıdır |
+| `android/` | Android uygulama kabuğu ve APK derleme betiği |
+| `tools/` | Sürüm, devir, denetim ve regresyon test yardımcıları |
+| `.github/workflows/` | Bot, kod denetimi, sağlık ve ölçüm otomasyonları |
+| `.claude/` | Claude çalışma alanı ayarları |
+| `CLAUDE.md` | Ayrıntılı teknik proje haritası ve geliştirme kuralları |
+| `DEVIR.md` | En son iş, sürüm, test ve devralma notları |
 
-1. **Settings → Secrets and variables → Actions → Secrets:** `OKX_API_KEY`, `OKX_API_SECRET`, `OKX_API_PASSPHRASE`
-   (OKX TR anahtarı: sadece Okuma + Al-Sat; çekim izni YOK).
-2. **Settings → Pages:** Branch `main`, klasör `/docs`.
-3. **Fine-grained token** (yalnız bu depo, Contents: Read and write) oluşturup uygulamada Ayarlar → GitHub bağlantısı'na yapıştır.
+## Geliştirme
 
-Bundan sonra her şey uygulamadaki **Ayarlar** ekranından yönetilir.
+- TypeScript denetimi: `npm run check`
+- Web çıktısını üretme: `npm run build` (`src/` → `docs/app.js`)
+- Bot testleri: `python -m unittest discover -s tools -p 'test_*.py'`
+
+**Derleme çıktısı olan `docs/app.js` elle düzenlenmez.** Değişiklikler `src/` içinde yapılır ve derlenir. `docs/ayarlar.json` ile `docs/bag/` uygulama/bot tarafından kullanılan çalışma verileridir; elle temizlenmez.
+
+## Yayın
+
+- Web uygulaması: https://tcmustafacelik.github.io/masal/
+- Kaynak depo: https://github.com/tcmustafacelik/masal
+- GitHub Pages kaynağı: `main` dalındaki `/docs` klasörü.
+
+## Güvenlik
+
+- API anahtarları, imza anahtarları, parolalar, cüzdan bilgileri ve kişisel veriler depoya eklenmez.
+- Borsa API anahtarlarında para çekme yetkisi kullanılmaz.
+- Gerçek emir, bütçe, kaldıraç, zarar sınırı ve açık pozisyon korumaları açık onay olmadan değiştirilmez.
+
+Devralacak kişi önce `DEVIR.md`, sonra `CLAUDE.md` dosyasını okumalıdır.
