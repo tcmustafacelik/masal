@@ -2383,6 +2383,24 @@ button.acch:active:not(:disabled){transform:none}
 .agentHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0 8px}.agentHead .mh{margin:0}.agentHead p{margin:3px 0 0 25px;font-size:11px;color:var(--muted)}.agentCount{display:flex;align-items:baseline;gap:3px;padding:7px 10px;border:1px solid var(--line);border-radius:11px;background:var(--surface);font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}.agentCount small{font-size:10px;color:var(--muted);font-weight:650}
 .agentGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.agentCard{min-width:0;padding:11px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 2px 8px rgba(20,24,40,.035)}.agentTop{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:9px}.agentIcon{display:grid;place-items:center;width:31px;height:31px;border-radius:10px;background:var(--acc-bg);color:var(--acc)}.agentIcon svg{width:17px;height:17px}.agentState{display:flex;align-items:center;gap:5px;font-size:9px;font-weight:800;color:var(--muted)}.agentState i{width:6px;height:6px;border-radius:50%;background:var(--muted)}.agentCard.isOn .agentState{color:var(--green)}.agentCard.isOn .agentState i{background:var(--green);box-shadow:0 0 0 3px var(--green-bg)}.agentName{display:block;font-size:13px}.agentRole{min-height:31px;margin:3px 0 9px;font-size:10.5px;line-height:1.35;color:var(--muted)}.agentNow{padding:7px 8px;border-radius:9px;background:var(--line2)}.agentNow small{display:block;font-size:8px;letter-spacing:.08em;font-weight:800;color:var(--muted)}.agentNow span{display:block;margin-top:2px;font-size:10px;line-height:1.35;font-weight:650;overflow-wrap:anywhere}
 @media(min-width:700px){.agentGrid{grid-template-columns:repeat(3,minmax(0,1fr))}.setIntro{padding:16px 18px}}
+
+/* v1.248.0 · Tiny interaction language: responsive feedback without blocking data work */
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .agentCard,.awDesk,.dnlev-panel,.card{transition:transform .18s ease,border-color .2s ease,box-shadow .2s ease}
+  .agentCard:hover,.awDesk:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--acc) 32%,var(--line));box-shadow:0 7px 20px color-mix(in srgb,var(--text) 7%,transparent)}
+  .awDeskHead:hover{background:color-mix(in srgb,var(--acc-bg) 42%,transparent)}
+}
+button:not(:disabled){-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.agentCard,.awDesk,.dnlev-grid .dnlev-opt,.stb,.awGo{transform-origin:center;transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .16s ease}
+.agentCard:active,.stb:active,.awGo:active{transform:scale(.975)}
+.agentCard.isOn .agentState i,.awAgentNow i.on{animation:masalPulse 2.2s ease-in-out infinite}
+@keyframes masalPulse{0%,100%{box-shadow:0 0 0 2px color-mix(in srgb,var(--green) 12%,transparent)}50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--green) 8%,transparent)}}
+@media(prefers-reduced-motion:reduce){
+  .agentCard,.awDesk,.dnlev-grid .dnlev-opt,.stb,.awGo,.card{transition:none!important;animation:none!important}
+  .agentCard:active,.stb:active,.awGo:active{transform:none}
+}
+
 </style>
 </head>
 <body>
