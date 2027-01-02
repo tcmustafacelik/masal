@@ -1,12 +1,12 @@
 # Masal · Devir notu
 
-Son güncelleme: 02.01.2027 · canlıda 1.255.0; 1.256.0 hazır, Mustafa'nın yayın yanıtı bekleniyor (PR #58). İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
+Son güncelleme: 02.01.2027 · sürüm 1.256.0 (PR #58; Mustafa 14:35: "Yayınla direk"). İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
 Depo https://github.com/tcmustafacelik/masal · Uygulama https://tcmustafacelik.github.io/masal/
 PR #57 → main 5fc24ef3d8edc7c7fcaa3aeec83582799d8e032f. PR 53285798377, main 53285946132 ve Pages 53285944630 başarılı. Sahte istemciyle sıfır kullanılabilir tutar, fon dönüş yanıtı ve zaman aşımı kontrol edildi. Canlı bot sürümü ve hesap hareketi ayrıca doğrulanmalı.
 Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 
 ## İş günlüğü (en yeni üstte; her iş biter bitmez yazılır, son 20 kayıt kalır)
-- 02.01 · YAYIN ONAYI BEKLİYOR · 1.256.0 (ChatGPT başladı, masal Duet sohbeti bitirdi; Mustafa: Simya'ya para gönderemiyorum). SEBEP: Mustafa Global'deki parayı OKX'ten elle çekti; Atılım'ın kaydındaki boş para (`deneme.FREE`) İşlem hesabındaki gerçek paradan fazla kaldı. `_fit_buy` bu farkı Fon'dan Simya için taşınan paradan kesiyor, tutar 0 çıkıyor ve emir hiç verilmiyordu (borsa reddi yok). ChatGPT'nin ek beklemesi (2, 3, 5 sn) tek başına gidermiyordu. DÜZELTME: fark taşımadan hemen önce ölçülür (`transfer.g_gap`, işte `gap`), taşınan paradan kesilmez; en çok taşınan tutar kullanılır, masanın İşlem'deki gerçek parası eksilmez. OKX sınırı okunamazsa eski sıkı hesap. Ek bekleme artık Fon'dan taşınan her Simya gönderiminde. Düşen gönderimde sebep günlüğe tutarsız yazılır. Test `tools/test_simya_wait.py`. DENENMEYEN: gerçek parayla gönderim.
+- 02.01 · YAYINDA · 1.256.0 (ChatGPT başladı, masal Duet sohbeti bitirdi; Mustafa: Simya'ya para gönderemiyorum). SEBEP: Mustafa Global'deki parayı OKX'ten elle çekti; Atılım'ın kaydındaki boş para (`deneme.FREE`) İşlem hesabındaki gerçek paradan fazla kaldı. `_fit_buy` bu farkı Fon'dan Simya için taşınan paradan kesiyor, tutar 0 çıkıyor ve emir hiç verilmiyordu (borsa reddi yok). ChatGPT'nin ek beklemesi (2, 3, 5 sn) tek başına gidermiyordu. DÜZELTME: fark taşımadan hemen önce ölçülür (`transfer.g_gap`, işte `gap`), taşınan paradan kesilmez; en çok taşınan tutar kullanılır, masanın İşlem'deki gerçek parası eksilmez. OKX sınırı okunamazsa eski sıkı hesap. Ek bekleme artık Fon'dan taşınan her Simya gönderiminde. Düşen gönderimde sebep günlüğe tutarsız yazılır. Test `tools/test_simya_wait.py` + 6000 rastgele senaryo (toplam para korunur, masanın gerçek parası eksilmez, tek emir). DENENMEYEN: gerçek parayla gönderim.
 - 02.01 · 1.255.0 · Simya SOL alım ön kontrol mesajı ve Global İşlem → Fon dönüş isteği yanıtı. Kabul, kesin bakiye teyidi sayılmaz. Eski işlemler geriye dönük doğrulanamaz. OKX geçmişiyle eşleştirmeden tekrar gönderme. Emir, aktarım, bekleme, risk ve rezerv kuralları aynı.
 - 02.01 · 1.254.0 · Misafir görünümünde vadeli masaların durumu gizli, Spot ve Global açıklamaları düzeltildi. Üst menü ve özet kartları yenilendi. Eski Bento stilleri ile kullanılmayan hareket seçicileri temizlendi. Ortak dbr/dbp korundu. Emir, risk ve pozisyon mantığı değişmedi.
 - 02.01 · 1.253.0 · Ayar bölümlerinde Türkçe arama, doğrudan açma ve iki sıralı mobil sekmeler. Emir, risk, kayıt ve pozisyon mantığı korunur. Girişli cihaz testi ve eski ekran incelemesi sırada.
@@ -47,8 +47,8 @@ Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 - 31.12 15:40 · BİTTİ · 1.227.0 (Claude hesabı; Mustafa'nın 25 sn'lik Özet + Ofis + Atılım videosu): "Bugün saat saat" 0 işlem yazıyordu, artık Atılım ve Simya da sayılır (işlem kartı da), Hisse açılışı uzun not listesinde kaybolmaz. Atılım'da borsanın kapattığı işlemin sebebi net: zarar durdur / iz süren stop / hedefe ulaştı (yalnız yazı, bundan sonraki kapanışlar). Simya'nın durumu Özet, Ofis ve dikkat kartında aynı söz (para yetersiz). Kalan risk sınırı aşınca "sınır + kâr" yazar; "−0,00" kalktı; Son işlemler "işlem · kademe" ayrı sayar; Kaldıraç notu ölçümün 16 saatle yapıldığını, ayardaki süre farklıysa yazar; Hisse payı doluysa Ofis bunu söyler; İngilizcede UZUN kademe SHORT yazılıyordu. Emir, risk ve aktarım kuralı değişmedi. Gözlem: kademeli kâr canlı hesapta çalıştı (dört coinde 1. kademe; birinde 2. kademe ve ardından iz süren stopla kapanış), eski "henüz görülmedi" notları geçersiz. Test `tools/test_1227.py`
 
 ## Nerede kaldık
-- Canlı sürüm 1.255.0 (02.01.2027); 1.256.0 `fix/simya-1256` dalında, yayın onayı bekliyor. 1.238 - 1.255 başka hesapta ve ChatGPT'de yapıldı: çoğu arayüz (üst menü, özet kartları, Ajan masası, ayar araması, kaldıraç seçici), Atılım ve Simya süre ölçümü, kural raporu. Mustafa'nın kararı: hızlı al-kaç sürer, hiçbir masa kapatılmaz, masaları ve kuralı kendisi ekrandan yönetir; para kaybını kabul ediyor.
-- AÇIK: Atılım'ın kaydı, OKX'ten elle çekilen parayı düşmüyor. Masa kendini olduğundan büyük sanır: Atılım tutarı İşlem hesabından, Özet toplamı Kasalar toplamından fazla görünür, işlem büyüklüğü ve zarar sınırı o kayda göre hesaplanır. Düzeltmesi Mustafa'ya sorulacak.
+- Canlı sürüm 1.256.0 (02.01.2027). 1.238 - 1.255 başka hesapta ve ChatGPT'de yapıldı: çoğu arayüz (üst menü, özet kartları, Ajan masası, ayar araması, kaldıraç seçici), Atılım ve Simya süre ölçümü, kural raporu. Mustafa'nın kararı: hızlı al-kaç sürer, hiçbir masa kapatılmaz, masaları ve kuralı kendisi ekrandan yönetir; para kaybını kabul ediyor.
+- AÇIK: Atılım'ın kaydı, OKX'ten elle çekilen parayı düşmüyor. Masa kendini olduğundan büyük sanır: Atılım tutarı İşlem hesabından, Özet toplamı Kasalar toplamından fazla görünür, işlem büyüklüğü ve zarar sınırı o kayda göre hesaplanır. Kodu 1.257.0 için hazırlanıyor, yayınlanmadı.
 - Al-kaç kuralı masa masa Ayarlar'dan değişir (kâr, zarar, süre, kırılım). 1.231.0'dan beri her masada tek kural var, Al-kaç'ın ayrı aç / kapa anahtarı ve dönülecek eski kural yok; masayı durdurmak masanın kendi düğmesiyle.
 - Simya: %12 kârda yarısı satılır, kalan zirveden %8 dönünce; ya da en çok 24 saatte (rest). Geçmişle ölçülemedi.
 - Ucuz giriş (kuyruk emri) varsayılan AÇIK ve doğrudan gerçek parada; planlanan 30 günlük parasız deneme yapılmadı. Yalnız Futures, Hisse, Atılım; Spot ve Global'de yok.
@@ -78,8 +78,8 @@ Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 - Alım satım, aktarım ve risk kodu değişmedi.
 
 ## Sıradaki iş
-0. 1.256.0: Mustafa onaylayınca yayınla; ilk Simya gönderiminde günlükte `Simya:` ve `Simya alım ön kontrolü` satırlarına bak.
-1. Atılım kaydını İşlem hesabındaki gerçek parayla eşitlemek (elle çekim sonrası): önce Mustafa'ya sor.
+0. 1.256.0 ile ilk Simya gönderiminde günlükte `Simya:` ve `Simya alım ön kontrolü` satırlarına bak.
+1. 1.257.0 (hazırlanıyor, yayından önce Mustafa'ya sor): Atılım / Hisse kaydını İşlem hesabındaki gerçek parayla eşitlemek, yoldaki Simya parasını masalardan korumak, Kasalar'da "OKX Global'in içi"ni sadeleştirmek.
 2. Gerçek telefonda Kasalar'a bir kez bakılmalı (Tutar gir, geri alma, küçük bakiyeler).
 3. İlk oturumlarda ek listeden otomatik girişi günlükte izle: `ENGEL`, `Mum okunamadı`, `sinyal gecikti` satırları.
 4. İlk Atılım açılışından sonra kuyruk emrini doğrula (oturum günlüğü); Simya için uzun mum geçmişi yok.
