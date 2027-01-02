@@ -58,7 +58,7 @@ function msGates(k: MsK): [string, boolean, string][] {
   else {const ml = +mmSet().max_loss || 0; o.push(['Zarar sınırı', !M?.dead, ml > 0 ? `Toplam zarar ${U(ml, 0)} olunca durur` : 'Kapalı'])}
   const lk = k === 'simya' ? (/^Para (yok|yetersiz)$/.test(mmState()[0]) ? [mmState()[0], '', mmState()[1]] : null) : deskLack(k as DeskK);
   o.push(['Para', !lk, lk ? lk[2] : 'Yeni işleme yetiyor']);
-  const n = k === 'spot' ? (x?.positions || []).length : k === 'global' ? (G?.positions || []).length : dn ? (D?.positions || []).length : (M?.positions || []).length, mx = k === 'simya' ? +mmSet().max_pos || 10 : dn ? 5 : akSaved(k, 'coins');
+  const n = k === 'spot' ? (x?.positions || []).length : k === 'global' ? (G?.positions || []).length : dn ? (D?.positions || []).length : (M?.positions || []).length, mx = k === 'simya' ? +mmSet().max_pos || 10 : akSaved(k, 'coins');
   const room = k !== 'spot' || x?.watch?.room !== false; o.push(['Yer', n < mx && room, n >= mx ? `Dolu: ${n} / ${mx}; biri kapanınca yenisi açılır` : room ? `${n} / ${mx} kullanımda` : 'Coinlere ayrılan pay dolu']);
   if (k === 'ahis') {const s = hsNobet(); o.push(['Borsa saati', !hsShut(), s[4]])}
   if (k === 'spot' || k === 'global' || k === 'atilim') {const b: any[] = H.bans || [], w = H.mode === 'uyari'; o.push(['Haber', !b.length || w, b.length ? `<span>${b.slice(0, 6).map(q => escH(q.sym)).join(', ')}</span><span>: ${w ? 'kötü haber var, yalnız uyarı' : 'kötü haber; 24 saat yeni alım yok, öbür coinler serbest'}</span>` : H.err ? 'Duyurular şu an okunamadı' : 'Kötü haberli coin yok'])}
@@ -111,10 +111,12 @@ const rdRow = (r: RdRow): string => {const p = Math.round(Math.min(1, Math.max(0
   return `<div class="rdr${r.st ? ' r-' + r.st : ''}"><em>%${p}</em><div${r.at || ''}><b>${r.ad}${r.ek ? `<small>${r.ek}</small>` : ''}${tag ? `<i>${tag}</i>` : ''}</b><span>${r.say}</span></div>${r.btn ? `<p>${r.btn}</p>` : ''}<u style="width:${p}%"></u></div>`};
 /** Radar kartı: yakın olan üstte; ilk RD_TOP satır, kalanı düğmeyle */
 const RD_TOP = 12, RD_ALL: Record<string, boolean> = {};
-function rdCard(id: string, L: RdRow[], left: number, not: string, son = ''): string {
+function rdCard(id: string, L: RdRow[], left: string, not: string, son = ''): string {
   const n = L.filter(r => r.st === 'hot' || r.st === 'near').length, all = RD_ALL[id] || L.length <= RD_TOP + 2;
-  return `<h2 class="mh">${ic('i-target')}Sinyal radarı<span class="hsum">${n ? `<b class="rdn">${n} yakın</b> · ` : ''}karara ${left} dk</span></h2><div class="card rdc">${L.length ? (all ? L : L.slice(0, RD_TOP)).map(rdRow).join('') + (L.length > RD_TOP + 2 ? `<button type="button" class="btn rdm" data-rdm="${id}">${all ? 'Daha az göster' : `Tümünü göster (${L.length})`}</button>` : '') : not}${son}</div>`;
+  return `<h2 class="mh">${ic('i-target')}Sinyal radarı<span class="hsum">${n ? `<b class="rdn">${n} yakın</b> · ` : ''}karara <b data-ak-countdown>${left}</b></span></h2><div class="card rdc">${L.length ? (all ? L : L.slice(0, RD_TOP)).map(rdRow).join('') + (L.length > RD_TOP + 2 ? `<button type="button" class="btn rdm" data-rdm="${id}">${all ? 'Daha az göster' : `Tümünü göster (${L.length})`}</button>` : '') : not}${son}</div>`;
 }
+function akTick(): void {const left = akLeft(); document.querySelectorAll<HTMLElement>('[data-ak-countdown]').forEach(e => {if (e.textContent !== left) e.textContent = left})}
+setInterval(() => {if (!document.hidden) akTick()}, 1000);
 /** Kırılıma en yakın coinler (botun taraması; bot: alkac_trade.adaylar) */
 const msRadar = (k: 'spot' | 'global'): any[] => ((k === 'spot' ? msX()?.watch?.items : (S as any)?.gspot?.watch) || []).filter((w: any) => w && w.vr !== undefined && isFinite(+w.g));
 function msRadarH(k: 'spot' | 'global'): string {
