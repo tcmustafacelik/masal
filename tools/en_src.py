@@ -3743,6 +3743,18 @@ EN.update({
     "{0} boşta kalan para Global fon hesabına döndü; açık işlemler kurallarıyla sürüyor": "{0} of freed money returned to the Global funding account; open trades continue by their rules",
     "masanın parası gönderildi; bütçe için masayı kapatıp yeniden aç": "the desk's money was sent; close and reopen the desk to refill",
 })
+# 1.259.1 · masadan gönderim: bekleyen ve geri dönen para
+EN.update({
+    "önceki gönderim bitince başlar": "starts when the previous transfer finishes",
+    "önceki gönderim bitmediği için başlatılmadı; biraz sonra yeniden dene · masaya ve açık işlemlere dokunulmadı": "not started because the previous transfer hasn't finished; try again shortly · desk and open trades untouched",
+    "Arbitrum One ağında USDT çekimi şu an kapalı · masaya ve açık işlemlere dokunulmadı": "USDT withdrawals on Arbitrum One are closed right now · desk and open trades untouched",
+    "15 dakikada gönderilemedi, para masaya dönüyor · son durum: {0}": "couldn't be sent in 15 minutes, the money is returning to the desk · last state: {0}",
+    "15 dakikada gönderilemedi, para Global fon hesabında · son durum: {0}": "couldn't be sent in 15 minutes, the money is in the Global funding account · last state: {0}",
+    "{0} gönderilemedi; masa kapalı olduğu için Global fon hesabında bekliyor": "{0} couldn't be sent; the desk is closed, so it waits in the Global funding account",
+    "{0} gönderilemediği için {1} masasına geri döndü; bütçe eski hâlinde": "{0} couldn't be sent and returned to the {1} desk; the budget is back to what it was",
+    "Masaya dönen paranın sonucu okunamadı; açık işlemler kurallarıyla sürüyor, OKX'e sorulmaya devam ediliyor": "Couldn't read whether the money reached the desk; open trades continue by their rules and OKX is still being asked",
+    "para adımı okunamadı, yeniden denenecek: {0}": "couldn't read the money step, will retry: {0}",
+})
 for _t, _e in (("light", "Light"), ("dark", "Dark"), ("koyu", "Dark"), ("otomatik", "Auto"), ("auto", "Auto")):
     EN["Tema %s · English · sürüm {0}" % _t] = _e + " theme · English · version {0}"
 

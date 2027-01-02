@@ -187,7 +187,7 @@ def blank():
 
 def active(R):
     """Masanın borsada parası, pozisyonu ya da sonuçlanmamış işi var mı?"""
-    return bool(R and (R["funded"] > 0 or R["pos"] or R["opening"] or R["mv"]))
+    return bool(R and (R["funded"] > 0 or R["pos"] or R["opening"] or R["mv"] or R.get("give")))
 
 
 def money(R):
@@ -252,6 +252,20 @@ def _fund_free(D):
                - transfer.way((_W["R"] or {}).get("start") or 0))
 
 
+def _due(R):
+    """Masaya doğru yolda olan ya da gönderilemediği için geri dönecek para (Fon'da; dönüş sürerken eklenen de sayılır)."""
+    mv, g = R.get("mv") or {}, float((R.get("give") or {}).get("amt") or 0)
+    if mv.get("way") != "in":
+        return g
+    return float(mv.get("amt") or 0) + (max(0.0, g - float(mv["give"]["amt"])) if mv.get("give") else g)
+
+
+def _peer_due():
+    """Öteki Atılım masalarına gidecek para: bu masanın gönderimi onu kullanmaz."""
+    from . import atilim
+    return sum(_due(m._W["R"]) for m in atilim.DESKS if m._W is not _W and m._W["R"])
+
+
 def _peer_hold():
     """Öteki Atılım masasının Fon'daki parası: yola çıkmak üzere olan bütçesi ve oraya dönmüş parası. Dönen para, kullanıcı bu masayı
     ondan SONRA açtıysa serbesttir (parayı buraya vermeye karar vermiştir)."""
@@ -260,8 +274,7 @@ def _peer_hold():
     for m in atilim.DESKS:
         R = m._W["R"] if m._W is not _W else None
         if R:
-            mv = R.get("mv") or {}
-            t += float(mv.get("amt") or 0) if mv.get("way") == "in" else float((R.get("give") or {}).get("amt") or 0)
+            t += _due(R)
             t += float(R.get("back") or 0) if float((_W["R"] or {}).get("start") or 0) / 1000 < float(R.get("back_ts") or 0) else 0.0
     return t
 
@@ -299,13 +312,20 @@ def _cek(R, cfg, d, stay=False):
         R["funded"], R["realized"] = round(R["funded"] - cut, 4), round(R["realized"] - d + cut, 6)
     old = float(R["ext"]["amt"]) if (R.get("ext") or {}).get("key") == key else 0.0
     R["ext"] = {"key": key, "amt": round(max(old + cut, cfg["budget"] - R["funded"] if stay else 0.0), 4)}
-    R.pop("lim_x", None), R.pop("lim_p", None)
+    R.pop("lim_p", None)
+    _lim_keep(R, cfg, room)
+    _refresh(R)
+    return {"cut": round(cut, 4), "rl": round(rl0 - R["realized"], 6), "dx": round(R["ext"]["amt"] - old, 4), "ext": old, "key": key}
+
+
+def _lim_keep(R, cfg, room):
+    """Para çıkınca / geri dönünce açık işlemlerin zarar sınırına kalan payı (USDT) daralmaz: eksik kalan kısım ek pay olur."""
+    ids = R.pop("lim_p", None) or [_pid(c, p) for c, p in R["pos"].items()]
+    R.pop("lim_x", None)
     if R["pos"]:
         x = room - (_lim(R, cfg) - (R["funded"] - money(R)[0]))
         if x > 0.005:
-            R["lim_x"], R["lim_p"] = round(x, 4), [_pid(c, p) for c, p in R["pos"].items()]
-    _refresh(R)
-    return {"cut": round(cut, 4), "rl": round(rl0 - R["realized"], 6), "dx": round(R["ext"]["amt"] - old, 4), "ext": old, "key": key}
+            R["lim_x"], R["lim_p"] = round(x, 4), ids
 
 
 def _pid(c, p):
@@ -458,7 +478,8 @@ def _pull_plan(D, R, cfg, q):
     """Kasalar gönderimi: önce Global'de zaten boşta olan para, yetmezse eksiği masanın boş parasından. Tutar canlı bakiyeden hesaplanır.
     held: Fon'da başka gönderimleri bekleyen para; bu gönderim ona dokunmaz."""
     ex, idle = D.ex, _idle(D, R) if cfg["on"] and not R["dead"] or R["pos"] else 0.0
-    fund, tr, fee = max(0.0, transfer.g_fund_free(ex) - float(q.get("held") or 0)), transfer.g_trade_free(ex), 0.0
+    f0, tr, held, fee = transfer.g_fund_free(ex), transfer.g_trade_free(ex), float(q.get("held") or 0) + _peer_due(), 0.0
+    fund, tr = max(0.0, f0 - held), max(0.0, tr - max(0.0, held - f0))  # bekleyen gönderim Fon'a sığmıyorsa kalanını İşlem'in boşundan alacak
     if q["dir"] == "g2k":
         try:
             fee = float(ex.chain()[1])
@@ -499,11 +520,17 @@ def _renew(R, cfg):
 def _moved(R, cfg):
     m, R["mv"] = R["mv"], None
     if m.get("give"):
-        r = m["give"]
+        r, room = m["give"], _lim(R, cfg) - (R["funded"] - money(R)[0])
         R["funded"], R["realized"] = round(R["funded"] + r["cut"], 4), round(R["realized"] + r["rl"], 6)
         now = float(R["ext"]["amt"]) if (R.get("ext") or {}).get("key") == r["key"] else 0.0
         R["ext"] = {"key": r["key"], "amt": round(max(0.0, now - r["dx"]), 4) if "dx" in r else r["ext"]}  # arada başka gönderim gittiyse onun payı durur
-        R.pop("give", None), R.pop("lim_x", None), R.pop("lim_p", None)
+        g = R.get("give") or {}
+        if g.get("key") == r["key"]:  # dönüş sürerken düşen başka gönderimin parası eklenmiş olabilir: o kısım sonraki adımda döner
+            if g["amt"] - r["amt"] < 0.01:
+                R.pop("give")
+            else:
+                g.update({k: round(float(g.get(k) or 0) - float(r.get(k) or 0), 6) for k in ("amt", "cut", "rl", "dx")})
+        _lim_keep(R, cfg, room)
         _note(R, "info", f"{config.usdt(m['amt'])} gönderilemediği için {TITLE} masasına geri döndü; bütçe eski hâlinde")
     elif m.get("part"):
         w = _cek(R, cfg, m["amt"], stay=bool(m.get("jid")))
@@ -1007,10 +1034,10 @@ def _money_step(D, R, cfg, flat, renew, ask):
             g = R["give"]
             if not cfg["on"] or R["dead"]:
                 _stay(R, R.pop("give")["amt"])
+            elif _fund_free(D) + 0.005 >= g["amt"]:
+                _plan(R, "in", g["amt"], give=dict(g))
             elif time.time() - g["ts"] > 1800:
                 R.pop("give")  # para Fon'da bulunamadı (kullanıcı başka yere aktarmış)
-            elif _fund_free(D) + 0.005 >= g["amt"]:
-                _plan(R, "in", g["amt"], give=g)
         elif R["pos"] and not cfg["on"] and not R["dead"]:
             if calm and (amt := _idle(D, R)) >= 1:
                 _plan(R, "out", amt, part=1)  # kapatılan masa: boşalan para işlemler sürerken döner, kalanı son işlem bitince

@@ -613,6 +613,7 @@ def _desk_step(X, cfg, N, now):
         if j["stage"] == "failed" and j.get("pull") and j.get("gb") is None:
             spent = j.get("bought") or j.get("ordId") or j.get("txId") or j.get("net_ts") or any(x[1] in ("sent", "arriving") for x in j.get("steps") or [])
             j["gb"] = False if spent else m.pull_back(j["id"])
+            busy = busy or j["gb"] is None  # dönecek para kayda geçmeden sonraki gönderim başlamaz
         if j["stage"] != "new" or "pull" in j:
             continue
         j["hold"] = 1
@@ -1405,7 +1406,7 @@ def _run_jobs(X, C, cfg, state, N, now):
                 if not _prepare(ex, src, need, job, X, state):
                     if pct and src == "g" and not job.get("mv") and not job.get("locked") and not job.get("pull"):
                         job.pop("pct_ok", None)  # boş tutar arada azaldı (para taşınmadı): %'li tutar canlı bakiyeden yeniden hesaplanır
-                    if now * 1000 - job["ts"] > (7 * 86400_000 if job.get("locked") else (float(job["pull_ts"]) * 1000 - job["ts"] if job.get("pull_ts") else 0) + DESK_LATE * 1000 if job.get("desk") else 86400_000):
+                    if now * 1000 - job["ts"] > ((float(job["pull_ts"]) * 1000 - job["ts"] if job.get("pull_ts") else 0) + DESK_LATE * 1000 if job.get("desk") else 7 * 86400_000 if job.get("locked") else 86400_000):
                         raise RuntimeError(job["msg"])  # masadan gönderimde para Fon'da bekletilmez: 15 dk'da gidemezse masaya döner
                     continue
                 _send(ex, src, addr, dest, job["amt"], job, X)

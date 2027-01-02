@@ -316,7 +316,7 @@ for seed in range(ILK, ILK + TUR):
         elif a < .25:
             start += 1
             S = {**S, "deneme": {**S["deneme"], "on": True, "start": start}}
-        elif a < .45 and not any(j["stage"] == "new" for j in st["xfer"]["jobs"]):
+        elif a < .45 and sum(j["stage"] == "new" for j in st["xfer"]["jobs"]) < 1 + seed % 3:  # üç tohumdan ikisinde aynı anda 2-3 gönderim
             ask(st, rnd.choice(["g2m", "g2tr", "g2k"]), amt=rnd.choice([2.0, 15.0, 90.0]), pct=rnd.choice([0, 25, 50, 100]))
         elif a < .5:
             st["xfer"]["cancel"] = [j["id"] for j in st["xfer"]["jobs"] if j["stage"] == "new"]
@@ -364,6 +364,8 @@ for seed in range(ILK, ILK + TUR):
             err = f"kayıt {R['eq']} borsa {X.eq()}"
         if any(j["stage"] == "new" for j in st["xfer"]["jobs"]):
             err = f"takılan iş {[j for j in st['xfer']['jobs'] if j['stage'] == 'new']}"
+        if R.get("give") and not m and R["give"]["amt"] <= T._fund_free(D):
+            err = f"dönecek para dönmedi {R['give']}"
         if not S["deneme"]["on"] and not X.pos and X.t > .05:
             err = f"kapalı masada para kaldı {X.t}"
     chk(not err, f"tohum {seed} adım {step}: {err}")
@@ -512,6 +514,95 @@ a = ask(st, "g2tr", amt=10.0)
 a["ts"] -= 360_000
 run(st, S, D, sec=40)
 chk(a["stage"] == "done", "eski saatli istek çalışır")
+
+# 15) 1.259.1 ikinci denetim: geri dönen para yoldayken ikinci gönderim de düşerse ikisinin parası da masaya döner
+for w in range(0, 24, 2):
+    st, S, D, X, R = desk("SOL", fund=50)
+    ids.clear()
+    _h = block(ids)
+    FAIL["v"] = "x"
+    a = ask(st, pct=100)
+    while a["stage"] == "new":
+        run(st, S, D, sec=2)
+    b = ask(st, "g2tr", amt=5.0)
+    ids.add(b["id"])
+    while "pull" not in b:
+        run(st, S, D, sec=2)
+    run(st, S, D, sec=w)
+    ids.clear()
+    run(st, S, D, sec=300)
+    FAIL["v"] = ""
+    transfer._held = _h
+    chk(b["stage"] == "failed" and near(X.f, 0) and near(R["funded"], 50, .05) and near((R.get("ext") or {}).get("amt", 0), 0), f"dönüş sürerken {w}. sn'de düşen ikinci gönderim: {X.f:.2f} Fon'da, bütçe {R['funded']}")
+# iki gönderimden biri gidip biri düşünce açık işlemin zarar payı (USDT) aynı kalır
+st, S, D, X, R = desk("SOL", fund=50)
+room = lambda: T._lim(R, T._W["cfg"]) - (R["funded"] - R["eq"])
+X.tick("SOL", 150 * .99)
+run(st, S, D, sec=10)
+r0 = room()
+a = ask(st, "g2tr", amt=15.0)
+run(st, S, D, sec=60)
+chk(a["stage"] == "done" and near(room(), r0, .03), f"gönderimden sonra zarar payı aynı {r0} {room()}")
+FAIL["v"] = "x"
+b = ask(st, "g2tr", amt=8.0)
+run(st, S, D, sec=120)
+FAIL["v"] = ""
+chk(b["stage"] == "failed" and near(X.f, 0) and near(room(), r0, .03), f"düşen ikinci gönderimden sonra da aynı {r0} {room()}")
+# boş masa: "Hepsi" düştü, para dönmeden masa kapatıldı: para bu masanın bekleyen parası olur, kayıtta asılı kalmaz
+st, S, D, X, R = desk(fund=50)
+FAIL["v"] = "x"
+a = ask(st, pct=100)
+while not R.get("give"):
+    run(st, S, D, sec=2)
+FAIL["v"] = ""
+chk(R["funded"] == 0, "Hepsi: masa boşaldı")
+if R["mv"]:
+    R["mv"] = None
+run(st, off(S), D, sec=60)
+chk(not R.get("give") and near(R["back"], 50), f"kapalı ve boş masada dönecek para bekleyene geçer {R.get('give')} {R['back']}")
+# öteki masaya dönecek para bu masanın gönderiminde kullanılmaz
+st, S, D, X, R = desk(fund=50)
+TH._W["R"] = {**TH.blank(), "start": 5, "give": {"amt": 20.0, "cut": 20.0, "rl": 0.0, "dx": 20.0, "key": [20.0, 5], "ts": CLOCK["t"]}}
+X.f += 20
+a = ask(st, "g2tr", amt=30.0)
+run(st, S, D, sec=40)
+TH._W["R"] = None
+chk(a["stage"] == "done" and near(a["pull"], 30) and near(X.f, 20), f"öteki masaya dönecek para korunur {a.get('pull')} {X.f}")
+# bekleyen gönderimin İşlem'deki parası da sayılır
+st, S, D, X, R = desk(fund=50)
+X.t += 20
+ids.clear()
+_h = block(ids)
+a = ask(st, "g2m", amt=20.0)
+a.pop("desk")
+ids.add(a["id"])
+b = ask(st, "g2tr", pct=100)
+run(st, S, D, sec=40)
+transfer._held = _h
+chk(b["stage"] == "done" and near(b["amt"], 50), f"bekleyen gönderimin İşlem'deki 20 USDT'si ikinciye gitmez {b['amt']}")
+
+# 16) gerçek iş döngüsü (_run_jobs): masadan alınan para Fon'da 15 dakikadan uzun beklemez, başlamış iş süreyle düşmez
+class Ex0:
+    ok = True
+    def __init__(s): s.back = []
+    def chain(s): return "a", .1, 1.0
+    def funding(s, c, total=False): return 0.0
+    def trading(s, c): return 0.0
+    def move(s, *a): s.back.append(a)
+
+
+_p, _a, _s = transfer._prepare, transfer._already, transfer._send
+transfer._already, transfer._send = lambda *a: False, lambda *a: SENT.append("x")
+transfer._prepare = lambda ex, side, amt, job, X, st: job.update(msg="bekliyor") or False
+now = CLOCK["t"]
+for d in ("g2tr", "g2k"):
+    for extra, age, want in (({}, 60, "new"), ({}, 901, "failed"), ({"locked": True}, 901, "failed"), ({"locked": True, "mv": {"t": {"f0": 0, "ok": True}}}, 901, "failed"),
+                             ({"mv": {"t": {"f0": 0, "ok": True}}}, 600, "new"), ({"desk": ""}, 901, "new"), ({"desk": "", "locked": True}, 90000, "new")):
+        SENT.clear()
+        q = {"id": "z", "dir": d, "amt": 5.0, "src": "bos", "desk": "k", "ts": int((now - age - 400) * 1000), "stage": "new", "msg": "", "pull": 5.0, "pull_ts": now - age, **extra}
+        transfer._run_jobs({"jobs": [q], "log": [], "day_sum": 0}, {"g": Ex0(), "tr": types.SimpleNamespace(ok=False)}, CFG, {}, N(), now)
+        chk(q["stage"] == want and not SENT, f"{d} {extra} {age} sn: {q['stage']} {q['msg']}")
+transfer._prepare, transfer._already, transfer._send = _p, _a, _s
 
 builtins.print(f"{ok} geçti" + (f", {len(bad)} KALDI" if bad else ""))
 sys.exit(1 if bad else 0)
