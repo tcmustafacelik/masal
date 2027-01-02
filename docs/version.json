@@ -1,11 +1,21 @@
 {
-  "version": "1.237.3",
+  "version": "1.238.0",
   "date": "2027-01-02",
   "notes": [
-    "Atılım masası: kapanan işlemlerin net sonucu, açık pozisyon K/Z'si, işlem sayısı ve kazanma oranı tek performans kartında ayrı gösterilir.",
-    "Sürüm numarası ve önbellek dosyaları birlikte güncellendi."
+    "Atılım, Hisse, Spot, Global ve Simya'da açık pozisyon/coin sınırı masa başına 1–50 arasında ayarlanabilir; mevcut pozisyonlar ayar değişince kapatılmaz.",
+    "Sinyal radarında karar süresi mm:ss biçiminde saniye saniye geri sayar.",
+    "Üst canlı saat, borsa veri zaman damgası yerine cihazın yerel saatini saniyede bir gösterir."
   ],
   "history": [
+    {
+      "version": "1.238.0",
+      "date": "2027-01-02",
+      "notes": [
+        "Atılım, Hisse, Spot, Global ve Simya'da açık pozisyon/coin sınırı masa başına 1–50 arasında ayarlanabilir; mevcut pozisyonlar ayar değişince kapatılmaz.",
+        "Sinyal radarında karar süresi mm:ss biçiminde saniye saniye geri sayar.",
+        "Üst canlı saat, borsa veri zaman damgası yerine cihazın yerel saatini saniyede bir gösterir."
+      ]
+    },
     {
       "version": "1.237.3",
       "date": "2027-01-02",
