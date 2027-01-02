@@ -1,9 +1,10 @@
 # Masal · Devir notu
 
-Son güncelleme: 02.01.2027 · sürüm 1.240.0. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
+Son güncelleme: 02.01.2027 · sürüm 1.241.0. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
 Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 
 ## İş günlüğü (en yeni üstte; her iş biter bitmez yazılır, son 20 kayıt kalır)
+- 02.01 11:xx · BİRLEŞTİRİLDİ · 1.241.0 (PR #43): Spot masası `paused` iken üst durum paneli, masa başlığı ve alım kapıları artık aynı `KAPALI` durumunu gösterir; Global'in ortak bekleme durumu ayrı kalır. Regresyon testi eklendi. PR #43 birleştirildi; merge commit `dbcbdae6220c296e56ba0e0d537cec0520035a4b`. Son PR CI `53270625395`: `check` ve `bot` başarılı. `docs/version.json` main'de 1.241.0 doğrulandı. Merge sonrası push denetimi `53270760794` kuyruğa alındı. Pages dağıtımı bu merge commit için henüz doğrulanmadı; Actions'ta Pages build/deployment çalışmasını kontrol et, ardından canlı URL'de sürümü doğrula. Emir, strateji, pozisyon, bütçe, kaldıraç ve risk motoru değişmedi.
 - 02.01 11:06 · YAYINDA · 1.240.0 (PR #42, Masal geliştirme oturumu): Ayarlar ekranında bölüm kapsamı açıklaması ve erişilebilir/yatay kaydırılabilir sekmeler; her masaya ayrı ajan ekibi kartları; sinyal radarı `Karara` etiketi ile geri sayımın ayrılması ve mobil hizalama/yazı düzeni düzeltmeleri. `src/` ve `docs/` eşlendi; `bot/report.py`, `docs/sw.js`, `docs/version.json` ve varlık sürüm sorguları 1.240.0 oldu. PR #42 birleştirildi; merge commit `061b728067670c21d48266d5305d380225a8af85`. PR başındaki CI: TypeScript/derleme kontrolü başarılı, Bot testleri başarılı. Aynı commit için Pages build/deployment `53269976801` başarılı. `docs/version.json` main'de 1.240.0 doğrulandı. Ayrı `Uygulama denetimi` workflow `53269977963` son kontrolde sürüyor; tamamlanınca sonucunu kontrol et. Strateji, emir, pozisyon ve risk motoru değiştirilmedi.
 - 01.01 15:19 · YAYINDA · 1.237.2 (masal Duet sohbeti): 1.237.0 / 1.237.1 oturumunun günlüğü okundu (14:24-15:16): kod hatası yok; ek listeden ilk OTOMATİK giriş görüldü (FARTCOIN, 14:45, 20x, stop ve hedef kuruldu), ETH kademelerle kârda kapandı. Bulunan sorun: her mum kapanışında birkaç coinin mumu OKX'in hız sınırına (429) takılıp 5-10 sn geç geliyordu; OKX TR ile Global aynı sınırı paylaşıyor. Düzeltme: bütün mum istekleri tek sırada, Spot aynı mumu iki kez istemez, Atılım ve Hisse öne geçer. Sahte ağda ölçüm: 2 sn'de en çok 58 istek yerine 29 (sınır 40), vadeli masalar 12,7 yerine 8,9 sn'de hazır. Alım satım kuralı değişmedi. Ayrıca günlükte OKX TR fiyat listesi iki kez 3-5 sn gecikti (15:02, 15:11; mum kapanışı dışında, kendiliğinden düzeldi). Test `tools/test_mum.py`.
 - 01.01 14:36 · YAYINDA · 1.237.1 (masal Duet sohbeti; Mustafa 14:24: öbür masalarda da hepsi elle açılabilsin): Spot masası duraklatılmışken Global'de elle alım reddediliyordu, artık alınır (Spot'ta zaten alınıyordu). Otomatik alım kuralı DEĞİŞMEDİ: Spot duraklatılmışken Global kendiliğinden almaz; ayırmak Mustafa'nın kararı. "Hepsini durdur" ve zarar sınırı elle alımı da keser. 1.237.0 canlıda 14:35'te yüklendi. Test `tools/test_emir.py`.
@@ -27,7 +28,7 @@ Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 - 31.12 15:40 · BİTTİ · 1.227.0 (Claude hesabı; Mustafa'nın 25 sn'lik Özet + Ofis + Atılım videosu): "Bugün saat saat" 0 işlem yazıyordu, artık Atılım ve Simya da sayılır (işlem kartı da), Hisse açılışı uzun not listesinde kaybolmaz. Atılım'da borsanın kapattığı işlemin sebebi net: zarar durdur / iz süren stop / hedefe ulaştı (yalnız yazı, bundan sonraki kapanışlar). Simya'nın durumu Özet, Ofis ve dikkat kartında aynı söz (para yetersiz). Kalan risk sınırı aşınca "sınır + kâr" yazar; "−0,00" kalktı; Son işlemler "işlem · kademe" ayrı sayar; Kaldıraç notu ölçümün 16 saatle yapıldığını, ayardaki süre farklıysa yazar; Hisse payı doluysa Ofis bunu söyler; İngilizcede UZUN kademe SHORT yazılıyordu. Emir, risk ve aktarım kuralı değişmedi. Gözlem: kademeli kâr canlı hesapta çalıştı (dört coinde 1. kademe; birinde 2. kademe ve ardından iz süren stopla kapanış), eski "henüz görülmedi" notları geçersiz. Test `tools/test_1227.py`
 
 ## Nerede kaldık
-- Canlı sürüm 1.240.0 (02.01.2027); aynı merge commit için GitHub Pages dağıtımı başarılı. Mustafa'nın kararı: hızlı al-kaç sürer, hiçbir masa kapatılmaz, masaları ve kuralı kendisi ekrandan yönetir; para kaybını kabul ediyor.
+- Depodaki sürüm 1.241.0 (02.01.2027), PR #43 main'e birleştirildi. 1.241.0 için Pages yayını henüz doğrulanmadı. Mustafa'nın kararı: hızlı al-kaç sürer, hiçbir masa kapatılmaz, masaları ve kuralı kendisi ekrandan yönetir; para kaybını kabul ediyor.
 - Al-kaç kuralı masa masa Ayarlar'dan değişir (kâr, zarar, süre, kırılım). 1.231.0'dan beri her masada tek kural var, Al-kaç'ın ayrı aç / kapa anahtarı ve dönülecek eski kural yok; masayı durdurmak masanın kendi düğmesiyle.
 - Simya: %12 kârda yarısı satılır, kalan zirveden %8 dönünce; ya da en çok 24 saatte (rest). Geçmişle ölçülemedi.
 - Ucuz giriş (kuyruk emri) varsayılan AÇIK ve doğrudan gerçek parada; planlanan 30 günlük parasız deneme yapılmadı. Yalnız Futures, Hisse, Atılım; Spot ve Global'de yok.
@@ -57,8 +58,8 @@ Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 - Alım satım, aktarım ve risk kodu değişmedi.
 
 ## Sıradaki iş
-0. `Uygulama denetimi` workflow `53269977963` tamamlanınca sonucu kontrol et; başarısızsa logları incele.
-1. v1.240.0 canlı Pages dağıtımı aynı commit için başarılı; uygulamayı açıp sürüm/arayüzü gerçek telefonda gözle kontrol et.
+0. Merge sonrası `Uygulama denetimi` workflow `53270760794` tamamlanınca sonucu kontrol et; başarısızsa logları incele.
+1. v1.241.0 için Pages build/deployment çalışmasını bekle; başarılı olunca canlı URL'de sürüm ve Spot durum görünümünü doğrula.
 2. Gerçek telefonda Kasalar'a bir kez bakılmalı (Tutar gir, geri alma, küçük bakiyeler).
 3. İlk oturumlarda ek listeden otomatik girişi günlükte izle: `ENGEL`, `Mum okunamadı`, `sinyal gecikti` satırları.
 4. İlk Atılım açılışından sonra kuyruk emrini doğrula (oturum günlüğü); Simya için uzun mum geçmişi yok.
