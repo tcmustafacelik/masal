@@ -492,7 +492,7 @@ function mmXfer(dir, end, keep = false) {
     const solFree = Math.max(0, (+R.sol || 0) - 0.02) * (+R.solpx || 0);
     const draw = () => {
         const cur = document.getElementById('mxAmt')?.value || '';
-        const gMax = Math.max(0, (+X.g_fund || 0) + Math.max(0, +X.g_tfree || 0) - 0.1), tMax = r && X.free_tl != null ? Math.max(0, +X.free_tl / r * 0.99) : null;
+        const gMax = Math.max(0, (+X.g_fund || 0) + Math.max(0, +X.g_tfree || 0) + kvPullAmt() - 0.1), tMax = r && X.free_tl != null ? Math.max(0, +X.free_tl / r * 0.99) : null;
         const mx = g2m ? (MMX.via === 'tr' ? tMax : MMX.via === 'k' ? null : gMax) : solFree;
         if (!setH(m, `<div class="xfs">
       ${g2m && MMX.via === 'k' ? mmKasaNote(X) : ''}
@@ -577,10 +577,11 @@ function mmXfer(dir, end, keep = false) {
             if (g2m && MMX.via === 'tr')
                 reqs.push({ id: id + 't', ts: now, dir: 'tr2g', amt, src: 'bos' });
             reqs.push({ id, ts: now, dir, amt: all || solall ? Math.max(1, Math.floor(solFree * 100) / 100) : amt, src: 'bos',
-                ...(g2m && MMX.via !== 'g' ? { wait: true, via: MMX.via } : {}), ...(all ? { all: true } : {}), ...(solall ? { solall: true } : {}), ...(!g2m && MMX.then ? { then: MMX.then } : {}) });
+                ...(g2m && MMX.via !== 'g' ? { wait: true, via: MMX.via } : {}), ...(g2m && MMX.via === 'g' && /^[kh]$/.test(kvPull()) ? { desk: kvPull() } : {}), ...(all ? { all: true } : {}), ...(solall ? { solall: true } : {}), ...(!g2m && MMX.then ? { then: MMX.then } : {}) });
             const ok = await cloudPatch((o) => { const l = o.xfer_req || []; if (!l.some(x => x.id === id))
                 o.xfer_req = [...l.filter(x => Date.now() - (x.ts || 0) < 3600000), ...reqs]; }, `Simya aktarımı: ${dir} ${all ? 'hepsi' : solall ? 'yalnız SOL' : amt + ' USDT'}`);
             if (ok) {
+                KV_PULL = '';
                 if (KV_KEY === key)
                     kvFormShut();
                 renderXfer();

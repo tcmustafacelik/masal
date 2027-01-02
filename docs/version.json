@@ -1,13 +1,21 @@
 {
-  "version": "1.258.0",
+  "version": "1.259.0",
   "date": "2027-01-02",
   "notes": [
-    "Ajan masası toparlandı: kartlar ortalı ve aynı boyda, kopan yazı ve yapışan düğme kalmadı; ayarlar küçük çark düğmesinde.",
-    "Ayarlar yenilendi: yedi sekme eşit ve kendi renginde, bütün satırlar aynı boyda, her konunun kendi simgesi var.",
-    "Emir günlüğünde artık Atılım, Hisse ve Simya işlemleri de görünür.",
-    "Kasalar'da OKX Global'in içi sadeleşti: tek toplam ve paranın nerede durduğu."
+    "Atılım ve Hisse: masayı kapatınca açık işlemler kapanmaz; kendi stop ve hedefiyle biter, boşalan para Fon'a döner.",
+    "Kasalar: OKX Global'den gönderirken Atılım ya da Hisse'nin boş parası da kullanılabilir; açık işlemlere dokunulmaz, gönderilemezse para masaya döner.",
+    "Kapalı masa tek düğmeyle yeniden açılır; süren işlemler kapanmaz."
   ],
   "history": [
+    {
+      "version": "1.259.0",
+      "date": "2027-01-02",
+      "notes": [
+        "Atılım ve Hisse: masayı kapatınca açık işlemler kapanmaz; kendi stop ve hedefiyle biter, boşalan para Fon'a döner.",
+        "Kasalar: OKX Global'den gönderirken Atılım ya da Hisse'nin boş parası da kullanılabilir; açık işlemlere dokunulmaz, gönderilemezse para masaya döner.",
+        "Kapalı masa tek düğmeyle yeniden açılır; süren işlemler kapanmaz."
+      ]
+    },
     {
       "version": "1.258.0",
       "date": "2027-01-02",
@@ -125,15 +133,6 @@
         "Güncelle düğmesi artık Service Worker'ın yeni sürümünü kurup etkinleşmesini bekler; eski/yeni önbellekleri gelişigüzel silmez.",
         "Yenileme URL'sine sürüm ve benzersiz önbellek kırıcı eklenir; yeni kontrolcü etkinleşince sayfa yeniden yüklenir.",
         "Atılım performans kartı ve Simya Bekçi regresyonları 1.244.0 sürümünden korunur. Gerçek emir, strateji, bakiye, kaldıraç, açık pozisyon ve risk korumaları değiştirilmedi."
-      ]
-    },
-    {
-      "version": "1.244.0",
-      "date": "2027-01-02",
-      "notes": [
-        "Atılım canlı paneline giriş kuralı performans kartı eklendi: kırılım, VWAP ve fonlama dönüşü için son 300 kapanıştan işlem sayısı, kazanma oranı, net sonuç ve işlem başı ortalama gösterilir.",
-        "Simya Bekçi regresyon kapsamı genişletildi: elle alımın likidite ve RugCheck tuzak kontrollerini atlamadığı; eksik/tehlikeli raporun ve çok yeni havuzun engellendiği doğrulanır.",
-        "Yalnız raporlama, arayüz ve çevrimdışı test kapsamı değişti. Gerçek emir, strateji eşikleri, bütçe, kaldıraç, açık pozisyon, stop/TP ve risk motoru değiştirilmedi."
       ]
     }
   ]

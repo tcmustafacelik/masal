@@ -312,11 +312,14 @@ for _ in range(100):
 chk(all(v == 96 for v in ages.values()) and not X.pos and R["trades"][-1]["reason"] == "24 saat doldu", f"24 saatte kapanır {ages}")
 chk(abs(R["eq"] - X.eq()) < .01 and st["denr"]["funded"] == 50 and abs(X.f - 30) < 1e-6, "zarar edince yeniden para çekilmez")
 
-# 5) kapatma: işlemler kapanır, kalan para Fon'a döner, sonra istek kalmaz; yeniden aç yeni çalışma
+# 5) kapatma (1.259.0): açık işlem kendi hedefiyle biter, kalan para Fon'a döner, sonra istek kalmaz; yeniden aç yeni çalışma
 nextbar()
 run(st, S, D, bar=bar(SOL=(1, 9)))
 chk("SOL" in X.pos, "yeniden girdi")
 off = {"deneme": {**S["deneme"], "on": False}}
+run(st, off, D, sec=60)
+chk("SOL" in X.pos, "kapatınca açık işlem durur")
+X.tick("SOL", X.algo["SOL"]["tp"] * 1.001)
 run(st, off, D, sec=120)
 chk(not X.pos and X.t < .011 and X.f > 75 and R["funded"] == 0 and T.FREE["v"] == 0 and not T.active(R), f"kapatınca para döner {X.t} {X.f} {R['funded']}")
 n = len(X.calls)

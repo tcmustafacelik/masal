@@ -202,13 +202,16 @@ chk(abs(X.algo["SOL"]["sl"] / (e * 1.03) - 1) < 1e-9 and abs(p["stop"] / (e * 1.
 git(st, S, D, X, .049)
 chk(X.algo["SOL"]["sl"] > e * 1.03, "iz süren stop onu geçince yine ilerler")
 
-# Al-kaç kapalıyken de çalışır; masa kapatılınca kalan kapanır
+# Al-kaç kapalıyken de çalışır; masa kapatılınca kalan kendi stopuyla biter (1.259.0)
 st, S, D, X, R = ac(ak=False)
 p = R["pos"]["SOL"]; E0["SOL"] = p["entry"]
 git(st, S, D, X, .0202)
 git(st, S, D, X, .036)
 chk(X.red == 2 and p["stop"] > p["entry"], "Al-kaç kapalı: kademe ve stop")
 S["deneme"]["on"] = False
+H.run(st, S, D, sec=30)
+chk("SOL" in X.pos, "kapatınca kalan pozisyon durur")
+X.tick("SOL", X.algo["SOL"]["sl"] * .9999)
 H.run(st, S, D, sec=90)
 chk(not X.pos and abs(X.f + X.t - 60 - R["trades"][-1].get("all", 0)) < .05, f"kapatınca bütün para döner {X.f} {X.t}")
 
@@ -365,6 +368,9 @@ for i in range(700):
     stops += sum(1 for c in X.pos if not (X.algo.get(c) or {}).get("sl"))
 R = T._W["R"]
 S["deneme"]["on"] = False
+H.run(st, S, D, sec=30)
+for c in list(X.pos):
+    X.tick(c, X.algo[c]["sl"] * (.9999 if X.pos[c]["n"] > 0 else 1.0001))
 H.run(st, S, D, sec=200)
 kd = sum(1 for t in R["trades"] if t.get("part"))
 chk(kd > 15 and stops == 0, f"yol anlamlı: {kd} kademe, stopsuz an {stops}")
