@@ -1,19 +1,19 @@
 {
-  "version": "1.239.0",
+  "version": "1.240.0",
   "date": "2027-01-02",
   "notes": [
-    "Ayarlar ekranında seçili masa ve ayar kapsamı daha anlaşılır hale getirildi; masa seçimi yatay, kolay okunur bir şeride dönüştürüldü.",
-    "Her masanın ajanları görev, anlık durum ve aktif/bekliyor bilgisiyle ayrı görsel kartlarda gösterilir.",
-    "Bu sürüm ayar ve ajan arayüzü düzenlemesidir; strateji, emir, pozisyon ve risk motoru değiştirilmedi."
+    "Sinyal radarı başlığındaki karar sayacı ayrı etiket ve zaman alanı olarak hizalandı; mobilde taşma ve bitişme önlendi.",
+    "Yazı ölçüleri, satır aralığı ve sayısal gösterim için daha tutarlı görünüm düzeltmeleri yapıldı.",
+    "Strateji, emir, pozisyon ve risk motorunda değişiklik yapılmadı."
   ],
   "history": [
     {
-      "version": "1.239.0",
+      "version": "1.240.0",
       "date": "2027-01-02",
       "notes": [
-        "Ayarlar ekranında seçili masa ve ayar kapsamı daha anlaşılır hale getirildi; masa seçimi yatay, kolay okunur bir şeride dönüştürüldü.",
-        "Her masanın ajanları görev, anlık durum ve aktif/bekliyor bilgisiyle ayrı görsel kartlarda gösterilir.",
-        "Bu sürüm ayar ve ajan arayüzü düzenlemesidir; strateji, emir, pozisyon ve risk motoru değiştirilmedi."
+        "Sinyal radarı başlığındaki karar sayacı ayrı etiket ve zaman alanı olarak hizalandı; mobilde taşma ve bitişme önlendi.",
+        "Yazı ölçüleri, satır aralığı ve sayısal gösterim için daha tutarlı görünüm düzeltmeleri yapıldı.",
+        "Strateji, emir, pozisyon ve risk motorunda değişiklik yapılmadı."
       ]
     },
     {
