@@ -1,11 +1,12 @@
 # Masal · Devir notu
 
-Son güncelleme: 02.01.2027 · sürüm 1.252.0 (PR #54 birleşti, CI ve Pages başarılı). İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
+Son güncelleme: 02.01.2027 · sürüm 1.253.0 (denetim bekleniyor). İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
 Depo https://github.com/tcmustafacelik/masal · Uygulama https://tcmustafacelik.github.io/masal/
 PR #54 → main 4b985c59d805642bcd0e2548a364f1dcc246e73e. PR 53282618058, main 53282747754, Pages 53282746641 başarılı. Canlı bot 1.252.0. Örnek verilerle kilit ve rapor testi geçti. Girişli mobil ekran doğrulanmadı. Sonraki işler: mükerrer ayarların ve eski ekranların tam incelemesi, genel tasarım ve performans kontrolü.
 Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 
 ## İş günlüğü (en yeni üstte; her iş biter bitmez yazılır, son 20 kayıt kalır)
+- 02.01 · 1.253.0 · Ayar bölümlerinde Türkçe arama, doğrudan açma ve iki sıralı mobil sekmeler. Emir, risk, kayıt ve pozisyon mantığı korunur. Girişli cihaz testi ve eski ekran incelemesi sırada.
 - 02.01 · 1.252.0 · Ajan Merkezi, Atılım son sinyal taraması ve kural sonuçları, Simya akış ve satış ayrımı, veri uyarısı ve masa ayar kısayolları. Son alım araması tekilleşti. Kurallar ve pozisyon korumaları aynı. Ajan bazında kâr ataması yok. Cihaz testi bekliyor.
 - 02.01 · 1.251.0 · Atılım sıralı mum işleme ile indirmeyi örtüştürür. Hisse toplu yolu korur. Simya trend yenilemesi ile Dex adaylarını birlikte alır. Sonuç sırası, istek limitleri, RugCheck, karar, emir, risk ve açık pozisyon korumaları korunur. tools/test_scan_overlap.py eklendi. 10 sentetik denemede aynı sonuç ve aynı istek sayısı. Canlı süreler şifreli, gerçek kazanç henüz ölçülmedi. Sırada eşdeğer taramaları karşılaştırmak var.
 - 02.01 · 1.250.0 · Atılım ve Simya → Süreler. bot/desk_time.py süreç başına son 30 örneği bellekte tutar. Sadece şifreli live_z içinde deskTime. Giriş, risk ve pozisyon kuralları korunur. Sırada yeterli örnekle darboğaz incelemesi ve telefonda kontrol var.

@@ -247,13 +247,68 @@ function field(a: any[]){return a[0]==='meme.min_liq'?liqPick():a[0]==='meme.min
 const setGrp=(g: string,h: string): string=>h?`<section><h2><span class="hb c-${SET_G[g][1]}">${ic(SET_G[g][0])}</span>${SET_G[g][2]}</h2><div class="sgrp">${h}</div></section>`:'';
 function quoteSec(): string{return accOpen('quote','İşlem paritesi','i-coins','amber',`Yeni alımlar ${draft.quote||'USDT'} ile`,secDirty(['quote']))+`<div class="card"><div class="tiles qtiles" data-g="quote">${QUOTES.map(([q,g,sub])=>`<button class="tile ${(draft.quote||'USDT')===q?'on':''}" data-t="${q}"><span class="ic"><b class="qg">${g}</b></span><span class="nm">${q}</span><span class="pc" style="color:var(--muted);font-weight:500">${sub}</span></button>`).join('')}</div>
    <div class="hint" style="margin:8px 2px 0">Yeni alımlar bu paritede yapılır; gereken para TL'den otomatik çevrilir. Eldeki coinler kendi paritesinde satılır. Bütün tutarlar TL karşılığıyla görünür.</div></div>`+ACC_END}
+function bindSettingFinder(root: HTMLElement) {
+    const input = root.querySelector<HTMLInputElement>('input[type="search"]'), results = root.querySelector('.settingHits');
+    if (!input || !results)
+        return;
+    const fold = (s) => s.toLocaleLowerCase('tr').replaceAll('ı', 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const items: [string, string, string, string][] = [];
+    for (const [tab, , name] of STABS) {
+        const add = (id, title, words = '') => items.push([tab, id, name + ' · ' + title, fold(name + ' ' + title + ' ' + words)]);
+        const d = AK_OF[tab];
+        if (tab === 'fut' || tab === 'viop')
+            add('budget', 'Bütçe, kaldıraç ve giriş', 'zarar sınırı vwap kırılım fonlama');
+        if (d)
+            add('rule:' + d, akDn(d) ? 'Çıkış kuralı' : 'Alım satım kuralı', Object.keys(AK_DEF[d]).map(key => AK_F[key]?.[0] || '').join(' '));
+        for (const sec of SECTIONS) {
+            if (sec.tab === tab)
+                add(secId(sec), sec.t, [...sec.f, ...(sec.sw || [])].map(x => x[1]).join(' ') + (tab === 'meme' ? ' solana' : ''));
+        }
+        if (tab === 'spot') {
+            add('quote', 'İşlem paritesi', 'TL USDT');
+            add('chk', 'Para denetimi');
+        }
+        if (tab === 'app')
+            add('ban_all', 'Kara liste', 'yasak coin');
+    }
+    input.oninput = () => {
+        const q = fold(input.value.trim());
+        results.replaceChildren();
+        results.hidden = !q;
+        if (!q)
+            return;
+        const words = q.split(/\s+/);
+        for (const [tab, id, label, index] of items) {
+            if (!words.every(w => index.includes(w)))
+                continue;
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = label;
+            button.onclick = () => {
+                STAB = tab;
+                if (id !== 'budget')
+                    OPEN.add(id);
+                renderForm();
+                navSave();
+                const target = id === 'budget' ? root.querySelector<HTMLElement>('[data-akdn]') : root.querySelector<HTMLElement>(`[data-acc="${id}"] .acch`);
+                if (target) {
+                    target.focus({ preventScroll: true });
+                    target.scrollIntoView({ block: 'center' });
+                }
+            };
+            results.append(button);
+        }
+        if (!results.childElementCount)
+            results.textContent = 'Eşleşen bölüm yok. Masa adını veya ayar adını dene.';
+    };
+}
 function renderForm(){
   delete draft._bad;if(!STABS.some(s=>s[0]===STAB))STAB='spot';
   if(!draft.target)draft.target={on:false,amount:20000,mode:'profit'};
   for(const id of ['linkSec','connSec']){const e=document.getElementById(id);if(e)e.hidden=STAB!=='app'}
   const cards=(g: string)=>SECTIONS.filter(s=>s.tab===STAB&&s.g===g).map(secCard).join('');
   const active=STABS.find(x=>x[0]===STAB)||STABS[0];
-  let h=`<div class="setIntro"><div><small>AYARLAR · SEÇİLİ ALAN</small><b>${active[2]}</b><span>${STAB==='app'?'Uygulama ve bütün masalar için ortak ayarlar':STAB==='kasa'?'Para kasaları ve aktarım tercihleri':active[2]+' masasının ayarları burada. Diğer masaların ayarları ayrı kalır.'}</span></div><em>${tabDirty(STAB)?'Kaydedilmemiş değişiklik':'Bu masaya özel'}</em></div><div class="stabs" role="tablist" aria-label="Ayar alanı">${STABS.map(([k,i,n])=>`<button type="button" role="tab" aria-selected="${STAB===k}" class="stb ${STAB===k?'on':''}" data-stab="${k}"><span class="ic">${ic(i)}</span><span class="nm">${n}</span>${tabDirty(k)?'<i class="dot"></i>':''}</button>`).join('')}</div>`;
+  let h=`<div class="setIntro"><div><small>AYARLAR</small><b>${active[2]}</b><span>${STAB==='app'?'Uygulama ve bütün masalar için ortak ayarlar':STAB==='kasa'?'Para kasaları ve aktarım tercihleri':active[2]+' masasının işlem ve risk ayarları'}</span></div><em>${tabDirty(STAB)?'Kaydedilmemiş değişiklik':STAB === 'app' ? 'Ortak' : STAB === 'kasa' ? 'Kasalar' : 'Bu masaya özel'}</em></div><div class="settingFinder"><input type="search" aria-label="Ayar bölümü ara" placeholder="Ayar ara · kaldıraç, zarar, Bekçi…" autocomplete="off"><div class="settingHits" hidden></div></div><div class="stabs" role="tablist" aria-label="Ayar alanı">${STABS.map(([k,i,n])=>`<button type="button" role="tab" aria-selected="${STAB===k}" class="stb ${STAB===k?'on':''}" data-stab="${k}"><span class="ic">${ic(i)}</span><span class="nm">${n}</span>${tabDirty(k)?'<i class="dot"></i>':''}</button>`).join('')}</div>`;
   h+=STAB==='fut'?dnSec('k'):STAB==='viop'?dnSec('h'):'';
   h+=setGrp('kural',ruleSec());
   h+=setGrp('para',cards('para')+(STAB==='spot'?quoteSec():''));
@@ -263,6 +318,7 @@ function renderForm(){
     +setGrp('kayit',`<button class="btn" type="button" id="openKural" style="width:100%">${ic('i-rules')}Kural geçmişi ve yedekler</button>`)
     +`<section class="clr"><button class="btn xsync" type="button" id="clrOld">${ic('i-trash')}Eski kayıtları temizle</button><p class="hint">Canlı akış, aktarım geçmişi, masa günlükleri ve bildirimler silinir; işlem geçmişi ve kâr/zarar hesabı korunur.</p></section>`;
   const f=document.getElementById('setForm');f.innerHTML=h;
+    bindSettingFinder(f);
   const on=(id: string,fn: ()=>void)=>{const e=document.getElementById(id);if(e)e.onclick=fn};
   f.querySelectorAll<HTMLElement>('[data-stab]').forEach(b=>b.onclick=()=>{STAB=b.dataset.stab;renderForm();window.scrollTo(0,0);navSave()});
   on('openKural',()=>{if(!document.getElementById('savebar').hidden){toast('Önce değişikliği kaydet ya da geri al');return}showSettings(false);showKural(true)});
