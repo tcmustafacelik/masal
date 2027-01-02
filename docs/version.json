@@ -1,12 +1,21 @@
 {
-  "version": "1.246.0",
+  "version": "1.247.0",
   "date": "2027-01-02",
   "notes": [
-    "Ajan masası baştan düzenlendi: Atılım ve Simya öncelikli, diğer masalar ayrı bölümde gösterilir.",
-    "Masa kartları sadeleştirildi; ajanların adı ve gerçek anlık durumu tek satırda, masa durumu ve kapalı kapılar üst bölümde görünür.",
-    "Günlük ve bot notları korunur; yalnız arayüz, sıralama ve hareket düzeni değişti. Emir, strateji, bütçe, kaldıraç, açık pozisyon ve risk motoru değiştirilmedi."
+    "Kaldıraç seçici yeniden tasarlandı: otomatik mod ayrı vurgulu kart, manuel kaldıraçlar risk kademesine göre dengeli renklerle gösterilir.",
+    "Seçili kaldıraç için yumuşak geçiş ve kısa giriş animasyonu eklendi; hareket azaltma tercihi desteklenir.",
+    "Yalnızca arayüz değişti. Kaldıraç değerleri, otomatik seçim, bütçe kontrolü, onay akışı, stop hesabı ve açık pozisyon davranışı değiştirilmedi."
   ],
   "history": [
+    {
+      "version": "1.247.0",
+      "date": "2027-01-02",
+      "notes": [
+        "Kaldıraç seçici yeniden tasarlandı: otomatik mod ayrı vurgulu kart, manuel kaldıraçlar risk kademesine göre dengeli renklerle gösterilir.",
+        "Seçili kaldıraç için yumuşak geçiş ve kısa giriş animasyonu eklendi; hareket azaltma tercihi desteklenir.",
+        "Yalnızca arayüz değişti. Kaldıraç değerleri, otomatik seçim, bütçe kontrolü, onay akışı, stop hesabı ve açık pozisyon davranışı değiştirilmedi."
+      ]
+    },
     {
       "version": "1.246.0",
       "date": "2027-01-02",
