@@ -20,7 +20,7 @@ Kişisel otomasyon ve işlem sistemi. Web paneli GitHub Pages üzerinden, bot mo
 
 - TypeScript denetimi: `npm run check`
 - Web çıktısını üretme: `npm run build` (`src/` → `docs/app.js`)
-- Bot testleri: `python -m unittest discover -s tools -p 'test_*.py'`
+- Bot regresyon testleri (CI ile aynı): `for t in tools/test_*.py; do python3 "$t" || exit 1; done`
 
 **Derleme çıktısı olan `docs/app.js` elle düzenlenmez.** Değişiklikler `src/` içinde yapılır ve derlenir. `docs/ayarlar.json` ile `docs/bag/` uygulama/bot tarafından kullanılan çalışma verileridir; elle temizlenmez.
 
