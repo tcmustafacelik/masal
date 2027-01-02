@@ -22,7 +22,9 @@ function dnSt(k = DNX) {
     if (r?.dead && s.on)
         return dnBusy(r) ? ['KAPANIYOR', 'run'] : ['DURDU', 'hold'];
     if (!s.on)
-        return dnBusy(r) ? ['KAPANIYOR', 'run'] : ['KAPALI', 'off'];
+        return dnBusy(r) ? [(r.positions || []).length ? 'BİTİYOR' : 'KAPANIYOR', 'run'] : ['KAPALI', 'off'];
+    if (r?.on && r.gone)
+        return ['MASA BOŞ', 'hold'];
     if (r?.on && +r.funded > 0)
         return ['ÇALIŞIYOR', 'ok'];
     return r?.on && r.wait === 'nofund' ? ['PARA BEKLİYOR', 'hold'] : ['BAŞLIYOR', 'run'];
@@ -374,11 +376,11 @@ async function dnLevSet(v, go) {
 }
 function dnTopH(ed) {
     const s = dnSet(), r = dnR(), [t, c] = dnSt(), b = dnBusy(r), hold = typeof stopAll === 'function' && stopAll() ? 'Hepsini durdurdun: bu masa da yeni işlem açmaz.' : S?.port?.hold ? (S.port.alkac ? 'Açık işlem sınırı doldu: bu masa da yeni işlem açmaz. Açık işlemler kurallarıyla sürer.' : 'Portföy freni devrede: bu masa da yeni işlem açmaz. Açık işlemler kurallarıyla sürer.') : '';
-    const funded = +r?.funded || 0, eq = b ? +r.equity || 0 : 0, pnl = b ? deskNet(DN_M[DNX].net) || +r.pnl || 0 : 0, lim = Math.min(funded * s.stop_pct / 100, funded * 0.95), left = Math.max(0, lim + (+r?.pnl || 0));
+    const funded = +r?.funded || 0, eq = b ? +r.equity || 0 : 0, pnl = b ? deskNet(DN_M[DNX].net) || +r.pnl || 0 : 0, lim = +r?.lim > 0 ? +r.lim : Math.min(funded * s.stop_pct / 100, funded * 0.95), left = Math.max(0, lim + (+r?.pnl || 0));
     const hero = typeof deskHero === 'function' ? deskHero('Masa', eq, `<span class="nw1">bütçe ${U(funded, 2)}</span>${b && funded > 0 ? ` · <span class="nw1">bu açılışta ${sgnU(+r?.pnl || 0)}</span>` : ''}`, pnl, funded, left, lim, [['Pozisyon', String((r?.positions || []).length)], ['İşlem', String(+r?.closed || 0)], ['Kazanma', r?.win_rate == null ? '—' : '%' + r.win_rate], ['Kaldıraç', s.lev_auto ? 'Oto' : s.lev + 'x']], 'toplam') : '';
     let h = `<h2 class="mh">${ic(DNX === 'h' ? 'i-trend' : 'i-flag')}${DN_M[DNX].nm}<span class="hsum"><em class="rbadge">GERÇEK</em>OKX Global</span><em class="kst s-${c}"><i></i>${t}</em></h2><div class="card mdesk lvh">${hero}`;
     if (b && s.on && !r?.dead && +r.funded > 0 && +r.funded < (+s.budget || 0) - 0.5)
-        h += `<p class="mnote">${ic('i-info')}Bütçenin ${U(+r.funded, 2)} kadarı geldi; masa bu tutarla çalışıyor. Artırmak için kapatıp yeniden aç.</p>`;
+        h += `<p class="mnote">${ic('i-info')}Masa ${U(+r.funded, 2)} ile çalışıyor; ayardaki bütçe ${U(+s.budget, 2)}. Tamamlamak için kapatıp yeniden aç.</p>`;
     if (r?.dead)
         h += `<p class="mnote" data-al="1">${ic('i-stop')}Durdu: ${escH(r.dead)}. Kalan para Global Fon hesabına döner. Yeniden açmak senin elinde.</p>`;
     else if (t === 'PARA BEKLİYOR')
@@ -386,13 +388,20 @@ function dnTopH(ed) {
     else if (t === 'BAŞLIYOR')
         h += `<p class="mnote">${ic('i-clock')}Bot bütçeyi alıyor; birkaç saniye sürer.</p>`;
     else if (t === 'KAPANIYOR')
-        h += `<p class="mnote">${ic('i-clock')}İşlemler kapanıyor, kalan para Global Fon hesabına dönüyor.</p>`;
+        h += `<p class="mnote">${ic('i-clock')}Kalan para Global Fon hesabına dönüyor.</p>`;
+    else if (t === 'BİTİYOR')
+        h += `<p class="mnote">${ic('i-clock')}Masa kapalı, yeni işlem açmaz. Açık işlemler kendi stop ve hedefiyle biter, boşalan para Global Fon hesabına döner.</p>`;
+    else if (t === 'MASA BOŞ')
+        h += `<p class="mnote" data-al="1">${ic('i-wallet')}Masanın parasını Kasalar'dan gönderdin. Yeniden açınca bütçe Global Fon hesabından dolar.</p>`;
     if (r?.err && (b || s.on))
         h += `<p class="mnote" data-al="1">${ic('i-info')}${escH(typeof trErr === 'function' ? trErr(String(r.err)) : r.err)}</p>`;
     if (hold && s.on)
         h += `<p class="mnote" data-al="1">${ic('i-shield')}${hold}</p>`;
-    if (s.on && !r?.dead)
-        h += `<button type="button" class="btn dnoff${DN_ARM ? ' kwarn' : ''}" data-dn="close"${DN_BUSY ? ' disabled' : ''}>${ic('i-power')}${DN_ARM ? 'Emin misin? Tekrar dokun' : 'Kapat ve parayı geri al'}</button>`;
+    const np = (r?.positions || []).length;
+    if (t === 'BİTİYOR' || t === 'MASA BOŞ')
+        h += `<button type="button" class="btn dnoff${DN_ARM ? ' kwarn' : ''}" data-dn="reopen"${DN_BUSY ? ' disabled' : ''}>${ic('i-power')}${DN_ARM ? `Bütçe ${U(+s.budget || 0, 2)}: tekrar dokun` : 'Yeniden aç'}</button>`;
+    if (s.on && !r?.dead && t !== 'MASA BOŞ')
+        h += `<button type="button" class="btn dnoff" data-dn="close"${DN_BUSY ? ' disabled' : ''}>${ic('i-power')}${np ? 'Kapat: yeni işlem açmasın' : 'Kapat ve parayı geri al'}</button>${np ? `<p class="mnote">${ic('i-info')}Kapatınca ${np} açık işlem kapanmaz; kendi stop ve hedefiyle biter.</p>` : ''}`;
     return h + '</div>' + (typeof jobCard === 'function' ? jobCard(DN_M[DNX].set) : '') + dnCardH() + (s.on && !r?.dead ? dnRadH() : '');
 }
 const dnGetH = () => `<button type="button" class="btn dnget" data-dn="get">${ic('i-out')}Simya'dan getir: Kasalar'ı aç</button>`;
@@ -663,14 +672,7 @@ async function dnSave(open) {
 async function dnClose() {
     if (DN_BUSY)
         return;
-    if ((dnR()?.positions || []).length && !DN_ARM) {
-        DN_ARM = 1;
-        setTimeout(() => { DN_ARM = 0; if (DN_ON)
-            dnDraw(); }, 5000);
-        dnDraw();
-        return;
-    }
-    const me = DN_M[DNX];
+    const me = DN_M[DNX], n = (dnR()?.positions || []).length;
     DN_ARM = 0;
     DN_BUSY = true;
     dnDraw();
@@ -678,7 +680,34 @@ async function dnClose() {
     DN_BUSY = false;
     if (ok)
         DN_D = null;
-    toast(ok ? 'Masa kapanıyor; kalan para Global Fon hesabına dönecek' : 'Kapatılamadı, tekrar dene', ok ? '' : patchWhy());
+    toast(ok ? n ? 'Masa kapatıldı; açık işlemler kendi stop ve hedefiyle bitecek' : 'Masa kapanıyor; kalan para Global Fon hesabına dönecek' : 'Kapatılamadı, tekrar dene', ok ? '' : patchWhy());
+    dnDraw();
+    if (S)
+        render();
+}
+async function dnReopen() {
+    const me = DN_M[DNX], s = dnSet();
+    if (DN_BUSY)
+        return;
+    if (!(+s.budget >= dnMin(s.lev_auto ? 3 : s.lev))) {
+        toast(`Bütçe en az ${dnMin(s.lev_auto ? 3 : s.lev)} USDT olmalı`);
+        return;
+    }
+    if (!DN_ARM) {
+        DN_ARM = 1;
+        setTimeout(() => { DN_ARM = 0; if (DN_ON)
+            dnDraw(); }, 5000);
+        dnDraw();
+        return;
+    }
+    DN_ARM = 0;
+    DN_BUSY = true;
+    dnDraw();
+    const ok = await cloudPatch(o => { o[me.set] = { ...DN_DEF, ...(o[me.set] || {}), on: true, start: Date.now() }; }, me.nm + ' masası');
+    DN_BUSY = false;
+    if (ok)
+        DN_D = null;
+    toast(ok ? 'Masa açıldı; bot birkaç saniyede başlar' : 'Kaydedilemedi, tekrar dene', ok ? '' : patchWhy());
     dnDraw();
     if (S)
         render();
@@ -700,6 +729,8 @@ function dnBind() {
         }
         else if (dn === 'close')
             dnClose();
+        else if (dn === 'reopen')
+            dnReopen();
         else if (dn === 'vwap')
             dnVwap();
         else if (dn === 'get') {

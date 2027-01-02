@@ -575,6 +575,50 @@ def g_free_msg(fund, trade):
             "açık pozisyon teminatı ve Global spot'un parası kullanılmaz")
 
 
+DESKN = {"k": "Atılım", "h": "Hisse"}
+DESK_WAIT = 300  # sn: masa bu sürede boş parasını çıkaramazsa (işlem kapanıyor, emir sürüyor) gönderim düşer; hiçbir para oynamaz
+
+
+def _held(j):
+    """Bu turda iş parçacığına verilmeyecek iş: yeni açıldı ya da masanın parası henüz Fon'a çıkmadı."""
+    return bool(j.get("hold") or j.get("desk") and j["stage"] == "new" and "pull" not in j)
+
+
+def _desk_step(X, cfg, N, now):
+    """Masanın boş parasından gönderim: masa payını Fon'a çıkarana kadar iş bekler (hold: iş parçacığına verilmez). Sonra tutarı belli,
+    olağan bir Global çıkışıdır. Hiçbir şey harcamadan düşerse masadan alınan pay masaya geri döner."""
+    from . import atilim
+    for j in X["jobs"]:
+        m = atilim.PULL.get(j.get("desk"))
+        if not m:
+            continue
+        if j["stage"] == "failed" and j.get("pull") and j.get("gb") is None:
+            spent = j.get("bought") or j.get("ordId") or j.get("txId") or j.get("net_ts") or any(x[1] in ("sent", "arriving") for x in j.get("steps") or [])
+            j["gb"] = False if spent else m.pull_back(j["id"])
+        if j["stage"] != "new" or "pull" in j:
+            continue
+        j["hold"] = 1
+        cap = round(float(cfg["daily_max"]) - float(X.get("day_sum", 0)), 2)
+        r = {"no": "günlük sınır doldu; yarın yeniden gönder"} if cap < 1 or not pct_of(j) and j["amt"] > cap else m.pull({"id": j["id"], "dir": j["dir"], "amt": j["amt"], "pct": pct_of(j), "cap": cap})
+        if r is None:
+            if now * 1000 - float(j["ts"]) < DESK_WAIT * 1000 or not m.pull_stop(j["id"], "masa meşgul"):
+                continue
+            r = {"no": f"{DESKN[j['desk']]} masasında işlem sürdüğü için boş parası alınamadı; biraz sonra yeniden dene"}
+        if r.get("no"):
+            j.update(stage="failed", msg=f"{r['no']} · masaya ve açık işlemlere dokunulmadı")
+            _note(X, f"HATA Aktarım yapılamadı: {j['msg']}")
+            N.add("alerts", "Aktarım yapılamadı", j["msg"], 4, ["warning"])
+            continue
+        j["pull"] = r["amt"]
+        if r.get("tot"):
+            j.update(amt=r["tot"], msg="sırada")
+            if pct_of(j):
+                j["pct_ok"] = 1
+        if r["amt"]:
+            _note(X, f"{DESKN[j['desk']]} masasının boş parasından {r['amt']:.2f} USDT Global fon hesabına geçti; bütçesi o kadar düştü")
+        # hold bu turda kalır: tutar kayda yazıldıktan sonra gönderilir
+
+
 def _fkey(S):
     lv = (S or {}).get("lev") or {}
     return [lv.get("real_budget"), lv.get("add_fold")]
@@ -1320,10 +1364,10 @@ def _run_jobs(X, C, cfg, state, N, now):
                             continue
                 need = job["amt"] + (ex.chain()[1] if dest is None else 0)
                 if not _prepare(ex, src, need, job, X, state):
-                    if pct and src == "g" and not job.get("mv") and not job.get("locked"):
+                    if pct and src == "g" and not job.get("mv") and not job.get("locked") and not job.get("pull"):
                         job.pop("pct_ok", None)  # boş tutar arada azaldı (para taşınmadı): %'li tutar canlı bakiyeden yeniden hesaplanır
-                    if now * 1000 - job["ts"] > (7 if job.get("locked") else 1) * 86400_000:
-                        raise RuntimeError(job["msg"])
+                    if now * 1000 - job["ts"] > (7 * 86400_000 if job.get("locked") else 900_000 if job.get("desk") else 86400_000):
+                        raise RuntimeError(job["msg"])  # masadan gönderimde para Fon'da bekletilmez: 15 dk'da gidemezse masaya döner
                     continue
                 _send(ex, src, addr, dest, job["amt"], job, X)
             else:
@@ -1753,7 +1797,7 @@ def reserve(state):
         if fail:
             j = max(fail, key=lambda q: float(q.get("ts") or 0))  # yalnız sonuncusu: aynı para yeniden denenmiş olabilir
             if not any(float(q.get("ts") or 0) > float(j.get("ts") or 0) for q in jobs):
-                out.append((float(j.get("ts") or 0), max(0.0, float(j.get("amt") or 0)), False))
+                out.append((float(j.get("ts") or 0), max(0.0, float(j.get("amt") or 0) - (float(j.get("pull") or 0) if j.get("gb") else 0.0)), False))  # masadan alınan kısım masaya döner
         WAY[:] = out
     except (TypeError, ValueError, AttributeError):
         pass  # okunamadıysa son bilinen değer kalır (ayrılan para serbest bırakılmaz)
@@ -2026,6 +2070,10 @@ def step(state, S, N):
                 job["rel"] = 1  # Global "Hepsi": Global spot bütçesi düştü, boş nakdini Fon'a bırakması beklenir (60 sn)
             if r["dir"] == "m2g":
                 job["solall"] = True  # Simya'dan yüzde: boştaki SOL'un yüzdesi; tokenlere dokunulmaz
+        if r.get("desk") in ("k", "h") and r["dir"] in ("g2m", "g2tr", "g2k") and not r.get("wait"):
+            # Atılım / Hisse'nin boş parasından: önce masa payını Fon'a çıkarır (_desk_step), iş ondan sonra olağan yoldan yürür
+            job.update(desk=r["desk"], src="bos", msg=f"{DESKN[r['desk']]} masasının boş parası alınıyor")
+            job.pop("rel", None)
         if r["dir"] == "tr2g" and r.get("next"):
             job["next"] = str(r["next"])[:40]  # TR → Global → Simya: Global'e gelince Simya adımı aynı tutarla
         if r["dir"] == "tr2g" and r.get("then") == "k":
@@ -2058,9 +2106,16 @@ def step(state, S, N):
     busy = bool(_th and _th.is_alive())  # iş parçacığı gönderim yaparken iptal edilmez (sonraki turda yeniden bakılır)
     if not busy:
         _merge_jobs(X, N)  # biten işin sonucu önce işlenir (gönderilmiş iş iptal sanılmasın)
+    from . import atilim
     for rid in ([] if busy else (S.get("xfer_cancel") or [])):
         job = next((j for j in X["jobs"] if j["id"] == str(rid) and j["stage"] == "new"), None)
         if not job:
+            continue
+        if job.get("desk") and "pull" not in job:
+            if not atilim.PULL[job["desk"]].pull_stop(job["id"], "iptal edildi"):
+                continue  # masanın parası yolda: önce Fon'a ulaşır, iptal sonraki turda işlenir
+            job.update(stage="failed", msg="iptal edildi; para masada kaldı")
+            _note(X, f"İptal: {NAMES['g']} → {job['msg']}")
             continue
         if job["dir"] not in ROUTES:
             if job.get("ordId") or job.get("clOrd") or job.get("mv"):
@@ -2105,6 +2160,10 @@ def step(state, S, N):
     _merge_jobs(X, N)
     _fcut_step(X, S)
     try:
+        _desk_step(X, cfg, N, now)
+    except Exception as e:
+        print("Masadan gönderim hatası:", e)
+    try:
         _split_step(X, state, cfg, C, N, now, alive, S)
     except Exception as e:
         print("Otomatik bölüştürme hatası:", e)
@@ -2116,11 +2175,11 @@ def step(state, S, N):
     _bot_withdrawn(X, state)
     # 1.178.0: süren aktarım 5 sn'de bir ilerletilir (eskiden 15 sn); istekler uç başına sıradan geçer (_pace), borsa sınırının altında
     ilk = not cevir.S["clean"] and now - cevir.S["try"] >= 30  # iş yokken de: önceki oturumdan duran çevirme emri aranır
-    if now - X.get("tick", 0) >= JOB_TICK and not alive and (ilk or any(j["stage"] not in ("done", "failed") and not j.get("hold") for j in X["jobs"])):
+    if now - X.get("tick", 0) >= JOB_TICK and not alive and (ilk or any(j["stage"] not in ("done", "failed") and not _held(j) for j in X["jobs"])):
         X["tick"] = cevir.S["try"] = now
         cevir.S["stop"] = False
         snap = copy.deepcopy(X)
-        snap["jobs"] = [j for j in snap["jobs"] if not j.get("hold")]  # bu turda açılan iş kayıt yazılmadan işlenmez
+        snap["jobs"] = [j for j in snap["jobs"] if not _held(j)]  # bu turda açılan iş kayıt yazılmadan işlenmez
         _JOBS["base"] = {k: snap.get(k, 0) for k in ("day_sum", "g_base", "fcut_d")}
         _JOBS["ids"] = {j["id"] for j in snap["jobs"]}
         _JOBS["t"] = threading.Thread(target=_jobs_thread, args=(snap, C, cfg, state, now), daemon=True)
@@ -2238,7 +2297,7 @@ def public(state, S=None):
         return None
     cfg = {**DEFAULT, **((S or {}).get("xfer") or {})}
     cfg["daily_max"] = min(float(cfg.get("daily_max") or HARD_DAILY_MAX), HARD_DAILY_MAX)
-    return {"jobs": [{k: j.get(k) for k in ("id", "dir", "amt", "src", "ts", "stage", "msg", "got", "tl", "steps", "txId", "chain", "fee")}
+    return {"jobs": [{k: j.get(k) for k in ("id", "dir", "amt", "src", "desk", "ts", "stage", "msg", "got", "tl", "steps", "txId", "chain", "fee")}
                      for j in X["jobs"]][::-1][:10],
             "log": X.get("log", [])[:20], "free_tl": X.get("free_tl"), "g_val": X.get("g_val"), "g_fund": X.get("g_fund"), "g_res": X.get("g_res"), "g_trade": X.get("g_trade"), "g_fund_all": X.get("g_fund_all"), "kasa": X.get("kasa"),
             "tr_total": X.get("tr_total"), "usdtry": X.get("usdtry"), "g_uid": X.get("g_uid"), "tr_uid": X.get("tr_uid"), "g_base": X.get("g_base", 0),

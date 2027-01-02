@@ -2,6 +2,7 @@
 from . import deneme, deneme_h
 
 DESKS = (deneme, deneme_h)
+PULL = {"k": deneme, "h": deneme_h}  # Kasalar'dan boş parası gönderilebilen masalar (transfer.step, iş["desk"])
 
 
 def free():

@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.258.0';
+const APP_VERSION = '1.259.0';
 let S = null, sel = 'live';
 function localStore(k, v) { try {
     if (v === undefined)
@@ -1705,7 +1705,23 @@ function xEnd(k) { const e = XEND[k]; return `<span class="xe ${e[2]}">${ic(e[1]
 const KVS = ['tr', 'g', 'm', 'k'];
 const KVN = { tr: 'OKX TR', g: 'OKX Global', m: 'Simya', k: 'KASA' };
 const KVI = { tr: 'i-bank', g: 'i-globe', m: 'i-bolt', k: 'i-vault' };
-let KV_FROM = 'g', KV_TO = 'm', KV_BUSY = '', KV_DESK = false;
+let KV_FROM = 'g', KV_TO = 'm', KV_BUSY = '', KV_DESK = false, KV_PULL = '';
+const KV_SRC = { k: ['Atılım', 'i-flag', 'gold'], h: ['Hisse', 'i-trend', 'plum'], g: ['Global spot', 'i-globe', 'teal'] };
+const kvIdle = (q) => { if (q === 'g')
+    return gsIdle(); const k = q, v = dnSet(k).on === true ? +dnR(k)?.free || 0 : 0; return v > 0 ? Math.floor(v * 100) / 100 : 0; };
+const kvPull = () => KV_FROM === 'g' && KV_PULL && kvIdle(KV_PULL) >= 1 && !(KV_PULL === 'g' && KV_MODE === 't' && KV_TO === 'm') ? KV_PULL : '';
+const kvPullAmt = () => kvPull() ? kvIdle(kvPull()) : 0;
+function kvSrcH() {
+    if (KV_FROM !== 'g')
+        return '';
+    const L = Object.keys(KV_SRC).filter(q => kvIdle(q) >= 1 && !(q === 'g' && KV_MODE === 't' && KV_TO === 'm')), p = kvPull();
+    if (!L.length)
+        return '';
+    const d = p === 'k' || p === 'h' ? dnR(p) : null, s = d ? dnSet(p) : null, left = d ? Math.max(0, (+d.equity || 0) - kvIdle(p)) : 0, mn = s ? dnMin(s.lev_auto ? 3 : s.lev) : 0, n = (d?.positions || []).length;
+    return `<div class="kvlb">Boştaki yetmezse hangi masadan?</div><div class="kvsrc n${L.length + 1}"><button type="button" data-kvs="" class="c-none${p ? '' : ' on'}">${ic('i-lock')}<b>Hiçbiri</b><small>yalnız boştaki</small></button>${L.map(q => `<button type="button" data-kvs="${q}" class="c-${KV_SRC[q][2]}${p === q ? ' on' : ''}">${ic(KV_SRC[q][1])}<b>${KV_SRC[q][0]}</b><small>${U(kvIdle(q), 2)}</small></button>`).join('')}</div>
+    ${d ? `<p class="kvnote">${ic('i-info')}<span><span>${KV_SRC[p][0]}'${p === 'k' ? 'ın' : 'nin'} yalnız işlemde olmayan parası gider, bütçesi o kadar düşer.</span>${n ? ' <span>Açık işlemler, stop ve hedefler aynı kalır.</span>' : ''} ${left < mn ? `<span>Hepsini gönderirsen masada</span> ${U(left, 2)} <span>kalır; bununla yeni işlem açamayabilir. Doldurmak için masayı kapatıp yeniden aç.</span>` : `<span>Hepsini gönderirsen masada</span> ${U(left, 2)} <span>kalır.</span>`}</span></p>`
+        : p === 'g' ? `<p class="kvnote">${ic('i-info')}<span>Global spot'un boş nakdi gider, bütçesi o kadar düşer; coinlere dokunulmaz.</span></p>` : ''}`;
+}
 let KV_MODE = 'q', KV_KEY = '', KV_GS = false;
 const kvBusy = (m) => { const a = document.activeElement; return !!(a && a.tagName === 'INPUT' && m.contains(a)) || m.querySelector('.xgo')?.disabled === true; };
 const kvForm = () => document.getElementById('kvForm');
@@ -1841,7 +1857,7 @@ function kvEst(f, t, pct) {
     const X = S?.xfer || {}, d = kvData()[f];
     if (d.free == null)
         return null;
-    let v = d.free + (f === 'g' && (pct === 100 || KV_DESK) ? gsIdle() : 0) + (f === 'tr' && KV_DESK ? spotIdleUsd() : 0);
+    let v = d.free + (f === 'g' ? kvPull() ? kvPullAmt() : pct === 100 ? gsIdle() : 0 : 0) + (f === 'tr' && KV_DESK ? spotIdleUsd() : 0);
     v = v * pct / 100;
     if (t === 'k' && f !== 'k')
         v -= kvKeep();
@@ -1883,8 +1899,8 @@ async function kvSend(pct) {
         toast('Önce Ayarlar\'dan GitHub bağlantısını kur');
         return;
     }
-    const id = 'kv' + Date.now().toString(36), ts = Date.now(), amt = Math.max(1, est), reqs = [], useDesk = KV_DESK && (f === 'tr' || f === 'g'), rel = f === 'g' && gsIdle() >= 1 && pct === 100 && !useDesk;
-    const b = { ts, amt, src: useDesk ? 'bot' : 'bos', pct };
+    const id = 'kv' + Date.now().toString(36), ts = Date.now(), amt = Math.max(1, est), reqs = [], useDesk = f === 'tr' ? KV_DESK : kvPull() === 'g', desk = kvPull() === 'g' ? '' : kvPull(), rel = f === 'g' && gsIdle() >= 1 && pct === 100 && !useDesk && !desk;
+    const b = { ts, amt, src: useDesk ? 'bot' : 'bos', pct, ...(desk ? { desk } : {}) };
     if (f === 'tr') {
         if (t === 'g')
             reqs.push({ ...b, id, dir: 'tr2g' });
@@ -1914,6 +1930,7 @@ async function kvSend(pct) {
     }, `${KVN[f]} → ${KVN[t]}: ${pct === 100 ? 'hepsi' : '%' + pct}`);
     KV_BUSY = '';
     if (ok) {
+        KV_PULL = '';
         fastWatch();
         toast(`${KVN[f]} → ${KVN[t]}: ${pct === 100 ? 'hepsi' : '%' + pct} (≈ ${U(est, 2)}) isteği gönderildi. Bot tutarı canlı bakiyeden hesaplar; Aktarımlar'dan izle`);
     }
@@ -1979,7 +1996,7 @@ function setH(el, h) { if (el._h === h)
     return false; el.innerHTML = h; el._h = h; return true; }
 const KV_SK = () => `<div id="kvA"></div>
   <div><h2 class="mh">${ic('i-out')}Para gönder<span class="hsum" id="kvHs"></span></h2>
-  <div class="card kvx" id="kvX"><div id="kvTo"></div><div id="kvQ"></div><div id="kvForm"></div></div></div>
+  <div class="card kvx" id="kvX"><div id="kvTo"></div><div id="kvS"></div><div id="kvQ"></div><div id="kvForm"></div></div></div>
   <div id="kvB"></div>
   <div><h2 class="mh">${ic('i-globe')}OKX Global'in içi<span class="hsum">para nerede</span></h2><div class="card xf kvsec"><div id="kvG"></div><div id="kvGsM"></div></div></div>
   <div><h2 class="mh">${ic('i-refresh')}Küçük bakiyeler<span class="hsum">tek dokunuşla çevir</span></h2><div class="card xf kvsec"><div id="kvD"></div><div id="kvDuM"></div></div></div>
@@ -2003,7 +2020,7 @@ function renderXfer() {
         const st = XST[j.stage] || [j.stage, 'i-info', 'w'];
         const on = XJ_ON === j.id;
         return `<div class="xr${on ? ' on' : ''}" data-xj="${escH(j.id)}" role="button" aria-expanded="${on}"><span class="xs ${st[2]}">${ic(st[1])}</span><div class="xm"><b>${xjName(j)}<i>${U(+j.amt || 0, 2)}</i></b>
-      <small>${xjTime(j.ts)} · ${escH(st[0])}${j.stage !== 'done' && j.msg && j.msg !== 'sırada' ? ' · ' + ut(escH(j.msg)) : ''}${j.src === 'split' ? '<span> · otomatik bölüştürme</span>' : j.src === 'pay' ? '<span> · Simya birikimi</span>' : ''}</small>${xjBar(j)}</div>${j.stage === 'new' ? `<button class="xc" data-xc="${escH(j.id)}">İptal</button>` : ''}<i class="xjc">${ic('i-chev')}</i></div>${on ? xjSheet(j) : ''}`;
+      <small>${xjTime(j.ts)} · ${escH(st[0])}${j.stage !== 'done' && j.msg && j.msg !== 'sırada' ? ' · ' + ut(escH(j.msg)) : ''}${j.desk ? ` · <span>${KV_SRC[j.desk]?.[0] || ''} parasından</span>` : ''}${j.src === 'split' ? '<span> · otomatik bölüştürme</span>' : j.src === 'pay' ? '<span> · Simya birikimi</span>' : ''}</small>${xjBar(j)}</div>${j.stage === 'new' ? `<button class="xc" data-xc="${escH(j.id)}">İptal</button>` : ''}<i class="xjc">${ic('i-chev')}</i></div>${on ? xjSheet(j) : ''}`;
     }).join('');
     const live = (X?.jobs || []).filter((j) => !['done', 'failed'].includes(j.stage)).length;
     const logRows = nCut('xlg', (X?.log || [])).map(([t, m0]) => {
@@ -2043,10 +2060,11 @@ function renderXfer() {
     on(to, '[data-kvt]', b => { KV_TO = b.dataset.kvt; renderXfer(); });
     on(to, '[data-kvm]', b => { if (KV_MODE === b.dataset.kvm)
         return; KV_MODE = b.dataset.kvm; KV_KEY = ''; setH(kvForm(), ''); renderXfer(); });
+    on(put('kvS', kvSrcH()), '[data-kvs]', b => { KV_PULL = b.dataset.kvs; renderXfer(); });
     const kq = put('kvQ', KV_MODE === 'q' ? `<div class="kvp">${[25, 50, 100].map(pBtn).join('')}</div>
       <p class="kvnote ${kind}">${ic(kind === 'bot' ? 'i-shield' : kind === 'tw' ? 'i-lock' : 'i-info')}<span><span>${why}</span>${kvHold(KV_FROM) ? ' ' + kvHold(KV_FROM) : ''}</span></p>
       ${kind !== 'off' && (kvEst(KV_FROM, KV_TO, 100) || 0) >= 1 ? `<div class="xfs kvfee"><div class="xlab">Hepsi gönderilirse</div><div class="xinfo">${kvFeeH(KV_FROM, KV_TO, kvEst(KV_FROM, KV_TO, 100))}</div></div>` : ''}
-      ${KV_FROM === 'tr' || KV_FROM === 'g' ? `<div class="xbot">${swRow('kvDesk', KV_DESK, KV_FROM === 'tr' ? 'Spot botunun boş nakdini de kullan' : 'Global spot boş nakdini de kullan', KV_DESK ? 'Açık: boş para yetmezse masanın boş nakdi gider, bütçesi o kadar düşer. Coin ve açık pozisyona dokunulmaz.' : 'Kapalı: yalnız boştaki para gider; masa parası yerinde kalır')}</div>` : ''}` : '');
+      ${KV_FROM === 'tr' ? `<div class="xbot">${swRow('kvDesk', KV_DESK, 'Spot botunun boş nakdini de kullan', KV_DESK ? 'Açık: boş para yetmezse masanın boş nakdi gider, bütçesi o kadar düşer. Coin ve açık pozisyona dokunulmaz.' : 'Kapalı: yalnız boştaki para gider; masa parası yerinde kalır')}</div>` : ''}` : '');
     on(kq, '[data-kvp]', b => { kvSend(+b.dataset.kvp); });
     if (kq && KV_MODE === 'q') {
         const kd = document.getElementById('kvDesk');
@@ -2065,7 +2083,7 @@ function renderXfer() {
     const kb = put('kvB', `${acc >= 0.01 || busyAmt || mp.why && +mp.drop > 0 ? `<div class="kvmp">${ic('i-bolt')}<span>Simya birikimi <b>${!busyAmt && +mp.min > 0 ? nf(acc, 2) + ' / ' + U(+mp.min, 2) : U(acc, 2)}</b>${busyAmt ? ` · gönderiliyor ${U(busyAmt, 2)}` : ''}${mp.why ? ` · ${escH(String(mp.why))}` : ''}</span></div>` : ''}
     <h2 class="mh">${ic('i-list')}Aktarımlar<span class="hsum">${jobs ? (live ? `${live} süren` : 'son işler') : 'yok'}</span></h2><div class="card xf kvsec">${jobs ? `<div class="xj">${jobs}</div>` : '<p class="hint">Süren aktarım yok.</p>'}</div>`);
     on(kb, '[data-xc]', b => { cancelXfer(b.dataset.xc, b); });
-    on(put('kvG', xGlobalIc(X) + `<div class="xt x2" style="margin-top:8px">${desk}</div><p class="hint">Global spot masasına ayrılmış parayı geri almak için. Atılım ve Hisse'nin parası, masayı kapatınca Fon'a döner.</p>`), '[data-x]', () => { KV_GS = !KV_GS; if (KV_GS)
+    on(put('kvG', xGlobalIc(X) + `<div class="xt x2" style="margin-top:8px">${desk}</div><p class="hint">Global spot masasına ayrılmış parayı geri almak için. Atılım ve Hisse'nin boş parasını yukarıdan, Para gönder'den gönderebilirsin.</p>`), '[data-x]', () => { KV_GS = !KV_GS; if (KV_GS)
         openGsBack();
     else
         setH(document.getElementById('kvGsM'), ''); renderXfer(); });
@@ -2244,11 +2262,11 @@ function openXfer(dir, keep = false) {
         XF_BOT = !!(((orig || S?.settings)?.xfer) || {}).use_bot;
         XF_BOT_DIR = dir;
     }
-    const useBot = XF_BOT, canBot = f === 'tr' || f === 'g', GR = S?.gspotr;
+    const useBot = XF_BOT, canBot = f === 'tr';
     const maxOf = () => {
         let v = null;
         if (f === 'g' && X.g_fund != null)
-            v = Math.max(0, +X.g_fund + Math.max(0, +X.g_tfree || 0) + (useBot ? Math.max(0, +GR?.fund_res || 0) : 0) - (t === 'tr' ? 0 : t === 'k' ? kvKeep() : 0.1));
+            v = Math.max(0, +X.g_fund + Math.max(0, +X.g_tfree || 0) + kvPullAmt() - (t === 'tr' ? 0 : t === 'k' ? kvKeep() : 0.1));
         else if (f === 'tr' && r && X.free_tl != null)
             v = Math.max(0, (+X.free_tl + (useBot ? Math.max(0, +S?.strategies?.live?.cash || 0) : 0)) / r * 0.99);
         if (v != null)
@@ -2271,7 +2289,7 @@ function openXfer(dir, keep = false) {
         ${dir === 'g2tr' ? `<div>${ic('i-info')}<span>Varınca</span><b>TL'ye çevrilip Nakit'e konur</b></div>` : ''}
         ${t === 'k' ? `<div>${ic('i-lock')}<span>Adres</span><b>0x0113…7db7 (sabit)</b></div>` : ''}
       </div>
-      ${canBot ? `<div class="xbot">${swRow('xfBot', useBot, 'Masaların parasını da kullan', useBot ? (f === 'tr' ? 'Boş para yetmezse Spot botunun nakdinden; botun bütçesi o kadar düşer' : 'Boş para yetmezse Global spot\'un parasından; masanın bütçesi o kadar düşer. Açık pozisyon teminatına dokunulmaz') : 'Yalnız boştaki para gider; masaların parasına dokunulmaz')}</div>` : ''}
+      ${canBot ? `<div class="xbot">${swRow('xfBot', useBot, 'Masaların parasını da kullan', useBot ? 'Boş para yetmezse Spot botunun nakdinden; botun bütçesi o kadar düşer' : 'Yalnız boştaki para gider; masaların parasına dokunulmaz')}</div>` : ''}
       <button class="btn primary xgo" id="xfGo">${ic('i-out')}Gönder</button></div>`))
             return;
         tx.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { document.getElementById('xfAmt').value = b.dataset.q; upd(); });
@@ -2375,9 +2393,9 @@ async function sendXfer(dir) {
     }
     {
         const X = S?.xfer || {};
-        const gMax = X.g_fund == null ? null : +X.g_fund + Math.max(0, +X.g_tfree || 0) + (XF_BOT ? Math.max(0, +S?.gspotr?.fund_res || 0) : 0) - (dir === 'g2k' ? kvKeep() - 0.1 : 0);
+        const gMax = X.g_fund == null ? null : +X.g_fund + Math.max(0, +X.g_tfree || 0) + kvPullAmt() - (dir === 'g2k' ? kvKeep() - 0.1 : 0);
         if (dir.startsWith('g') && gMax != null && amt > gMax + (dir === 'g2k' ? 0 : 0.005)) {
-            toast(gMax < 1 ? `OKX Global'de boşta gönderilecek para yok${XF_BOT ? '' : '. Masaların parasını kullanmak için alttaki düğmeyi aç'}` : `OKX Global'den en fazla ${U(gMax, 2)} gönderilebilir${XF_BOT ? ' (futures teminatı hariç)' : ' (masaların parası hariç)'}`);
+            toast(gMax < 1 ? `OKX Global'de boşta gönderilecek para yok` : `OKX Global'den en fazla ${U(gMax, 2)} gönderilebilir${kvPull() ? ' (açık işlemlerin parası hariç)' : ' (masaların parası hariç)'}`);
             return;
         }
         if (dir.startsWith('tr') && X.free_tl != null) {
@@ -2403,10 +2421,11 @@ async function sendXfer(dir) {
         btn.disabled = true;
         btn.lastChild.textContent = 'Gönderiliyor…';
     }
-    const key = KV_KEY, req = { id: xfId, ts: Date.now(), dir, amt, src: XF_BOT && (dir.startsWith('tr') || dir.startsWith('g')) ? 'bot' : 'bos' };
+    const key = KV_KEY, req = { id: xfId, ts: Date.now(), dir, amt, src: (dir.startsWith('tr') ? XF_BOT : kvPull() === 'g') ? 'bot' : 'bos', ...(dir.startsWith('g') && /^[kh]$/.test(kvPull()) ? { desk: kvPull() } : {}) };
     const ok = await cloudPatch((o) => { const l = o.xfer_req || []; if (!l.some(r => r.id === req.id))
         o.xfer_req = [...l.filter(r => Date.now() - (r.ts || 0) < 3600000), req]; }, 'Uygulamadan aktarım: ' + dir + ' ' + amt + ' USDT');
     if (ok) {
+        KV_PULL = '';
         if (KV_KEY === key)
             kvFormShut();
         renderXfer();

@@ -306,7 +306,7 @@ v = T.public(st)
 chk([w[0] for w in v["wide"]] == ["SUI", "PEPE"], f"özette liste {v['wide']}")
 # Hisse masası: kendi listesi, kendi kapıları
 from bot import bolunme
-TH._W["R"] = {**TH.blank(), "filled": True}
+TH._W["R"] = {**TH.blank(), "filled": True, "funded": 50.0}
 W._S.update(h=("PLTR",), t=H.CLOCK["t"])
 b0, c0, TH.K.stock_closed, bolunme.cached = TH.K.stock_closed, bolunme.cached, lambda *a: False, lambda c: None
 q = lambda c: TH._manual_block(TH._W["R"], {"on": True}, c, 1, {}, False)

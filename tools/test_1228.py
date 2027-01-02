@@ -104,7 +104,7 @@ def main():
     for m in (A, H):
         m._W["R"]["mv"]["ts"] -= 10
         m._W["pub"] = m._W["R"]["mv"]["cid"]
-        m._transfer(D, m._W["R"])
+        m._transfer(D, m._W["R"], None)
     chk(sum(D.ex.mv) <= 30.0 and D.ex.f >= 20.0 - 1e-6, "Global spot'un ayrılmış parası alınmaz")
     now = time.time()
     A._W["R"], H._W["R"] = {**A.blank(), "back": 30.0, "back_ts": now}, {**H.blank(), "start": int((now - 60) * 1000)}
