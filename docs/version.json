@@ -1,10 +1,19 @@
 {
-  "version": "1.237.2",
-  "date": "2027-01-01",
+  "version": "1.237.3",
+  "date": "2027-01-02",
   "notes": [
-    "Mum kapanışında fiyat istekleri tek sırada: borsanın hız sınırına takılmaz, Atılım ve Hisse daha erken karar verir"
+    "Atılım masası: kapanan işlemlerin net sonucu, açık pozisyon K/Z'si, işlem sayısı ve kazanma oranı tek performans kartında ayrı gösterilir.",
+    "Sürüm numarası ve önbellek dosyaları birlikte güncellendi."
   ],
   "history": [
+    {
+      "version": "1.237.3",
+      "date": "2027-01-02",
+      "notes": [
+        "Atılım masası: kapanan işlemlerin net sonucu, açık pozisyon K/Z'si, işlem sayısı ve kazanma oranı tek performans kartında ayrı gösterilir.",
+        "Sürüm numarası ve önbellek dosyaları birlikte güncellendi."
+      ]
+    },
     {
       "version": "1.237.2",
       "date": "2027-01-01",
@@ -113,13 +122,6 @@
       "date": "2026-12-31",
       "notes": [
         "Atılım ve Hisse ekranı hizalandı: kapanan satır, kutular ve kart kenarları aynı ölçüde"
-      ]
-    },
-    {
-      "version": "1.229.1",
-      "date": "2026-12-31",
-      "notes": [
-        "Yeni yatırmanın Global spot masasına gittiği her yerde doğru yazılır; bot güncellemesi oturum bitmeden de alınabilir"
       ]
     }
   ]
