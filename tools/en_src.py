@@ -3777,6 +3777,52 @@ for _n, _m in (("sa", "h"), ("dk", "min"), ("gün", "days")):
 for _t, _e in (("light", "Light"), ("dark", "Dark"), ("koyu", "Dark"), ("otomatik", "Auto"), ("auto", "Auto")):
     EN["Tema %s · English · sürüm {0}" % _t] = _e + " theme · English · version {0}"
 
+# 1.261.0 · Kasalar: tek cümlelik aktarım sonuçları, Temizle
+for _s, _v in (
+    ("OKX Global'de gönderilecek boş para yok.", "No free money to send on OKX Global."), ("OKX TR'de gönderilecek boş para yok.", "No free money to send on OKX TR."),
+    ("Simya'da gönderilecek boş para yok.", "No free money to send in Simya."), ("KASA'da gönderilecek boş para yok.", "No free money to send in KASA."),
+    ("Masalarda:", "On desks:"), ("Açık işlemlerin parasına dokunulmaz.", "Money in open trades isn't touched."), ("otomatik bölüştürme", "automatic split"),
+    ("Fon ve İşlem hesabındaki boş USDT SOL'a çevrilip gider.", "Free USDT in the Funding and Trading accounts is converted to SOL and sent."),
+    ("Para gönderilmedi.", "The money wasn't sent."), ("Gönderilmedi; para masada kaldı.", "Not sent; the money stayed on the desk."), ("Gönderilmedi; para fon hesabında kaldı.", "Not sent; the money stayed in the funding account."),
+    ("Gönderilmedi. Bu para OKX TR'de boşta yok; başka yere gönderilmiş ya da kullanılmış.", "Not sent. This money isn't free on OKX TR; it was sent elsewhere or used."),
+    ("Gönderilmedi; bu parayı elle gönderdin.", "Not sent; you sent this money by hand."), ("Gönderilmedi; çevrilen USDT OKX TR'de duruyor.", "Not sent; the converted USDT is on OKX TR."),
+    ("Gönderilmedi; para OKX TR'de.", "Not sent; the money is on OKX TR."), ("Gönderilmedi; para OKX Global'de.", "Not sent; the money is on OKX Global."),
+    ("SOL alınamadı; para OKX Global'de kaldı.", "SOL couldn't be bought; the money stayed on OKX Global."), ("SOL gönderilemedi; para Simya cüzdanında.", "SOL couldn't be sent; the money is in the Simya wallet."),
+    ("Boşta para yoktu, gönderilmedi.", "There was no free money, nothing was sent."), ("Günlük sınır doldu, gönderilmedi.", "The daily limit was reached, nothing was sent."),
+    ("Gönderilemedi; sebebi ayrıntıda.", "Couldn't be sent; the reason is in the details."), ("Sonucu öğrenilemedi. Yeniden göndermeden önce OKX geçmişine bak.", "The result couldn't be read. Check your OKX history before sending again."),
+    ("Sırada, birazdan gönderilir.", "Queued, will be sent shortly."), ("OKX Global'e ulaştı.", "Arrived on OKX Global."), ("KASA'ya ulaştı.", "Arrived in KASA."), ("SOL olarak Simya'ya ulaştı.", "Arrived in Simya as SOL."),
+    ("OKX TR'ye ulaştı, TL oldu.", "Arrived on OKX TR, converted to TL."), ("OKX TR'ye ulaştı; TL'ye çevrildiği görülmedi.", "Arrived on OKX TR; conversion to TL wasn't seen."), ("Gönderilemedi; bir saat içinde yeniden denenecek.", "Couldn't be sent; it will be tried again within an hour."), ("Bakiye henüz okunmadı.", "The balance hasn't been read yet."), ("OKX Global'e ulaştı, USDT oldu.", "Arrived on OKX Global, converted to USDT."),
+    ("OKX Global'e ulaştı; açık masa yok, fonda duruyor.", "Arrived on OKX Global; no open desk, it stays in funding."), ("OKX Global'e ulaştı, Simya'ya ayrıldı.", "Arrived on OKX Global, set aside for Simya."),
+    ("Global spot masasına eklendi.", "Added to the Global spot desk."), ("Tamamlandı.", "Completed."),
+    ("İptal edildi; para gönderilmedi", "Cancelled; the money wasn't sent"), ("iptal edildi; para gönderilmedi", "cancelled; the money wasn't sent"),
+    ("TR'de boşta yeterli para yok (botun parasına dokunulmaz); bekleniyor", "Not enough free money on TR (the bot's money isn't touched); waiting"),
+    ("Global → Simya: SOL emri verilmedi. İstenen 12,40 USDT, OKX sınırı ve masa rezervleri sonrası kullanılabilir 0,00 USDT. Global hesap geçmişini kontrol et.",
+     "Global → Simya: no SOL order was placed. Requested 12,40 USDT, available after the OKX limit and desk reserves 0,00 USDT. Check the Global account history."),
+    ("SOL çekiminin sonucu 24 saattir öğrenilemedi; yeniden istemeden önce OKX Global'in çekim geçmişine bak", "The SOL withdrawal result has been unknown for 24 hours; check OKX Global's withdrawal history before asking again"),
+    ("Para OKX TR fon hesabında hazır; borsa çekim kilidi kalkınca otomatik gönderilecek", "The money is ready in the OKX TR funding account; it will be sent when the exchange lifts the withdrawal lock"),
+    ("Zincirde onay bekleniyor", "Waiting for on-chain confirmation"), ("Zincire gönderiliyor", "Being sent to the chain"), ("SOL gönderiliyor", "Sending SOL"), ("Onay", "Confirmation"), ("Gönderim", "Sending"), ("Ulaşan", "Arrived"), ("Ağ", "Network"),
+    ("Aktarım karşı hesapta görülünce TAMAM olur; KASA'ya gidende Arbitrum ağının onayı beklenir. Adımlar için satıra dokun.", "A transfer is DONE once it shows in the other account; for KASA it waits for Arbitrum's confirmation. Tap a row for its steps."),
+    ("Temizle yalnız biten, olmayan ve iptal edilenleri listeden kaldırır. Süren ve sonucu belirsiz olan kalır.", "Clear only removes finished, failed and cancelled ones from the list. Running ones and those with an unknown result stay."),
+    ("KASA'daki küçük bakiyeler yalnız Trust Wallet'ta çevrilir.", "Small balances in KASA can only be converted in Trust Wallet."), ("8 olay", "8 events"), ("Süren aktarım yok", "No transfer in progress"), ("Aktarım olmadı", "Transfer failed"),
+    ("Global spot'tan Fon'a geri al", "Take back from Global spot to Funding"), ("Biten aktarımlar temizlendi", "Finished transfers cleared"), ("Kayıt temizlendi", "Log cleared"),
+    ("Bu cihazda temizlendi; öteki cihazlara yazılamadı", "Cleared on this device; couldn't be written to your other devices"), ("İptal isteği gönderildi; henüz yola çıkmadıysa durur", "Cancel request sent; it stops if it hasn't left yet"),
+    ("Bölüştürme yapılmadı (iptal edildi): para gönderilmedi", "Split not done (cancelled): the money wasn't sent"), ("Bölüştürme yapılmadı (iptal edildi): para gönderilmedi, OKX TR'de duruyor", "Split not done (cancelled): the money wasn't sent, it is on OKX TR"),
+    ("Bölüştürme yapılmadı (iptal edildi): bu para OKX TR'de boşta yok; başka yere gönderilmiş ya da kullanılmış", "Split not done (cancelled): this money isn't free on OKX TR; it was sent elsewhere or used"),
+    ("Bölüştürme yapılmadı: bu para elle gönderildi", "Split not done: this money was sent by hand"), ("Bekleyen yatırma bölüştürülmeyecek: bu para elle gönderildi", "The waiting deposit won't be split: this money was sent by hand"),
+    ("Bekleyen yatırma bölüştürülmeyecek: bu para OKX TR'de boşta yok; başka yere gönderilmiş ya da kullanılmış", "The waiting deposit won't be split: this money isn't free on OKX TR; it was sent elsewhere or used"),
+    ("Bekleyen yatırmanın bir kısmı bölüştürülmeyecek: bu para OKX TR'de boşta yok; başka yere gönderilmiş ya da kullanılmış", "Part of the waiting deposit won't be split: this money isn't free on OKX TR; it was sent elsewhere or used"),
+    ("iptal edildi: bu para OKX TR'de boşta yok; başka yere gönderilmiş ya da kullanılmış", "cancelled: this money isn't free on OKX TR; it was sent elsewhere or used"), ("iptal edildi: bu para elle gönderildi", "cancelled: this money was sent by hand"),
+    ("Otomatik bölüştürme kapatıldı: bekleyen yatırmalar gönderilmeyecek", "Automatic split turned off: waiting deposits won't be sent"), ("Otomatik bölüştürme kapatıldı: gönderilmemiş aktarım durduruldu", "Automatic split turned off: the unsent transfer was stopped"),
+    ("Yatırma bölüştürülmedi", "Deposit not split"), ("Bu para OKX TR'de boşta yok; başka yere gönderilmiş ya da kullanılmış.", "This money isn't free on OKX TR; it was sent elsewhere or used."),
+    ("Simya payı uzlaştırıldı: birikim 0,44 → 0,00 USDT (fark Global fon hesabında yoktu)", "Simya share reconciled: pool 0,44 → 0,00 USDT (the difference wasn't in the Global funding account)"),
+):
+    EN.setdefault(_key(_s), _val(_s, _v))
+    if _s.endswith(".") and ". " not in _s[:-1]:
+        EN.setdefault(_key(_s[:-1]), _val(_s[:-1], _v[:-1]))
+EN.setdefault(_key("Sonucu öğrenilemedi. Yeniden göndermeden önce OKX geçmişine bak"), _val("x {1}", "The result couldn't be read. Check your {0} history before sending again"))
+EN.setdefault(_key("Gönderilmedi. Bu para OKX TR'de boşta yok; başka yere gönderilmiş ya da kullanılmış"), "Not sent. This money isn't free on {0} {1}; it was sent elsewhere or used")
+EN.update({"Zincirde gör": "View on chain", "TAMAM": "DONE", "SIRADA": "QUEUED", "YOLDA": "ON THE WAY", "BELİRSİZ": "UNKNOWN", "TEKRAR": "RETRY", "İPTAL": "CANCELLED", "OLMADI": "FAILED", "DÜZELTME": "FIX"})
+
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     bad = [k for k in EN if _re.fullmatch(r"[\s{}0-9·/:()\-]*", k)]  # yalnız yer tutucudan oluşan anahtar her şeyi çevirir

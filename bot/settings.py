@@ -65,7 +65,8 @@ DEFAULTS = {
              "port_fix": 0},  # 1.211.1 frenlerin bir kerelik düzeltmesi yapıldı mı (RISK_FIX; uygulama yazar)
     "grid": {"lot_pct": 4, "use_pct": 40},  # Spot: alım tutarı ve kullanım payı (bottaki paranın yüzdesi)
     "spot": {"hand_sync": True},
-    "notify": {"enabled": False, "topic": "", "trades": True, "alerts": True, "daily": True, "money": True, "rules": True, "daily_hour": 21, "cleared": 0},
+    "notify": {"enabled": False, "topic": "", "trades": True, "alerts": True, "daily": True, "money": True, "rules": True, "daily_hour": 21, "cleared": 0,
+               "xj_clr": 0, "xl_clr": 0},  # Kasalar: Aktarımlar / Kayıt listesinin temizlendiği an (ms; yalnız ekran, bot kaydı silmez)
     # Al-kaç: bütün masaların kuralı. r: masa başına kullanıcının değerleri (None = kodun kuralı, alkac.RULES; sınırlar alkac.FIELDS)
     "alkac": {"lock_pct": 40, "cap_pct": 70, "maker": True, "dk": 15, "ek": 51,
               "r": {d: dict.fromkeys(("tp", "sl", "hold", "look", "coins", "part", "rest")) for d in ("spot", "global", "atilim", "ahis", "simya")}},

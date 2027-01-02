@@ -135,7 +135,7 @@ interface Settings {
   vol_filter?: number; instant?: boolean; step3_pct?: number; lot2_pct?: number; lot3_pct?: number; sma_hours?: number; pos_tp_pct?: number };
   dip: { dip_pct: number; rsi_max: number; take_profit_pct: number; max_hold_hours: number };
   trend: { trailing_pct: number };
-  notify: { enabled: boolean; topic: string | Sealed; trades: boolean; alerts: boolean; daily: boolean; money?: boolean; rules?: boolean; daily_hour?: number; cleared?: number; token?: string | Sealed };
+  notify: { enabled: boolean; topic: string | Sealed; trades: boolean; alerts: boolean; daily: boolean; money?: boolean; rules?: boolean; daily_hour?: number; cleared?: number; xj_clr?: number; xl_clr?: number; token?: string | Sealed };
   /** Kendi kuralım (kural yapıcı): koşul = {a:{ind,n}, op, b:{ind,n}|{num}}; listedeki koşullar VE ile bağlı */
   kural?: { long_in: KuralCond[]; long_out: KuralCond[] };
   test_req?: { ts: number; s: Partial<Settings>; days?: number; desk?: string };

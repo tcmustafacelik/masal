@@ -656,6 +656,15 @@ def check_okx():
             out["fund_tl"] = round(sum(float(b.get("availBal") or 0) * (1 if b["ccy"] == "TRY" else okx.rate("USDT")) for b in fb), 2)
         except Exception as e:
             print("Borsa toplamı okunamadı:", e)
+        if "fund" in got:  # çekim kilidi olan dahil Fon parası: bekleyen yatırma kilitliyken "gitmiş" sayılmasın (transfer._split_true_up)
+            try:
+                fb = got["fund"]
+                if not fb and _CACHE.get("fund_all", 0) > 1:  # boş yanıt: "para yok" denmeden bir kez daha sorulur
+                    time.sleep(0.7)
+                    fb = api._req("GET", "/api/v5/asset/balances?ccy=TRY,USDT")
+                out["fund_all_tl"] = _CACHE["fund_all"] = round(sum(float(b.get("bal") or 0) * (1 if b["ccy"] == "TRY" else okx.rate("USDT")) for b in fb), 2)
+            except Exception as e:
+                print("Fon bakiyesi okunamadı:", e)
         return out
     except Exception as e:
         return {"ok": False, "status": f"Bağlantı hatası: {tr_err(e)}"[:200], "ts": int(time.time() * 1000)}

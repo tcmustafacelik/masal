@@ -5,7 +5,7 @@ const KM_ACT = { change: ['kural değişti', 'b'], cut: ['bekçi payı küçült
 const KM_KEEP = ['sell', 'convert', 'liquidate', 'clear', 'clear_all', 'buy', 'desk_cmd', 'kural_req', 'xfer_req', 'xfer_cancel', 'dust',
     'live_reset', 'stop_all', 'deneme', 'denemeh', 'lang', 'theme', 'accent'];
 const KM_KEEP_SUB = { lev: ['add_fold'], gspot: ['add_fold', 'reset'], meme: ['real_reset', 'wallet', 'safe_fix'],
-    notify: ['cleared', 'topic', 'token'] };
+    notify: ['cleared', 'xj_clr', 'xl_clr', 'topic', 'token'] };
 let KM_TAB = 'gec', KM_ON = false, KM_V = -1, KM_AT = 0, KM_BUSY = false, KM_HIST = [], KM_BAK = null, KM_LOCK = false;
 let KM_RT = 0, KM_HF = '', KM_NAME = '', KM_UP = null, KM_DRAFT = null;
 const kmK = () => { const k = S?.krl; return k && typeof k === 'object' ? k : {}; };

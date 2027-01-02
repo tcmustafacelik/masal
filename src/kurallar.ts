@@ -12,7 +12,7 @@ const KM_ACT: Record<string, [string, string]> = {change: ['kural değişti', 'b
 const KM_KEEP = ['sell', 'convert', 'liquidate', 'clear', 'clear_all', 'buy', 'desk_cmd', 'kural_req', 'xfer_req', 'xfer_cancel', 'dust', 
   'live_reset', 'stop_all', 'deneme', 'denemeh', 'lang', 'theme', 'accent'];
 const KM_KEEP_SUB: Record<string, string[]> = {lev: ['add_fold'], gspot: ['add_fold', 'reset'], meme: ['real_reset', 'wallet', 'safe_fix'],
-  notify: ['cleared', 'topic', 'token']};
+  notify: ['cleared', 'xj_clr', 'xl_clr', 'topic', 'token']};
 let KM_TAB = 'gec', KM_ON = false, KM_V = -1, KM_AT = 0, KM_BUSY = false, KM_HIST: any[] = [], KM_BAK: any[] | null = null, KM_LOCK = false;
 let KM_RT: any = 0, KM_HF = '', KM_NAME = '', KM_UP: any = null, KM_DRAFT: any = null;
 

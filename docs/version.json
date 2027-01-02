@@ -1,11 +1,21 @@
 {
-  "version": "1.260.0",
+  "version": "1.261.0",
   "date": "2027-01-02",
   "notes": [
-    "Spot, Global, Atılım, Hisse ve Simya ekranları tek düzende; her masa kendi renginde, daha kısa ve sade",
-    "Yeni sürüm açık telefona kendiliğinden gelir: uygulamaya dönünce ya da yarım dakika dokunulmayınca"
+    "Kasalar yeni düzende: ince satırlar, eşit kutular, kesilen yazı yok; her aktarımın sonucu tek cümle.",
+    "Aktarımlar ve Kayıt için Temizle: biten işler listeden kalkar, süren ve sonucu belirsiz olanlar kalır.",
+    "Parası elle gönderilmiş yatırma için sonradan ikinci bölüştürme işi açılmaz; kayıt artık \"para OKX TR'de kaldı\" diye yanlış yazmaz."
   ],
   "history": [
+    {
+      "version": "1.261.0",
+      "date": "2027-01-02",
+      "notes": [
+        "Kasalar yeni düzende: ince satırlar, eşit kutular, kesilen yazı yok; her aktarımın sonucu tek cümle.",
+        "Aktarımlar ve Kayıt için Temizle: biten işler listeden kalkar, süren ve sonucu belirsiz olanlar kalır.",
+        "Parası elle gönderilmiş yatırma için sonradan ikinci bölüştürme işi açılmaz; kayıt artık \"para OKX TR'de kaldı\" diye yanlış yazmaz."
+      ]
+    },
     {
       "version": "1.260.0",
       "date": "2027-01-02",
@@ -122,15 +132,6 @@
         "Ajan ve masa kartlarına hafif dokunma/hover geri bildirimi, klavye odak halkası ve çalışan ajan göstergelerine düşük yoğunluklu canlı animasyon eklendi.",
         "Hareket azaltma tercihi desteklenir. Animasyonlar yalnızca arayüz katmanındadır; tarama, emir ve bot döngüsünü bloke etmez.",
         "Kaldıraç değerleri, stop hesabı, otomatik seçim, risk limitleri ve açık pozisyon davranışı değiştirilmedi."
-      ]
-    },
-    {
-      "version": "1.247.0",
-      "date": "2027-01-02",
-      "notes": [
-        "Kaldıraç seçici yeniden tasarlandı: otomatik mod ayrı vurgulu kart, manuel kaldıraçlar risk kademesine göre dengeli renklerle gösterilir.",
-        "Seçili kaldıraç için yumuşak geçiş ve kısa giriş animasyonu eklendi; hareket azaltma tercihi desteklenir.",
-        "Yalnızca arayüz değişti. Kaldıraç değerleri, otomatik seçim, bütçe kontrolü, onay akışı, stop hesabı ve açık pozisyon davranışı değiştirilmedi."
       ]
     }
   ]
