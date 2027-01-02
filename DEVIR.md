@@ -1,11 +1,12 @@
 # Masal · Devir notu
 
-Son güncelleme: 02.01.2027 · sürüm 1.255.0 (PR #57 birleşti, CI ve Pages başarılı). İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
+Son güncelleme: 02.01.2027 · sürüm 1.256.0 (denetim bekleniyor). İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
 Depo https://github.com/tcmustafacelik/masal · Uygulama https://tcmustafacelik.github.io/masal/
 PR #57 → main 5fc24ef3d8edc7c7fcaa3aeec83582799d8e032f. PR 53285798377, main 53285946132 ve Pages 53285944630 başarılı. Sahte istemciyle sıfır kullanılabilir tutar, fon dönüş yanıtı ve zaman aşımı kontrol edildi. Canlı bot sürümü ve hesap hareketi ayrıca doğrulanmalı.
 Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 
 ## İş günlüğü (en yeni üstte; her iş biter bitmez yazılır, son 20 kayıt kalır)
+- 02.01 · 1.256.0 · TR → Global → Simya için İşlem hesabına geç yansıma durumunda aynı işte 2, 3, 5 saniye aralıklarla üç ek okuma. Ek kontrollerde OKX sınırı okunmazsa alım yapılmaz. Rezervler, risk, tutar eşikleri, iade ve kimlik kontrolleri korunur. Eski iş tekrar gönderilmez. Geçmiş olayın sebebi kesinleşmedi. OKX hesap içi hareketlerini doğrula.
 - 02.01 · 1.255.0 · Simya SOL alım ön kontrol mesajı ve Global İşlem → Fon dönüş isteği yanıtı. Kabul, kesin bakiye teyidi sayılmaz. Eski işlemler geriye dönük doğrulanamaz. OKX geçmişiyle eşleştirmeden tekrar gönderme. Emir, aktarım, bekleme, risk ve rezerv kuralları aynı.
 - 02.01 · 1.254.0 · Misafir görünümünde vadeli masaların durumu gizli, Spot ve Global açıklamaları düzeltildi. Üst menü ve özet kartları yenilendi. Eski Bento stilleri ile kullanılmayan hareket seçicileri temizlendi. Ortak dbr/dbp korundu. Emir, risk ve pozisyon mantığı değişmedi.
 - 02.01 · 1.253.0 · Ayar bölümlerinde Türkçe arama, doğrudan açma ve iki sıralı mobil sekmeler. Emir, risk, kayıt ve pozisyon mantığı korunur. Girişli cihaz testi ve eski ekran incelemesi sırada.

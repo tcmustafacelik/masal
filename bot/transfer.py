@@ -426,13 +426,17 @@ def _g_ask(g, path, key):
     return None if v is None else max(0.0, v)
 
 
-def g_buyable(g, avail=None):
+def g_buyable(g, avail=None, *, detail=None):
     """İşlem hesabında spot alıma OKX'in GERÇEKTEN izin verdiği USDT (Global spot'un nakdi hariç). availBal tek başına
     yetmez: açık pozisyonların zararı / çapraz teminatı ondan düşülmemiş olabilir ve emir "bakiye yetersiz" diye reddedilir."""
     from . import atilim, gspot
     a = g.trading("USDT") if avail is None else float(avail)
     b = _g_ask(g, "/api/v5/account/max-avail-size?instId=SOL-USDT&tdMode=cash", "availBuy")
-    return max(0.0, (a if b is None else min(a, b)) - max(0.0, gspot.PHYS.get("v", 0.0)) - atilim.free())
+    spot = max(0.0, gspot.PHYS.get("v", 0.0))
+    futures = atilim.free()
+    if detail is not None:
+        detail.update(balance=a, limit=b, spot=spot, futures=futures)
+    return max(0.0, (a if b is None else min(a, b)) - spot - futures)
 
 
 def g_trade_free(g, avail=None):
