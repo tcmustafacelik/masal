@@ -74,11 +74,11 @@ function msGateH(k: MsK): string {
 
 /** Ajanlar: masanın kendi görevlileri. [simge, ad, görev, şu anki durumu, çalışıyor mu] */
 function msAgents(k: MsK): [string, string, string, string, boolean][] {
-  const on = msState(k)[0] === 'ÇALIŞIYOR', tr = msTrades(k), last = tr.find(t => t.side !== 'AL'), fm = (t: any) => `${escH(t.sy)} <span class="${cls(t.pnl)}">${msSg(k, t.pnl)}</span> · ${ago(t.ts)}`;
+  const on = msState(k)[0] === 'ÇALIŞIYOR', tr = msTrades(k), buy = tr.find(t => t.side === 'AL'), last = tr.find(t => t.side !== 'AL'), fm = (t: any) => `${escH(t.sy)} <span class="${cls(t.pnl)}">${msSg(k, t.pnl)}</span> · ${ago(t.ts)}`;
   if (k === 'simya') {const M = mmP() || {}, st: any = M.stats || {}, g = mmGuard(), R = mmR(), n = (R?.positions || []).length, v = mmSet();
     return [['i-eye', 'Gözcü', 'Solana\'da yeni yükselen tokenleri tarar', `${nf(+st.scanned || 0, 0)} token tarandı`, !!v.on],
       ['i-shield', 'Bekçi', 'Halı çekme, likidite, yaş ve yetkileri süzer', `${nf(+st.blocked || 0, 0)} token elendi · en az likidite ${nf((+(M.liq?.val ?? v.min_liq) || 0) / 1000, 0)}k`, !!v.on],
-      ['i-bolt', 'Pump avcısı', 'Hacim patlaması ve alıcı baskısında alır', tr.find(t => t.side === 'AL') ? `son alım ${escH(tr.find(t => t.side === 'AL').sy)} · ${ago(tr.find(t => t.side === 'AL').ts)}` : 'sinyal bekliyor', on],
+      ['i-bolt', 'Pump avcısı', 'Hacim patlaması ve alıcı baskısında alır', buy ? `son alım ${escH(buy.sy)} · ${ago(buy.ts)}` : 'sinyal bekliyor', on],
       ['i-wallet', 'Ölçücü', 'Her girişte cüzdanın ne kadarının kullanılacağını ayarlar', g?.on ? `son satışlar zararda: giriş payı ${mmPct(mmSize())} kadar küçültüldü` : `giriş payı ${mmPct(mmSize())}`, on],
       ['i-pnl', 'Çıkışçı', 'Kâr alır, zirveden dönünce satar, zararı keser', n ? `${n} tokeni izliyor` : last ? 'son satış ' + fm(last) : 'elde token yok', n > 0]]}
   if (k === 'atilim' || k === 'ahis') {const d = akK(k), D: any = dnR(d) || {}, P: any[] = D.positions || [], s = dnSet(d), lv = P.map(p => +p.lev || 0).filter(Boolean), rad = dnOto(d).length, wd = DN_M[d].coins.length + dnWide(d).length, pt = (D.trades || []).find((t: any) => t.part);
@@ -88,9 +88,41 @@ function msAgents(k: MsK): [string, string, string, string, boolean][] {
       ['i-shield', 'Bekçi', 'Zarar kes emrini borsada tutar, süreyi sayar', P.length ? `${P.length} işlemi koruyor` : last ? 'son kapanış ' + fm(last) : 'açık işlem yok', P.length > 0]]}
   const W = msRadar(k), P = msPos(k), top = W.find(w => !w.h);
   return [['i-eye', 'Gözcü', 'En hacimli coinleri kesintisiz izler', W.length ? `en yakın ${escH(sym(top?.i || W[0].i))} ${(top || W[0]).g >= 0 ? 'zirveyi aştı' : `zirveye %${nf(-(top || W[0]).g, 1)}`}` : 'fiyatlar toplanıyor', msOn(k)],
-    ['i-target', 'Avcı', `Fiyat ${hrs(akSaved(k, 'look'))} saatin zirvesini hacimle aşınca alır`, tr.find(t => t.side === 'AL') ? `son alım ${escH(tr.find(t => t.side === 'AL').sy)} · ${ago(tr.find(t => t.side === 'AL').ts)}` : 'sinyal bekliyor', on],
+    ['i-target', 'Avcı', `Fiyat ${hrs(akSaved(k, 'look'))} saatin zirvesini hacimle aşınca alır`, buy ? `son alım ${escH(buy.sy)} · ${ago(buy.ts)}` : 'sinyal bekliyor', on],
     ['i-pnl', 'Çıkışçı', akEnd(k), last ? 'son satış ' + fm(last) : 'henüz satış yok', P.length > 0],
     ['i-shield', 'Bekçi', 'Zarar kes emrini borsada tutar', P.length ? `${P.length} coini koruyor` : 'elde coin yok', P.length > 0]];
+}
+function agentReport(k: MsK): string {
+    if (!S?.strategies?.live || S.strategies.live.locked || (k !== 'atilim' && k !== 'simya'))
+        return '';
+    const ft = k === 'atilim', r = ft ? dnR('k') : mmLocked() ? null : mmR();
+    if (!r)
+        return '';
+    const scan = r.last_scan, flow = mmP()?.flow;
+    const cell = (label, value) => `<div><small>${label}</small><b>${value == null ? '—' : nf(+value, 0)}</b></div>`;
+    const stats = ft ? cell('Sinyal', scan?.signals) + cell('Yer yok', scan?.full) + cell('Geç kaldı', scan?.late) : cell('Sinyal', flow?.sig) + cell('Bekçi geçti', flow?.ok) + cell('Alındı', flow?.got);
+    const line = (name, count, pnl, rate) => `<div class="arLine"><span>${escH(name)}<small>${count} kayıt${rate == null ? '' : ' · %' + nf(rate, 0) + ' kazanan'}</small></span><b class="${cls(pnl)}">${sgnU(pnl)}</b></div>`;
+    let rows = '', reason = '';
+    if (ft) {
+        for (const x of r.rule_stats || []) {
+            if (x.closed)
+                rows += line(x.rule, x.closed, x.pnl, x.win_rate);
+        }
+    }
+    else {
+        const sales = (r.trades || []).filter(t => t.side === 'SAT' && t.pnl != null && Number.isFinite(+t.pnl));
+        for (const sign of [1, -1, 0]) {
+            const group = sales.filter(t => Math.sign(+t.pnl) === sign);
+            if (group.length)
+                rows += line(sign > 0 ? 'Kârlı satış' : sign < 0 ? 'Zararlı satış' : 'Başabaş', group.length, group.reduce((sum, t) => sum + Number(t.pnl), 0), null);
+        }
+        const top = flow?.red?.[0];
+        if (top)
+            reason = `<p>En sık eleme · ${escH(String(top[0]))} (${nf(+top[1], 0)})</p>`;
+    }
+    const period = ft ? scan ? 'Avcı · son tarama ' + dt(scan.ts) : 'Avcı · tarama bekleniyor' : 'Simya · son 24 saate kadar';
+    const range = ft ? 'Son 300 işlem kaydındaki kural kapanışları' : 'Son 40 kayıttaki satışlar · kademeler ayrı';
+    return `<section class="arBox ar-${k}"><strong>${period}</strong><div class="arCells">${stats}</div>${reason}<p>${range}</p>${rows || '<small>Henüz sonuç yok</small>'}</section>`;
 }
 function msAgentH(k: MsK): string {
   const L = msAgents(k), n = L.filter(a => a[4]).length, name = MS[k][0];
@@ -333,19 +365,21 @@ function renderMasa() {
   const order: MsK[] = ['atilim', 'simya', 'global', 'spot', 'ahis'];
   const active = order.filter(k => msState(k)[1] === 'ok').length;
   const deskCard = (k: MsK, priority = false) => {
-    const [n, i, go] = MS[k], [st, c] = msState(k), no = msGates(k).filter(g => !g[1] && g[0] !== 'Haber');
+    const [n, i, go] = MS[k], [st, c] = msState(k), enabled = msOn(k), no = msGates(k).filter(g => !g[1] && g[0] !== 'Haber');
     return `<article class="awDesk ${priority ? 'awPriority' : ''}">
       <button type="button" class="awDeskHead" data-mgo="${go}" aria-label="${n} masasını aç">
         <span class="awDeskIcon d-${k}">${ic(i)}</span>
-        <span class="awDeskName"><b>${n}</b><small>${no.length && msOn(k) ? `kapalı kapı: ${no.map(g => g[0]).join(', ')}` : msOn(k) ? 'alım kapıları açık' : 'masa kapalı'}</small></span>
+        <span class="awDeskName"><b>${n}</b><small>${no.length && enabled ? `kapalı kapı: ${no.map(g => g[0]).join(', ')}` : enabled && c === 'ok' ? 'alım kapıları açık' : enabled ? 'masa beklemede' : 'masa kapalı'}</small></span>
         <em class="kst s-${c}"><i></i>${st}</em>
         <span class="awGo">${ic('i-chev')}</span>
       </button>
+      ${agentReport(k)}
       <div class="awAgents">${msAgents(k).map(([ai, a, , s, on]) => `<div class="awAgent"><span class="awAgentIcon">${ic(ai)}</span><b>${a}</b><span class="awAgentNow"><i class="${on ? 'on' : ''}"></i>${s}</span></div>`).join('')}</div>
+      <button type="button" class="arSettings" data-arset="${go}">${ic('i-gear')}${n} ayarları</button>
     </article>`;
   };
   setH(box, `${f0 ? `<div class="mlast"><span class="mlp"><i></i></span><div><small>Son işlem · ${masaClock(f0.ts)}</small><div class="mlt"><b>${escH(f0.dk)}</b> ${escH(f0.t)}${f0.v ? ' · ' + escH(f0.v) : ''}</div></div></div>` : ''}
-    <section class="awWorkspace">
+    <section class="awWorkspace">${!S.updated || Date.now() - S.updated > 180000 ? '<p class="arWarn">Bot verisi güncel olmayabilir. Son rapor gösteriliyor.</p>' : ''}
       <header class="awIntro"><div><small>MASAL · AJAN MERKEZİ</small><h2>Masaların çalışma durumu</h2><p>Atılım ve Simya öncelikli. Bir masaya dokunarak ayrıntılarına geçebilirsin.</p></div><span class="awCount"><b>${active}</b><small>/ 5 aktif</small></span></header>
       <h3 class="awLabel">ÖNCELİKLİ MASALAR</h3><div class="awGrid awFocus">${deskCard('atilim', true)}${deskCard('simya', true)}</div>
       <h3 class="awLabel">DİĞER MASALAR</h3><div class="awGrid">${deskCard('global')}${deskCard('spot')}${deskCard('ahis')}</div>
@@ -355,3 +389,12 @@ function renderMasa() {
     <h2 class="mh">${ic('i-info')}Bot notları<span class="hsum">bütün masalar</span></h2><div class="card mfeed">${notes.length ? nBar('msf', notes.length) + feedRows(notes, nOf('msf') || 60) : `<div class="empty">${ic('i-list')}<div>Henüz kayıt yok</div></div>`}</div>`);
 }
 document.addEventListener('click', e => {const b = (e.target as HTMLElement).closest?.('[data-mgo]') as HTMLElement; if (b) {showMasa(false); showView(b.dataset.mgo)}});
+
+document.addEventListener('click', e => {
+    const button = (e.target as HTMLElement).closest<HTMLElement>('[data-arset]');
+    if (button) {
+        STAB = button.dataset.arset;
+        showMasa(false);
+        showSettings(true);
+    }
+});

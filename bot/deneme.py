@@ -971,17 +971,21 @@ def decide(D, R, cfg, bar, live):
            for s in signals(k, cfg if c in COINS else {"brk": cfg.get("brk")}, k.get("flip", 0))]
     sig.sort(key=lambda x: (x[1] not in COINS, *x[:2]))  # aynı mumda masanın kendi listesi önce girer, geniş liste kalan yere
     dolu = []
+    late_count = 0
     for _, c, s in sig:
         if not cfg.get("hold") and not holds(c) and len(R["pos"]) + len(R["opening"]) >= _slots():
             dolu.append(c)  # 60 coinde her sinyale ayrı not yazılmaz: geçmişte işlemler görünür kalsın
             continue
         if time.time() - (t0 + q) / 1000 > (FRESH if q == Q else 60):
+            late_count += 1
             _note(R, "info", f"{c}: sinyal gecikti, girilmedi")
             continue
         if K._W.get("quit"):
             break  # bot yeniden başlıyor
         # ucuz giriş kuyrukta bekler: ortak kilit uzun tutulmasın diye aynı mumdaki sonraki sinyaller hemen piyasadan alınır
         _open(D, R, {**cfg, "maker": cfg.get("maker") and time.time() - t1 < 8}, c, ks[c], s, live)
+    if not STOCK:
+        R["last_scan"] = {"ts": int(t1 * 1000), "signals": len(sig), "full": len(dolu), "late": late_count}
     if dolu:
         _note(R, "risk", f"ENGEL {', '.join(dict.fromkeys(dolu))}: en fazla {_slots()} pozisyon")
     _refresh(R)
@@ -1555,6 +1559,7 @@ def public(state):
                            **_levels(state, p), **_lad_pub(p),
                            "liq": p["liq"], "margin": round(p["margin"], 4), "pnl": round(p.get("upl", 0), 4),
                            "why": p["why"], "lev": p["lev"], "closing": bool(p.get("closing"))} for c, p in R["pos"].items()],
+            "last_scan": R.get("last_scan"),
             "trades": done[-40:][::-1], "rule_stats": _rule_stats(done[-300:]), "log": R["log"][-40:][::-1], "equity_series": R["equity"][-200:], "closed": n,
             "total": round(sum(t["pnl"] for t in done) + q["pnl"], 2), "win_rate": round(win / n * 100) if n else None, "fee": R.get("fee"), "dk": alkac.dk(),
             "wide": genis.view(GEN, COINS, alkac.rule(AKD)["sl"]) if R.get("on") else []}
