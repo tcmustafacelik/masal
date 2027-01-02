@@ -9,15 +9,15 @@
 <script>(function(){var m;try{m=localStorage.getItem('masal-tema')}catch(e){}m=m||'auto';var d=m==='dark'||(m==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';})()</script>
 <title>Masal</title>
 <link rel="preload" href="geist-a.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="hisse.js?v=1.249.0" as="script">
-<link rel="preload" href="meme.js?v=1.249.0" as="script">
-<link rel="preload" href="kurallar.js?v=1.249.0" as="script">
-<link rel="preload" href="deneme.js?v=1.249.0" as="script">
-<link rel="preload" href="ofis.js?v=1.249.0" as="script">
-<link rel="preload" href="ayar.js?v=1.249.0" as="script">
-<link rel="preload" href="masa.js?v=1.249.0" as="script">
-<link rel="preload" href="hareket.js?v=1.249.0" as="script">
-<link rel="preload" href="app.js?v=1.249.0" as="script">
+<link rel="preload" href="hisse.js?v=1.250.0" as="script">
+<link rel="preload" href="meme.js?v=1.250.0" as="script">
+<link rel="preload" href="kurallar.js?v=1.250.0" as="script">
+<link rel="preload" href="deneme.js?v=1.250.0" as="script">
+<link rel="preload" href="ofis.js?v=1.250.0" as="script">
+<link rel="preload" href="ayar.js?v=1.250.0" as="script">
+<link rel="preload" href="masa.js?v=1.250.0" as="script">
+<link rel="preload" href="hareket.js?v=1.250.0" as="script">
+<link rel="preload" href="app.js?v=1.250.0" as="script">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.svg?v=5" type="image/svg+xml">
 <link rel="apple-touch-icon" href="logo-192.png?v=2">
@@ -2428,6 +2428,22 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
  @keyframes deskArrive{from{opacity:.78;transform:translateY(4px)}}
  .deskAge:not([hidden]){animation:deskArrive .22s ease-out}
 }
+
+/* 1.250 · Ölçümler */
+.deskTiming{margin:6px 0 12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;font-variant-numeric:tabular-nums}
+.deskTiming[hidden]{display:none}
+.deskTiming summary{cursor:pointer;display:flex;gap:9px;align-items:center;list-style:none;padding:12px;font-size:13px;font-weight:650}
+.deskTiming summary::-webkit-details-marker{display:none}
+.deskTiming summary .i{color:var(--tone);width:18px;height:18px}
+.deskTiming summary:after{content:'+';margin-left:auto;font-size:18px;line-height:1;color:var(--muted)}
+.deskTiming[open] summary:after{content:'−'}
+.deskTiming>div{padding:0 10px 10px}
+.latGrid{display:grid;grid-template-columns:minmax(0,1.55fr) repeat(3,minmax(0,1fr));gap:4px;align-items:center;border-top:1px solid var(--line2);padding:10px 0;font-size:clamp(11px,2.95vw,13px);text-align:right;overflow-wrap:anywhere}
+.latGrid>:first-child{text-align:left;font-weight:600}
+.latGrid b{color:color-mix(in srgb,var(--tone) 60%,var(--text))}
+.latGrid small{display:block;font-size:10.5px;margin-top:3px;font-weight:400;color:var(--muted)}
+.latLabels,.deskTiming p{font-size:11px;line-height:1.5;color:var(--muted)}
+.deskTiming p{padding:9px;margin:0;border-radius:10px;background:color-mix(in srgb,var(--tone) 7%,var(--surface))}
 </style>
 </head>
 <body>
@@ -2521,7 +2537,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 <div class="wrap"><div class="err" id="err"></div></div>
 <main class="wrap" id="homev"><div id="homeBody"></div></main>
 <main class="wrap" id="gspotv" hidden><div id="gspotBody"></div></main>
-<main class="wrap" id="memev" hidden><div class="deskAge" id="mmAge" hidden><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Son bot güncellemesinden beri<b>—</b></div><div id="memeBody"></div></main>
+<main class="wrap" id="memev" hidden><div class="deskAge" id="mmAge" hidden><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Son bot güncellemesinden beri<b>—</b></div><details hidden class="deskTiming" id="mmTiming"><summary><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg>Simya · Süreler</summary><div></div></details><div id="memeBody"></div></main>
 <main class="wrap" id="kasav" hidden><div id="xfer" hidden></div></main>
 <main class="wrap" id="mainv" hidden><div id="spotBody"></div></main>
 
@@ -2550,7 +2566,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 </main>
 <main class="wrap" id="denv" hidden>
   <span class="dirty dntag" id="dnTag" hidden>Kaydedilmedi</span>
-  <div class="deskAge" id="ftAge" hidden><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Son bot güncellemesinden beri<b>—</b></div><div id="denBody"></div>
+  <div class="deskAge" id="ftAge" hidden><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Son bot güncellemesinden beri<b>—</b></div><details hidden class="deskTiming" id="ftTiming"><summary><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg>Atılım · Süreler</summary><div></div></details><div id="denBody"></div>
   <div id="denForm"></div>
   <div id="denMore"></div>
 </main>
@@ -2601,14 +2617,14 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script defer src="hisse.js?v=1.249.0"></script>
-<script defer src="meme.js?v=1.249.0"></script>
-<script defer src="kurallar.js?v=1.249.0"></script>
-<script defer src="deneme.js?v=1.249.0"></script>
-<script defer src="ofis.js?v=1.249.0"></script>
-<script defer src="ayar.js?v=1.249.0"></script>
-<script defer src="masa.js?v=1.249.0"></script>
-<script defer src="hareket.js?v=1.249.0"></script>
-<script defer src="app.js?v=1.249.0"></script>
+<script defer src="hisse.js?v=1.250.0"></script>
+<script defer src="meme.js?v=1.250.0"></script>
+<script defer src="kurallar.js?v=1.250.0"></script>
+<script defer src="deneme.js?v=1.250.0"></script>
+<script defer src="ofis.js?v=1.250.0"></script>
+<script defer src="ayar.js?v=1.250.0"></script>
+<script defer src="masa.js?v=1.250.0"></script>
+<script defer src="hareket.js?v=1.250.0"></script>
+<script defer src="app.js?v=1.250.0"></script>
 </body>
 </html>

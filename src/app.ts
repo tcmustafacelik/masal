@@ -1,4 +1,4 @@
-const APP_VERSION='1.249.0';
+const APP_VERSION='1.250.0';
 let S: Summary = null,sel = 'live' as StrategyKey;
 
 function localStore(k: string, v?: string): string | null {try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
@@ -164,7 +164,7 @@ async function unsealLive(s: Summary, p: string): Promise<any> {
   return unseal(s.live_z,p)}
 /** Kutudaki gerçek hesap alanları. levr: kaldırılan eski Futures / Hisse masasının geçmiş sonucu. */
 function applyBox(s: Summary, o: any){
-  s.strategies.live=o.strategy;s.okx=o.okx;(s as any).xfer=o.xfer;(s as any).levr=o.levr;(s as any).gspotr=o.gspotr;(s as any).memer=o.memer;(s as any).denr=o.denr;(s as any).denh=o.denh;(s as any).kiyas=o.kiyas;
+  s.strategies.live=o.strategy;s.okx=o.okx;(s as any).xfer=o.xfer;(s as any).levr=o.levr;(s as any).gspotr=o.gspotr;(s as any).memer=o.memer;(s as any).denr=o.denr;(s as any).deskTime=o.deskTime;(s as any).denh=o.denh;(s as any).kiyas=o.kiyas;
   if(o.pnl)(s as any).pnl=o.pnl;if(o.port)(s as any).port=o.port;if(o.alkac)(s as any).alkac=o.alkac;if(o.meme)(s as any).meme=o.meme;if(o.gspot)(s as any).gspot=o.gspot;(s as any).etkin=o.etkin;if(o.settings)s.settings=o.settings}
 
 // Bot kayıtları ayrı "data" dalında tutulur (site her turda yeniden yayınlanmasın diye)
@@ -773,7 +773,39 @@ document.getElementById('qsh').onclick=e=>{if(e.target===e.currentTarget)(e.curr
 
 /* ---------- "Bot şimdi ne yapıyor" ---------- */
 
+function deskTimings() {
+    const data = S?.strategies?.live && !S.strategies.live.locked ? (S as any)?.deskTime : null;
+    for (const id of ['ft', 'mm']) {
+        const panel = document.getElementById(id + 'Timing');
+        if (!panel)
+            continue;
+        const hide = !data || VIEW !== (id === 'ft' ? 'fut' : 'meme');
+        if (panel.hidden !== hide)
+            panel.hidden = hide;
+        const body = panel.querySelector('div');
+        if (hide) {
+            if (body.childElementCount)
+                setH(body, '');
+            continue;
+        }
+        if (!panel.hasAttribute('open') || (body as any)._sample === data && body.childElementCount)
+            continue;
+        (body as any)._sample = data;
+        const rows = id === 'ft' ? [['ftWait', 'Kapanış → karar'], ['ftScan', 'Son mum taraması'], ['ftDecision', 'Karar ve işlemler'], ['ftOpen', 'Pozisyon açma']] : [['mmScan', 'Token taraması'], ['mmRisk', 'RugCheck aşaması'], ['mmAge', 'Fiyat yaşı'], ['mmExecute', 'Takas yürütme']];
+        const fmt = (v) => v < 1000 ? v + ' ms' : (v / 1000).toFixed(2).replace('.', ',') + ' sn';
+        let html = '<div class="latGrid latLabels"><span>Aşama</span><span>Son</span><span>Ort.</span><span>En uzun</span></div>';
+        for (const [key, label] of rows) {
+            const a = data[key];
+            const valid = Array.isArray(a) && a.length === 5 && a.every(Number.isFinite);
+            const sub = valid ? masaClock(a[4]) + ' · ' + a[3] + ' ölçüm' : 'Ölçüm bekleniyor';
+            html += `<div class="latGrid"><span>${label}<small>${sub}</small></span><b>${valid ? fmt(a[0]) : '—'}</b><span>${valid ? fmt(a[1]) : '—'}</span><span>${valid ? fmt(a[2]) : '—'}</span></div>`;
+        }
+        const note = id === 'ft' ? 'Kapanıştan karar başlangıcına kadar bekleme ve tarama dahildir. Karar süresi açma çağrısını da içerebilir.' : 'Tarama RugCheck aşamasını içerir. Fiyat yaşı, verinin değerlendirmeye alındığı anda ölçülür. Takas süresine ön kontrol ve tekrarlar dahildir.';
+        setH(body, html + '<p>' + note + ' Süreler toplanmaz. Son 30 örnek, başarısız çağrılar dahil. Bot yeniden başladığında sıfırlanır.</p>');
+    }
+}
 function updLine(){
+    deskTimings();
     const ftAge = document.getElementById('ftAge'), mmAge = document.getElementById('mmAge');
     if (ftAge && mmAge) {
         ftAge.hidden = VIEW !== 'fut';

@@ -1,11 +1,19 @@
 {
-  "version": "1.249.0",
+  "version": "1.250.0",
   "date": "2027-01-02",
   "notes": [
-    "Atılım ve Simya özetlerinde renkler, tutarlar ve mobil kart düzeni yenilendi.",
-    "Son bot güncellemesinden beri geçen süre iki masada da gösteriliyor."
+    "Atılım ve Simya masalarında Süreler paneli eklendi. Son ölçüm, ortalama ve en uzun süre gösterilir.",
+    "Atılım’da mum ve karar süreleri, Simya’da tarama ve RugCheck izlenir. İşlem kuralları aynıdır."
   ],
   "history": [
+    {
+      "version": "1.250.0",
+      "date": "2027-01-02",
+      "notes": [
+        "Atılım ve Simya masalarında Süreler paneli eklendi. Son ölçüm, ortalama ve en uzun süre gösterilir.",
+        "Atılım’da mum ve karar süreleri, Simya’da tarama ve RugCheck izlenir. İşlem kuralları aynıdır."
+      ]
+    },
     {
       "version": "1.249.0",
       "date": "2027-01-02",
@@ -124,16 +132,6 @@
       "date": "2027-01-01",
       "notes": [
         "Spot masası duraklatılmışken de Global'de elle alım yapılır; otomatik alım kuralı aynı"
-      ]
-    },
-    {
-      "version": "1.237.0",
-      "date": "2027-01-01",
-      "notes": [
-        "Tek sistem: Simya dışındaki bütün masalar 15 dakikada bir, mum kapanınca karar verir (Spot ve Global eskiden saat başında bakıyordu)",
-        "Atılım ve Hisse'de bot radardaki listenin tamamında (en çok 60) kendisi de işlem açar; hepsi elle de açılır",
-        "Ayarlar › Genel: Karar süresi ve Botun açtığı ek sembol",
-        "Global'in canlı fiyatı mum okunurken beklemez"
       ]
     }
   ]

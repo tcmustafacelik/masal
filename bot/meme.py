@@ -21,6 +21,7 @@ import time
 import urllib.parse
 import zlib
 
+from . import desk_time
 from . import akis, config, httpcache
 
 DS = "https://api.dexscreener.com"
@@ -200,6 +201,7 @@ def _man_fetch(req, pairs, rug, now):
     return {"mint": m}
 
 
+@desk_time.timed("mmScan")
 def _fetch(held, man=()):
     """Arka plan: aday tokenler + tutulanların güncel havuz verisi + yeni adayların RugCheck raporu
     (+ uygulamadan gelen elle alım isteklerinin verisi)."""
@@ -232,6 +234,7 @@ def _fetch(held, man=()):
                 _SNAP["err"] = f"tokens: {e}"
         now = time.time()
         rug = {}
+        risk_start = time.monotonic()
         t0 = time.time()
         for m in mints:
             c = _RUG_CACHE.get(m)
@@ -254,6 +257,7 @@ def _fetch(held, man=()):
                     _RUG_FAIL[m] = time.time()
             except Exception:
                 _RUG_FAIL[m] = time.time()
+        desk_time.record("mmRisk", time.monotonic() - risk_start)
         for k in [k for k, v in _RUG_CACHE.items() if now - v[0] > 7200]:
             del _RUG_CACHE[k]
         for k in [k for k, v in _RUG_FAIL.items() if now - v > 600]:
@@ -887,6 +891,7 @@ def step(state, S):
         snap = dict(_SNAP)
     if not snap["ts"] or snap["ts"] == M.get("snap"):
         return
+    desk_time.record("mmAge", time.time() - snap["ts"] / 1000)
     M["snap"] = snap["ts"]
     ts = snap["ts"]
     pairs, rug = snap["pairs"], snap["rug"]
