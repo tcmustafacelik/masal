@@ -252,7 +252,8 @@ function renderForm(){
   if(!draft.target)draft.target={on:false,amount:20000,mode:'profit'};
   for(const id of ['linkSec','connSec']){const e=document.getElementById(id);if(e)e.hidden=STAB!=='app'}
   const cards=(g: string)=>SECTIONS.filter(s=>s.tab===STAB&&s.g===g).map(secCard).join('');
-  let h=`<div class="stabs" style="--n:${STABS.length}">${STABS.map(([k,i,n])=>`<button type="button" class="stb ${STAB===k?'on':''}" data-stab="${k}"><span class="ic">${ic(i)}</span><span class="nm">${n}</span>${tabDirty(k)?'<i class="dot"></i>':''}</button>`).join('')}</div>`;
+  const active=STABS.find(x=>x[0]===STAB)||STABS[0];
+  let h=`<div class="setIntro"><div><small>AYARLAR · SEÇİLİ ALAN</small><b>${active[2]}</b><span>${STAB==='app'?'Uygulama ve bütün masalar için ortak ayarlar':STAB==='kasa'?'Para kasaları ve aktarım tercihleri':active[2]+' masasının ayarları burada. Diğer masaların ayarları ayrı kalır.'}</span></div><em>${tabDirty(STAB)?'Kaydedilmemiş değişiklik':'Bu masaya özel'}</em></div><div class="stabs" role="tablist" aria-label="Ayar alanı">${STABS.map(([k,i,n])=>`<button type="button" role="tab" aria-selected="${STAB===k}" class="stb ${STAB===k?'on':''}" data-stab="${k}"><span class="ic">${ic(i)}</span><span class="nm">${n}</span>${tabDirty(k)?'<i class="dot"></i>':''}</button>`).join('')}</div>`;
   h+=STAB==='fut'?dnSec('k'):STAB==='viop'?dnSec('h'):'';
   h+=setGrp('kural',ruleSec());
   h+=setGrp('para',cards('para')+(STAB==='spot'?quoteSec():''));
