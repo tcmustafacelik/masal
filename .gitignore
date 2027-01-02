@@ -1,6 +1,27 @@
+# Python
 *.pyc
 __pycache__/
+.pytest_cache/
+.venv/
+
+# JavaScript / TypeScript
 node_modules/
+dist/
+
+# Android build outputs and local signing material
+android/cikti/
+android/.gradle/
+android/build/
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Local editor / OS files
+.DS_Store
+.idea/
+.vscode/
+
+# Runtime-generated application data
 docs/data/
 graphify-out/
-.graphifyignore
