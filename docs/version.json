@@ -1,11 +1,19 @@
 {
-  "version": "1.250.0",
+  "version": "1.251.0",
   "date": "2027-01-02",
   "notes": [
-    "Atılım ve Simya masalarında Süreler paneli eklendi. Son ölçüm, ortalama ve en uzun süre gösterilir.",
-    "Atılım’da mum ve karar süreleri, Simya’da tarama ve RugCheck izlenir. İşlem kuralları aynıdır."
+    "Atılım hazır mumları sırayla işlerken diğer mumlar indirilmeye devam eder.",
+    "Simya trend yenilemesi gerektiğinde GeckoTerminal ile DexScreener adaylarını aynı anda okur. İstek sınırları ve güvenlik kontrolleri korunur."
   ],
   "history": [
+    {
+      "version": "1.251.0",
+      "date": "2027-01-02",
+      "notes": [
+        "Atılım hazır mumları sırayla işlerken diğer mumlar indirilmeye devam eder.",
+        "Simya trend yenilemesi gerektiğinde GeckoTerminal ile DexScreener adaylarını aynı anda okur. İstek sınırları ve güvenlik kontrolleri korunur."
+      ]
+    },
     {
       "version": "1.250.0",
       "date": "2027-01-02",
@@ -125,13 +133,6 @@
       "date": "2027-01-01",
       "notes": [
         "Mum kapanışında fiyat istekleri tek sırada: borsanın hız sınırına takılmaz, Atılım ve Hisse daha erken karar verir"
-      ]
-    },
-    {
-      "version": "1.237.1",
-      "date": "2027-01-01",
-      "notes": [
-        "Spot masası duraklatılmışken de Global'de elle alım yapılır; otomatik alım kuralı aynı"
       ]
     }
   ]
