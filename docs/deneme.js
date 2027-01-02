@@ -331,7 +331,7 @@ function dnLevH(s) {
     const arm = DN_LARM >= 0, cur = dnL(s), a = arm ? DN_LARM : cur, ad = (v) => v ? v + '×' : 'otomatik';
     return `<h2 class="mh">${ic('i-bolt')}Kaldıraç<span class="hsum">yeni işlemler ${ad(cur)}</span></h2><div class="card dnkx dnlev-panel">
     <div class="dnlev-auto-wrap">${dnAutoB(!a, 'data-dnlv="0"')}</div>
-    <div class="dnlev-label"><span>MANUEL KALDIRAÇ</span><small>${arm ? 'Değişikliği onaylamak için tekrar dokun' : 'Bir değer seçerek yeni işlemleri sınırla'}</small></div>
+    <div class="dnlev-label"><span>Elle seç</span><small>${arm ? 'alttaki düğmeyle onayla' : 'yalnız yeni işlemlere uygulanır'}</small></div>
     <div class="lvt lv${DNX === 'h' ? 3 : 4} dnlev-grid">${dnLvs().map(v => { const tier = v <= 5 ? 'low' : v <= 30 ? 'mid' : v <= 70 ? 'high' : 'max'; return `<button type="button" data-dnlv="${v}" class="dnlev-opt ${tier}${v === a ? ' on' : ''}"${DN_BUSY ? ' disabled' : ''}><b>${v}×</b><small>stop %${dnSlS(v)}</small></button>`; }).join('')}</div>
     ${a > DN_HI ? `<div class="dnlev-warning">${dnHiH(a)}</div>` : ''}${arm ? `<button type="button" class="btn kwarn dnlgo" data-dnlv="${a}" data-ok="1">${ic('i-check')}Yeni işlemler ${ad(a)} olsun</button>` : ''}
     <div class="dnlev-risk">${dnRiskH()}</div>
