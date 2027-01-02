@@ -1416,7 +1416,7 @@ function updLine() {
         const row = VIEW === 'fut' ? ftAge : VIEW === 'meme' ? mmAge : null;
         if (row) {
             const age = S?.updated > 0 ? Math.floor((Date.now() - S.updated) / 1000) : NaN;
-            const value = !(age >= 0) ? '—' : age >= 3600 ? Math.floor(age / 3600) + ' sa ' + Math.floor(age / 60) % 60 + ' dk' : Math.floor(age / 60) + ' dk ' + p(age % 60) + ' sn';
+            const value = !(age >= 0) ? '—' : age >= 3600 ? Math.floor(age / 3600) + ' sa ' + Math.floor(age / 60) % 60 + ' dk' : Math.floor(age / 60) + ' dk ' + String(age % 60).padStart(2, '0') + ' sn';
             row.classList.toggle('late', age > 180);
             const out = row.querySelector('b');
             if (out && out.textContent !== value)
