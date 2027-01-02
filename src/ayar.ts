@@ -248,7 +248,7 @@ const setGrp=(g: string,h: string): string=>h?`<section><h2><span class="hb c-${
 function quoteSec(): string{return accOpen('quote','İşlem paritesi','i-coins','amber',`Yeni alımlar ${draft.quote||'USDT'} ile`,secDirty(['quote']))+`<div class="card"><div class="tiles qtiles" data-g="quote">${QUOTES.map(([q,g,sub])=>`<button class="tile ${(draft.quote||'USDT')===q?'on':''}" data-t="${q}"><span class="ic"><b class="qg">${g}</b></span><span class="nm">${q}</span><span class="pc" style="color:var(--muted);font-weight:500">${sub}</span></button>`).join('')}</div>
    <div class="hint" style="margin:8px 2px 0">Yeni alımlar bu paritede yapılır; gereken para TL'den otomatik çevrilir. Eldeki coinler kendi paritesinde satılır. Bütün tutarlar TL karşılığıyla görünür.</div></div>`+ACC_END}
 function bindSettingFinder(root: HTMLElement) {
-    const input = root.querySelector<HTMLInputElement>('input[type="search"]'), results = root.querySelector('.settingHits');
+    const input = root.querySelector<HTMLInputElement>('input[type="search"]'), results = root.querySelector<HTMLElement>('.settingHits');
     if (!input || !results)
         return;
     const fold = (s) => s.toLocaleLowerCase('tr').replaceAll('ı', 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
