@@ -2,7 +2,6 @@
 
 Son güncelleme: 02.01.2027 · sürüm 1.261.0. İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
 Depo https://github.com/tcmustafacelik/masal · Uygulama https://tcmustafacelik.github.io/masal/
-PR #57 → main 5fc24ef3d8edc7c7fcaa3aeec83582799d8e032f. PR 53285798377, main 53285946132 ve Pages 53285944630 başarılı. Sahte istemciyle sıfır kullanılabilir tutar, fon dönüş yanıtı ve zaman aşımı kontrol edildi. Canlı bot sürümü ve hesap hareketi ayrıca doğrulanmalı.
 Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 
 ## İş günlüğü (en yeni üstte; her iş biter bitmez yazılır, son 20 kayıt kalır)
@@ -31,12 +30,13 @@ Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 - Canlı sürüm 1.261.0 (02.01.2027). 1.238 - 1.255 başka hesapta ve ChatGPT'de yapıldı: çoğu arayüz (üst menü, özet kartları, Ajan masası, ayar araması, kaldıraç seçici), Atılım ve Simya süre ölçümü, kural raporu. Mustafa'nın kararı: hızlı al-kaç sürer, hiçbir masa kapatılmaz, masaları ve kuralı kendisi ekrandan yönetir; para kaybını kabul ediyor.
 - Al-kaç kuralı masa masa Ayarlar'dan değişir (kâr, zarar, süre, kırılım). 1.231.0'dan beri her masada tek kural var, Al-kaç'ın ayrı aç / kapa anahtarı ve dönülecek eski kural yok; masayı durdurmak masanın kendi düğmesiyle.
 - Simya: %12 kârda yarısı satılır, kalan zirveden %8 dönünce; ya da en çok 24 saatte (rest). Geçmişle ölçülemedi.
-- Ucuz giriş (kuyruk emri) varsayılan AÇIK ve doğrudan gerçek parada; planlanan 30 günlük parasız deneme yapılmadı. Yalnız Futures, Hisse, Atılım; Spot ve Global'de yok.
+- Ucuz giriş (kuyruk emri) varsayılan AÇIK ve doğrudan gerçek parada; planlanan 30 günlük parasız deneme yapılmadı. Yalnız Atılım ve Hisse; Spot ve Global'de yok.
 - Ölçüm: kripto 1 yıl, hisseler 8–10 ay (15 dk mum). 368 hızlı kuraldan ücretten sonra artı çıkan yok.
+- Tek sistem ölçümü (1.237.0, 180 gün, ayrı 30 günlerin ortalaması, otomatik kaldıraç, masrafla): Atılım 15 dk −%44, 5 dk −%77; Hisse −%32 / −%73; Spot ve Global saatlik −%11, 15 dk −%15, 5 dk −%19. Liste 60'a çıkınca Atılım −%37, Hisse +%31, ikisi de tek bir aya dayanıyor: açık fayda yok; Mustafa'ya söylendi, yine de istedi. Aynı veriyle yeniden arama yapma. Spot / Global sinyali sonraki mum kapanana kadar (en çok 15 dk) geçerli.
 - Denenmeyen: gerçek borsada ilk kuyruk emri, gerçek telefon. Vadelide stop taşıma gerçek borsada görüldü (30.12 14:01, HYPE, Atılım / Futures tarafı). Spot / Global'de yerinde taşıma (1.220.0) henüz görülmedi: bot günlüğünde "borsa stopu yerinde taşındı" ya da "yerinde değiştirmedi" satırına bak. Hep "yerinde değiştirmedi" çıkıyorsa OKX Spot'ta desteklemiyor demektir; eski yol çalışır, zararı yok, istenirse deneme kaldırılır.
 - Borsadaki stop bütün masalarda Al-kaç'ın yüzdesini izler. Fiyat yeni yeri geçmişse taşınmaz, satışı bot yapar. Borsadaki emir kayıtla uyuşmuyorsa (elle değiştirilmişse) dokunulmaz, notta bir kez söylenir.
-- Spot 25.12'den beri hiç emir vermedi (günlükler). Sebep: masada para yok (ayrıntı 1.221.1 kaydında); açmak Mustafa'nın elinde (OKX TR'ye para + Ayarlar › Spot bottaki para, otomatik bölüştürme seçimi). Sebep günlükte `Spot: Al-kaç yeni alıma …` / `Spot ENGEL …` / `Global ENGEL …` satırlarında.
-- Futures / Hisse 30.12'ye kadarki 35 saatte hiç işlem açamadı: yaklaşık 29 sinyalin hepsi "en küçük işlem bile bütçe/risk sınırını aşıyor" ile engellendi (masadaki para ya da işlem başına risk çok küçük). Ucuz giriş bu yüzden canlıda henüz çalışmadı.
+- Spot 25.12'den beri hiç emir vermedi (günlükler). Sebep: masada para yok; açmak Mustafa'nın elinde (OKX TR'ye para + Ayarlar › Spot bottaki para, otomatik bölüştürme seçimi). Sebep günlükte `Spot: Al-kaç yeni alıma …` / `Spot ENGEL …` / `Global ENGEL …` satırlarında.
+- Eski Futures masası 1.228.0 - 1.230.0'da kaldırıldı; vadeli masalar Atılım (kripto) ve Hisse. Ek listeden ilk otomatik giriş 01.01 14:45'te Atılım'da görüldü (stop ve hedef kuruldu); kuyruk emrinin çalıştığı ayrıca doğrulanmadı.
 - ntfy'ın ücretsiz sınırı makine adresine göre; Actions makinesi ortak olduğundan bazen bütün oturum (yaklaşık 50 dk) dolu kalıyor. 1.220.0'dan beri bildirim silinmez, sonraki oturumda toplu gelir; yani geç gelebilir. Tam çözüm ücretli ntfy hesabı, karar Mustafa'nın.
 - Para: masa bakiyeleri bu ortamda okunmaz. Spot en az 50 TL, Global en az 5 USDT, Atılım en az 15 USDT, Simya cüzdanda SOL.
 - Eski stratejiler, yenileyiciler ve ölçüm betikleri 1.231.0'da silindi (tarihçe: CLAUDE.md, git).
@@ -59,13 +59,11 @@ Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 
 ## Sıradaki iş
 0. Masalar kapalıyken yeni bir yatırma gelirse günlükte `Bekleyen yatırma bölüştürülmeyecek` satırını izle. 1.256.0 ile ilk Simya gönderiminde günlükte `Simya:` ve `Simya alım ön kontrolü` satırlarına bak.
-1. 1.261.0'ı gerçek telefonda gör (beş masa ve Kasalar, açık / koyu; Temizle öbür cihazda da geçerli mi); açık uygulama 1.260.0'dan kendiliğinden geçiyor mu bak. Mustafa 13 görüntüyü gönderirse kalan kaba yerleri onlarla karşılaştır.
+1. 1.261.0'ı gerçek telefonda gör (beş masa ve Kasalar, açık / koyu; Kasalar'da Tutar gir, geri alma, küçük bakiyeler; Temizle öbür cihazda da geçerli mi); açık uygulama 1.260.0'dan kendiliğinden geçiyor mu bak. Mustafa 13 görüntüyü gönderirse kalan kaba yerleri onlarla karşılaştır.
    1.259.1 canlıda izlenecek: ilk masadan gönderimde günlükte `masasının boş parasından`, kapatınca `boşta kalan para Global fon hesabına döndü`.
-2. Gerçek telefonda Kasalar'a bir kez bakılmalı (Tutar gir, geri alma, küçük bakiyeler).
-3. İlk oturumlarda ek listeden otomatik girişi günlükte izle: `ENGEL`, `Mum okunamadı`, `sinyal gecikti` satırları.
-4. İlk Atılım açılışından sonra kuyruk emrini doğrula (oturum günlüğü); Simya için uzun mum geçmişi yok.
-5. Al-kaç kuralı kendiliğinden değişmez; değişiklik Mustafa'nın ayarından. Eğilim izleme yalnız bilgi; gerçek paraya geçirme.
-6. APK sonraya bırakıldı. İmza anahtarı depoda yok, Mustafa'da olmalı.
+2. Yeni bir Atılım açılışında kuyruk emrini doğrula (oturum günlüğü); Simya için uzun mum geçmişi yok.
+3. Al-kaç kuralı kendiliğinden değişmez; değişiklik Mustafa'nın ayarından.
+4. APK sonraya bırakıldı. İmza anahtarı depoda yok, Mustafa'da olmalı.
 
 ## Bilinen sınırlar
 - Spot'un defter tutulmadan önceki sonucu kayıtta yok; Spot toplamına girmez. Global'in eski satışları masa toplamında durur.
