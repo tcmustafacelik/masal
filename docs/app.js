@@ -4445,17 +4445,12 @@ async function applyUpdate() {
                             resolve();
                             return;
                         }
-                        const done = () => {
-                            if (['installed', 'activated', 'redundant'].includes(worker.state)) {
-                                worker.removeEventListener('statechange', done);
-                                resolve();
-                            }
-                        };
-                        worker.addEventListener('statechange', done);
-                        setTimeout(() => {
+                        const done = () => { if (['installed', 'activated', 'redundant'].includes(worker.state)) {
                             worker.removeEventListener('statechange', done);
                             resolve();
-                        }, 15000);
+                        } };
+                        worker.addEventListener('statechange', done);
+                        setTimeout(() => { worker.removeEventListener('statechange', done); resolve(); }, 15000);
                     });
                 if (reg.waiting)
                     reg.waiting.postMessage({ type: 'SKIP_WAITING' });
@@ -4467,7 +4462,7 @@ async function applyUpdate() {
                 ]);
         }
     }
-    catch (e) { /* Ağ veya SW sorunu varsa ağdan yenileme yine denenir */ }
+    catch (e) { }
     const u = new URL(location.href);
     u.searchParams.set('v', remoteVer?.version || String(Date.now()));
     u.searchParams.set('refresh', String(Date.now()));
