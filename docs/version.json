@@ -2,16 +2,16 @@
   "version": "1.256.0",
   "date": "2027-01-02",
   "notes": [
-    "TR → Global → Simya aktarımında bakiye geç yansırsa üç ek kontrol yapılır.",
-    "Yetersiz tutarda bakiye, OKX alım sınırı ve korunan masa rezervleri hakkında bilgi verilir."
+    "Global → Simya: OKX'ten elle para çekince Atılım'ın kaydı gerçek paradan fazla kalıyor, bu fark Simya'ya gidecek paradan kesilip aktarımı durduruyordu. Artık kesilmez; masanın gerçek parasına dokunulmaz.",
+    "Fon'dan taşınan para geç yansırsa üç ek kontrol yapılır. Olmazsa sebebi yazılır: bakiye, OKX alım sınırı ya da masa payları."
   ],
   "history": [
     {
       "version": "1.256.0",
       "date": "2027-01-02",
       "notes": [
-        "TR → Global → Simya aktarımında bakiye geç yansırsa üç ek kontrol yapılır.",
-        "Yetersiz tutarda bakiye, OKX alım sınırı ve korunan masa rezervleri hakkında bilgi verilir."
+        "Global → Simya: OKX'ten elle para çekince Atılım'ın kaydı gerçek paradan fazla kalıyor, bu fark Simya'ya gidecek paradan kesilip aktarımı durduruyordu. Artık kesilmez; masanın gerçek parasına dokunulmaz.",
+        "Fon'dan taşınan para geç yansırsa üç ek kontrol yapılır. Olmazsa sebebi yazılır: bakiye, OKX alım sınırı ya da masa payları."
       ]
     },
     {

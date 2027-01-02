@@ -236,15 +236,19 @@ def _buy_reason(info, usd):
 def _fit_buy(g, job, usd, need, X, note):
     """Emirden hemen önce OKX'e alınabilir tutar sorulur; emir hep onun biraz altında verilir. Fon'dan taşınan para henüz
     görünmüyorsa kısa süre beklenir. Fark büyükse (%3'ten çok) emir verilmez: RuntimeError (para geri konur)."""
-    # Yalnız TR'den Fon'a ulaşıp İşlem'e taşınan tutarda geç yansıma payı.
-    # Aynı iş içinde yalnız bakiye okunur. Transfer veya emir yinelenmez.
-    tr = job.get("via") == "tr" and job.get("wait") and job.get("moved") and (job.get("plan") or {}).get("f", 0) > 0
+    # Fon'dan İşlem'e taşınan tutarda geç yansıma payı (nereden geldiği fark etmez). Yalnız bakiye okunur; aktarım ve emir yinelenmez.
+    f = float((job.get("plan") or {}).get("f") or 0)
+    tr = bool(job.get("moved")) and f > 0
+    gap = float(job.get("gap") or 0) if tr else 0.0  # taşımadan önce de var olan masa payı farkı: taşınan paradan kesilmez
     info = {}
     delays = (0,) + (1,) * (BUY_WAIT - 1) + ((2, 3, 5) if tr else ())
     for i, delay in enumerate(delays):
         if delay:
             time.sleep(delay)
         free = transfer.g_buyable(g, detail=info) if tr else transfer.g_buyable(g)
+        if gap > 0 and info.get("limit") is not None:
+            # masaların İşlem'deki parası taşımadan önceki kadar kalır: en çok taşınan tutar kullanılır
+            free = min(f, max(0.0, min(info["balance"], info["limit"]) - info["spot"] - info["futures"] + gap))
         if i >= BUY_WAIT and info.get("limit") is None:
             free = 0.0  # ek gözlemde sınır okunamazsa yeni alım izni üretme
             continue
@@ -256,6 +260,7 @@ def _fit_buy(g, job, usd, need, X, note):
                 break
     v = min(usd, math.floor((free - max(0.02, free * BUY_RES)) * 100 + 1e-6) / 100)
     if v < usd * 0.97 or v < need * NEED_OK:
+        print("Simya alım ön kontrolü geçmedi · " + (_buy_reason(info, usd) or "sebep okunamadı"))  # tutar yazılmaz
         raise RuntimeError(f"Global → Simya: SOL emri verilmedi. İstenen {usd:.2f} USDT, "
                            f"OKX sınırı ve masa rezervleri sonrası kullanılabilir {free:.2f} USDT. "
                            f"{_buy_reason(info, usd)}Global hesap geçmişini kontrol et.")
@@ -361,6 +366,10 @@ def _g2m(g, job, X, N, note, state=None):
                 plan = job.get("plan") or {"f": usd, "t": 0.0}  # eski kayıt: hepsi Fon'dan
                 if not job.get("moved"):
                     if plan["f"] >= 0.01:
+                        if not (job.get("mv") or {}).get("u"):  # taşıma henüz denenmedi: masa payı farkı şimdi okunur
+                            job["gap"] = round(transfer.g_gap(g), 4)
+                            if job["gap"] > 0:
+                                print("Simya: masa payları OKX'in izin verdiğinden fazla görünüyor; taşınan paradan kesilmeyecek")
                         _move_once(g, job, "u", "USDT", plan["f"], transfer.FUNDING, transfer.TRADING)
                     if plan["t"] >= 0.01 and not job.get("tpull"):
                         # İşlem hesabındaki boş USDT yerinde kullanılır (taşınmaz); Futures masasına önceden bildirilir

@@ -439,6 +439,19 @@ def g_buyable(g, avail=None, *, detail=None):
     return max(0.0, (a if b is None else min(a, b)) - spot - futures)
 
 
+def g_gap(g):
+    """Masa paylarının (kayıt) İşlem hesabında OKX'in izin verdiği tutarı aşan kısmı (USDT). Fon'dan para taşınmadan ÖNCE okunur:
+    kayıt farkı / OKX'in ayırdığı pay, sonradan taşınan paradan kesilmesin. Okunamazsa ya da Global emri sürerken 0 (eski hesap)."""
+    from . import gspot
+    if gspot.PHYS.get("busy"):
+        return 0.0
+    i = {}
+    g_buyable(g, detail=i)
+    if i.get("limit") is None:
+        return 0.0
+    return max(0.0, i["spot"] + i["futures"] - min(i["balance"], i["limit"]))
+
+
 def g_trade_free(g, avail=None):
     """OKX Global işlem hesabındaki gerçekten boş USDT (Global spot'un ve Atılım masasının nakdi, açık pozisyondaki para hariç).
     1.194.1: bot kendi hesaplamaz, OKX'e sorar: bakiye, alınabilir (max-avail-size) ve hesaptan çıkarılabilir
