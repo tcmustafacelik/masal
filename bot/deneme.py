@@ -46,7 +46,14 @@ def min_budget(lev):
     except (TypeError, ValueError):
         lv = 3
     return max(MIN_BUDGET, round(MIN_BUDGET * 3 / lv, 2))
-SLOT = 5               # en çok pozisyon; teminat kasanın 1/SLOT'u
+SLOT = 5               # ayar okunamazsa eski sınır (güvenli yedek)
+def _slots():
+    """Bu masanın ayarlanabilir pozisyon sınırı; mevcut pozisyonları kapatmaz."""
+    try:
+        from . import alkac
+        return max(1, min(50, int(alkac.rule(AKD).get("coins") or SLOT)))
+    except Exception:
+        return SLOT
 Q = 900_000            # ms: 15 dk
 PEN = {15: 96, 5: 288}  # karar mumu (alkac.dk, dakika) -> kanal: kaç mum (24 saat)
 HOLD = 96              # mum: en çok 24 saat
@@ -356,7 +363,7 @@ def _open(D, R, cfg, c, k, sg, live):
         return False  # elle kapatılan coin aynı mumda yeniden açılmaz
     name = "UZUN" if side > 0 else "KISA"
     hb, hw = haber.banned(f"{c}-USDT")
-    bad = (cfg["hold"] if cfg.get("hold") else "borsada bu coinde başka pozisyon var" if c in live else f"en fazla {SLOT} pozisyon" if len(R["pos"]) + len(R["opening"]) >= SLOT
+    bad = (cfg["hold"] if cfg.get("hold") else "borsada bu coinde başka pozisyon var" if c in live else f"en fazla {_slots()} pozisyon" if len(R["pos"]) + len(R["opening"]) >= _slots()
            else "kara listede" if config.banned("lev", c) else f"haber: {hw}" if hb
            else "Global spot'ta elde (ters pozisyon)" if side < 0 and c in cfg.get("spot", ()) else _stock_block(c))
     sp = None if bad else D.specs().get(f"{c}-USDT-SWAP")
@@ -534,7 +541,7 @@ def lev_for(cfg, atr_pct, lever):
 
 def _share(eq, free, lev):
     """Bir işlemin teminatı; HI üstünde büyüyen giriş-çıkış ücreti teminatın dışında kalsın diye pay küçülür."""
-    return min(eq / SLOT, free) * 0.97 / (1 + 0.0012 * lev if lev > HI else 1)
+    return min(eq / _slots(), free) * 0.97 / (1 + 0.0012 * lev if lev > HI else 1)
 
 
 def _hi_fix(D, R, cfg, c, p):
@@ -953,7 +960,7 @@ def decide(D, R, cfg, bar, live):
     sig.sort(key=lambda x: (x[1] not in COINS, *x[:2]))  # aynı mumda masanın kendi listesi önce girer, geniş liste kalan yere
     dolu = []
     for _, c, s in sig:
-        if not cfg.get("hold") and not holds(c) and len(R["pos"]) + len(R["opening"]) >= SLOT:
+        if not cfg.get("hold") and not holds(c) and len(R["pos"]) + len(R["opening"]) >= _slots():
             dolu.append(c)  # 60 coinde her sinyale ayrı not yazılmaz: geçmişte işlemler görünür kalsın
             continue
         if time.time() - (t0 + q) / 1000 > (FRESH if q == Q else 60):
@@ -964,7 +971,7 @@ def decide(D, R, cfg, bar, live):
         # ucuz giriş kuyrukta bekler: ortak kilit uzun tutulmasın diye aynı mumdaki sonraki sinyaller hemen piyasadan alınır
         _open(D, R, {**cfg, "maker": cfg.get("maker") and time.time() - t1 < 8}, c, ks[c], s, live)
     if dolu:
-        _note(R, "risk", f"ENGEL {', '.join(dict.fromkeys(dolu))}: en fazla {SLOT} pozisyon")
+        _note(R, "risk", f"ENGEL {', '.join(dict.fromkeys(dolu))}: en fazla {_slots()} pozisyon")
     _refresh(R)
 
 
@@ -1038,8 +1045,8 @@ def _manual_block(R, cfg, c, side, live, adding):
         return f"bu {'hisse' if STOCK else 'coin'} {TITLE} listesinde değil"
     if c in live and not adding:
         return "borsada bu coinde başka pozisyon var"
-    if not adding and len(R["pos"]) + len(R["opening"]) >= SLOT:
-        return f"en fazla {SLOT} pozisyon"
+    if not adding and len(R["pos"]) + len(R["opening"]) >= _slots():
+        return f"en fazla {_slots()} pozisyon"
     if config.banned("lev", c):
         return "kara listede"
     if hb:

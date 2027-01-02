@@ -18,8 +18,8 @@ EK_MAX = 51
 RULES = {
     "spot": {"tp": 0.022, "sl": 0.016, "hold_h": 8, "look": 16, "coins": 3},
     "global": {"tp": 0.022, "sl": 0.016, "hold_h": 8, "look": 16, "coins": 3},
-    "atilim": {"tp": 0.035, "sl": 0.022, "hold_h": 16},
-    "ahis": {"tp": 0.035, "sl": 0.022, "hold_h": 16},
+    "atilim": {"tp": 0.035, "sl": 0.022, "hold_h": 16, "coins": 5},
+    "ahis": {"tp": 0.035, "sl": 0.022, "hold_h": 16, "coins": 5},
     "simya": {"tp_pct": 12, "sl_pct": 8, "hold_h": 2, "tp_part": 50, "rest_h": 24},
 }
 
@@ -66,7 +66,7 @@ def since(state, desk):
 # alan: (kuraldaki ad, çarpan, en az, en çok). Sınır dışı ya da bozuk değer kullanılmaz, kodun kuralı geçerli kalır.
 FIELDS = {
     "tp": ("tp", 0.01, 0.3, 50), "sl": ("sl", 0.01, 0.3, 30), "hold": ("hold_h", 1, 0.25, 72),
-    "rest": ("rest_h", 1, 0.5, 720), "look": ("look", 1, 2, 48), "coins": ("coins", 1, 1, 6), "part": ("tp_part", 1, 10, 100),
+    "rest": ("rest_h", 1, 0.5, 720), "look": ("look", 1, 2, 48), "coins": ("coins", 1, 1, 50), "part": ("tp_part", 1, 10, 100),
 }
 MIN_TP = {"spot": 0.8, "global": 0.4}  # daha küçük kâr hedefi gidiş-dönüş ücreti karşılamaz; ücret kapısı (gates.fee_ok) alımı keserdi
 _USER = {}
