@@ -246,7 +246,8 @@ def _mark(p, x):
 # ---------- para: Fon ↔ İşlem ----------
 def _fund_free(D):
     from . import gspot
-    return max(0.0, D.ex.funding("USDT") - gspot.FUNDRES["v"] - transfer.MRES["v"] - transfer.HOLD["v"] - _peer_hold())
+    return max(0.0, D.ex.funding("USDT") - gspot.FUNDRES["v"] - transfer.MRES["v"] - transfer.HOLD["v"] - _peer_hold()
+               - transfer.way((_W["R"] or {}).get("start") or 0))
 
 
 def _peer_hold():
@@ -261,6 +262,55 @@ def _peer_hold():
             t += float(mv.get("amt") or 0) if mv.get("way") == "in" else 0.0
             t += float(R.get("back") or 0) if float((_W["R"] or {}).get("start") or 0) / 1000 < float(R.get("back_ts") or 0) else 0.0
     return t
+
+
+def _bud(R, cfg):
+    """Masanın Fon'dan tamamlayacağı bütçe: kullanıcının OKX'ten elle çektiği para (_recon) ayar yeniden yazılana kadar geri çekilmez."""
+    e = R.get("ext") or {}
+    return max(0.0, cfg["budget"] - float(e.get("amt") or 0)) if e.get("key") == [cfg["budget"], cfg["start"]] else cfg["budget"]
+
+
+RECON = 300  # sn: kayıt ile borsa arasındaki fark en az bu kadar ve en az üç okumada sürerse kayıt düzeltilir
+
+
+def _recon(D, R, cfg):
+    """İşlem hesabındaki boş para masaların kaydından azsa (kullanıcı parayı OKX'ten elle çekti) kayıt gerçeğe iner: zarar sayılmaz,
+    zarar yüzdesi aynı kalır. Kayıt yalnız aşağı çekilir; açık pozisyonlara, stop ve hedeflere dokunulmaz."""
+    from . import atilim, gspot
+    now = time.time()
+    if now < _W.get("rec", 0.0) or R["funded"] <= 0 or FREE["v"] <= 0.01 or R["eq"] <= 0 or gspot.PHYS.get("busy"):
+        return
+    for m in atilim.DESKS:
+        q = m._W["R"] or {}
+        if q.get("mv") or q.get("opening") or any(p.get(k) for p in (q.get("pos") or {}).values() for k in ("closing", "gone_ts", "add_chk", "red_try")):
+            return  # para hareketi ya da emir sürüyor: okunan bakiye ara durumda
+    _W["rec"] = now + 60
+    total = atilim.free()
+    short = total - (D.ex.trading("USDT") - max(0.0, gspot.PHYS.get("v", 0.0)))
+    if short < max(0.5, total * 0.01):
+        R.pop("short", None)
+        return
+    mine, w = min(FREE["v"], short * FREE["v"] / total), R.get("short")
+    if not w or now - w[3] > 600:
+        R["short"] = [now, mine, 1, now]
+        return
+    w[1], w[2], w[3] = min(w[1], mine), w[2] + 1, now  # görülen EN KÜÇÜK fark düşülür: tek eksik okuma kaydı bozmaz
+    if now - w[0] < RECON or w[2] < 3:
+        return
+    R.pop("short")
+    d = round(w[1], 2)
+    cut = R["funded"] * min(0.99, d / R["eq"])
+    R["funded"], R["realized"] = round(R["funded"] - cut, 4), round(R["realized"] - d + cut, 6)
+    key = [cfg["budget"], cfg["start"]]
+    R["ext"] = {"key": key, "amt": round((float(R["ext"]["amt"]) if (R.get("ext") or {}).get("key") == key else 0.0) + cut, 4)}
+    _refresh(R)
+    _note(R, "info", f"Kayıt borsaya göre düzeltildi: {config.usdt(d)} İşlem hesabında yok (OKX'ten elle çekilmiş olabilir); zarar sayılmaz, masa kalan parayla sürer")
+
+
+def _others():
+    """İşlem hesabında bu masanın olmayan boş para: öteki Atılım masası + Global spot."""
+    from . import atilim, gspot
+    return sum(m.FREE["v"] for m in atilim.DESKS if m._W is not _W) + max(0.0, gspot.PHYS.get("v", 0.0))
 
 
 def _plan(R, way, amt):
@@ -796,6 +846,10 @@ def sync(D, R, cfg):
                 R["err"] = f"{c} ekleme emri sorulamadı: {e}"[:200]
         _guard(D, R, c, p, x)
     _refresh(R)
+    try:
+        _recon(D, R, cfg)
+    except Exception as e:
+        print(f"[{SET}] bakiye eşitlemesi okunamadı: {type(e).__name__}")  # eşitleme olmazsa masa eskisi gibi sürer
     if R["funded"] > 0 and not R["dead"]:
         lost, lim = R["funded"] - R["eq"], min(R["funded"] * cfg["stop_pct"] / 100, R["funded"] * 0.95)
         if lost >= lim:
@@ -812,7 +866,7 @@ def sync(D, R, cfg):
             R.update(start=cfg["start"], dead="", funded=round(max(0.0, cash), 4), realized=0.0, filled=False, told="")
             _refresh(R)
         elif (not cfg["on"] or R["dead"]) and R["funded"] > 0:
-            amt = math.floor(min(cash, D.ex.trading("USDT")) * 100) / 100
+            amt = math.floor(min(cash, D.ex.trading("USDT") - _others()) * 100) / 100  # öbür masaların İşlem'deki parası alınmaz
             if amt >= 0.01:
                 _plan(R, "out", amt)
             elif cash < 0.01:
@@ -820,8 +874,8 @@ def sync(D, R, cfg):
                 _refresh(R)
             else:
                 _once(R, "noout", "risk", "Kalan para İşlem hesabında bulunamadı (elle çekilmiş olabilir); OKX'te Fon ve İşlem bakiyene bak")
-        elif cfg["on"] and not R["dead"] and (not R["filled"] or (flat and R["funded"] + 0.5 < cfg["budget"])):
-            need = cfg["budget"] - R["funded"]
+        elif cfg["on"] and not R["dead"] and (not R["filled"] or (flat and R["funded"] + 0.5 < _bud(R, cfg))):
+            need = _bud(R, cfg) - R["funded"]
             amt = math.floor(min(need, _fund_free(D)) * 100) / 100 if need >= 0.01 else 0.0
             mb = min_budget(3 if cfg.get("lev_auto") else cfg.get("lev"))
             if R["funded"] + amt >= mb and amt >= 0.01:
@@ -1358,7 +1412,8 @@ def _wait(S):
     """Açılmış masanın henüz geçmemiş bütçesi. Elle aktarımlar buna bakmaz: kullanıcı parasını istediği yere gönderebilir."""
     R, cfg = _W["R"], cfg_of(S)
     renew = cfg["start"] != R["start"]
-    short = R["funded"] + 0.5 < cfg["budget"]
+    bud = cfg["budget"] if renew else _bud(R, cfg)
+    short = R["funded"] + 0.5 < bud
     ok = cfg["on"] and (renew or (not R["dead"] and (not R["filled"] or short))) and (renew or (R["mv"] or {}).get("way") != "out")
     have = 0.0 if (R["mv"] or {}).get("way") == "out" else max(0.0, R["funded"] + (R["realized"] if renew else 0.0))  # dönen para Fon'a iner
     # 1.208.7: masadan Fon'a dönen para (back) kullanıcı karar verene kadar orada kalır. Futures bütçesi ayarlarda değişirse
@@ -1384,7 +1439,7 @@ def _wait(S):
             R.pop("lost"), R.pop("lost_key", None)
     m = R["mv"] or {}
     back = float(R.get("back") or 0.0) + (m["amt"] if m.get("way") == "out" else 0.0)  # yola çıkmadan önce de ayrılır
-    WAIT["v"] = 1e12 if R.get("lost") else round(max(back, max(0.0, cfg["budget"] - have) if ok else 0.0), 2)
+    WAIT["v"] = 1e12 if R.get("lost") else round(max(back, max(0.0, bud - have) if ok else 0.0), 2)
 
 
 def prime(state, S=None):
