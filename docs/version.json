@@ -1,11 +1,19 @@
 {
-  "version": "1.254.0",
+  "version": "1.255.0",
   "date": "2027-01-02",
   "notes": [
-    "Misafir ekranında Atılım ve Hisse durumu gizli olarak gösterilir. Spot ve Global açıklamaları düzeltildi.",
-    "Üst menü, saat ve özet kartları yenilendi. Kullanılmayan eski kart stilleri ve animasyonları kaldırıldı."
+    "Simya aktarımında SOL emri öncesi kullanılabilir tutarın anlamı netleştirildi.",
+    "Global İşlem hesabından Fon hesabına dönüş isteğinin yanıtı Kayıt bölümüne eklendi."
   ],
   "history": [
+    {
+      "version": "1.255.0",
+      "date": "2027-01-02",
+      "notes": [
+        "Simya aktarımında SOL emri öncesi kullanılabilir tutarın anlamı netleştirildi.",
+        "Global İşlem hesabından Fon hesabına dönüş isteğinin yanıtı Kayıt bölümüne eklendi."
+      ]
+    },
     {
       "version": "1.254.0",
       "date": "2027-01-02",
@@ -124,15 +132,6 @@
       "notes": [
         "Spot masası kapalıyken üst durum paneli, masa başlığı ve alım kapıları da KAPALI gösterir; Global'in ortak bekleme durumu ayrı tutulur.",
         "Spot durum tutarlılığı için regresyon testi eklendi; strateji, emir, pozisyon ve risk motoru değişmedi."
-      ]
-    },
-    {
-      "version": "1.240.0",
-      "date": "2027-01-02",
-      "notes": [
-        "Sinyal radarı başlığındaki karar sayacı ayrı etiket ve zaman alanı olarak hizalandı; mobilde taşma ve bitişme önlendi.",
-        "Yazı ölçüleri, satır aralığı ve sayısal gösterim için daha tutarlı görünüm düzeltmeleri yapıldı.",
-        "Strateji, emir, pozisyon ve risk motorunda değişiklik yapılmadı."
       ]
     }
   ]

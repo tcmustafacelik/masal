@@ -226,8 +226,9 @@ def _fit_buy(g, job, usd, need, X, note):
         time.sleep(1)
     v = min(usd, math.floor((free - max(0.02, free * BUY_RES)) * 100 + 1e-6) / 100)
     if v < usd * 0.97 or v < need * NEED_OK:
-        raise RuntimeError(f"OKX şu an en fazla {free:.2f} USDT'lik alıma izin veriyor; {usd:.2f} USDT gönderilemedi "
-                           "(açık pozisyondaki para kullanılmaz)")
+        raise RuntimeError(f"Global → Simya: SOL emri verilmedi. İstenen {usd:.2f} USDT, "
+                           f"OKX sınırı ve masa rezervleri sonrası kullanılabilir {free:.2f} USDT. "
+                           "Global hesap geçmişini kontrol et.")
     return _shrink(job, usd, v, X, note)
 
 
@@ -235,13 +236,29 @@ def _undo_buy(g, job, usd, X):
     """SOL alınmadı: Futures'a bildirilen çıkış geri alınır, Fon'dan İşlem'e taşınan kısım Fon'a döner."""
     plan = job.get("plan") or {"f": usd, "t": 0.0}
     transfer.untake_trade(job, float(job.get("tpull") or 0), X)  # yalnız kayıt: aşağıdaki aktarım takılsa da geri alınır
+    returned = False
     try:
         if job.get("moved") and plan["f"] >= 0.01:
             g.move("USDT", plan["f"], transfer.TRADING, transfer.FUNDING)
+            returned = True
         (job.get("mv") or {}).pop("u", None)
         job.pop("moved", None)
-    except Exception as e2:
-        print("Aktarım: USDT fona geri alınamadı:", str(e2)[:120])
+    except Exception:
+        print("Aktarım: USDT fon dönüşü doğrulanamadı")
+        _return_note(X, plan["f"], False)
+        return
+    if returned:
+        _return_note(X, plan["f"], True)
+
+
+def _return_note(X, amount, accepted):
+    """İstek yanıtı kesin bakiye doğrulaması değildir. Kaydın hatası iş akışını etkilemez."""
+    try:
+        status = "İade isteği kabul edildi" if accepted else "HATA · İade isteği doğrulanamadı"
+        transfer._note(X, f"{status} · Global İşlem → Global Fon {amount:.2f} USDT. "
+                          "Yeniden göndermeden önce OKX hesap geçmişini kontrol et.")
+    except Exception:
+        pass
 
 
 def _buy_sol(g, job, usd, need, X, note):
