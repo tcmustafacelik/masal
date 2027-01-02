@@ -1,11 +1,19 @@
 {
-  "version": "1.255.0",
+  "version": "1.256.0",
   "date": "2027-01-02",
   "notes": [
-    "Simya aktarımında SOL emri öncesi kullanılabilir tutarın anlamı netleştirildi.",
-    "Global İşlem hesabından Fon hesabına dönüş isteğinin yanıtı Kayıt bölümüne eklendi."
+    "Global → Simya: OKX'ten elle para çekince Atılım'ın kaydı gerçek paradan fazla kalıyor, bu fark Simya'ya gidecek paradan kesilip aktarımı durduruyordu. Artık kesilmez; masanın gerçek parasına dokunulmaz.",
+    "Fon'dan taşınan para geç yansırsa üç ek kontrol yapılır. Olmazsa sebebi yazılır: bakiye, OKX alım sınırı ya da masa payları."
   ],
   "history": [
+    {
+      "version": "1.256.0",
+      "date": "2027-01-02",
+      "notes": [
+        "Global → Simya: OKX'ten elle para çekince Atılım'ın kaydı gerçek paradan fazla kalıyor, bu fark Simya'ya gidecek paradan kesilip aktarımı durduruyordu. Artık kesilmez; masanın gerçek parasına dokunulmaz.",
+        "Fon'dan taşınan para geç yansırsa üç ek kontrol yapılır. Olmazsa sebebi yazılır: bakiye, OKX alım sınırı ya da masa payları."
+      ]
+    },
     {
       "version": "1.255.0",
       "date": "2027-01-02",
@@ -124,14 +132,6 @@
         "Masaların durumu penceresi mobilde daha kompakt ve dengeli: masa kartları, durum rozetleri ve alt eylemler sadeleştirildi.",
         "KAPALI nötr gri, beklemede amber, çalışıyor teal/yeşil tonuyla tutarlı gösterilir; kartlara hafif kademeli giriş animasyonu eklendi.",
         "Yalnızca durum penceresinin sunumu değişti; masa durumları, strateji, emirler, pozisyonlar ve risk ayarları değiştirilmedi."
-      ]
-    },
-    {
-      "version": "1.241.0",
-      "date": "2027-01-02",
-      "notes": [
-        "Spot masası kapalıyken üst durum paneli, masa başlığı ve alım kapıları da KAPALI gösterir; Global'in ortak bekleme durumu ayrı tutulur.",
-        "Spot durum tutarlılığı için regresyon testi eklendi; strateji, emir, pozisyon ve risk motoru değişmedi."
       ]
     }
   ]
