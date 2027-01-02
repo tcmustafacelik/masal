@@ -141,8 +141,10 @@ function rdCard(id, L, left, not, son = '') {
     const n = L.filter(r => r.st === 'hot' || r.st === 'near').length, all = RD_ALL[id] || L.length <= RD_TOP + 2;
     return `<h2 class="mh">${ic('i-target')}Sinyal radarı<span class="hsum">${n ? `<b class="rdn">${n} yakın</b> · ` : ''}karara <b data-ak-countdown>${left}</b></span></h2><div class="card rdc">${L.length ? (all ? L : L.slice(0, RD_TOP)).map(rdRow).join('') + (L.length > RD_TOP + 2 ? `<button type="button" class="btn rdm" data-rdm="${id}">${all ? 'Daha az göster' : `Tümünü göster (${L.length})`}</button>` : '') : not}${son}</div>`;
 }
-function akTick() { const left = akLeft(); document.querySelectorAll('[data-ak-countdown]').forEach(e => { if (e.textContent !== left) e.textContent = left; }); }
-setInterval(() => { if (!document.hidden) akTick(); }, 1000);
+function akTick() { const left = akLeft(); document.querySelectorAll('[data-ak-countdown]').forEach(e => { if (e.textContent !== left)
+    e.textContent = left; }); }
+setInterval(() => { if (!document.hidden)
+    akTick(); }, 1000);
 const msRadar = (k) => ((k === 'spot' ? msX()?.watch?.items : S?.gspot?.watch) || []).filter((w) => w && w.vr !== undefined && isFinite(+w.g));
 function msRadarH(k) {
     const pf = k === 'spot' ? px : msPx, L = msRadar(k).map(w => {
