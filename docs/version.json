@@ -1,11 +1,19 @@
 {
-  "version": "1.252.0",
+  "version": "1.253.0",
   "date": "2027-01-02",
   "notes": [
-    "Ajan Merkezi’nde Atılım sinyalleri, kapasite ve gecikme engelleri ile kural sonuçları gösterilir.",
-    "Simya sinyal akışı ve satış dökümü, eski veri uyarısı ve her masaya doğrudan ayar bağlantısı eklendi."
+    "Ayarlar içinde masa ve bölüm adına göre arama eklendi. Sonuca dokununca ilgili bölüm açılır.",
+    "Telefonda yedi sekme iki sırada görünür. Genel ve Kasalar etiketleri düzeltildi."
   ],
   "history": [
+    {
+      "version": "1.253.0",
+      "date": "2027-01-02",
+      "notes": [
+        "Ayarlar içinde masa ve bölüm adına göre arama eklendi. Sonuca dokununca ilgili bölüm açılır.",
+        "Telefonda yedi sekme iki sırada görünür. Genel ve Kasalar etiketleri düzeltildi."
+      ]
+    },
     {
       "version": "1.252.0",
       "date": "2027-01-02",
@@ -126,14 +134,6 @@
         "Atılım, Hisse, Spot, Global ve Simya'da açık pozisyon/coin sınırı masa başına 1–50 arasında ayarlanabilir; mevcut pozisyonlar ayar değişince kapatılmaz.",
         "Sinyal radarında karar süresi mm:ss biçiminde saniye saniye geri sayar.",
         "Üst canlı saat, borsa veri zaman damgası yerine cihazın yerel saatini saniyede bir gösterir."
-      ]
-    },
-    {
-      "version": "1.237.3",
-      "date": "2027-01-02",
-      "notes": [
-        "Atılım masası: kapanan işlemlerin net sonucu, açık pozisyon K/Z'si, işlem sayısı ve kazanma oranı tek performans kartında ayrı gösterilir.",
-        "Sürüm numarası ve önbellek dosyaları birlikte güncellendi."
       ]
     }
   ]

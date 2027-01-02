@@ -9,15 +9,15 @@
 <script>(function(){var m;try{m=localStorage.getItem('masal-tema')}catch(e){}m=m||'auto';var d=m==='dark'||(m==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';})()</script>
 <title>Masal</title>
 <link rel="preload" href="geist-a.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="hisse.js?v=1.252.0" as="script">
-<link rel="preload" href="meme.js?v=1.252.0" as="script">
-<link rel="preload" href="kurallar.js?v=1.252.0" as="script">
-<link rel="preload" href="deneme.js?v=1.252.0" as="script">
-<link rel="preload" href="ofis.js?v=1.252.0" as="script">
-<link rel="preload" href="ayar.js?v=1.252.0" as="script">
-<link rel="preload" href="masa.js?v=1.252.0" as="script">
-<link rel="preload" href="hareket.js?v=1.252.0" as="script">
-<link rel="preload" href="app.js?v=1.252.0" as="script">
+<link rel="preload" href="hisse.js?v=1.253.0" as="script">
+<link rel="preload" href="meme.js?v=1.253.0" as="script">
+<link rel="preload" href="kurallar.js?v=1.253.0" as="script">
+<link rel="preload" href="deneme.js?v=1.253.0" as="script">
+<link rel="preload" href="ofis.js?v=1.253.0" as="script">
+<link rel="preload" href="ayar.js?v=1.253.0" as="script">
+<link rel="preload" href="masa.js?v=1.253.0" as="script">
+<link rel="preload" href="hareket.js?v=1.253.0" as="script">
+<link rel="preload" href="app.js?v=1.253.0" as="script">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.svg?v=5" type="image/svg+xml">
 <link rel="apple-touch-icon" href="logo-192.png?v=2">
@@ -2456,6 +2456,16 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 .arSettings .i{width:16px;height:16px}
 .arWarn{padding:12px;border-radius:12px;background:var(--well);border-left:4px solid var(--amber)}
 @media(prefers-reduced-motion:no-preference){.arSettings,.arCells>div{transition:transform .18s ease}.arSettings:active{transform:scale(.98)}.arCells>div:hover{transform:translateY(-2px)}}
+
+#setForm .settingFinder{margin:0 0 10px}
+#setForm .settingFinder input{width:100%;min-width:0;box-sizing:border-box;padding:12px 14px;font:inherit;font-size:16px;background:var(--surface);border:1px solid var(--line);color:var(--text);border-radius:14px}
+#setForm .settingHits{max-height:35vh;overflow:auto;padding:6px 10px;margin-top:5px;font-size:13px;background:var(--surface);border-radius:12px;color:var(--muted)}
+#setForm .settingHits button{display:block;background:none;color:var(--text);text-align:left;width:100%;min-height:44px;border:0;border-bottom:1px solid var(--line2);font:inherit;font-weight:600}
+#setForm .settingFinder :focus-visible,#setForm .acch:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+#setForm .stabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));overflow:visible;gap:4px}
+#setForm .stb{min-width:0;width:100%;min-height:54px;padding:6px 1px}
+#setForm .stb .nm{font-size:11px}
+@media(max-width:560px){#setForm .stabs{grid-template-columns:repeat(4,minmax(0,1fr));position:static}#setForm .stb:last-child{grid-column:span 2}}
 </style>
 </head>
 <body>
@@ -2629,14 +2639,14 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script defer src="hisse.js?v=1.252.0"></script>
-<script defer src="meme.js?v=1.252.0"></script>
-<script defer src="kurallar.js?v=1.252.0"></script>
-<script defer src="deneme.js?v=1.252.0"></script>
-<script defer src="ofis.js?v=1.252.0"></script>
-<script defer src="ayar.js?v=1.252.0"></script>
-<script defer src="masa.js?v=1.252.0"></script>
-<script defer src="hareket.js?v=1.252.0"></script>
-<script defer src="app.js?v=1.252.0"></script>
+<script defer src="hisse.js?v=1.253.0"></script>
+<script defer src="meme.js?v=1.253.0"></script>
+<script defer src="kurallar.js?v=1.253.0"></script>
+<script defer src="deneme.js?v=1.253.0"></script>
+<script defer src="ofis.js?v=1.253.0"></script>
+<script defer src="ayar.js?v=1.253.0"></script>
+<script defer src="masa.js?v=1.253.0"></script>
+<script defer src="hareket.js?v=1.253.0"></script>
+<script defer src="app.js?v=1.253.0"></script>
 </body>
 </html>
