@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.248.0';
+const APP_VERSION = '1.249.0';
 let S = null, sel = 'live';
 function localStore(k, v) { try {
     if (v === undefined)
@@ -1409,6 +1409,20 @@ new MutationObserver(() => { const q = document.getElementById('qsh'); if (!q.hi
 document.getElementById('qsh').onclick = e => { if (e.target === e.currentTarget)
     e.currentTarget.hidden = true; };
 function updLine() {
+    const ftAge = document.getElementById('ftAge'), mmAge = document.getElementById('mmAge');
+    if (ftAge && mmAge) {
+        ftAge.hidden = VIEW !== 'fut';
+        mmAge.hidden = VIEW !== 'meme';
+        const row = VIEW === 'fut' ? ftAge : VIEW === 'meme' ? mmAge : null;
+        if (row) {
+            const age = S?.updated > 0 ? Math.floor((Date.now() - S.updated) / 1000) : NaN;
+            const value = !(age >= 0) ? '—' : age >= 3600 ? Math.floor(age / 3600) + ' sa ' + Math.floor(age / 60) % 60 + ' dk' : Math.floor(age / 60) + ' dk ' + p(age % 60) + ' sn';
+            row.classList.toggle('late', age > 180);
+            const out = row.querySelector('b');
+            if (out && out.textContent !== value)
+                out.textContent = value;
+        }
+    }
     const p = (n, l = 2) => String(n).padStart(l, '0'), d = new Date();
     try {
         localStorage.setItem('masal_live', String(d.getTime()));
