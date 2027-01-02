@@ -68,7 +68,7 @@ const tx=new Function('EN','LANG',cut(js,'const I18N_TOK','const I18N_DONE')+';r
 // fren geçişi balonu: lossFix + cloudPatch_ gerçek kod, bulut taklit
 const src=cut(js,'let patchQ = Promise.resolve()','let SEAL_UP')+cut(js,'function cloudPatch(fn, msg)','const ghHead')+cut(js,'async function cloudPatch_(','function save(obj, msg');
 const J=x=>JSON.parse(JSON.stringify(x)),W={port_day_pct:50,port_week_pct:80,daily_loss_pct:50};
-async function lf(o,botNew,mid){const T=[],c={o};let n=0;const env={token:'t',pw:'p',ayarReady:Promise.resolve(),toast:x=>T.push(x),U:x=>x,document:{getElementById:()=>({hidden:true})},renderForm(){},render(){},fastWatch(){},
+async function lf(o,botNew,mid){const T=[],c={o};let n=0;const env={token:'t',pw:'p',netBusy:p=>p,ayarReady:Promise.resolve(),toast:x=>T.push(x),U:x=>x,document:{getElementById:()=>({hidden:true})},renderForm(){},render(){},fastWatch(){},
   cloudGet:async()=>[J(c.o),'s'],cloudPut:async x=>{if(!n++&&mid){c.o.risk=mid;return{status:409,ok:false}}c.o=J(x);return{ok:true,status:200}}};
   const S={settings:J(o)};if(botNew)Object.assign(S.settings.risk,{port_day_pct:8,port_week_pct:15,daily_loss_pct:10});
   await new Function(...Object.keys(env),'S','orig','draft','origRaw',src+';return lossFix')(...Object.values(env),S,null,null,null)();return [c.o.risk,T]}

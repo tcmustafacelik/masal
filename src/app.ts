@@ -1,4 +1,4 @@
-const APP_VERSION='1.259.1';
+const APP_VERSION='1.260.0';
 let S: Summary = null,sel = 'live' as StrategyKey;
 
 function localStore(k: string, v?: string): string | null {try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
@@ -169,13 +169,17 @@ function applyBox(s: Summary, o: any){
 
 // Bot kayıtları ayrı "data" dalında tutulur (site her turda yeniden yayınlanmasın diye)
 /** Süre sınırlı istek: VPN ya da zayıf bağlantıda askıda kalan istek sonsuza kadar beklenmez. */
+let netW = 0, netWT = 0; // süren yazma isteği ve sonuncusunun zamanı: kendiliğinden sürüm geçişi bunları beklemeden sayfayı yenilemez
+/** Komutun tamamı (sıra, okuma, şifreleme, yazma) bitene kadar sürüm geçişi bekler: yarıda yenilenirse satış / aktarım isteği hiç gitmezdi */
+function netBusy<T>(p: Promise<T>): Promise<T> {netW++; return p.finally(() => {netW--; netWT = Date.now()})}
 async function tfetch(url: string, opt: RequestInit = {}, ms = 8000, retry = 1): Promise<Response> {
+  const w = !!opt.method && opt.method !== 'GET'; if (w) {netW++; netWT = Date.now()}
   const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
   try { return await fetch(url, {...opt, signal: c.signal}); }
   catch (e) { // VPN açılıp kapanınca ağ bir an kopar: okuma isteği bir kez daha denenir (yazma istekleri tekrarlanmaz)
     if (retry > 0 && (!opt.method || opt.method === 'GET')) { await new Promise(r => setTimeout(r, 700)); return tfetch(url, opt, ms, retry - 1); }
     throw e;
-  } finally { clearTimeout(t); }
+  } finally { clearTimeout(t); if (w) {netW--; netWT = Date.now()} }
 }
 const CACHE_KEY = 'masal_cache_';
 /** Bot kayıtları sırayla üç kaynaktan denenir; hepsi başarısızsa telefonda saklanan son veri kullanılır. */
@@ -499,7 +503,7 @@ function deskTrades(id: string,trades: any[],kind: 'gspot'|'lev'|'tl',empty='',b
   const tm=kind==='tl',fm=(v: number)=>tm?tlk(v):U(v,2),pT=(v: number)=>tm?'':pTL(v);
   if(!(trades||[]).length)return empty?`<h2 class="mh">${ic('i-list')}Son işlemler<span class="hsum">0 işlem</span></h2><div class="card"><div class="empty">${ic('i-eye')}<div>${empty}</div></div></div>`:'';
   const pnlT=(t: any)=>t.side==='AL'?null:+t.pnl||0,bmx=Math.max(1e-9,...trades.slice(0,40).map((t: any)=>Math.abs(+t.pnl||0))),rows=nCut(id,trades.slice(0,40),pnlT).map((t: any)=>{const inst=t.inst||`${t.sym}-USDT`,pnl=+t.pnl||0,buy=t.side==='AL';
-    const what=kind==='lev'?(t.part?`${t.side} kademe satıldı`:`${t.side} kapandı`):buy?'alındı':'satıldı',why=escH(rsn(t.reason));
+    const what=kind==='lev'?(t.part?`${t.side} kademe`:`${t.side} kapandı`):buy?'alındı':'satıldı',why=escH(rsn(t.reason));
     const end=buy?`<b>${fm(+t.usd||0)}</b>${tm?'':`<small class="etl">${usdTL(+t.usd||0)}</small>`}`
       :`<span class="pill ${cls(pnl)||'z'}"><i>${pnl>=0?'▲':'▼'}</i>${fm(Math.abs(pnl))}</span><span class="est ${cls(pnl)}">${t.pct!=null?spc(+t.pct,1)+pT(pnl):pT(pnl).replace(/^ · /,'')}</span>`;
     return `<div class="row">${cico(inst,kind==='lev'?undefined:(buy?'AL':'SAT'),!buy&&pnl<0)}<div class="mid"><b>${escH(sym(inst))} ${what}</b><span>${ago(t.ts)}${why?' · '+why:''}</span>${bars?`<i class="dnb ${cls(pnl)}"><u style="width:${Math.max(3,Math.abs(pnl)/bmx*100).toFixed(0)}%"></u></i>`:''}</div><div class="end">${end}</div></div>`});
@@ -1582,7 +1586,7 @@ document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest?
 function kvGo(f: string,t: string){kvClose();KV_FROM=f;KV_TO=t;showView('kasa');setTimeout(()=>{const p=document.querySelector('#kasav .kvx');if(p)p.scrollIntoView({block:'start',behavior:'auto'})},60)}
 document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest?.('[data-kvgo]') as HTMLElement;if(!b)return;const [f,t]=String(b.dataset.kvgo).split('>');kvGo(f,t)});
 /** Uzun açıklamalar iki satır görünür; dokununca açılır. Ekran her yenilendiğinde açık olanlar açık kalır (metnin başıyla tanınır). */
-const NOPEN=new Set<string>(),NSEL='main .mnote,main:not(#setv) .hint,main .catt .car small,main .warn>div,main #nowSec p,main .xw';
+const NOPEN=new Set<string>(),NSEL='main:not(#mainv,#gspotv,#denv,#memev) .mnote,main:not(#setv,#mainv,#gspotv,#denv,#memev) .hint,main .catt .car small,main .warn>div,main #nowSec p,main:not(#mainv,#gspotv) .xw';
 const noteKey=(e: Element)=>(e.textContent||'').trim().slice(0,40);
 /** Uzun açıklama: tek satır görünür (yarım satır hiç görünmez), sonunda küçük "i"; dokununca tamamı açılır, yeniden dokununca kapanır.
  *  Ekran yenilense de açık olan açık kalır (metnin başıyla tanınır). Düğme ya da bağlantı içeren açıklamaya ve data-tam işaretli önemli uyarıya dokunulmaz. */
@@ -1716,7 +1720,7 @@ swipeBox(document.getElementById('memeBody'),b=>{if(b.dataset.sell)mmSell(b.data
 // Satırdaki "Ekle" / "Al" düğmesi; satıra dokunmak grafiği açar
 document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest?.('.mset[data-ela]') as HTMLElement;if(b)openAl(b.dataset.ela as any,'')});
 document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest<HTMLElement>('.ladd');if(!b)return;e.preventDefault();e.stopPropagation();if(b.dataset.mm!=null){if(typeof mmBuy==='function')mmBuy(b.dataset.mm)}else if(b.dataset.ela)openAl(b.dataset.ela as any,b.dataset.in||'');else if(b.dataset.dnadd)openDnAdd(b.dataset.dnadd);else if(b.dataset.dnopen)openDnOpen(b.dataset.dnopen,+b.dataset.sd||1)},true); // her .ladd düğmesinin işi burada yazılı olmalı: basış başka dinleyiciye geçmez (test: tools/test_dugme.py)
-swipeBox(document.getElementById('denv'), b => {if (b.dataset.dnclose && typeof openDnClose === 'function') openDnClose(b.dataset.dnclose)}); // Atılım: Kapat önce onay sayfası
+swipeBox(document.getElementById('denv'), b => {if (b.dataset.dnclose && typeof openDnClose === 'function') {swOpen = ''; document.querySelectorAll('#denv .swr.open').forEach(x => x.classList.remove('open')); openDnClose(b.dataset.dnclose)}}); // Atılım: Kapat önce onay sayfası
 swipeBox(document.getElementById('setForm'),b=>{const v=b.dataset.unban;if(v==null)return;banSet(draft,banKey(v),false);swOpen='';renderForm()});
 // Tek coini sat: ayarlar.json'a satış isteği yazılır, bot ~5 sn içinde piyasa fiyatından satar
 async function sellCoin(inst: string){
@@ -2091,7 +2095,7 @@ async function sealUpgrade(): Promise<void> {
     if (raw?.sec?.enc === 1 && it > 0 && it < 600000) await cloudPatch(() => {}, 'Ayar şifrelemesi yenilendi');
   } catch (e) { SEAL_UP = false; }
 }
-function cloudPatch(fn: PatchFn, msg: string): Promise<boolean> {const p = patchQ.then(() => cloudPatch_(fn, msg)); patchQ = p.catch(() => {}); return p;}
+function cloudPatch(fn: PatchFn, msg: string): Promise<boolean> {const p = patchQ.then(() => cloudPatch_(fn, msg)); patchQ = p.catch(() => {}); return netBusy(p);}
 const ghHead = (json?: boolean): Record<string, string> => ({Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', ...(json ? {'Content-Type': 'application/json'} : {})});
 const utf8d = (t: string) => decodeURIComponent(escape(atob(t.replace(/\n/g, '')))), utf8e = (t: string) => btoa(unescape(encodeURIComponent(t)));
 /** Buluttaki ayar dosyasının güncel hâli: [ayarlar, sürüm kimliği] */
@@ -2173,7 +2177,7 @@ function setMerge(mine: any, base: any, raw: any, theirs: any): boolean {
 }
 type SetBase = {o: any, r: any};
 const setBase = (): SetBase => JSON.parse(JSON.stringify({o: orig || {}, r: origRaw}));
-function save(obj?: Settings, msg?: string, keepDraft?: boolean): Promise<void> {const b = obj ? setBase() : undefined; const p = patchQ.then(() => save_(obj, msg, keepDraft, true, b)); patchQ = p.catch(() => {}); return p;}
+function save(obj?: Settings, msg?: string, keepDraft?: boolean): Promise<void> {const b = obj ? setBase() : undefined; const p = patchQ.then(() => save_(obj, msg, keepDraft, true, b)); patchQ = p.catch(() => {}); return netBusy(p);}
 async function save_(obj?: Settings, msg?: string, keepDraft?: boolean, retry = true, base0?: SetBase) {fastWatch();
   if(!token){toast('Kaydetmek için önce GitHub bağlantısını kur');STAB='app';renderForm();document.getElementById('connSec').scrollIntoView({behavior:'smooth'});return}
   if(draft._bad&&draft._bad.size&&obj===undefined){toast('Kırmızı alanları düzelt');return}
@@ -2375,7 +2379,8 @@ async function checkVersion(manual?: boolean) {
   const bar=document.getElementById('upbar');
   if(vcmp(remoteVer.version,APP_VERSION)>0){
     bar.innerHTML=`<div class="in">${ic('i-refresh')}<div><b>Yeni sürüm algılandı: ${remoteVer.version}</b><small>${(remoteVer.notes||[]).slice(0,2).join(' · ')}</small></div><button class="btn" id="upBtn">Güncelle</button></div>`;
-    bar.hidden=false;document.getElementById('upBtn').onclick=applyUpdate;
+    bar.hidden=false;document.getElementById('upBtn').onclick=()=>{applyUpdate()};
+    upLoad().catch(()=>{});
   }else{bar.hidden=true;if(manual)toast('Masal güncel: sürüm '+APP_VERSION)}
   showNews();
   if(remoteVer.version!==was&&!document.getElementById('setv').hidden&&draft)renderForm();
@@ -2393,37 +2398,60 @@ function showNews(){
   document.getElementById('qText').innerHTML=`<div class="news">${list.map((h: any)=>`<div><b>Sürüm ${h.version}</b><ul>${(h.notes||[]).map((n: string)=>`<li>${String(n).replace(/</g,'&lt;')}</li>`).join('')}</ul></div>`).join('')}</div>`;
   q.hidden=false;
 }
-async function applyUpdate(){
+/* 1.260.0 · Yeni sürüm açık telefona kendiliğinden geçer. Önceden uygulama yeni sürümü görür ama yalnız "Güncelle" çubuğunu gösterirdi;
+   çubuğa basılana kadar ekran eski kalırdı. Şimdi bulunur bulunmaz arka planda indirilir; uygulamaya dönünce ya da 30 sn dokunulmayınca,
+   yarıda kalacak bir iş yoksa sayfa aynı yerden yeni sürümle açılır. Çubuk ve düğmesi beklemek istemeyen için durur. */
+let upV='',upP: Promise<void>|null=null,upGo=false,upTouch=Date.now();
+/** Yeni sürümün dosyaları: bir kez indirilir, yeni hizmet çalışanı başa geçene kadar (en çok 15 sn) beklenir; ağ asılı kalırsa 20 sn'de bırakılır, sonra yeniden denenir */
+function upLoad(): Promise<void>{
+  const v=String(remoteVer?.version||'');if(upP&&upV===v)return upP;
+  upV=v;const p=Promise.race([upLoad_(),new Promise<void>((_,no)=>setTimeout(no,20000))]).catch(()=>{if(upP===p)upP=null});upP=p;return p}
+async function upLoad_(){
+  const C=navigator.serviceWorker;if(!C?.controller)return;
+  // Dinleyici güncellemeden önce kurulur: yeni çalışan hemen başa geçtiği için sonradan kurulan dinleyici olayı kaçırır, boşuna beklerdi
+  const taken=new Promise<void>(res=>C.addEventListener('controllerchange',()=>res(),{once:true}));
+  for(const reg of await C.getRegistrations()){
+    if(reg.active!==C.controller)continue;
+    await reg.update();const w=reg.installing||reg.waiting;if(!w)continue;
+    const dead=new Promise<void>(res=>w.addEventListener('statechange',()=>{if(w.state==='redundant')res()}));
+    await Promise.race([taken,dead,new Promise<void>(res=>setTimeout(res,15000))]);
+  }
+}
+async function applyUpdate(auto=false){
+  const t0=Date.now();
   const btn=document.getElementById('upBtn') as HTMLButtonElement|null;
-  if(btn){btn.disabled=true;btn.textContent='Yükleniyor…'}
-  try{
-    if('serviceWorker' in navigator){
-      const regs=await navigator.serviceWorker.getRegistrations();
-      const previous=navigator.serviceWorker.controller;
-      for(const reg of regs){
-        await reg.update();
-        const worker=reg.installing;
-        if(worker) await new Promise<void>(resolve=>{
-          if(['installed','activated','redundant'].includes(worker.state)){resolve();return}
-          const done=()=>{if(['installed','activated','redundant'].includes(worker.state)){worker.removeEventListener('statechange',done);resolve()}};
-          worker.addEventListener('statechange',done);
-          setTimeout(()=>{worker.removeEventListener('statechange',done);resolve()},15000);
-        });
-        if(reg.waiting) reg.waiting.postMessage({type:'SKIP_WAITING'});
-      }
-      if(previous) await Promise.race([
-        new Promise<void>(resolve=>navigator.serviceWorker.addEventListener('controllerchange',()=>resolve(),{once:true})),
-        new Promise<void>(resolve=>setTimeout(resolve,4000))
-      ]);
-    }
-  }catch(e){/* ağ veya SW sorunu varsa ağdan yenileme yine denenir */}
+  if(btn&&!auto){btn.disabled=true;btn.textContent='Yükleniyor…'}
+  try{await upLoad()}catch(e){/* ağ veya SW sorunu varsa ağdan yenileme yine denenir */}
+  if(auto&&(upTouch>t0||!upFree()||!upTry()))return;
   const u=new URL(location.href);
   u.searchParams.set('v',remoteVer?.version||String(Date.now()));
   u.searchParams.set('refresh',String(Date.now()));
   location.replace(u.toString());
 }
-setInterval(()=>{if(!document.hidden)checkVersion()},60000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
+/** Sayfa yenilenirse yarıda kalacak bir şey var mı: açık pencere, yazılan tutar, kaydedilmemiş ayar, giden istek, botun cevabı beklenen iş */
+function upFree(): boolean{
+  const el=(id: string)=>document.getElementById(id),a=document.activeElement as HTMLElement|null;
+  if(document.querySelector('.pinv,.swr.open')||!el('qsh').hidden)return false;
+  if(['setv','histv','kuralv','masav'].some(id=>!el(id).hidden))return false;
+  if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return false;
+  if(VIEW==='kasa'&&(KV_MODE==='t'||KV_GS||!!DU||!!KV_BUSY))return false;
+  if(DN_BUSY||KM_BUSY||nBusy||AS.busy||DN_ON&&dnEdit()&&dnDirty())return false;
+  return !netW&&Date.now()-netWT>300000}
+/** Yenileme döngüsü olmasın: aynı sürüme 10 dakikada bir, en çok 3 kez kendiliğinden geçilir */
+function upTry(): boolean{
+  try{const v=String(remoteVer?.version||''),o=JSON.parse(localStorage.getItem('masal_up')||'null'),n=o?.v===v?+o.n||0:0;
+    if(n>=3||n&&Date.now()-(+o.t||0)<600000)return false;
+    localStorage.setItem('masal_up',JSON.stringify({v,n:n+1,t:Date.now()}));return true}catch(e){return false}}
+async function upAuto(back=false){
+  if(upGo||document.hidden||!remoteVer||vcmp(remoteVer.version,APP_VERSION)<=0)return;
+  if(!back&&Date.now()-upTouch<30000||!upFree())return;
+  upGo=true;try{await applyUpdate(true)}finally{upGo=false}}
+['pointerdown','touchmove','keydown','wheel'].forEach(n=>addEventListener(n,()=>{upTouch=Date.now()},{passive:true,capture:true}));
+setInterval(()=>{if(!document.hidden)checkVersion().then(()=>upAuto())},60000);
+setInterval(()=>upAuto(),10000);
+let upAway=0;
+document.addEventListener('visibilitychange',()=>{if(document.hidden){upAway=Date.now();return}
+  const back=Date.now()-upAway>5000,t=Date.now();checkVersion().then(()=>upAuto(back&&upTouch<t))});
 checkVersion();
 setInterval(()=>{if(!document.hidden)updLine()},1000);
 
@@ -2797,7 +2825,7 @@ try { applyDev(); } catch (e) {}
  * çizildiği için sınıflar çizimin hemen ardından (boyanmadan önce) gözcüyle yeniden konur; çizim koduna dokunulmaz. */
 const AC_ROOT='#homev,#mainv,#gspotv,#denv,#memev,#kasav,#masav,#kuralv';
 /** İlk açılışta kapalı gelen uzun bölümler (açık pozisyonlar ve masa özetleri hep açık gelir) */
-const AC_SHUT=['Coin bazında kâr/zarar','Bakiye seyri','Bot notları','Emir günlüğü','OKX Global\'in içi','Küçük bakiyeler','Kayıt'];
+const AC_SHUT=['Coin bazında kâr/zarar','Bakiye seyri','Bot notları','Emir günlüğü','OKX Global\'in içi','Küçük bakiyeler','Kayıt','Kaldıraç'];
 const acMap=(): Record<string,number>=>{try{return JSON.parse(localStore('masal_ac')||'{}')||{}}catch(e){return {}}};
 let AC=acMap();
 /** Uyarı işareti: içinde bunlardan biri olan bölüm kapanmaz, kapalıysa kendiliğinden açılır */

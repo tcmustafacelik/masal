@@ -23,7 +23,7 @@ const el=s=>{const at={},d={};for(const m of s.matchAll(/([\w-]+)="([^"]*)"/g))a
 const bas=s=>{const t=el(s);h.g.__K.length=0;let dur=false;const ev={target:t,preventDefault(){},stopPropagation(){dur=true},stopImmediatePropagation(){dur=true},type:'click'},L=h.lis.click||[],c=L.cap||new Set();
   for(const f of [...L.filter(x=>c.has(x)),null,...L.filter(x=>!c.has(x))]){if(f===null){if(dur)break;continue}try{f(ev)}catch(e){h.g.__K.push('HATA '+e.message)}}return h.g.__K.slice()};
 const dug=t=>[...t.matchAll(/<button[^>]*>/g)].map(m=>m[0]);
-for(const [v,k] of [['fut','k'],['viop','h']]){h.run(`showView('${v}');for(const c of DN_M.${k}.coins){DN_RD.v[c]={vr:1,up:.003,dn:.02,vw:0,turn:0,px:100,atr:.2};DN_SP[c]={ct:.001,lot:.01,min:.01,lev:50}}`);
+for(const [v,k] of [['fut','k'],['viop','h']]){h.run(`RD_ALL.${k}=true;showView('${v}');for(const c of DN_M.${k}.coins){DN_RD.v[c]={vr:1,up:.003,dn:.02,vw:0,turn:0,px:100,atr:.2};DN_SP[c]={ct:.001,lot:.01,min:.01,lev:50}}`);
   const B=dug(h.run('dnRadH()')).filter(x=>x.includes('data-dnopen')),c0=h.run(`DN_M.${k}.coins.length`);ok(B.length===2*(c0-1)-(k==='k'?1:0),v+': açık olmayan her coinde UZUN ve KISA (Spot\'ta elde olan ETH\'de yalnız UZUN) '+B.length);
   for(const b of B){const c=b.match(/data-dnopen="(\w+)"/)[1],s=b.match(/data-sd="(-?1)"/)[1],r=bas(b);ok(r.join()===`aç ${c} ${s}`,`${v} ${c} ${s}: onay penceresi bir kez açılır → ${r.join()||'hiçbir şey'}`)}
   const P=dug(h.run(`dnPosH(dnR('${k}').positions[0])`)).filter(x=>x.includes('data-dnadd'));ok(P.length===1&&bas(P[0])[0]?.startsWith('ekle '),v+': Ekle');

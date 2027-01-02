@@ -1,7 +1,9 @@
 /* ---------- Masa ekranları: ortak kalıp (Spot · Global · Simya; Atılım ve Hisse'nin aynı parçaları deneme.ts'te) ----------
  * Ayrı dosya (docs/masa.js, app.js'ten önce yüklenir): app.js'teki ortak yardımcıları yalnız çalışırken kullanır.
- * Her masada aynı sıra: masa kartı → açık işlemler → kapılar (yeni alım neden var / yok) → ajanlar → radar → kural → bakiye seyri →
- * işlemler → coinler → notlar. Yeni bir engel eklenirse msGates'e yazılır: ekranda neden alınmadığı hep oradan okunur. */
+ * 1.260.0: beş masada TEK kalıp ve aynı sıra: masa kartı → açık pozisyonlar → (Atılım / Hisse: canlı grafik) → radar → kapılar (yeni alım neden
+ * var / yok) → ajanlar → (Atılım / Hisse: kaldıraç · Simya: akış) → kural → bakiye seyri → sonuçlar → işlemler → coinler → notlar.
+ * Ortak parçalar: pozisyon satırı posRow, masa düğmesi msRun, açıklama nasH, kapı / ajan satırı msGateH / msAgentH. Masanın rengi kabındadır
+ * (#mainv, #gspotv, #denv[data-m], #memev içinde --acc): yeni parçada sabit renk yazma. Yeni bir engel eklenirse msGates'e yazılır: ekranda neden alınmadığı hep oradan okunur. */
 type MsK = 'spot' | 'global' | 'atilim' | 'ahis' | 'simya';
 /** Masa → [ad, simge, bölüm, ayar sekmesi, yer] */
 const MS: Record<MsK, [string, string, string, string, string]> = {spot: ['Spot', 'i-coins', 'spot', 'spot', 'OKX TR'], global: ['Global', 'i-globe', 'gspot', 'gspot', 'OKX Global'],
@@ -31,20 +33,36 @@ function msPos(k: 'spot' | 'global'): MsP[] {
 const msPx = (v: number): string => nf(v, v >= 100 ? 2 : v >= 1 ? 4 : Math.min(14, 2 - Math.floor(Math.log10(v || 1))));
 const msFm = (k: MsK) => k === 'spot' ? (v: number) => tlk(v) : (v: number) => U(v, 2);
 const msSg = (k: MsK, v: number): string => k === 'spot' ? (Math.abs(v) < .005 ? '' : v < 0 ? '−' : '+') + tlk(Math.abs(v)) : sgnU(v);
-/** Açık işlem satırı (Atılım'daki satırla aynı düzen): zarar kes ↔ kâr al çubuğu, kalan süre; sola kaydır: Sat · dokun: grafik */
+/** Açık işlem satırı, beş masada tek biçim (1.260.0). Üstte simge · ad · değer ve kâr/zarar, altında boydan çubuk, en altta koruma notu ve Ekle.
+ *  swb: satır sola kaydırılınca çalışan gizli Sat / Kapat düğmesi; bar: çubuğun işaretleri; sol / orta / sag: çubuğun altındaki yazılar */
+type PosV = {id: string, fx?: string, swb: string, ico: string, sy: string, tags: string, sub: string, val: string, tl: string, pnl: number, amt: string, pct: string, busy: string, bar: string, sol: string, orta: string, sag: string, not: string, ekle: string};
+const posRow = (p: PosV): string => `<div class="swr${swOpen === p.id ? ' open' : ''}${p.busy ? ' busy' : ''}" data-i="${escH(p.id)}"${p.fx || ''}>${p.swb}
+    <div class="row pos swc prw">${p.ico}<div class="mid"><b><span class="sy">${p.sy}</span>${p.tags}</b><span>${p.sub}</span></div>
+      <div class="end"><b>${p.val}</b><span class="pnl ${cls(p.pnl) || 'z'}"><i>${p.pnl >= 0 ? '▲' : '▼'}</i>${p.amt} <small>${p.pct}</small></span>${p.tl ? `<small class="etl">${p.tl}</small>` : ''}</div>
+      <div class="prx"><div class="rng">${p.bar}</div><div class="rngl">${p.sol}<span>${p.orta}</span>${p.sag}</div>
+        <div class="prf2"><div>${p.not}</div>${p.busy ? `<span class="sellst"><i class="spn"></i>${p.busy}</span>` : p.ekle}</div></div></div></div>`;
+/** Uzun açıklama: satır kesilmez, "Nasıl okunur?" dokununca açılır (her masada aynı) */
+const NAS: Record<string, boolean> = {};
+const nasH = (id: string, h: string, t = 'Nasıl okunur?'): string => `<div class="nas${NAS[id] ? ' on' : ''}"><button type="button" data-nas="${id}" aria-expanded="${!!NAS[id]}">${ic('i-info')}<span>${t}</span>${ic('i-chev')}</button><div>${h}</div></div>`;
+document.addEventListener('click', e => {const b = (e.target as HTMLElement).closest?.('[data-nas]') as HTMLElement; if (!b) return; const id = b.dataset.nas!; NAS[id] = !NAS[id];
+  b.parentElement!.classList.toggle('on', NAS[id]); b.setAttribute('aria-expanded', String(NAS[id]))});
+/** Masayı açan / kapatan anahtar, her masada aynı satır; at: düğmenin işi (data-* ya da id) */
+const msRun = (at: string, on: boolean, t: string, d: string, warn = false): string => `<button type="button" class="hson mmon${on ? ' on' : ''}${warn ? ' kwarn' : ''}" ${at}><span>${ic('i-power')}</span><div><b>${t}</b><small>${d}</small></div><i class="track"><i></i></i></button>`;
 function msPosH(k: 'spot' | 'global', p: MsP, fx: string): string {
   const pf = k === 'spot' ? px : msPx, sl = p.avg * (1 - akSaved(k, 'sl') / 100), tp = p.avg * (1 + akSaved(k, 'tp') / 100), at = (v: number) => Math.max(0, Math.min(100, (v - sl) / ((tp - sl) || 1) * 100)).toFixed(1);
   const left = p.ts + akSaved(k, 'hold') * 3600e3 - Date.now(), g = p.cost ? p.pnl / p.cost * 100 : 0, fm = msFm(k), id = k === 'spot' ? p.inst : 'g:' + p.inst;
-  return `<div class="swr${swOpen === id ? ' open' : ''}${p.busy ? ' busy' : ''}" data-i="${escH(id)}"${fx}><button class="swb" type="button" ${k === 'spot' ? `data-sell="${escH(p.inst)}"` : `data-desk="gspotr" data-sym="${escH(p.inst)}"`}>${ic('i-sell')}${p.busy ? 'Satılıyor' : 'Sat'}</button>
-    <div class="row pos swc">${cico(p.inst)}<div class="mid"><b><span class="sy">${escH(p.sy)}</span>${p.tags}</b><span>Alış ${pf(p.avg)} → şimdi ${pf(p.now)}<br>${ago(p.ts)} alındı${left > 0 ? ` · en çok ${dur(left)} daha` : ''}${p.stop ? `<br><i class="gst">${ic('i-shield')}${p.stop}</i>` : ''}</span>
-      <div class="rng"><i class="av" style="left:${at(p.avg)}%"></i><i class="mk ${cls(p.pnl)}" style="left:${at(p.now)}%"></i></div><div class="rngl"><em class="dn">Zarar ${pf(sl)}</em><em class="up">Kâr ${pf(tp)}</em></div></div>
-    <div class="end"><b>${fm(p.val)}</b>${k === 'spot' ? '' : `<small class="etl">${usdTL(p.val)}</small>`}${p.busy ? '<span class="sellst"><i class="spn"></i>Satılıyor</span>' : `<span class="pill ${cls(p.pnl) || 'z'}"><i>${p.pnl >= 0 ? '▲' : '▼'}</i>${fm(Math.abs(p.pnl))}</span><span class="est ${cls(p.pnl)}">${spc(g, 1)}${k === 'spot' ? '' : pTL(p.pnl)}</span><button type="button" class="ladd" data-ela="${k}" data-in="${escH(p.inst)}">${ic('i-plus')}Ekle</button>`}</div></div></div>`;
+  return posRow({id, fx, swb: `<button class="swb" type="button" ${k === 'spot' ? `data-sell="${escH(p.inst)}"` : `data-desk="gspotr" data-sym="${escH(p.inst)}"`}>${ic('i-sell')}${p.busy ? 'Satılıyor' : 'Sat'}</button>`,
+    ico: cico(p.inst), sy: escH(p.sy), tags: p.tags, sub: `<span class="nw1">${ago(p.ts)} alındı</span>${left > 0 ? ` <span class="nw1">en çok ${dur(left)} daha</span>` : ''}`,
+    val: fm(p.val), tl: k === 'spot' ? '' : usdTL(p.val) + pTL(p.pnl), pnl: p.pnl, amt: fm(Math.abs(p.pnl)), pct: spc(g, 1), busy: p.busy ? 'Satılıyor' : '',
+    bar: `<i class="av" style="left:${at(p.avg)}%"></i><i class="mk ${cls(p.pnl)}" style="left:${at(p.now)}%"></i>`, sol: `<em class="dn">Zarar ${pf(sl)}</em>`, orta: `${pf(p.avg)} → ${pf(p.now)}`, sag: `<em class="up">Kâr ${pf(tp)}</em>`,
+    not: p.stop ? `${ic('i-shield')}<span>${p.stop}</span>` : '', ekle: `<button type="button" class="ladd" data-ela="${k}" data-in="${escH(p.inst)}">${ic('i-plus')}Ekle</button>`});
 }
+const msHint = (t: string): string => `<p class="msh">${t}</p>`;
 function msOpenH(k: 'spot' | 'global'): string {
   const P = msPos(k), T = P.reduce((a, p) => a + p.pnl, 0), fr = freshFx(k === 'spot' ? 'sp' : 'gl', P.map(p => p.inst)), [t] = msState(k);
   return `<h2 class="mh">${ic('i-coins')}Açık pozisyonlar<span class="hsum ${cls(zc(T))}">${P.length} açık${P.length ? ` · ${msSg(k, T)}` : ''}</span><button class="mset" type="button" data-ela="${k}" data-in="">${ic('i-buy')}Elle al</button></h2>
     <div class="card list gpos">${P.length ? P.map(p => msPosH(k, p, fr(p.inst))).join('') : `<div class="empty">${ic('i-eye')}<div>${t === 'ÇALIŞIYOR' ? 'Açık işlem yok; sinyal gelince alır' : 'Açık işlem yok'}</div></div>`}</div>
-    ${P.length ? '<p class="hint" style="margin:6px 2px 0">Satmak için satırı sola kaydır; grafiği görmek için dokun.</p>' : ''}`;
+    ${P.length ? msHint('Sat: sola kaydır · Grafik: dokun') : ''}`;
 }
 
 /** Kapılar: yeni işlemi kesebilecek her şey, masanın kendi durumuyla. [ad, açık mı, açıklama] */
@@ -69,7 +87,7 @@ function msGates(k: MsK): [string, boolean, string][] {
 }
 function msGateH(k: MsK): string {
   const L = msGates(k), pt = (n: string) => n === 'Haber', no = L.filter(g => !g[1] && !pt(g[0])).length, hb = (((S as any)?.haber?.bans) || []).length; // Haber yalnız adı geçen coinleri keser: kapı kapalı sayılmaz
-  return `<h2 class="mh">${ic('i-shield')}Alım kapıları<span class="hsum ${no ? '' : 'acc'}">${no ? `${no} kapı kapalı` : 'hepsi açık'}</span></h2><div class="card nbt msg">${L.map(([n, ok, d]) => `<div class="nb"><span class="nbi ${ok ? 'ok' : 'no'}">${ic(ok ? 'i-check' : pt(n) ? 'i-info' : 'i-lock')}</span><div><b>${n}</b><small>${d}</small></div>${ok ? '' : pt(n) ? `<em class="wn">${hb} COIN</em>` : '<em class="wn">KAPALI</em>'}</div>`).join('')}</div>`;
+  return `<h2 class="mh">${ic('i-shield')}Alım kapıları<span class="hsum ${no ? '' : 'acc'}">${no ? `${no} kapı kapalı` : 'hepsi açık'}</span></h2><div class="card msl">${L.map(([n, ok, d]) => `<div class="msr${ok ? '' : pt(n) ? ' inf' : ' no'}">${ic(ok ? 'i-check' : pt(n) ? 'i-info' : 'i-lock')}<b>${n}</b><span>${d}</span>${ok ? '' : pt(n) ? `<em class="wn">${hb} COIN</em>` : '<em class="wn">KAPALI</em>'}</div>`).join('')}</div>`;
 }
 
 /** Ajanlar: masanın kendi görevlileri. [simge, ad, görev, şu anki durumu, çalışıyor mu] */
@@ -110,7 +128,7 @@ function agentReport(k: MsK): string {
 }
 function msAgentH(k: MsK): string {
   const L = msAgents(k), n = L.filter(a => a[4]).length;
-  return `<h2 class="mh">${ic('i-spark')}Ajanlar<span class="hsum">${n} / ${L.length} çalışıyor</span></h2><div class="card nbt msa">${L.map(([i, a, r, s, on]) => `<div class="nb"><span class="nbi ${on ? 'ok' : ''}">${ic(i)}</span><div><b>${a}</b><small>${r}</small><small class="mss">${s}</small></div><i class="msd${on ? ' on' : ''}"></i></div>`).join('')}</div>`;
+  return `<h2 class="mh">${ic('i-spark')}Ajanlar<span class="hsum">${n} / ${L.length} çalışıyor</span></h2><div class="card msl msa">${L.map(([i, a, r, s, on]) => `<div class="msr">${ic(i)}<b>${a}<i class="msd${on ? ' on' : ''}"></i></b><span>${s}</span><small>${r}</small></div>`).join('')}</div>`;
 }
 
 /** Kapanan ve açılan işlemler ortak biçimde (yeni önce) */
@@ -126,7 +144,7 @@ const rdSt = (ok: boolean, pr: number): string => ok ? 'hot' : pr >= RD_NEAR ? '
 const rdRow = (r: RdRow): string => {const p = Math.round(Math.min(1, Math.max(0, r.pr)) * 100), tag = r.st === 'hot' ? 'şart tamam' : r.st === 'near' ? 'az kaldı' : r.st === 'open' ? 'açık' : '';
   return `<div class="rdr${r.st ? ' r-' + r.st : ''}"><em>%${p}</em><div${r.at || ''}><b>${r.ad}${r.ek ? `<small>${r.ek}</small>` : ''}${tag ? `<i>${tag}</i>` : ''}</b><span>${r.say}</span></div>${r.btn ? `<p>${r.btn}</p>` : ''}<u style="width:${p}%"></u></div>`};
 /** Radar kartı: yakın olan üstte; ilk RD_TOP satır, kalanı düğmeyle */
-const RD_TOP = 12, RD_ALL: Record<string, boolean> = {};
+const RD_TOP = 8, RD_ALL: Record<string, boolean> = {};
 function rdCard(id: string, L: RdRow[], left: string, not: string, son = ''): string {
   const n = L.filter(r => r.st === 'hot' || r.st === 'near').length, all = RD_ALL[id] || L.length <= RD_TOP + 2;
   return `<h2 class="mh">${ic('i-target')}Sinyal radarı<span class="hsum">${n ? `<b class="rdn">${n} yakın</b><i aria-hidden="true">·</i>` : ''}<span class="rdCountdown"><span>Karara</span><b data-ak-countdown>${left}</b></span></span></h2><div class="card rdc">${L.length ? (all ? L : L.slice(0, RD_TOP)).map(rdRow).join('') + (L.length > RD_TOP + 2 ? `<button type="button" class="btn rdm" data-rdm="${id}">${all ? 'Daha az göster' : `Tümünü göster (${L.length})`}</button>` : '') : not}${son}</div>`;
@@ -141,7 +159,7 @@ function msRadarH(k: 'spot' | 'global'): string {
       say: no ? escH(w.kw) : ok ? 'mum kapanışı bekleniyor' : `${g >= 0 ? 'zirveyi aştı' : `zirveye %${nf(-g, 1)}`}${w.vr == null ? '' : ` · hacim ${nf(vr, 1)}/1,3`}`,
       btn: `<button type="button" class="ladd" data-ela="${k}" data-in="${escH(w.i)}">Al</button>`}}).sort((a, b) => b.pr - a.pr);
   return rdCard(k, L, akLeft(), skRows(4),
-    `<p class="dnn">Yüzde, sinyale yakınlıktır: son ${hrs(akSaved(k, 'look'))} saatin zirvesine uzaklık ve hacim. Bot ${akDk()} dakikada bir, mum kapanınca bakar; fiyat zirvenin üstünde, hacim ortalamanın en az 1,3 katıysa alır. Grafik için coinin adına dokun.</p>`);
+    `${nasH('rd' + k, `<p>Yüzde, sinyale yakınlıktır: son ${hrs(akSaved(k, 'look'))} saatin zirvesine uzaklık ve hacim. Bot ${akDk()} dakikada bir, mum kapanınca bakar; fiyat zirvenin üstünde, hacim ortalamanın en az 1,3 katıysa alır. Grafik için coinin adına dokun.</p>`)}`);
 }
 /** Kural özeti ve ayarların yeri */
 const msRuleH = (k: MsK, x = ''): string => `<h2 class="mh">${ic('i-gear')}Kural ve ayarlar<button class="mset" type="button" data-sett="${MS[k][3]}">${ic('i-gear')}Değiştir</button></h2><div class="card">
@@ -152,7 +170,7 @@ let MS_ARM = '', MS_T: any = 0;
 const msArm = (id: string): boolean => {if (MS_ARM === id) {MS_ARM = ''; clearTimeout(MS_T); return true} MS_ARM = id; clearTimeout(MS_T); MS_T = setTimeout(() => {MS_ARM = ''; msDraw()}, 5000); msDraw(); return false};
 function msActH(k: 'spot' | 'global'): string {
   const on = msOn(k) && !(k === 'spot' && msX()?.paused), n = msPos(k).length, b = (a: string, i: string, t: string, off = false) => `<button type="button" class="btn${MS_ARM === k + a ? ' kwarn' : ''}" data-ms="${a}" data-k="${k}"${off ? ' disabled' : ''}>${ic(i)}${MS_ARM === k + a ? 'Emin misin?' : t}</button>`;
-  return `<button type="button" class="hson mmon${on ? ' on' : ''}${MS_ARM === k + 'run' ? ' kwarn' : ''}" data-ms="run" data-k="${k}"><span>${ic('i-power')}</span><div><b>${MS_ARM === k + 'run' ? 'Açmak için tekrar dokun' : `Masa ${on ? 'AÇIK' : 'KAPALI'}`}</b><small>${on ? 'sinyal gelince gerçek parayla alır' : 'yeni alım yok; eldekiler kurallarıyla satılır'}</small></div><i class="track"><i></i></i></button>
+  return `${msRun(`data-ms="run" data-k="${k}"`, on, MS_ARM === k + 'run' ? 'Açmak için tekrar dokun' : `Masa ${on ? 'AÇIK' : 'KAPALI'}`, on ? 'sinyal gelince gerçek parayla alır' : 'yeni alım yok; eldekiler kurallarıyla satılır', MS_ARM === k + 'run')}
     <div class="mmacts"><button type="button" class="btn" data-kvgo="${k === 'spot' ? 'g>tr' : 'tr>g'}">${ic('i-in')}Para gönder</button>${b('sell', 'i-sell', 'Hepsini sat', !n)}${k === 'spot' ? b('hist', 'i-list', 'Geçmiş') : `<button type="button" class="btn" data-kvgo="g>tr">${ic('i-out')}Geri al</button>`}<button type="button" class="btn" data-sett="${MS[k][3]}">${ic('i-gear')}Ayarlar</button></div>`;
 }
 /** Spot ekranı */
@@ -163,7 +181,7 @@ function msSpot(): string {
   return msHead('spot') + `<div class="card mdesk lvh">${deskHero('Masa', eq, `<span class="nw1">boşta ${tlk(+x.cash || 0)}</span> · <span class="nw1">bugün ${msSg('spot', today)}</span>`, pnl, base, x.halted ? 0 : Math.max(0, ml + Math.min(0, today)), eq >= 50 ? ml : 0,
       [['Pozisyon', String((x.positions || []).length)], ['Satış', String(d?.cnt || 0)], ['Kazanma', d?.win == null ? '—' : '%' + nf(d.win, 0)], ['Ekleme', `${x.topups || 0} kez`]], 'toplam', true)}
     ${alert}${T?.on && +T.amount > 0 ? `<div class="atg"><div class="tl">${ic('i-target')}<span>Kâr hedefi</span><b>%${nf(r, 0)}</b></div><div class="tb"><i style="width:${r.toFixed(1)}%"></i></div><div class="th"><span>${tl(cur, 0)}</span><span>${tl(+T.amount, 0)}</span></div></div>` : ''}
-    ${realLine(x, eq + Math.max(0, (+x.kasa || 0) - x.start_cash))}${msActH('spot')}</div>${msOpenH('spot')}${msGateH('spot')}${msAgentH('spot')}${msRadarH('spot')}
+    ${msActH('spot')}${realLine(x, eq + Math.max(0, (+x.kasa || 0) - x.start_cash))}</div>${msOpenH('spot')}${msRadarH('spot')}${msGateH('spot')}${msAgentH('spot')}
     ${msRuleH('spot', `<div class="kmd"><span>Her alım</span><b>${tlk((+st.budget || 0) * (+st.grid?.lot_pct || 0) / 100)}</b></div><div class="kmd"><span>İşlem paritesi</span><b>${st.quote || 'USDT'}</b></div>`)}
     ${eqCard((x.equity_series || []).map((q: any) => [q[0], q[1]]), base, '', true)}
     ${deskTrades('sptr', (x.recent || []).map((t: any) => ({...t, usd: t.amount})), 'tl')}
@@ -178,8 +196,8 @@ function msGlobal(): string {
   return msHead('global') + `<div class="card mdesk lvh">${deskHero('Masa', val, `<span class="nw1">bütçe ${U(base, 2)}</span> · <span class="nw1">boşta ${U(free, 2)}</span>`, deskNet('global') || 0, empty ? 0 : base, Math.max(0, ml + Math.min(0, +G.pnl || 0)), empty ? 0 : ml,
       [['Pozisyon', String((G.positions || []).length)], ['Satış', String(d?.cnt || 0)], ['Kazanma', d?.win == null ? '—' : '%' + nf(d.win, 0)], ['Bugün', msSg('global', d?.today || 0).replace(/\u00a0USDT/, '')]], 'toplam')}
     ${G.halt ? `<p class="mnote" data-al="1">${ic('i-stop')}Yeni alım durdu: ${escH(G.halt)}. Yeniden başlatmak için: Ayarlar › Global › Zarar sınırı.</p>` : ''}${G.err ? `<p class="mnote">${ic('i-info')}${escH(String(G.err).slice(0, 120))}</p>` : ''}
-    ${deskReal('gspotr')}${msActH('global')}</div>${jobCard('gspotr')}${msOpenH('global')}${msGateH('global')}${msAgentH('global')}${msRadarH('global')}
-    ${P && P.uni && P.warm < P.uni ? `<p class="hint">Fiyat geçmişi yükleniyor: ${P.warm} / ${P.uni} coin hazır.</p>` : ''}
+    ${msActH('global')}${deskReal('gspotr')}</div>${jobCard('gspotr')}${msOpenH('global')}${msRadarH('global')}
+    ${P && P.uni && P.warm < P.uni ? msHint(`Fiyat geçmişi yükleniyor: ${P.warm} / ${P.uni} coin hazır.`) : ''}${msGateH('global')}${msAgentH('global')}
     ${msRuleH('global', `<div class="kmd"><span>İzlenen</span><b>hacmi en yüksek ${gs.coins ?? 30} coin</b></div>`)}
     ${eqCard(G.equity_series, base)}${gsBreak(G)}${deskTrades('gtr', G.trades, 'gspot')}${deskCoins('gco', G.coins, Object.fromEntries((G.positions || []).map((p: any) => [p.inst, +p.pnl || 0])), 'gspot', G.fav || [])}
     ${msNotes((G.log || []).filter((l: any) => l[1] !== 'buy' && l[1] !== 'exit'), 'gln')}`;

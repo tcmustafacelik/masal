@@ -3755,6 +3755,25 @@ EN.update({
     "Masaya dönen paranın sonucu okunamadı; açık işlemler kurallarıyla sürüyor, OKX'e sorulmaya devam ediliyor": "Couldn't read whether the money reached the desk; open trades continue by their rules and OKX is still being asked",
     "para adımı okunamadı, yeniden denenecek: {0}": "couldn't read the money step, will retry: {0}",
 })
+# 1.260.0 · masa ekranları tek kalıp
+EN.update({
+    "Nasıl okunur?": "How to read this?", "yüzde: stop uzaklığı": "percent: stop distance",
+    "{0} dk önce açıldı": "opened {0} min ago", "{0}: yer yok": "{0}: no slot", "{0} {1} kademe": "{0} {1} step",
+    "Kapat: yeni işlem açmasın; {0} açık işlem kendi stop ve hedefiyle biter": "Close: no new trades; {0} open trades end by their own stop and target",
+    "Kapat: sola kaydır · Grafik: dokun · Ekle: aynı yön ve kaldıraç": "Close: swipe left · Chart: tap · Add: same side and leverage",
+    "Sat: sola kaydır · Grafik: dokun": "Sell: swipe left · Chart: tap",
+    "Sat: sola kaydır · Halka: RugCheck güven puanı; {0} en iyi, {1} altı alınmaz": "Sell: swipe left · Ring: RugCheck trust score; {0} is best, below {1} isn't bought",
+    "{0} işlem · {1} kazanan · işlem başı {2} {3}": "{0} trades · {1} won · {2} {3} per trade",
+    "Giriş kuralları son {0} kapanıştan sayılır; kademeli satışlar tek işlemdir.": "Entry rules are counted from the last {0} closes; stepped sales count as one trade.",
+    "{0} saatlik zirve + hacim": "{0} h high + volume", "Eşleştirildi": "Synced",
+    "en çok {0} sa {1} dk daha": "{0} h {1} min left at most", "en çok {0} dk daha": "{0} min left at most", "en çok {0} sa daha": "{0} h left at most",
+    "Zarar kes emri borsada {0}": "Stop order on the exchange {0}", "Kapalı: yeni token aramaz": "Closed: doesn't look for new tokens",
+})
+for _n, _m in (("sa", "h"), ("dk", "min"), ("gün", "days")):
+    EN["{0} %s önce · hacim {1}x" % _n] = "{0} %s ago · volume {1}x" % _m
+    for _a, _b in (("kâr al", "take profit"), ("zarar kes", "stop loss"), ("süre doldu", "time up")):
+        EN["{0} %s önce · %s · {1} {2}" % (_n, _a)] = "{0} %s ago · %s · {1} {2}" % (_m, _b)
+        EN["{0} %s önce · %s · {1} satıldı · {2} {3}" % (_n, _a)] = "{0} %s ago · %s · {1} sold · {2} {3}" % (_m, _b)
 for _t, _e in (("light", "Light"), ("dark", "Dark"), ("koyu", "Dark"), ("otomatik", "Auto"), ("auto", "Auto")):
     EN["Tema %s · English · sürüm {0}" % _t] = _e + " theme · English · version {0}"
 

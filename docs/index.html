@@ -9,15 +9,15 @@
 <script>(function(){var m;try{m=localStorage.getItem('masal-tema')}catch(e){}m=m||'auto';var d=m==='dark'||(m==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';})()</script>
 <title>Masal</title>
 <link rel="preload" href="geist-a.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="hisse.js?v=1.259.1" as="script">
-<link rel="preload" href="meme.js?v=1.259.1" as="script">
-<link rel="preload" href="kurallar.js?v=1.259.1" as="script">
-<link rel="preload" href="deneme.js?v=1.259.1" as="script">
-<link rel="preload" href="ofis.js?v=1.259.1" as="script">
-<link rel="preload" href="ayar.js?v=1.259.1" as="script">
-<link rel="preload" href="masa.js?v=1.259.1" as="script">
-<link rel="preload" href="hareket.js?v=1.259.1" as="script">
-<link rel="preload" href="app.js?v=1.259.1" as="script">
+<link rel="preload" href="hisse.js?v=1.260.0" as="script">
+<link rel="preload" href="meme.js?v=1.260.0" as="script">
+<link rel="preload" href="kurallar.js?v=1.260.0" as="script">
+<link rel="preload" href="deneme.js?v=1.260.0" as="script">
+<link rel="preload" href="ofis.js?v=1.260.0" as="script">
+<link rel="preload" href="ayar.js?v=1.260.0" as="script">
+<link rel="preload" href="masa.js?v=1.260.0" as="script">
+<link rel="preload" href="hareket.js?v=1.260.0" as="script">
+<link rel="preload" href="app.js?v=1.260.0" as="script">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.svg?v=5" type="image/svg+xml">
 <link rel="apple-touch-icon" href="logo-192.png?v=2">
@@ -2357,6 +2357,77 @@ header .upd .i{flex:none}
  #guestBody .gvr[data-gd]{transition:background-color .18s ease}
  #guestBody .gvr[data-gd]:hover{background-color:color-mix(in srgb,var(--teal) 5%,transparent)}
 }
+/* ══ 1.260.0 · Masa ekranları tek kalıp (Spot, Global, Atılım, Hisse, Simya). Renk: masanın kabı --acc ailesini kendi rengine çevirir; içerideki
+   her parça (simge, anahtar, düğme, çubuk, durum) o renkten geçer. Yeşil yalnız kâr, kırmızı yalnız zarar, sarı yalnız uyarı. Ölçü: kart içi 14px,
+   liste satırı en az 34px, yazı 13 / 11,5px, köşe 16 / 10px ══ */
+#mainv{--acc:#2D69C0;--acc-bg:#E8F0FB;--acc-line:#BCD2F0;--acc-ink:#1F4E94}
+#gspotv{--acc:#15707E;--acc-bg:#E1F2F4;--acc-line:#B2DADF;--acc-ink:#0F5662}
+#denv{--acc:#86600F;--acc-bg:#FAF1DC;--acc-line:#E6CE9B;--acc-ink:#694A09}
+#denv[data-m=h]{--acc:#A0448A;--acc-bg:#F8EAF4;--acc-line:#E5BFDA;--acc-ink:#7C306B}
+:root:not([data-theme=dark]){--coral:#D9652A;--coral-bg:#FDEEE3}
+#memev{--acc:#BC5410;--acc-bg:#FDEEE3;--acc-line:#F0CBB0;--acc-ink:#8C3D0B}
+[data-theme=dark] #mainv{--acc:#7DAEF2;--acc-bg:#1A2A40;--acc-line:#33507C;--acc-ink:#BCD5F8}
+[data-theme=dark] #gspotv{--acc:#5DC3D1;--acc-bg:#143238;--acc-line:#27565E;--acc-ink:#B5E6EC}
+[data-theme=dark] #denv{--acc:#E2B96F;--acc-bg:#33290F;--acc-line:#5F5127;--acc-ink:#F2DCAE}
+[data-theme=dark] #denv[data-m=h]{--acc:#E294CD;--acc-bg:#3A2035;--acc-line:#69405F;--acc-ink:#F3C9E7}
+[data-theme=dark]{--coral:#F09A68;--coral-bg:#3A2317}[data-theme=dark] #memev{--acc:#F09A68;--acc-bg:#3A2317;--acc-line:#6C442C;--acc-ink:#F8CFB3}
+:is(#mainv,#gspotv,#denv,#memev){--pri-bg:var(--acc);--dk:var(--acc);--dkb:var(--acc-bg);--green-line:var(--acc-line)}[data-theme=dark] :is(#mainv,#gspotv,#denv,#memev){--sel:var(--acc-bg);--selg:0 0 0 1px var(--acc-line)}
+/* seçili sekme: kendi renginde açık zemin, ince kenar, koyu yazı */
+#deck button.on,#deck button.on:not(.x){background:color-mix(in srgb,var(--tc) 13%,var(--surface));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tc) 38%,transparent)}
+#deck button.on b{color:color-mix(in srgb,var(--tc) 55%,var(--text));font-weight:700}#deck button.on .dic{color:var(--tc)!important}
+#deck button.on small{color:var(--muted)!important}#deck button.on small::first-line{color:color-mix(in srgb,var(--tc) 70%,var(--text))!important}
+/* bölüm başlığı ve kart */
+:is(#mainv,#gspotv,#denv,#memev) h2.ach{min-height:40px;margin:10px 0 2px;padding:0 4px;font-size:14.5px;gap:7px}
+:is(#mainv,#gspotv,#denv,#memev) h2.ach.ack{min-height:44px;margin:8px 0;padding:0 14px;border-radius:16px}
+:is(#mainv,#gspotv,#denv,#memev) h2.ach>svg.i{width:18px;height:18px;color:var(--acc)}:is(#mainv,#gspotv,#denv,#memev) h2.ach .hsum{flex:0 1 auto;margin-left:auto;min-width:0;justify-content:flex-end;gap:0 6px;font-size:12px;margin-top:0;text-align:right;text-wrap:balance;white-space:nowrap}:is(#mainv,#gspotv,#denv,#memev) h2.ach{white-space:nowrap}:is(#mainv,#gspotv,#denv,#memev) h2.ach:has(.mset) .hsum{white-space:normal}
+:is(#mainv,#gspotv,#denv,#memev) h2.ach .mset{min-height:30px;padding:4px 10px;border-radius:10px}:is(#mainv,#gspotv,#denv,#memev) .hac{width:24px;height:24px}
+:is(#mainv,#gspotv,#denv,#memev) .card{border-radius:16px;padding:10px 14px;margin:0}:is(#mainv,#gspotv,#denv,#memev) .card.mjob{margin-top:8px}
+:is(#mainv,#gspotv,#denv,#memev) :is(.mnote,.hint){margin:8px 0 0;font-size:11.5px;line-height:1.45;color:var(--muted)}.msh{margin:6px 4px 0;font-size:11.5px;line-height:1.4;color:var(--muted);text-align:center;text-wrap:balance}
+:is(#mainv,#gspotv,#denv,#memev) .empty{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:6px;font-size:12.5px;color:var(--muted)}:is(#mainv,#gspotv,#denv,#memev) .empty svg.i{width:17px;height:17px;margin:0;color:var(--acc)}
+/* masa kartı: değer, risk, dört kutu, anahtar, dört iş */
+:is(#mainv,#gspotv,#denv,#memev) .mdesk{padding:14px;margin:2px 0 0}
+.mdesk.mdesk>.dhero{align-items:flex-start;margin:0;padding:0}.mdesk.mdesk>.dhero strong{font-size:27px;font-weight:600;letter-spacing:-.9px;line-height:1.15}.mdesk.mdesk>.dhero .dtl{margin-top:0;font-weight:500}.mdesk.mdesk>.dhero>div>span{margin-top:3px;font-size:11.5px;color:var(--muted);text-wrap:balance}
+.mdesk.mdesk>.dhero .adf{padding:0;font-size:16px;line-height:1.3;font-weight:650}.mdesk.mdesk>.dhero .adf small{font-size:11.5px;font-weight:500;opacity:1;color:inherit;line-height:1.45}.mdesk.mdesk>.dhero .adf small:first-child{color:var(--muted)}
+.mdesk>.drisk{margin:12px 0 0}.mdesk>.drisk span{flex:none;white-space:nowrap}.mdesk>.drisk>div:first-child{flex-wrap:wrap;gap:0 8px}.mdesk>.drisk .rb{height:6px;margin-top:6px}
+.mdesk>.dchips{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0 0}.mdesk>.dchips span{padding:7px 4px;border-radius:10px;background:var(--well);font-size:11px;text-align:center}.mdesk>.dchips b{margin-top:2px;font-size:13.5px;overflow:visible;letter-spacing:-.2px}
+.mdesk>.atg{margin-top:12px}.mdesk>.areal{margin-top:8px;padding:8px 10px;border-radius:12px}.mdesk>.areal :is(span,small){font-size:11.5px!important;color:var(--muted)!important}.mdesk>.areal em{font-size:11.5px}
+.areal .xsync.xsync:not(.sent):not(.ok){min-height:30px;padding:4px 10px;border-radius:10px;border-color:var(--line)!important;background:var(--surface)!important;color:var(--text)!important}
+.mdesk>.hson.hson{min-height:48px;margin:10px 0 0;padding:7px 12px 7px 9px;border-radius:12px}.mdesk>.hson>span{width:30px;height:30px;border-radius:9px}.mdesk>.hson b{font-size:13.5px;font-weight:700}.mdesk>.hson small{font-size:11.5px;line-height:1.35}.mdesk>.hson:disabled{opacity:.55}
+.mdesk>.mmacts.mmacts{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}.mdesk>.mmacts .btn.btn{flex-direction:column;justify-content:center;gap:3px;min-height:48px!important;padding:5px 1px!important;border-radius:12px;font-size:11.5px;font-weight:600;line-height:1.2;letter-spacing:-.2px;white-space:nowrap}
+.mdesk .xinfo.mminfo{margin-top:8px;padding:0;border:0;border-radius:12px;background:var(--well)}.mdesk .xinfo.mminfo>div:not(.mmulk){min-height:36px;padding:0 10px}.mdesk>#mmRst{width:100%;min-height:36px;margin-top:8px;padding:6px 12px;font-size:12px;white-space:nowrap}
+/* açık pozisyon: beş masada tek satır biçimi */
+.gpos.gpos.card{padding-top:0;padding-bottom:0}.gpos .swr .swc.prw.prw{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px 10px;align-items:start;padding:12px 0 11px}
+.prw .coin{margin:1px 0 0!important}.prw .mid b{display:flex;flex-wrap:wrap;align-items:center;gap:1px 7px}.prw .mid b>*{margin-left:0}.prw .mid b{font-size:14px;min-height:20px}.prw .mid b .sy{font-weight:650;color:var(--text)}.prw .mid>span{margin-top:2px;font-size:11.5px;line-height:1.45}.prw .mid{padding-right:2px}.prw .mid>span>.nw1{display:inline-block;margin-right:7px;font-size:inherit;white-space:nowrap}
+.card .prw.row>.end{min-width:0;text-align:right}.prw>.end>b{font-size:14px;font-weight:650;line-height:20px}.prw .pnl{display:block;margin-top:2px;font-size:12.5px!important;font-weight:650;line-height:1.35;white-space:nowrap;color:var(--muted)}.prw .pnl.up{color:var(--green)}.prw .pnl.dn{color:var(--red)}.prw .pnl i{font-style:normal;font-size:9px;margin-right:3px}.prw .pnl small{font-size:11.5px;font-weight:600;margin-left:2px}
+.prw>.end>.etl{display:block;margin:1px 0 0;font-size:11.5px;line-height:1.4;color:var(--muted)}
+.prx{grid-column:1/4;min-width:0}.prx .rng{margin:2px 7px 0}.prx .rngl{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1px 8px;margin-top:8px;font-size:11.5px;font-variant-numeric:tabular-nums}.prx .rngl em{font-size:11.5px;overflow:visible}.prx .rngl span{color:var(--muted);white-space:nowrap}.prx .rngl em.up{margin-left:0}
+.prf2{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:7px;min-height:30px}.prf2>div{flex:1;min-width:0;display:flex;align-items:flex-start;gap:5px;font-size:11.5px;line-height:1.4;color:var(--muted)}.prf2>div>svg.i{width:13px;height:13px;margin-top:1.5px;color:var(--acc)}
+.prf2 .rngk{margin:0;font-size:11.5px;color:var(--green);white-space:normal}.prf2 .rngk span{font-size:11.5px!important}.mnt{margin:0;line-height:1.5}.mnt span{display:inline-block;margin-right:8px;white-space:nowrap}.mnt .up{color:var(--green)}.mnt .dn{color:var(--red)}.mnt .inf{color:var(--text);white-space:normal}
+.prf2 .ladd.ladd{flex:none;justify-content:center;min-width:64px;min-height:30px;margin:0;padding:3px 10px 3px 8px;border-radius:10px;font-size:11.5px}.ladd{border-color:var(--acc-line);background:var(--acc-bg);color:var(--acc-ink)}
+/* kapılar ve ajanlar: ince satır; yalnız kapalı kapı renkli */
+.msl.msl{padding-top:2px;padding-bottom:2px}.msr{display:grid;grid-template-columns:18px auto minmax(0,1fr);gap:1px 9px;align-items:center;min-height:36px;padding:7px 0;font-size:12.5px;line-height:1.35}.msr+.msr{border-top:1px solid var(--line2)}
+.msr>svg.i{width:16px;height:16px;color:var(--acc)}.msr>b{font-size:13px;font-weight:600;white-space:nowrap}.msr>span{grid-column:3;text-align:right;color:var(--muted);text-wrap:balance}.msr>span span{white-space:nowrap}
+.msr.no,.msr.inf{grid-template-columns:18px minmax(0,1fr) auto}.msr:is(.no,.inf)>span{grid-column:2/4;grid-row:2;text-align:left;text-wrap:wrap}.msr:is(.no,.inf)>span span{white-space:normal}.msr:is(.no,.inf)>em{grid-column:3;grid-row:1;font-style:normal;font-size:10.5px;font-weight:700;padding:3px 7px;border-radius:7px;background:var(--amber-bg);color:var(--amber-ink)}
+.msr:is(.no,.inf)>svg.i{color:var(--amber)}.msr.no>b{font-weight:700}
+.msa .msr>b{display:flex;align-items:center;gap:6px}.msa .msr .msd{margin:0;width:7px;height:7px}.msa .msr>span{color:var(--text)}.msa .msr>small{grid-column:2/4;font-size:11.5px;color:var(--muted)}
+/* radar ve açıklama */
+.rdc.rdc{padding-top:2px;padding-bottom:4px}.rdr{grid-template-columns:38px minmax(0,1fr) auto;min-height:44px}.rdr>p{justify-content:flex-end}.rdr>u{background:color-mix(in srgb,var(--acc) 45%,transparent)}.rdr .ladd.ladd{min-width:48px;min-height:30px;border-radius:10px;font-weight:600}.rdm.rdm{min-height:36px;margin:10px 0 2px;padding:6px 12px;border-radius:10px;font-size:12.5px;white-space:nowrap}
+.nas>button{display:flex;align-items:center;gap:6px;width:100%;min-height:38px;padding:0;border:0;background:none;color:var(--muted);font:inherit;font-size:12px;font-weight:550;text-align:left;cursor:pointer}.nas>button svg.i{width:15px;height:15px;color:var(--acc)}.nas>button svg.i:last-child{width:14px;height:14px;margin-left:auto;transform:rotate(90deg);transition:transform .18s}.nas.on>button svg.i:last-child{transform:rotate(-90deg)}
+.nas>div{display:none}.nas.on>div{display:block;padding:0 0 8px}.nas p{margin:0 0 6px;font-size:11.5px;line-height:1.5;color:var(--muted)}.nas p svg.i{width:13px;height:13px;margin-right:5px;vertical-align:-2px;color:var(--acc)}
+.dnvw.dnvw{margin:4px 0 8px;padding:10px 12px;border:0;border-radius:12px;background:var(--well)}.dnvw .btn{flex:none;min-height:34px;padding:5px 12px;border-radius:10px;font-size:12px;white-space:nowrap}
+/* canlı kart */
+#denv .dnlv{padding:12px 14px}.dnpk{grid-template-columns:repeat(4,minmax(0,1fr))}.dnpk button{min-height:32px;padding:0 2px;border-radius:10px;font-size:11.5px;letter-spacing:-.2px}.dnlh b{font-size:14px}.dnst{margin:10px 0 6px}.dnst i{width:20px;height:20px}.dnst span+span::before{top:9px}.dnlf{align-items:center}.dnlf b{font-size:15px}.dnlh em.up,.dnlh em.dn{background:var(--acc-bg);color:var(--acc-ink)}
+/* kural, sonuç, kaldıraç */
+:is(#mainv,#gspotv,#denv,#memev) .kmd{align-items:center;min-height:34px;padding:6px 0;font-size:12.5px;gap:12px}:is(#mainv,#gspotv,#denv,#memev) .kmd>span{flex:none;max-width:60%}:is(#mainv,#gspotv,#denv,#memev) .kmd>b{min-width:0;margin-left:auto;text-align:right;font-weight:600;text-wrap:balance}:is(#mainv,#gspotv,#denv,#memev) .kmd:last-child{border-bottom:0}
+.kmd.dnrl>span{display:block;max-width:none;color:var(--text);font-weight:600}.kmd.dnrl small{display:block;font-size:11.5px;font-weight:450;color:var(--muted)}
+.dnlev-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.dnlev-grid.n9{grid-template-columns:repeat(9,minmax(0,1fr))}.dnlev-grid .dnlev-opt{min-width:0;min-height:42px;padding:3px 0;border:1px solid var(--line2);border-radius:10px;background:none;font-family:inherit;text-align:center;cursor:pointer}.dnlev-grid .dnlev-opt b{display:block;font-size:12.5px;font-weight:650;letter-spacing:-.3px}.dnlev-grid .dnlev-opt small{display:block;margin-top:1px;font-size:10px;letter-spacing:-.2px;color:var(--muted)}.dnlev-grid .dnlev-opt:disabled{opacity:.5}
+@media(max-width:420px){.dnlev-grid.n9{grid-template-columns:repeat(5,minmax(0,1fr))}}#denv .lvt.dnr button{--kc:var(--acc);--kb:var(--acc-bg)}.dnau+.dnlev-grid{margin-top:8px}.dnlgo{width:100%;margin-top:10px}
+/* listeler */
+:is(#mainv,#gspotv,#denv,#memev) .list .row:not(.pos){padding:9px 0}:is(#mainv,#gspotv,#denv,#memev) .list .row:not(.pos) .mid b{font-size:13px;white-space:normal;overflow:visible}:is(#mainv,#gspotv,#denv,#memev) .list .row:not(.pos) .mid span{font-size:11.5px}:is(#mainv,#gspotv,#denv,#memev) .list .row:not(.pos)>.end{min-width:92px;text-align:right}:is(#mainv,#gspotv,#denv,#memev) .list .row:not(.pos)>.end .pill{min-width:92px}:is(#mainv,#gspotv,#denv,#memev) .list .row:not(.pos)>.end :is(.est,.etl){display:block;font-size:11.5px;color:var(--muted)}:is(#mainv,#gspotv,#denv,#memev) .list .row:not(.pos)>.end .est.up{color:var(--green)}:is(#mainv,#gspotv,#denv,#memev) .list .row:not(.pos)>.end .est.dn{color:var(--red)}
+#denv .card:not(.mdesk){padding-left:14px;padding-right:14px}#denv .gpos.card,#denv .msl{margin-bottom:0}
+.deskAge{margin-top:12px;text-align:center}.deskTiming{margin-top:8px;border-color:transparent;border-radius:16px}.deskTiming summary{min-height:44px}
+@media(max-width:399px){.mdesk>.areal{flex-wrap:wrap;gap:6px 9px}.mdesk>.areal>div{flex:1 1 calc(100% - 30px)}.mdesk>.areal>em{margin-left:26px;margin-right:auto}}
+@media(max-width:374px){:is(#mainv,#gspotv,#denv,#memev) h2.ach{gap:5px;padding:0 2px;font-size:14px}:is(#mainv,#gspotv,#denv,#memev) h2.ach .hsum{font-size:11.5px}.rdr>p{gap:4px}.rdr .ladd.ladd{padding:0 4px;font-size:11px}.mdesk.mdesk>.dhero strong{font-size:24px}.prx .rngl,.prx .rngl em{font-size:11px}.mdesk>.mmacts .btn.btn{font-size:11px}.rdr .ladd.ladd{min-width:44px}}
 </style>
 </head>
 <body>
@@ -2495,6 +2566,8 @@ header .upd .i{flex:none}
 <main class="wrap" id="denv" hidden>
   <span class="dirty dntag" id="dnTag" hidden>Kaydedilmedi</span>
   <div id="denBody"></div>
+  <div id="denPos"></div>
+  <div id="denRad"></div>
   <div id="denForm"></div>
   <div id="denMore"></div>
   <div class="deskAge" id="ftAge" hidden><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Son bot güncellemesinden beri <b>—</b></div><details hidden class="deskTiming" id="ftTiming"><summary><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg>Atılım · Süreler</summary><div></div></details>
@@ -2541,14 +2614,14 @@ header .upd .i{flex:none}
 <div class="toast" id="toast" hidden></div>
 <div class="qsh" id="qsh" hidden><div class="qb"><div class="gr"></div><h3><span><svg class="i" id="qIco"><use href="#i-info"/></svg></span><b id="qTitle"></b></h3><div class="qt" id="qText"></div><button class="btn primary" id="qOk">Anladım</button></div></div>
 
-<script defer src="hisse.js?v=1.259.1"></script>
-<script defer src="meme.js?v=1.259.1"></script>
-<script defer src="kurallar.js?v=1.259.1"></script>
-<script defer src="deneme.js?v=1.259.1"></script>
-<script defer src="ofis.js?v=1.259.1"></script>
-<script defer src="ayar.js?v=1.259.1"></script>
-<script defer src="masa.js?v=1.259.1"></script>
-<script defer src="hareket.js?v=1.259.1"></script>
-<script defer src="app.js?v=1.259.1"></script>
+<script defer src="hisse.js?v=1.260.0"></script>
+<script defer src="meme.js?v=1.260.0"></script>
+<script defer src="kurallar.js?v=1.260.0"></script>
+<script defer src="deneme.js?v=1.260.0"></script>
+<script defer src="ofis.js?v=1.260.0"></script>
+<script defer src="ayar.js?v=1.260.0"></script>
+<script defer src="masa.js?v=1.260.0"></script>
+<script defer src="hareket.js?v=1.260.0"></script>
+<script defer src="app.js?v=1.260.0"></script>
 </body>
 </html>

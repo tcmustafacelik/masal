@@ -40,7 +40,7 @@ function mmWhyMk(why: any): any {
   const f = (x: string) => +x.replace('%', '').replace('−', '-').replace(',', '.') || 0;
   return {v: f(m[1]), b: +m[2], s: +m[3], m5: f(m[4]), h1: f(m[5])};
 }
-/** Elde token satırı (Futures / Global satırıyla aynı düzen): simge · ad, alınma zamanı ve maliyet, piyasa kutucukları,
+/** Elde token satırı (Futures / Global satırıyla aynı düzen): simge · ad, alınma zamanı ve maliyet, piyasa ölçüleri,
  *  stop ↔ hedef çubuğu (zarar kes / alış / şimdi / kademe hedefleri) · sağda değer, kâr/zarar rozeti, Ekle. Sola kaydır: Sat. */
 function mmRow(p: any, real: boolean, fx = ''): string {
   const M = mmP() || {};
@@ -53,21 +53,19 @@ function mmRow(p: any, real: boolean, fx = ''): string {
   const k = (x: number) => Math.max(0, Math.min(100, (x - lo) / ((hi - lo) || 1) * 100)).toFixed(1);
   const mk: any = pp.mk && typeof pp.mk === 'object' ? pp.mk : mmWhyMk(p.why);
   const sf = pp.safe, gv = typeof sf === 'number' && isFinite(sf) ? `<i class="gv ${sf >= 85 ? 'up' : sf >= 70 ? '' : 'dn'}" style="--g:${Math.max(0, Math.min(100, sf))}" title="Güven puanı"><s>${nf(sf, 0)}</s></i>` : ''; // RugCheck puanı, alım anında
-  const why = String(p.why || ''), chip = (c: string, t: string) => `<em class="${c}${t.replace(/<[^>]+>/g, '').length > 14 ? ' w' : ''}">${t}</em>`;
-  const chips = (sold > 0 ? chip('inf', `${mmPct(sold)} satıldı`) : p.part ? chip('inf', 'kâr alındı') : '')
-    + (p.hand ? chip('inf', 'Masal\'dan alınmadı · soğuk cüzdandan alındı') : p.man || pp.man ? chip('inf', 'elle') : '')
-    + (p.hand || p.est || pp.est ? chip('inf', 'maliyet katılma anı fiyatı') : '')
-    + (mk ? chip(+mk.v >= 2 ? 'up' : 'z', `Hacim ${nf(+mk.v || 0, 1)}×`) + chip(+mk.b > +mk.s ? 'up' : +mk.b < +mk.s ? 'dn' : 'z', `Alıcı ${+mk.b || 0}/${+mk.s || 0}`)
-      + chip(cls(+mk.m5) || 'z', `5 dk ${spc(+mk.m5 || 0, 1)}`) + chip(cls(+mk.h1) || 'z', `1 sa ${spc(+mk.h1 || 0, 1)}`)
-      : why && !/^elle /.test(why) ? chip('z', escH(mmNote(why).slice(0, 40))) : '');
+  // notlar: kutucuk yerine tek satır yazı; renk yalnız yönü gösterir (1.260.0)
+  const why = String(p.why || ''), nt = (c: string, t: string) => `<span class="${c}">${t}</span>`;
+  const note = [sold > 0 ? nt('inf', `${mmPct(sold)} satıldı`) : p.part ? nt('inf', 'kâr alındı') : '',
+    p.hand ? nt('inf', 'Masal\'dan alınmadı · soğuk cüzdandan alındı') : p.man || pp.man ? nt('inf', 'elle') : '',
+    p.hand || p.est || pp.est ? nt('inf', 'maliyet katılma anı fiyatı') : '',
+    ...(mk ? [nt(+mk.v >= 2 ? 'up' : '', `Hacim ${nf(+mk.v || 0, 1)}×`), nt(+mk.b > +mk.s ? 'up' : +mk.b < +mk.s ? 'dn' : '', `Alıcı ${+mk.b || 0}/${+mk.s || 0}`),
+      nt(cls(+mk.m5), `5 dk ${spc(+mk.m5 || 0, 1)}`), nt(cls(+mk.h1), `1 sa ${spc(+mk.h1 || 0, 1)}`)]
+      : why && !/^elle /.test(why) ? [nt('', escH(mmNote(why).slice(0, 40)))] : [])].filter(Boolean).join(' ');
   const stopL = sk === 'be' ? '<em>Stop alışta</em>' : sk === 'trail' ? `<em class="${sg >= 0 ? 'up' : 'dn'}">İz süren stop ${spc(sg, 0)}</em>` : `<em class="dn">Zarar kes ${spc(sg, 0)}</em>`;
-  // düzen: üstte simge · ad/zaman/maliyet · değer ve kâr/zarar; altta (adın hizasından sağ kenara) kutucuklar + Ekle, çubuk, etiketler
-  return `<div class="swr${swOpen === p.mint ? ' open' : ''}" data-i="${escH(p.mint)}"${fx}><button class="swb" type="button" data-sell="${escH(p.mint)}">${ic('i-sell')}Sat</button>
-      <div class="row pos swc mmrow">${mmTok(p.sym)}<div class="mid"><b><span class="sy">${mmSym(p.sym, p.mint)}</span>${gv}</b><span><span class="nw1">${ago(+p.ts)} alındı</span> <span class="nw1">maliyet ${U(cost, 2)}</span></span></div>
-      <div class="end"><b>${U(nowV, 2)}</b><small class="etl">${usdTL(nowV)}</small><span class="pill ${cls(g) || 'z'}"><i>${g >= 0 ? '▲' : '▼'}</i>${U(Math.abs(g), 2)}</span><span class="est ${cls(g)}">${spc(gp, 1)}${pTL(g)}</span></div>
-      <div class="mext"><div class="mxr"><div class="mchips">${chips}</div><button type="button" class="ladd" data-mm="${escH(p.mint)}">${ic('i-plus')}Ekle</button></div>
-        <div class="rng">${T.map(t => `<i class="tk${t[1] <= sold + 0.01 ? ' ok' : ''}" style="left:${k(t[0])}%"></i>`).join('')}${sk === 'trail' ? `<i class="st" style="left:${k(sg)}%"></i>` : ''}<i class="av" style="left:${k(0)}%"></i><i class="mk ${cls(g)}" style="left:${k(gp)}%"></i></div>
-        <div class="rngl mrl">${stopL}<em class="up">${next ? `Hedef ${spc(next[0], 0)}` : 'Tavan yok'}</em></div></div></div></div>`;
+  return posRow({id: p.mint, fx, swb: `<button class="swb" type="button" data-sell="${escH(p.mint)}">${ic('i-sell')}Sat</button>`, ico: mmTok(p.sym), sy: mmSym(p.sym, p.mint), tags: gv,
+    sub: `<span class="nw1">${ago(+p.ts)} alındı</span> <span class="nw1">maliyet ${U(cost, 2)}</span>`, val: U(nowV, 2), tl: usdTL(nowV) + pTL(g), pnl: g, amt: U(Math.abs(g), 2), pct: spc(gp, 1), busy: '',
+    bar: `${T.map(t => `<i class="tk${t[1] <= sold + 0.01 ? ' ok' : ''}" style="left:${k(t[0])}%"></i>`).join('')}${sk === 'trail' ? `<i class="st" style="left:${k(sg)}%"></i>` : ''}<i class="av" style="left:${k(0)}%"></i><i class="mk ${cls(g)}" style="left:${k(gp)}%"></i>`,
+    sol: stopL, orta: '', sag: `<em class="up">${next ? `Hedef ${spc(next[0], 0)}` : 'Tavan yok'}</em>`, not: `<p class="mnt">${note}</p>`, ekle: `<button type="button" class="ladd" data-mm="${escH(p.mint)}">${ic('i-plus')}Ekle</button>`});
 }
 
 /** Neden alım yok (1.189.0): fren yoksa son elenen sinyal ve sebebi */
@@ -146,7 +144,7 @@ function renderMeme(): string {
       <button type="button" class="btn${MM_RST ? ' kwarn' : ' primary'}" id="mmRst">${ic('i-refresh')}${MM_RST ? 'Emin misin? Tekrar dokun' : 'Yeniden başlat'}</button>`
     : real && R.start && Math.abs(pnl - trd) >= 2 ? `<p class="mnote">${ic('i-info')}Cüzdan farkı yalnız son sıfırlamadan beri sayılır, giren çıkan parayı da içerebilir. Botun gerçek sonucu Toplam kâr/zarar satırında.</p>
       <button type="button" class="btn${MM_RST ? ' kwarn' : ''}" id="mmRst">${ic('i-refresh')}${MM_RST ? 'Emin misin? Tekrar dokun' : 'Cüzdan farkını bugünden say'}</button>` : '';
-  const steps = `<button type="button" class="hson mmon${v.real ? ' on' : ''}" id="mmReal"><span>${ic('i-power')}</span><div><b>Masa ${v.real ? 'AÇIK' : 'KAPALI'}</b><small>${v.real ? (real && R.dead ? 'masa durdu; Yeniden başlat ile açılır' : 'sinyal gelince gerçek parayla alır') : 'yeni alım yok; kapatınca eldeki tokenler satılır'}</small></div><i class="track"><i></i></i></button>`;
+  const steps = msRun('id="mmReal"', !!v.real, `Masa ${v.real ? 'AÇIK' : 'KAPALI'}`, v.real ? (real && R.dead ? 'masa durdu; Yeniden başlat ile açılır' : 'sinyal gelince gerçek parayla alır') : 'yeni alım yok; kapatınca eldeki tokenler satılır');
   const ml = +v.max_loss || 0, d = deskData('mm'), free = real ? Math.max(0, (+R.sol || 0) - .02) * (+R.solpx || 0) : 0;
   const hero = deskHero('Masa', val, `<span class="nw1">boş SOL ${U(free, 2)}</span>${mp ? ` · <span class="nw1">Simya payı ${mpT}</span>` : ''}`, trd, real ? +R.start || 0 : 0, Math.max(0, ml + pnl), real && val >= 1 ? ml : 0,
     [['Token', String(real ? (R.positions || []).length : 0)], ['Satış', String(d?.cnt || 0)], ['Kazanma', d?.win == null ? '—' : '%' + nf(d.win, 0)], ['Bugün', sgnU(d?.today || 0).replace(/\u00a0USDT/, '')]], 'toplam');
@@ -168,18 +166,19 @@ function renderMeme(): string {
   const trow = tr.map((t: any) => {const sell = t.side === 'SAT';
     // sebep kısa çiplere bölünür: "1. kademe · %25'i satıldı, kalanı…" → "1. kademe" "%25 satıldı"; parantez içi ayrı çip
     const why = String(t.reason || '').replace(/%(\d+)'i satıldı.*$/, '%$1 satıldı').replace(/\s*\(([^)]*)\)?\s*$/, ' · $1').replace(/%([-+−])(\d)/g, (_, k, d) => (k === '+' ? '+' : '−') + '%' + d).replace(/(\d)\.(\d)/g, '$1,$2');
-    return `<div class="row mmtr">${mmTok(t.sym)}<div class="mid"><b><span class="sy">${mmSym(t.sym, t.mint)}</span><i class="kd ${sell ? 'ls' : 'lu'}">${sell ? 'SAT' : 'AL'}</i></b>${fChips(escH(ago(+t.ts) + (why ? ' · ' + why : '')))}</div>
-      <div class="end"><b>${U(+t.usd || 0, 2)}</b>${sell ? `<span class="est ${cls(+t.pnl || 0)}">${sgn(+t.pnl || 0)} · ${spc(+t.pct || 0, 1)}</span>` : ''}</div></div>`}).join('');
+    const pl = +t.pnl || 0, sd = `<b class="sd ${sell ? 'sat' + (pl < 0 ? ' l' : '') : 'al'}">${sell ? 'SAT' : 'AL'}</b>`;
+    return `<div class="row mmt2">${mmTok(t.sym).replace(/<\/div>$/, sd + '</div>')}<div class="mid"><b>${mmSym(t.sym, t.mint)} ${sell ? 'satıldı' : 'alındı'}</b><span>${escH(ago(+t.ts) + (why ? ' · ' + why : ''))}${sell ? ` · ${U(+t.usd || 0, 2)}` : ''}</span></div>
+      <div class="end">${sell ? `<span class="pill ${cls(pl) || 'z'}"><i>${pl >= 0 ? '▲' : '▼'}</i>${U(Math.abs(pl), 2)}</span><span class="est ${cls(pl)}">${spc(+t.pct || 0, 1)}${pTL(pl)}</span>` : `<b>${U(+t.usd || 0, 2)}</b><small class="etl">${usdTL(+t.usd || 0)}</small>`}</div></div>`}).join('');
   const lg: any[] = ((real ? R.log : M.log) || []).slice(0, 40);
   const lrow = feedRows(lg.map(([ts, k, t]: any) => [+ts, noteKind(k, String(t)), '', feedTxt(mmNote(t))]), nOf('mmlg') || 60);
   if (lk) return msHead('simya') + lockCard();
   return `${msHead('simya')}<div class="card mdesk lvh">${hero}${live ? '' : `<p class="mnote"${R?.dead ? ' data-al="1"' : ''}>${ic('i-info')}${escH(st)}: ${escH(sd)}</p>`}
-      ${mmOutCard()}${bind}<div class="visteps">${steps}</div>${info}${rst}${acts}
+      ${mmOutCard()}${bind}${R?.dead ? rst : ''}${steps}${acts}${info}${R?.dead ? '' : rst}
       ${mp && mpWhy ? `<p class="mnote">${ic('i-info')}Simya payı bekliyor: ${escH(noteNum(mpWhy))}</p>` : ''}</div>
     <h2 class="mh">${ic('i-coins')}Açık pozisyonlar<span class="hsum">${pos.length} token</span><button class="mset" type="button" id="mmBuyBtn">${ic('i-buy')}Elle al</button></h2>
     ${jobCard('meme')}${wait.length && !jobOf('meme') ? `<p class="mnote">${ic('i-shield')}Elle alım isteği Bekçi kontrolünde: ${wait.map((x: any) => `<b>${escH(mmShort(String(x.q || '')))}</b>`).join(', ')}. Geçerse birkaç saniyede alınır; geçmezse sebebi canlı akışta yazar.</p>` : ''}
     <div class="card list gpos">${prow || `<div class="empty">${ic('i-eye')}<div>${v.on && v.real ? 'Açık işlem yok; Gözcü token arıyor' : 'Açık işlem yok'}</div></div>`}</div>
-    ${prow ? `<p class="hint" style="margin:6px 2px 0">Satmak için satırı sola kaydır. Halka: RugCheck güven puanı (100 en iyi, 70 altı alınmaz), alım anında.</p>` : ''}
+    ${prow ? msHint('Sat: sola kaydır · Halka: RugCheck güven puanı; 100 en iyi, 70 altı alınmaz') : ''}
     ${msGateH('simya')}${msAgentH('simya')}${mmFlow()}
     ${msRuleH('simya', `<div class="kmd"><span>Her giriş</span><b>boş paranın ${mmPct(mmSize())} kadarı</b></div>`)}
     ${eqCard(real ? R.equity_series || [] : [], real ? +R.start || 0 : 0)}

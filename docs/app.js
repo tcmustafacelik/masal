@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.259.1';
+const APP_VERSION = '1.260.0';
 let S = null, sel = 'live';
 function localStore(k, v) { try {
     if (v === undefined)
@@ -367,7 +367,14 @@ function applyBox(s, o) {
     if (o.settings)
         s.settings = o.settings;
 }
+let netW = 0, netWT = 0;
+function netBusy(p) { netW++; return p.finally(() => { netW--; netWT = Date.now(); }); }
 async function tfetch(url, opt = {}, ms = 8000, retry = 1) {
+    const w = !!opt.method && opt.method !== 'GET';
+    if (w) {
+        netW++;
+        netWT = Date.now();
+    }
     const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
     try {
         return await fetch(url, { ...opt, signal: c.signal });
@@ -381,6 +388,10 @@ async function tfetch(url, opt = {}, ms = 8000, retry = 1) {
     }
     finally {
         clearTimeout(t);
+        if (w) {
+            netW--;
+            netWT = Date.now();
+        }
     }
 }
 const CACHE_KEY = 'masal_cache_';
@@ -948,7 +959,7 @@ function deskTrades(id, trades, kind, empty = '', bars = false) {
         return empty ? `<h2 class="mh">${ic('i-list')}Son işlemler<span class="hsum">0 işlem</span></h2><div class="card"><div class="empty">${ic('i-eye')}<div>${empty}</div></div></div>` : '';
     const pnlT = (t) => t.side === 'AL' ? null : +t.pnl || 0, bmx = Math.max(1e-9, ...trades.slice(0, 40).map((t) => Math.abs(+t.pnl || 0))), rows = nCut(id, trades.slice(0, 40), pnlT).map((t) => {
         const inst = t.inst || `${t.sym}-USDT`, pnl = +t.pnl || 0, buy = t.side === 'AL';
-        const what = kind === 'lev' ? (t.part ? `${t.side} kademe satıldı` : `${t.side} kapandı`) : buy ? 'alındı' : 'satıldı', why = escH(rsn(t.reason));
+        const what = kind === 'lev' ? (t.part ? `${t.side} kademe` : `${t.side} kapandı`) : buy ? 'alındı' : 'satıldı', why = escH(rsn(t.reason));
         const end = buy ? `<b>${fm(+t.usd || 0)}</b>${tm ? '' : `<small class="etl">${usdTL(+t.usd || 0)}</small>`}`
             : `<span class="pill ${cls(pnl) || 'z'}"><i>${pnl >= 0 ? '▲' : '▼'}</i>${fm(Math.abs(pnl))}</span><span class="est ${cls(pnl)}">${t.pct != null ? spc(+t.pct, 1) + pT(pnl) : pT(pnl).replace(/^ · /, '')}</span>`;
         return `<div class="row">${cico(inst, kind === 'lev' ? undefined : (buy ? 'AL' : 'SAT'), !buy && pnl < 0)}<div class="mid"><b>${escH(sym(inst))} ${what}</b><span>${ago(t.ts)}${why ? ' · ' + why : ''}</span>${bars ? `<i class="dnb ${cls(pnl)}"><u style="width:${Math.max(3, Math.abs(pnl) / bmx * 100).toFixed(0)}%"></u></i>` : ''}</div><div class="end">${end}</div></div>`;
@@ -2772,7 +2783,7 @@ function kvGo(f, t) { kvClose(); KV_FROM = f; KV_TO = t; showView('kasa'); setTi
     p.scrollIntoView({ block: 'start', behavior: 'auto' }); }, 60); }
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-kvgo]'); if (!b)
     return; const [f, t] = String(b.dataset.kvgo).split('>'); kvGo(f, t); });
-const NOPEN = new Set(), NSEL = 'main .mnote,main:not(#setv) .hint,main .catt .car small,main .warn>div,main #nowSec p,main .xw';
+const NOPEN = new Set(), NSEL = 'main:not(#mainv,#gspotv,#denv,#memev) .mnote,main:not(#setv,#mainv,#gspotv,#denv,#memev) .hint,main .catt .car small,main .warn>div,main #nowSec p,main:not(#mainv,#gspotv) .xw';
 const noteKey = (e) => (e.textContent || '').trim().slice(0, 40);
 function noteWrap() {
     document.querySelectorAll(NSEL).forEach(e => {
@@ -3031,8 +3042,11 @@ else if (b.dataset.dnadd)
     openDnAdd(b.dataset.dnadd);
 else if (b.dataset.dnopen)
     openDnOpen(b.dataset.dnopen, +b.dataset.sd || 1); }, true);
-swipeBox(document.getElementById('denv'), b => { if (b.dataset.dnclose && typeof openDnClose === 'function')
-    openDnClose(b.dataset.dnclose); });
+swipeBox(document.getElementById('denv'), b => { if (b.dataset.dnclose && typeof openDnClose === 'function') {
+    swOpen = '';
+    document.querySelectorAll('#denv .swr.open').forEach(x => x.classList.remove('open'));
+    openDnClose(b.dataset.dnclose);
+} });
 swipeBox(document.getElementById('setForm'), b => { const v = b.dataset.unban; if (v == null)
     return; banSet(draft, banKey(v), false); swOpen = ''; renderForm(); });
 async function sellCoin(inst) {
@@ -3903,7 +3917,7 @@ async function sealUpgrade() {
         SEAL_UP = false;
     }
 }
-function cloudPatch(fn, msg) { const p = patchQ.then(() => cloudPatch_(fn, msg)); patchQ = p.catch(() => { }); return p; }
+function cloudPatch(fn, msg) { const p = patchQ.then(() => cloudPatch_(fn, msg)); patchQ = p.catch(() => { }); return netBusy(p); }
 const ghHead = (json) => ({ Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', ...(json ? { 'Content-Type': 'application/json' } : {}) });
 const utf8d = (t) => decodeURIComponent(escape(atob(t.replace(/\n/g, '')))), utf8e = (t) => btoa(unescape(encodeURIComponent(t)));
 const SET_PUB = ['lang', 'theme', 'accent'];
@@ -4035,7 +4049,7 @@ function setMerge(mine, base, raw, theirs) {
     return setMerge3(mine, base, raw, theirs, SET_REQ);
 }
 const setBase = () => JSON.parse(JSON.stringify({ o: orig || {}, r: origRaw }));
-function save(obj, msg, keepDraft) { const b = obj ? setBase() : undefined; const p = patchQ.then(() => save_(obj, msg, keepDraft, true, b)); patchQ = p.catch(() => { }); return p; }
+function save(obj, msg, keepDraft) { const b = obj ? setBase() : undefined; const p = patchQ.then(() => save_(obj, msg, keepDraft, true, b)); patchQ = p.catch(() => { }); return netBusy(p); }
 async function save_(obj, msg, keepDraft, retry = true, base0) {
     fastWatch();
     if (!token) {
@@ -4456,7 +4470,8 @@ async function checkVersion(manual) {
     if (vcmp(remoteVer.version, APP_VERSION) > 0) {
         bar.innerHTML = `<div class="in">${ic('i-refresh')}<div><b>Yeni sürüm algılandı: ${remoteVer.version}</b><small>${(remoteVer.notes || []).slice(0, 2).join(' · ')}</small></div><button class="btn" id="upBtn">Güncelle</button></div>`;
         bar.hidden = false;
-        document.getElementById('upBtn').onclick = applyUpdate;
+        document.getElementById('upBtn').onclick = () => { applyUpdate(); };
+        upLoad().catch(() => { });
     }
     else {
         bar.hidden = true;
@@ -4488,52 +4503,104 @@ function showNews() {
     document.getElementById('qText').innerHTML = `<div class="news">${list.map((h) => `<div><b>Sürüm ${h.version}</b><ul>${(h.notes || []).map((n) => `<li>${String(n).replace(/</g, '&lt;')}</li>`).join('')}</ul></div>`).join('')}</div>`;
     q.hidden = false;
 }
-async function applyUpdate() {
+let upV = '', upP = null, upGo = false, upTouch = Date.now();
+function upLoad() {
+    const v = String(remoteVer?.version || '');
+    if (upP && upV === v)
+        return upP;
+    upV = v;
+    const p = Promise.race([upLoad_(), new Promise((_, no) => setTimeout(no, 20000))]).catch(() => { if (upP === p)
+        upP = null; });
+    upP = p;
+    return p;
+}
+async function upLoad_() {
+    const C = navigator.serviceWorker;
+    if (!C?.controller)
+        return;
+    const taken = new Promise(res => C.addEventListener('controllerchange', () => res(), { once: true }));
+    for (const reg of await C.getRegistrations()) {
+        if (reg.active !== C.controller)
+            continue;
+        await reg.update();
+        const w = reg.installing || reg.waiting;
+        if (!w)
+            continue;
+        const dead = new Promise(res => w.addEventListener('statechange', () => { if (w.state === 'redundant')
+            res(); }));
+        await Promise.race([taken, dead, new Promise(res => setTimeout(res, 15000))]);
+    }
+}
+async function applyUpdate(auto = false) {
+    const t0 = Date.now();
     const btn = document.getElementById('upBtn');
-    if (btn) {
+    if (btn && !auto) {
         btn.disabled = true;
         btn.textContent = 'Yükleniyor…';
     }
     try {
-        if ('serviceWorker' in navigator) {
-            const regs = await navigator.serviceWorker.getRegistrations();
-            const previous = navigator.serviceWorker.controller;
-            for (const reg of regs) {
-                await reg.update();
-                const worker = reg.installing;
-                if (worker)
-                    await new Promise(resolve => {
-                        if (['installed', 'activated', 'redundant'].includes(worker.state)) {
-                            resolve();
-                            return;
-                        }
-                        const done = () => { if (['installed', 'activated', 'redundant'].includes(worker.state)) {
-                            worker.removeEventListener('statechange', done);
-                            resolve();
-                        } };
-                        worker.addEventListener('statechange', done);
-                        setTimeout(() => { worker.removeEventListener('statechange', done); resolve(); }, 15000);
-                    });
-                if (reg.waiting)
-                    reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-            }
-            if (previous)
-                await Promise.race([
-                    new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), { once: true })),
-                    new Promise(resolve => setTimeout(resolve, 4000))
-                ]);
-        }
+        await upLoad();
     }
     catch (e) { }
+    if (auto && (upTouch > t0 || !upFree() || !upTry()))
+        return;
     const u = new URL(location.href);
     u.searchParams.set('v', remoteVer?.version || String(Date.now()));
     u.searchParams.set('refresh', String(Date.now()));
     location.replace(u.toString());
 }
+function upFree() {
+    const el = (id) => document.getElementById(id), a = document.activeElement;
+    if (document.querySelector('.pinv,.swr.open') || !el('qsh').hidden)
+        return false;
+    if (['setv', 'histv', 'kuralv', 'masav'].some(id => !el(id).hidden))
+        return false;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))
+        return false;
+    if (VIEW === 'kasa' && (KV_MODE === 't' || KV_GS || !!DU || !!KV_BUSY))
+        return false;
+    if (DN_BUSY || KM_BUSY || nBusy || AS.busy || DN_ON && dnEdit() && dnDirty())
+        return false;
+    return !netW && Date.now() - netWT > 300000;
+}
+function upTry() {
+    try {
+        const v = String(remoteVer?.version || ''), o = JSON.parse(localStorage.getItem('masal_up') || 'null'), n = o?.v === v ? +o.n || 0 : 0;
+        if (n >= 3 || n && Date.now() - (+o.t || 0) < 600000)
+            return false;
+        localStorage.setItem('masal_up', JSON.stringify({ v, n: n + 1, t: Date.now() }));
+        return true;
+    }
+    catch (e) {
+        return false;
+    }
+}
+async function upAuto(back = false) {
+    if (upGo || document.hidden || !remoteVer || vcmp(remoteVer.version, APP_VERSION) <= 0)
+        return;
+    if (!back && Date.now() - upTouch < 30000 || !upFree())
+        return;
+    upGo = true;
+    try {
+        await applyUpdate(true);
+    }
+    finally {
+        upGo = false;
+    }
+}
+['pointerdown', 'touchmove', 'keydown', 'wheel'].forEach(n => addEventListener(n, () => { upTouch = Date.now(); }, { passive: true, capture: true }));
 setInterval(() => { if (!document.hidden)
-    checkVersion(); }, 60000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden)
-    checkVersion(); });
+    checkVersion().then(() => upAuto()); }, 60000);
+setInterval(() => upAuto(), 10000);
+let upAway = 0;
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+        upAway = Date.now();
+        return;
+    }
+    const back = Date.now() - upAway > 5000, t = Date.now();
+    checkVersion().then(() => upAuto(back && upTouch < t));
+});
 checkVersion();
 setInterval(() => { if (!document.hidden)
     updLine(); }, 1000);
@@ -5148,7 +5215,7 @@ try {
 }
 catch (e) { }
 const AC_ROOT = '#homev,#mainv,#gspotv,#denv,#memev,#kasav,#masav,#kuralv';
-const AC_SHUT = ['Coin bazında kâr/zarar', 'Bakiye seyri', 'Bot notları', 'Emir günlüğü', 'OKX Global\'in içi', 'Küçük bakiyeler', 'Kayıt'];
+const AC_SHUT = ['Coin bazında kâr/zarar', 'Bakiye seyri', 'Bot notları', 'Emir günlüğü', 'OKX Global\'in içi', 'Küçük bakiyeler', 'Kayıt', 'Kaldıraç'];
 const acMap = () => { try {
     return JSON.parse(localStore('masal_ac') || '{}') || {};
 }
