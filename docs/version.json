@@ -1,11 +1,23 @@
 {
-  "version": "1.257.0",
+  "version": "1.258.0",
   "date": "2027-01-02",
   "notes": [
-    "OKX'ten elle para çekince Atılım ve Hisse'nin kaydı birkaç dakikada gerçek paraya iner. Zarar sayılmaz; açık işlemler, stop ve hedefler değişmez.",
-    "Masa, çektiğin paranın yerini Fon'dan kendiliğinden doldurmaz; bütçeyi yeniden yazınca tamamlar. Simya'ya giden ya da gidemeyip Fon'a dönen parayı da almaz."
+    "Ajan masası toparlandı: kartlar ortalı ve aynı boyda, kopan yazı ve yapışan düğme kalmadı; ayarlar küçük çark düğmesinde.",
+    "Ayarlar yenilendi: yedi sekme eşit ve kendi renginde, bütün satırlar aynı boyda, her konunun kendi simgesi var.",
+    "Emir günlüğünde artık Atılım, Hisse ve Simya işlemleri de görünür.",
+    "Kasalar'da OKX Global'in içi sadeleşti: tek toplam ve paranın nerede durduğu."
   ],
   "history": [
+    {
+      "version": "1.258.0",
+      "date": "2027-01-02",
+      "notes": [
+        "Ajan masası toparlandı: kartlar ortalı ve aynı boyda, kopan yazı ve yapışan düğme kalmadı; ayarlar küçük çark düğmesinde.",
+        "Ayarlar yenilendi: yedi sekme eşit ve kendi renginde, bütün satırlar aynı boyda, her konunun kendi simgesi var.",
+        "Emir günlüğünde artık Atılım, Hisse ve Simya işlemleri de görünür.",
+        "Kasalar'da OKX Global'in içi sadeleşti: tek toplam ve paranın nerede durduğu."
+      ]
+    },
     {
       "version": "1.257.0",
       "date": "2027-01-02",
@@ -122,15 +134,6 @@
         "Atılım canlı paneline giriş kuralı performans kartı eklendi: kırılım, VWAP ve fonlama dönüşü için son 300 kapanıştan işlem sayısı, kazanma oranı, net sonuç ve işlem başı ortalama gösterilir.",
         "Simya Bekçi regresyon kapsamı genişletildi: elle alımın likidite ve RugCheck tuzak kontrollerini atlamadığı; eksik/tehlikeli raporun ve çok yeni havuzun engellendiği doğrulanır.",
         "Yalnız raporlama, arayüz ve çevrimdışı test kapsamı değişti. Gerçek emir, strateji eşikleri, bütçe, kaldıraç, açık pozisyon, stop/TP ve risk motoru değiştirilmedi."
-      ]
-    },
-    {
-      "version": "1.243.0",
-      "date": "2027-01-02",
-      "notes": [
-        "Atılım kapanan işlemlerini giriş kuralına göre ayrı raporlar: kırılım, VWAP ve fonlama dönüşü için işlem sayısı, kazanma oranı, net sonuç ve işlem başı ortalama.",
-        "Kural raporu yalnız son 300 kapanış kaydını kullanır; kademe satışı ayrı işlem sayılmaz. Kayıt dışı / bilinmeyen kurallar rapora alınmaz.",
-        "Bu sürüm yalnız raporlama verisi ekler; sinyal, emir, kaldıraç, bütçe, pozisyon, stop/TP ve risk kararlarını değiştirmez."
       ]
     }
   ]

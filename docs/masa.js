@@ -104,14 +104,14 @@ function msAgents(k) {
     if (k === 'simya') {
         const M = mmP() || {}, st = M.stats || {}, g = mmGuard(), R = mmR(), n = (R?.positions || []).length, v = mmSet();
         return [['i-eye', 'Gözcü', 'Solana\'da yeni yükselen tokenleri tarar', `${nf(+st.scanned || 0, 0)} token tarandı`, !!v.on],
-            ['i-shield', 'Bekçi', 'Halı çekme, likidite, yaş ve yetkileri süzer', `${nf(+st.blocked || 0, 0)} token elendi · en az likidite ${nf((+(M.liq?.val ?? v.min_liq) || 0) / 1000, 0)}k`, !!v.on],
+            ['i-shield', 'Bekçi', 'Halı çekme, likidite, yaş ve yetkileri süzer', `${nf(+st.blocked || 0, 0)} elendi · en az likidite ${nf((+(M.liq?.val ?? v.min_liq) || 0) / 1000, 0)}k`, !!v.on],
             ['i-bolt', 'Pump avcısı', 'Hacim patlaması ve alıcı baskısında alır', buy ? `son alım ${escH(buy.sy)} · ${ago(buy.ts)}` : 'sinyal bekliyor', on],
-            ['i-wallet', 'Ölçücü', 'Her girişte cüzdanın ne kadarının kullanılacağını ayarlar', g?.on ? `son satışlar zararda: giriş payı ${mmPct(mmSize())} kadar küçültüldü` : `giriş payı ${mmPct(mmSize())}`, on],
+            ['i-wallet', 'Ölçücü', 'Her girişte cüzdanın ne kadarının kullanılacağını ayarlar', g?.on ? `giriş payı ${mmPct(mmSize())} · küçültüldü` : `giriş payı ${mmPct(mmSize())}`, on],
             ['i-pnl', 'Çıkışçı', 'Kâr alır, zirveden dönünce satar, zararı keser', n ? `${n} tokeni izliyor` : last ? 'son satış ' + fm(last) : 'elde token yok', n > 0]];
     }
     if (k === 'atilim' || k === 'ahis') {
         const d = akK(k), D = dnR(d) || {}, P = D.positions || [], s = dnSet(d), lv = P.map(p => +p.lev || 0).filter(Boolean), rad = dnOto(d).length, wd = DN_M[d].coins.length + dnWide(d).length, pt = (D.trades || []).find((t) => t.part);
-        return [['i-target', 'Avcı', `Her ${akDk()} dakikada bir kırılım ve hacim arar`, `${rad} ${k === 'ahis' ? 'hisseyi' : 'coini'} izliyor${wd > rad ? ` · radarda ${wd}` : ''}`, on],
+        return [['i-target', 'Avcı', `Her ${akDk()} dakikada bir kırılım ve hacim arar`, `${rad} ${k === 'ahis' ? 'hisseyi' : 'coini'} izliyor${wd > rad ? ` · radarda ${wd}` : on && !dnWide(d).length && +PV(S?.settings || {}, 'alkac.ek') > 0 ? ' · ek liste bekleniyor' : ''}`, on],
             ['i-bolt', 'Kaldıraççı', s.lev_auto ? 'Kaldıracı oynaklığa göre kendisi seçer' : 'Seçtiğin kaldıracı kullanır', lv.length ? `açık işlemlerde ${Math.min(...lv) === Math.max(...lv) ? lv[0] + '×' : `${Math.min(...lv)}× – ${Math.max(...lv)}×`}` : s.lev_auto ? 'otomatik' : s.lev + '×', on],
             ['i-pnl', 'Kademeci', 'Kârı üç kademede alır, kalanı izler', pt ? `son kademe ${escH(pt.sym)} <span class="${cls(+pt.pnl)}">${sgnU(+pt.pnl || 0)}</span> · ${ago(+pt.ts)}` : `ilk kademe teminata göre +%${DN_LAD[0][0]}`, P.length > 0],
             ['i-shield', 'Bekçi', 'Zarar kes emrini borsada tutar, süreyi sayar', P.length ? `${P.length} işlemi koruyor` : last ? 'son kapanış ' + fm(last) : 'açık işlem yok', P.length > 0]];
@@ -128,35 +128,26 @@ function agentReport(k) {
     const ft = k === 'atilim', r = ft ? dnR('k') : mmLocked() ? null : mmR();
     if (!r)
         return '';
-    const scan = r.last_scan, flow = mmP()?.flow;
-    const cell = (label, value) => `<div><small>${label}</small><b>${value == null ? '—' : nf(+value, 0)}</b></div>`;
-    const stats = ft ? cell('Sinyal', scan?.signals) + cell('Yer yok', scan?.full) + cell('Geç kaldı', scan?.late) : cell('Sinyal', flow?.sig) + cell('Bekçi geçti', flow?.ok) + cell('Alındı', flow?.got);
-    const line = (name, count, pnl, rate) => `<div class="arLine"><span>${escH(name)}<small>${count} kayıt${rate == null ? '' : ' · %' + nf(rate, 0) + ' kazanan'}</small></span><b class="${cls(pnl)}">${sgnU(pnl)}</b></div>`;
-    let rows = '', reason = '';
-    if (ft) {
-        for (const x of r.rule_stats || []) {
-            if (x.closed)
-                rows += line(x.rule, x.closed, x.pnl, x.win_rate);
-        }
-    }
+    const scan = r.last_scan, flow = mmP()?.flow, cell = (l, v) => `<span><small>${l}</small><b>${v == null ? '—' : nf(+v, 0)}</b></span>`;
+    const line = (n, c, pnl, rate) => `<div class="kmd"><span>${escH(n.charAt(0).toLocaleUpperCase('tr') + n.slice(1))} <small>${c} işlem${rate == null ? '' : ` · %${nf(+rate, 0)} kazanan`}</small></span><b class="${cls(pnl)}">${sgnU(pnl)}</b></div>`;
+    let rows = '', top = null;
+    if (ft)
+        rows = (r.rule_stats || []).filter((x) => x.closed).map((x) => line(String(x.rule), x.closed, x.pnl, x.win_rate)).join('');
     else {
-        const sales = (r.trades || []).filter(t => t.side === 'SAT' && t.pnl != null && Number.isFinite(+t.pnl));
+        const sales = (r.trades || []).filter((t) => t.side === 'SAT' && t.pnl != null && Number.isFinite(+t.pnl));
         for (const sign of [1, -1, 0]) {
-            const group = sales.filter(t => Math.sign(+t.pnl) === sign);
-            if (group.length)
-                rows += line(sign > 0 ? 'Kârlı satış' : sign < 0 ? 'Zararlı satış' : 'Başabaş', group.length, group.reduce((sum, t) => sum + Number(t.pnl), 0), null);
+            const g = sales.filter((t) => Math.sign(+t.pnl) === sign);
+            if (g.length)
+                rows += line(sign > 0 ? 'Kârlı satış' : sign < 0 ? 'Zararlı satış' : 'Başabaş', g.length, g.reduce((a, t) => a + Number(t.pnl), 0), null);
         }
-        const top = flow?.red?.[0];
-        if (top)
-            reason = `<p>En sık eleme · ${escH(String(top[0]))} (${nf(+top[1], 0)})</p>`;
+        top = flow?.red?.[0];
     }
-    const period = ft ? scan ? 'Avcı · son tarama ' + dt(scan.ts) : 'Avcı · tarama bekleniyor' : 'Simya · son 24 saate kadar';
-    const range = ft ? 'Son 300 işlem kaydındaki kural kapanışları' : 'Son 40 kayıttaki satışlar · kademeler ayrı';
-    return `<section class="arBox ar-${k}"><strong>${period}</strong><div class="arCells">${stats}</div>${reason}<p>${range}</p>${rows || '<small>Henüz sonuç yok</small>'}</section>`;
+    return `<div class="ozx"><div class="ozc">${ft ? cell('Sinyal', scan?.signals) + cell('Yer yok', scan?.full) + cell('Geç kaldı', scan?.late) : cell('Sinyal', flow?.sig) + cell('Bekçi geçti', flow?.ok) + cell('Alındı', flow?.got)}</div>
+    <p>${ft ? scan ? `Son tarama ${dt(scan.ts)} · kurallar son 300 kapanış` : 'Tarama bekleniyor' : `Son 24 saat${top ? ` · en çok elenen: ${escH(String(top[0]))} (${nf(+top[1], 0)})` : ''}`}</p>${rows}</div>`;
 }
 function msAgentH(k) {
-    const L = msAgents(k), n = L.filter(a => a[4]).length, name = MS[k][0];
-    return `<div class="agentHead"><div><h2 class="mh">${ic('i-spark')}${name} ajan ekibi</h2><p>Bu masanın görevleri ve anlık çalışma durumu</p></div><span class="agentCount">${n}<small>/ ${L.length} aktif</small></span></div><div class="agentGrid">${L.map(([i, a, r, s, on]) => `<article class="agentCard ${on ? 'isOn' : 'isWait'}"><div class="agentTop"><span class="agentIcon">${ic(i)}</span><span class="agentState"><i></i>${on ? 'Aktif' : 'Bekliyor'}</span></div><b class="agentName">${a}</b><p class="agentRole">${r}</p><div class="agentNow"><small>ŞU AN</small><span>${s}</span></div></article>`).join('')}</div>`;
+    const L = msAgents(k), n = L.filter(a => a[4]).length;
+    return `<h2 class="mh">${ic('i-spark')}Ajanlar<span class="hsum">${n} / ${L.length} çalışıyor</span></h2><div class="card nbt msa">${L.map(([i, a, r, s, on]) => `<div class="nb"><span class="nbi ${on ? 'ok' : ''}">${ic(i)}</span><div><b>${a}</b><small>${r}</small><small class="mss">${s}</small></div><i class="msd${on ? ' on' : ''}"></i></div>`).join('')}</div>`;
 }
 function msTrades(k) {
     const a = k === 'spot' ? msX()?.recent || [] : k === 'global' ? S?.gspotr?.trades || [] : k === 'simya' ? (mmLocked() ? [] : mmR()?.trades || []) : dnR(akK(k))?.trades || [];
@@ -543,29 +534,16 @@ function renderMasa() {
     if (!mmLocked())
         nt('Simya', (mmR()?.log || []).map((l) => [l[0], l[1], mmNote(l[2])]), 2);
     notes.sort((a, b) => b[0] - a[0]);
-    const order = ['atilim', 'simya', 'global', 'spot', 'ahis'];
-    const active = order.filter(k => msState(k)[1] === 'ok').length;
-    const deskCard = (k, priority = false) => {
-        const [n, i, go] = MS[k], [st, c] = msState(k), enabled = msOn(k), no = msGates(k).filter(g => !g[1] && g[0] !== 'Haber');
-        return `<article class="awDesk ${priority ? 'awPriority' : ''}">
-      <button type="button" class="awDeskHead" data-mgo="${go}" aria-label="${n} masasını aç">
-        <span class="awDeskIcon d-${k}">${ic(i)}</span>
-        <span class="awDeskName"><b>${n}</b><small>${no.length && enabled ? `kapalı kapı: ${no.map(g => g[0]).join(', ')}` : enabled && c === 'ok' ? 'alım kapıları açık' : enabled ? 'masa beklemede' : 'masa kapalı'}</small></span>
-        <em class="kst s-${c}"><i></i>${st}</em>
-        <span class="awGo">${ic('i-chev')}</span>
-      </button>
-      ${agentReport(k)}
-      <div class="awAgents">${msAgents(k).map(([ai, a, , s, on]) => `<div class="awAgent"><span class="awAgentIcon">${ic(ai)}</span><b>${a}</b><span class="awAgentNow"><i class="${on ? 'on' : ''}"></i>${s}</span></div>`).join('')}</div>
-      <button type="button" class="arSettings" data-arset="${go}">${ic('i-gear')}${n} ayarları</button>
-    </article>`;
+    const order = ['atilim', 'simya', 'global', 'spot', 'ahis'], n = order.filter(k => msState(k)[1] === 'ok').length;
+    const desk = (k) => {
+        const [n, i, go] = MS[k], [st, c] = msState(k), no = msGates(k).filter(g => !g[1] && g[0] !== 'Haber');
+        return `<div class="card ozk"><div class="ozh"><div class="ozr" data-mgo="${go}" role="button" aria-label="${n} masasını aç"><span class="ozi d-${k}">${ic(i)}</span><div class="ozm"><b>${n}</b><small>${!msOn(k) ? 'masa kapalı' : no.length ? `kapalı kapı: ${no.map(g => g[0]).join(', ')}` : 'bütün kapılar açık'}</small></div><em class="kst s-${c}"><i></i>${st}</em></div><button type="button" class="ozgo" data-arset="${go}" aria-label="${n} ayarları">${ic('i-gear')}</button></div>
+      ${agentReport(k)}${msAgents(k).map(([ai, a, , s, on]) => `<div class="ozag"><i class="msd${on ? ' on' : ''}"></i>${ic(ai)}<b>${a}</b><span>${s.replace(/^son (kademe|kapanış|satış) /, '')}</span></div>`).join('')}</div>`;
     };
     setH(box, `${f0 ? `<div class="mlast"><span class="mlp"><i></i></span><div><small>Son işlem · ${masaClock(f0.ts)}</small><div class="mlt"><b>${escH(f0.dk)}</b> ${escH(f0.t)}${f0.v ? ' · ' + escH(f0.v) : ''}</div></div></div>` : ''}
-    <section class="awWorkspace">${!S.updated || Date.now() - S.updated > 180000 ? '<p class="arWarn">Bot verisi güncel olmayabilir. Son rapor gösteriliyor.</p>' : ''}
-      <header class="awIntro"><div><small>MASAL · AJAN MERKEZİ</small><h2>Masaların çalışma durumu</h2><p>Atılım ve Simya öncelikli. Bir masaya dokunarak ayrıntılarına geçebilirsin.</p></div><span class="awCount"><b>${active}</b><small>/ 5 aktif</small></span></header>
-      <h3 class="awLabel">ÖNCELİKLİ MASALAR</h3><div class="awGrid awFocus">${deskCard('atilim', true)}${deskCard('simya', true)}</div>
-      <h3 class="awLabel">DİĞER MASALAR</h3><div class="awGrid">${deskCard('global')}${deskCard('spot')}${deskCard('ahis')}</div>
-    </section>
+    ${!S.updated || Date.now() - S.updated > 180000 ? `<div class="warn">${ic('i-info')}<div data-tam="1">Bot verisi güncel olmayabilir. Son rapor gösteriliyor.</div></div>` : ''}
     <button type="button" class="more mask" id="masaAsk">${ic('i-spark')}Asistana sor: bot neden aldı, neden almadı</button>
+    <h2 class="mh">${ic('i-layers')}Masalar<span class="hsum">${n} / ${order.length} çalışıyor</span></h2><div class="ozw">${order.map(desk).join('')}</div>
     ${journalH(msX())}
     <h2 class="mh">${ic('i-info')}Bot notları<span class="hsum">bütün masalar</span></h2><div class="card mfeed">${notes.length ? nBar('msf', notes.length) + feedRows(notes, nOf('msf') || 60) : `<div class="empty">${ic('i-list')}<div>Henüz kayıt yok</div></div>`}</div>`);
 }
@@ -573,11 +551,8 @@ document.addEventListener('click', e => { const b = e.target.closest?.('[data-mg
     showMasa(false);
     showView(b.dataset.mgo);
 } });
-document.addEventListener('click', e => {
-    const button = e.target.closest('[data-arset]');
-    if (button) {
-        STAB = button.dataset.arset;
-        showMasa(false);
-        showSettings(true);
-    }
-});
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-arset]'); if (b) {
+    STAB = b.dataset.arset;
+    showMasa(false);
+    showSettings(true);
+} });

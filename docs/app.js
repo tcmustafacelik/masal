@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = '1.257.0';
+const APP_VERSION = '1.258.0';
 let S = null, sel = 'live';
 function localStore(k, v) { try {
     if (v === undefined)
@@ -763,6 +763,20 @@ function journalRows(x, spot) {
         out.push([t.ts, 'GL', t.inst, t.side, cat(t.side, t.reason || ''), +t.fee || (+t.usd || 0) * 0.001, +t.usd || 0]);
     for (const t of (FR?.trades || []))
         out.push([t.ts, isStk(t.sym) ? 'HS' : 'FT', t.sym + '-USDT-SWAP', 'KAPAT', cat('SAT', t.reason || ''), +t.fee || 0, +t.pnl || 0]);
+    const why = (t) => t.part ? 'kademe' : /elle/i.test(t.reason || '') ? 'elle' : /fren|toplam zarar|masa zarar/i.test(t.reason || '') ? 'fren' : /stop|zarar|başa baş/i.test(t.reason || '') && !/izleyen/i.test(t.reason || '') ? 'stop' : (+t.pnl || 0) >= 0 ? 'kâr' : 'zarar';
+    for (const k of ['k', 'h']) {
+        const D = dnR(k), d = k === 'h' ? 'HS' : 'AT';
+        for (const t of (D?.trades || []))
+            out.push([+t.ts, d, t.sym + '-USDT-SWAP', t.part ? 'SAT' : 'KAPAT', why(t), +t.fee || 0, +t.pnl || 0]);
+        for (const [ts, , m] of (D?.log || []).filter((l) => l[1] === 'buy')) {
+            const c = String(m).replace(/^(AÇ|EKLE) /, '').split(/[ ·]/)[0];
+            if (c)
+                out.push([+ts, d, c + '-USDT-SWAP', 'AL', /^EKLE/.test(m) ? 'ekleme' : 'giriş', 0, 0]);
+        }
+    }
+    const MR = typeof mmR === 'function' && !(typeof mmLocked === 'function' && mmLocked()) ? mmR() : null;
+    for (const t of (MR?.trades || []))
+        out.push([+t.ts, 'SM', (t.sym || '?') + '-USDT', t.side, t.side === 'AL' ? 'giriş' : why(t), +t.fee || 0, +t.usd || 0]);
     for (const b of (x?.blk || []))
         out.push([b.ts, 'TR', b.inst, 'ENGEL', gk[b.gate] || b.gate, 0, 0]);
     for (const b of (GR?.blk || []))
@@ -781,7 +795,7 @@ function journalH(x) {
     };
     return `<h2 class="mh">${ic('i-list')}Emir günlüğü<span class="hsum"><button class="mset" type="button" id="jExp">${ic('i-out')}Dışa aktar</button></span></h2>
     <div class="card jrn">${nBar('jrn', all.length)}${r.length ? r.map(([ts, d, inst, side, why, fee]) => `${dh(ts)}<div class="jr"><time>${masaClock(ts)}</time><i class="dk ${d.toLowerCase()}">${d}</i><b>${escH(sym(inst))}</b><em class="js ${side === 'AL' ? 'al' : side === 'ENGEL' ? 'en' : 'sat'}">${side}</em><span class="jw w-${why.replace(/[^a-zçğıöşü]/g, '')}">${escH(why)}</span><small>${fee ? nf(fee, fee < 1 ? 3 : 2) : '—'}</small></div>`).join('')
-        + '<p class="hint" style="margin:6px 0 2px">Ücret borsanın kestiği gerçek tutardır; eski kayıtlarda tahmindir.</p>'
+        + '<p class="hint" style="margin:6px 0 2px">TR Spot · GL Global · AT Atılım · HS Hisse · SM Simya. Ücret borsanın kestiği tutardır; yazılmayan satırda çizgi görünür.</p>'
         : `<div class="empty">${ic('i-list')}<div>Henüz kayıt yok</div></div>`}</div>`;
 }
 document.addEventListener('click', async (e) => {
@@ -1967,7 +1981,7 @@ const KV_SK = () => `<div id="kvA"></div>
   <div><h2 class="mh">${ic('i-out')}Para gönder<span class="hsum" id="kvHs"></span></h2>
   <div class="card kvx" id="kvX"><div id="kvTo"></div><div id="kvQ"></div><div id="kvForm"></div></div></div>
   <div id="kvB"></div>
-  <div><h2 class="mh">${ic('i-globe')}OKX Global'in içi<span class="hsum">Fon · İşlem</span></h2><div class="card xf kvsec"><div id="kvG"></div><div id="kvGsM"></div></div></div>
+  <div><h2 class="mh">${ic('i-globe')}OKX Global'in içi<span class="hsum">para nerede</span></h2><div class="card xf kvsec"><div id="kvG"></div><div id="kvGsM"></div></div></div>
   <div><h2 class="mh">${ic('i-refresh')}Küçük bakiyeler<span class="hsum">tek dokunuşla çevir</span></h2><div class="card xf kvsec"><div id="kvD"></div><div id="kvDuM"></div></div></div>
   <div id="kvL"></div>`;
 function renderXfer() {
@@ -2143,36 +2157,18 @@ let USDTTRY = 0, xfId = '';
 function xGlobalIc(X) {
     if (X?.g_fund == null && X?.g_trade == null)
         return '';
-    const G = S?.gspotr, fe = Math.max(0, +S?.levr?.equity || 0), fFree = +X.g_fund || 0, fRes = +X.g_res || 0, fAll = X.g_fund_all != null ? +X.g_fund_all : fFree + fRes, tr = X.g_trade != null ? +X.g_trade : null, gp = G?.phys != null ? +G.phys : null;
-    const part = (lb, v) => `<span class="xgi-p"><span>${lb}</span> <b>${U(v, 2)}</b></span>`;
-    const fOther = fAll - fFree - fRes, fParts = [part('boşta', fFree)];
-    if (fRes > 0.005)
-        fParts.push(part('Global spot\'a ayrılmış', fRes));
-    if (fOther > 0.5)
-        fParts.push(part('diğer', fOther));
-    const tParts = [];
-    if (tr != null) {
-        let dn = 0;
-        for (const k of ['k', 'h']) {
-            const v = +dnR(k)?.equity || 0;
-            dn += v;
-            if (v > 0.005)
-                tParts.push(part(DN_M[k].nm + ' masası', v));
-        }
-        if (fe > 0.005)
-            tParts.push(part('Eski Futures', fe));
-        if (gp != null && gp > 0.005)
-            tParts.push(part('Global spot', gp));
-        const o = tr - fe - (gp || 0) - dn;
-        if (o > 0.5)
-            tParts.push(part('diğer', o));
-    }
-    const coin = X.g_val != null && tr != null ? +X.g_val - fAll - tr : null;
-    return `<div class="xgi"><div class="xgi-h">${ic('i-globe')}<b>OKX Global'in içinde iki cüzdan</b></div>
-    <div class="xgi-r"><span class="xgi-t f">Fon<small>Funding</small></span><div><b>${U(fAll, 2)}</b><small>${fParts.join('<i>·</i>')}</small></div></div>
-    <div class="xgi-r"><span class="xgi-t t">İşlem<small>Trading</small></span><div><b>${tr == null ? '—' : U(tr, 2)}</b><small>${tParts.length ? tParts.join('<i>·</i>') : '<span>Atılım, Hisse ve Global spot burada işlem yapar</span>'}</small></div></div>
-    ${coin != null && coin > 0.5 ? `<div class="xgi-r"><span class="xgi-t c">Coin<small>USDT dışı</small></span><div><b>${U(coin, 2)}</b><small><span>Global spot'un coinleri ve küçük bakiyeler</span></small></div></div>` : ''}
-    <p class="xgi-n">Bot iki cüzdan arasında parayı kendisi taşır; OKX'te elle geçiş yapman gerekmez. Simya, OKX TR ya da KASA'ya aktarırken Fon yetmezse <b>İşlem hesabındaki boş USDT</b> de kullanılır; açık pozisyon teminatı ve Global spot'un parası kalır.</p></div>`;
+    const c = (v) => Math.max(0, Math.round((+v || 0) * 100)), on = (k) => { const d = dnR(k); return +d?.funded > 0 || +d?.equity > 0; }, G = S?.gspotr;
+    const fAll = c(X.g_fund_all != null ? X.g_fund_all : (+X.g_fund || 0) + (+X.g_res || 0)), tr = c(X.g_trade), tot = X.g_val != null ? c(X.g_val) : fAll + tr;
+    let left = tot;
+    const take = (v) => { const x = Math.min(left, Math.max(0, v)); left -= x; return x; };
+    const send = take(Math.min(c(X.g_fund), fAll) + c(X.g_tfree)), pos = take(c(['k', 'h'].reduce((n, k) => n + (dnR(k)?.positions || []).reduce((a, p) => a + Math.max(0, (+p.margin || 0) + (+p.pnl || 0)), 0), 0))), coin = Math.max(0, tot - fAll - tr), spot = take(Math.min(c(X.g_res), fAll) + c(G?.phys) + (coin > 50 ? coin : 0)), kept = take(fAll - Math.min(c(X.g_fund), fAll) - Math.min(c(X.g_res), fAll)), dk = on('k'), dh = on('h'), desk = dk || dh;
+    const row = (cl, lb, v, why) => `<div class="xgi-r"><span class="xgi-t ${cl}">${lb}</span><div><b>${U(v / 100, 2)}</b><small><span>${why}</span></small></div></div>`;
+    return `<div class="xgi"><div class="xgi-h">${ic('i-globe')}<b>Global'deki paran</b><b class="xgi-s">${U(tot / 100, 2)}</b></div>
+    ${pos ? row('c', 'İşlemde', pos, 'Açık işlemlerde duruyor') : ''}
+    ${desk ? row('t', 'Masada', left, dk && dh ? 'Atılım ve Hisse\'de boşta bekliyor' : dh ? 'Hisse\'de boşta bekliyor' : 'Atılım\'da boşta bekliyor') : left >= 50 ? row('t', 'Diğer', left, 'Masalara ait olmayan para') : ''}
+    ${spot ? row('t', 'Global spot', spot, 'Global spot masasının parası') : ''}
+    ${kept ? row('c', 'Ayrılmış', kept, 'Simya payı ya da yoldaki aktarım') : ''}
+    ${row('f', 'Boşta', send, send ? 'Simya, OKX TR ya da KASA\'ya gönderebilirsin' : 'Şu an gönderilecek para yok')}</div>`;
 }
 const KDEST = { k2g: ['OKX Global', 'g'], k2tr: ['OKX TR', 'tr'] };
 function openKasaSend(dir, pre) {
@@ -2757,7 +2753,7 @@ function kvGo(f, t) { kvClose(); KV_FROM = f; KV_TO = t; showView('kasa'); setTi
     p.scrollIntoView({ block: 'start', behavior: 'auto' }); }, 60); }
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-kvgo]'); if (!b)
     return; const [f, t] = String(b.dataset.kvgo).split('>'); kvGo(f, t); });
-const NOPEN = new Set(), NSEL = 'main .mnote,main .hint,main .catt .car small,main .warn>div,main #nowSec p,main .xw';
+const NOPEN = new Set(), NSEL = 'main .mnote,main:not(#setv) .hint,main .catt .car small,main .warn>div,main #nowSec p,main .xw';
 const noteKey = (e) => (e.textContent || '').trim().slice(0, 40);
 function noteWrap() {
     document.querySelectorAll(NSEL).forEach(e => {
@@ -3693,7 +3689,7 @@ async function openLink() {
 function renderConn() { ayarReady.then(renderConn0); }
 function renderConn0() {
     const c = document.getElementById('conn');
-    c.innerHTML = token ? `<div class="conn1"><div class="lb"><b>${ic('i-check')}Bağlı</b><span>${AYAR.o}/${AYAR.r}</span></div>
+    c.innerHTML = token ? `<div class="conn1"><span class="aic c-green">${ic('i-check')}</span><div class="lb"><b>Bağlı</b><span>${AYAR.o}/${AYAR.r}</span></div>
     <button class="btn sm" id="mkLink">${ic('i-lock')}Link</button><button class="btn sm" id="unlink">Kaldır</button></div>`
         : `<div style="font-size:13px">Ayarları kaydedebilmek için bir kereye mahsus GitHub erişim anahtarı gir. Anahtar sadece bu telefonda saklanır.</div>
     <input class="inp" id="tok" type="password" placeholder="github_pat_…" autocomplete="off">
@@ -4371,7 +4367,7 @@ darkMQ.addEventListener?.('change', applyTheme);
 applyTheme();
 function installSection() {
     const tmn = { light: LANG === 'en' ? 'Light' : 'Açık', dark: 'Koyu', auto: 'Otomatik' }[themeMode()];
-    let h = accOpen('app', 'Görünüm', 'i-phone', 'gray', `Tema ${tmn} · cihaz ${{ auto: 'otomatik', phone: 'telefon', tablet: 'tablet', desktop: 'bilgisayar' }[devMode()]} · sürüm ${APP_VERSION} · ${LANG === 'en' ? 'English' : 'Türkçe'}${remoteVer && vcmp(remoteVer.version, APP_VERSION) > 0 ? ' · yeni sürüm var' : ''}`, false) + `<div class="card">`;
+    let h = accOpen('app', 'Görünüm', 'i-palette', 'blue', `Tema ${tmn.toLocaleLowerCase(LANG === 'en' ? 'en' : 'tr')} · ${LANG === 'en' ? 'English' : 'Türkçe'} · sürüm ${APP_VERSION}${remoteVer && vcmp(remoteVer.version, APP_VERSION) > 0 ? ' · yeni sürüm var' : ''}`, false) + `<div class="card">`;
     if (APK) {
         const lk = APK.lock();
         h += `<div style="display:flex;gap:8px;align-items:center;color:var(--acc-ink);font-weight:600;font-size:13.5px">${ic('i-check')}Android uygulaması · ${escH(APK.version())}</div>
