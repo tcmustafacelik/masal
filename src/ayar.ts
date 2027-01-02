@@ -82,7 +82,7 @@ const SECTIONS: Sec[]=[
   ['gspot.max_loss','En fazla kayıp',()=>{const g=(draft as any).gspot||{},e=gsEff(g);return g.auto!==false&&+e.max_loss>(+g.max_loss||0)?`Otomatik: şu an ${U(e.max_loss,0)} (bütçeyle büyür)`:+e.max_loss>(+g.max_loss||0)?`Eklenen parayla şu an ${U(e.max_loss,0)} (bütçeyle aynı oranda büyür)`:'Toplam zarar buna ulaşınca yeni alım durur, elle yeniden başlatılır; eldeki coinler kurallarıyla satılır'},'USDT',5,1,100000,0]]},
  {t:'Giriş',tab:'meme',g:'para',i:'i-wallet',c:'amber',s:()=>`Her girişte %${nf(+mmD().size_pct||0,0)} · en çok ${nf(+mmD().max_pos||0,0)} token`,f:[
   ['meme.size_pct','Giriş payı','Her girişte cüzdandaki boş paranın. Pay 1 USDT altındaysa ve boş SOL yetiyorsa 1 USDT alınır; 0,02 SOL ücret payı kalır','%',1,1,100,0],
-  ['meme.max_pos','En fazla token','Aynı anda elde','adet',1,1,20,0],
+  ['meme.max_pos','En fazla açık pozisyon','Aynı anda elde tutulacak token sayısı','adet',1,1,50,0],
   ['meme.max_m5','Tepeden alma sınırı','Son 5 dk\'da bundan çok yükselmişse girmez','%',1,1,200,0],
   ['meme.max_slip','Fiyat etkisi sınırı','Alımda bundan büyük fiyat etkisi varsa almaz','%',.5,.5,20,1],
   ['meme.min_liq','En az likidite','','USDT',1000,1000,1e7,0]]},
@@ -164,19 +164,19 @@ function tile(on: boolean, key: string, icon: string, name: string, sub?: string
 /** Al-kaç kuralı masa başına (bot/alkac.py RULES ile aynı değerler; test: tools/test_alkac_ayar.py). Kullanıcı yazmadıysa bu geçerlidir. */
 const AK_DEF: Record<string, Record<string, number>> = {
   spot: {tp: 2.2, sl: 1.6, hold: 8, look: 16, coins: 3}, global: {tp: 2.2, sl: 1.6, hold: 8, look: 16, coins: 3},
-  atilim: {tp: 3.5, sl: 2.2, hold: 16}, ahis: {tp: 3.5, sl: 2.2, hold: 16}, simya: {tp: 12, sl: 8, hold: 2, part: 50, rest: 24}};
+  atilim: {tp: 3.5, sl: 2.2, hold: 16, coins: 5}, ahis: {tp: 3.5, sl: 2.2, hold: 16, coins: 5}, simya: {tp: 12, sl: 8, hold: 2, part: 50, rest: 24}};
 const AK_F: Record<string, [string, string, string, number, number, number, number]> = {
   tp: ['Kâr al', 'Bu kârda satılır', '%', .1, .3, 50, 1], sl: ['Zarar kes', 'Bu zararda satılır; borsadaki stop da buna göre taşınır', '%', .1, .3, 30, 1],
   hold: ['En uzun süre', 'Kâr da zarar da gelmezse satılır', 'saat', .5, .25, 72, 2], look: ['Kırılım', 'Fiyat son kaç saatin en yükseğini aşınca alınır', 'saat', 1, 2, 48, 0],
   rest: ['Kalanın süresi', 'Satılmayan kısım en çok bu kadar tutulur', 'saat', 1, .5, 720, 1],
-  coins: ['En çok coin', 'Aynı anda elde tutulan', 'coin', 1, 1, 6, 0], part: ['Kârda satılan', 'Kalanı zirveden dönünce satılır; %100 yazarsan hepsi satılır', '%', 10, 10, 100, 0]};
+  coins: ['En çok açık pozisyon', 'Aynı anda elde tutulacak coin sayısı', 'coin', 1, 1, 50, 0], part: ['Kârda satılan', 'Kalanı zirveden dönünce satılır; %100 yazarsan hepsi satılır', '%', 10, 10, 100, 0]};
 /** Ayar değeri: Al-kaç kuralında boşsa kodun değeri */
 /** Bütün masaların ortak girişi (bot: alkac.DEF): karar süresi (dakika) ve Atılım / Hisse'de botun açtığı ek sembol sayısı */
 const AK_ORT: Record<string, number> = {'alkac.dk': 15, 'alkac.ek': 51};
 /** Botun kullandığı karar süresi; bot henüz yazmadıysa ayardaki */
 const akDk = (): number => {const v = +((S as any)?.alkac?.dk ?? PV(orig || (S as any)?.settings || {}, 'alkac.dk')); return v === 5 ? 5 : 15};
 /** Karara kalan dakika (mum kapanışı) */
-const akLeft = (): number => Math.max(1, Math.ceil((akDk() * 6e4 - Date.now() % (akDk() * 6e4)) / 6e4));
+const akLeft = (): string => {const ms = akDk() * 6e4, sec = Math.max(0, Math.ceil((ms - Date.now() % ms) / 1000)); return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`};
 function PV(o: any, k: string): any {const v = P(o, k); if (v != null) return v; if (k in AK_ORT) return AK_ORT[k]; if (!k.startsWith('alkac.r.')) return v; const [, , d, f] = k.split('.'); return akBase(o, d, f)}
 /** Yazılmamış alanın değeri: Hisse, Atılım'ın aynısı olduğu için önce Atılım'da yazdığını izler (bot: alkac.rule) */
 function akBase(o: any, d: string, f: string): any {return (d === 'ahis' ? P(o, `alkac.r.atilim.${f}`) : null) ?? AK_DEF[d]?.[f]}
