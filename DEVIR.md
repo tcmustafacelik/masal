@@ -1,6 +1,8 @@
 # Masal · Devir notu
 
-Son güncelleme: 02.01.2027 · sürüm 1.249.0 (CI ve Pages doğrulaması bekleniyor). İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
+Son güncelleme: 02.01.2027 · sürüm 1.249.0 (PR #51 birleşti, CI ve Pages başarılı). İşi bırakan bu dosyayı günceller, devralan önce bunu, sonra `CLAUDE.md`'yi okur.
+Depo https://github.com/tcmustafacelik/masal · Uygulama https://tcmustafacelik.github.io/masal/
+PR #51 → main e184781a37eac0797fe1f0c4332318a5083d6ea3. PR 53278589831, main 53278713538 ve Pages 53278711515 başarılı. Herkese açık özet bot sürümünü 1.249.0 gösterdi. Giriş gerektiren mobil kartlar cihazda doğrulanmadı.
 Depo herkese açık: buraya bakiye, adres, şifre, anahtar yazılmaz.
 
 ## İş günlüğü (en yeni üstte; her iş biter bitmez yazılır, son 20 kayıt kalır)
