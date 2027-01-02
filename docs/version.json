@@ -1,12 +1,21 @@
 {
-  "version": "1.238.0",
+  "version": "1.239.0",
   "date": "2027-01-02",
   "notes": [
-    "Atılım, Hisse, Spot, Global ve Simya'da açık pozisyon/coin sınırı masa başına 1–50 arasında ayarlanabilir; mevcut pozisyonlar ayar değişince kapatılmaz.",
-    "Sinyal radarında karar süresi mm:ss biçiminde saniye saniye geri sayar.",
-    "Üst canlı saat, borsa veri zaman damgası yerine cihazın yerel saatini saniyede bir gösterir."
+    "Ayarlar ekranında seçili masa ve ayar kapsamı daha anlaşılır hale getirildi; masa seçimi yatay, kolay okunur bir şeride dönüştürüldü.",
+    "Her masanın ajanları görev, anlık durum ve aktif/bekliyor bilgisiyle ayrı görsel kartlarda gösterilir.",
+    "Bu sürüm ayar ve ajan arayüzü düzenlemesidir; strateji, emir, pozisyon ve risk motoru değiştirilmedi."
   ],
   "history": [
+    {
+      "version": "1.239.0",
+      "date": "2027-01-02",
+      "notes": [
+        "Ayarlar ekranında seçili masa ve ayar kapsamı daha anlaşılır hale getirildi; masa seçimi yatay, kolay okunur bir şeride dönüştürüldü.",
+        "Her masanın ajanları görev, anlık durum ve aktif/bekliyor bilgisiyle ayrı görsel kartlarda gösterilir.",
+        "Bu sürüm ayar ve ajan arayüzü düzenlemesidir; strateji, emir, pozisyon ve risk motoru değiştirilmedi."
+      ]
+    },
     {
       "version": "1.238.0",
       "date": "2027-01-02",
